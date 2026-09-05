@@ -434,6 +434,13 @@ class MqttTelemetryService:
             # Adjust the stint clock. body = signed seconds or "±M:SS" (absolute
             # correction), or {"adjust": <signed>} for a relative nudge.
             self._bus.publish("event/stint_cmd", {"action": "correction", "body": body})
+        elif ctype in ("race_set", "raceset"):
+            # Server-authoritative race countdown: start counting down with this much
+            # time remaining. body = {remaining_ms} | {remaining_s} | seconds | "H:MM:SS".
+            self._bus.publish("event/race_cmd", {"action": "set", "body": body})
+        elif ctype in ("race_clear", "raceclear"):
+            # Clear the race countdown (no active race).
+            self._bus.publish("event/race_cmd", {"action": "clear"})
         elif ctype == "status":
             pass  # heartbeat — no driver-facing action
         else:
