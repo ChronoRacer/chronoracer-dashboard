@@ -55,9 +55,9 @@
          C 456 110, 490 96, 520 92
          C 545 90, 565 94, 577 102
          C 615 128, 668 164, 705 182
-         C 800 188, 930 206, 1010 224
-         C 1050 232, 1074 246, 1080 260
-         C 1088 292, 1092 332, 1090 350
+         C 800 188, 930 204, 1010 218
+         C 1052 224, 1078 236, 1084 250
+         C 1092 288, 1094 330, 1092 350
          L 1104 366 L 1000 378
          L 970 374
          A 104 104 0 1 0 790 374
@@ -114,14 +114,14 @@
     <path d="M 734 188 L 768 190 C 764 236, 752 280, 730 340 L 710 340 C 730 290, 742 244, 734 188 Z" fill="#ffffff" opacity="0.55"/>
     <!-- blue bands across the bonnet -->
     <path d="M 740 186 C 800 190, 860 198, 910 206 L 906 222 C 856 216, 798 206, 740 204 Z" fill="url(#blue)" opacity="0.95"/>
-    <path d="M 950 216 C 1000 222, 1044 234, 1074 252 L 1070 268 C 1040 250, 998 240, 950 234 Z" fill="url(#blue)" opacity="0.9"/>
-    <path d="M 964 226 C 1006 232, 1040 242, 1066 258" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.7"/>
+    <path d="M 950 212 C 1000 216, 1046 226, 1078 244 L 1074 260 C 1044 242, 998 234, 950 230 Z" fill="url(#blue)" opacity="0.9"/>
+    <path d="M 964 222 C 1006 226, 1042 236, 1070 250" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.7"/>
     <!-- lower rear bumper / diffuser section -->
     <path d="M 84 300 C 86 332, 94 356, 106 372 L 210 372 L 210 340 L 96 340 Z" fill="#0d1013" opacity="0.92"/>
     <!-- rocker shadow along the sill -->
     <rect x="200" y="352" width="600" height="16" fill="#000000" opacity="0.25"/>
     <!-- shoulder highlight -->
-    <path d="M 110 224 C 122 208, 140 196, 170 188 L 396 190 C 410 190, 424 160, 436 140 C 456 114, 490 100, 520 96 C 545 94, 565 98, 577 106 C 615 132, 668 168, 705 186 C 800 192, 930 210, 1010 228"
+    <path d="M 110 224 C 122 208, 140 196, 170 188 L 396 190 C 410 190, 424 160, 436 140 C 456 114, 490 100, 520 96 C 545 94, 565 98, 577 106 C 615 132, 668 168, 705 186 C 800 192, 930 208, 1010 222"
           fill="none" stroke="#8a97a6" stroke-width="1.6" opacity="0.5"/>
     <!-- wide-body fender flares -->
     <path d="M 396 380 A 110 110 0 1 0 204 380" fill="none" stroke="#3b434d" stroke-width="12" opacity="0.95"/>
@@ -169,13 +169,13 @@
   </g>
 
   <!-- headlamp pod (blueprint: ovoid high on the fender corner) -->
-  <path d="M 1004 230 C 1036 230, 1062 242, 1076 258 L 1072 270 C 1054 258, 1028 252, 998 252 Z" fill="#cfdce6" opacity="0.92"/>
-  <path d="M 1006 234 C 1034 234, 1056 244, 1070 256" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+  <path d="M 1006 224 C 1038 224, 1066 236, 1080 250 L 1076 262 C 1058 250, 1030 246, 1000 246 Z" fill="#cfdce6" opacity="0.92"/>
+  <path d="M 1008 228 C 1036 228, 1060 238, 1074 250" fill="none" stroke="#ffffff" stroke-width="2.5"/>
   <!-- lower bumper LED light bar -->
   <rect x="1016" y="326" width="60" height="10" rx="3" fill="#06080b"/>
   <rect id="lightbar" x="1020" y="328" width="52" height="6" rx="2" fill="#e4f6ff"/>
   <!-- splitter -->
-  <polygon points="1090,350 1104,366 1000,378 1000,370" fill="#0a0c0f"/>
+  <polygon points="1092,350 1104,366 1000,378 1000,370" fill="#0a0c0f"/>
   <!-- side skirt -->
   <polygon points="390,366 790,366 790,376 390,376" fill="#0a0c0f"/>
 </svg>
