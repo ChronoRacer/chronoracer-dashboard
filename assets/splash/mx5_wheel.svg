@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Electra MX-5 NC wheel: semi-slick tyre + dark 10-spoke rim with polished lip.
+       Rendered twice in QML and rotated to animate. Centre (100,100), outer r=98. -->
+  <defs>
+    <radialGradient id="tyre" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.68" stop-color="#0b0d10"/>
+      <stop offset="0.86" stop-color="#15181c"/>
+      <stop offset="1.0"  stop-color="#07080a"/>
+    </radialGradient>
+    <radialGradient id="face" cx="0.42" cy="0.38" r="0.7">
+      <stop offset="0.0" stop-color="#2b3138"/>
+      <stop offset="1.0" stop-color="#0e1115"/>
+    </radialGradient>
+    <linearGradient id="lip" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.0" stop-color="#e8edf2"/>
+      <stop offset="0.5" stop-color="#8e99a4"/>
+      <stop offset="1.0" stop-color="#d7dee5"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="98" fill="url(#tyre)"/>
+  <!-- sidewall lettering ring -->
+  <circle cx="100" cy="100" r="82" fill="none" stroke="#1c2024" stroke-width="1.5"/>
+  <!-- polished lip -->
+  <circle cx="100" cy="100" r="66" fill="none" stroke="url(#lip)" stroke-width="5"/>
+  <!-- rim face -->
+  <circle cx="100" cy="100" r="63" fill="url(#face)"/>
+  <!-- 10 Y-spokes -->
+  <g fill="#262c34" stroke="#4d5661" stroke-width="1">
+    <g id="sp">
+      <path d="M100 100 L92 44 L100 40 L108 44 Z"/>
+    </g>
+    <use href="#sp" transform="rotate(36 100 100)"/>
+    <use href="#sp" transform="rotate(72 100 100)"/>
+    <use href="#sp" transform="rotate(108 100 100)"/>
+    <use href="#sp" transform="rotate(144 100 100)"/>
+    <use href="#sp" transform="rotate(180 100 100)"/>
+    <use href="#sp" transform="rotate(216 100 100)"/>
+    <use href="#sp" transform="rotate(252 100 100)"/>
+    <use href="#sp" transform="rotate(288 100 100)"/>
+    <use href="#sp" transform="rotate(324 100 100)"/>
+  </g>
+  <!-- hub + centre cap -->
+  <circle cx="100" cy="100" r="16" fill="#0d1013" stroke="#454d57" stroke-width="1.5"/>
+  <circle cx="100" cy="100" r="7"  fill="#2f9de0"/>
+  <!-- lug nuts -->
+  <g fill="#7d8894">
+    <circle cx="100" cy="88" r="1.6"/><circle cx="111.4" cy="96.3" r="1.6"/><circle cx="107" cy="109.7" r="1.6"/>
+    <circle cx="93" cy="109.7" r="1.6"/><circle cx="88.6" cy="96.3" r="1.6"/>
+  </g>
+</svg>
