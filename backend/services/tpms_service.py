@@ -44,6 +44,7 @@ class TPMSService:
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
+        self._proc: Optional[subprocess.Popen] = None
 
     def start(self) -> None:
         self._running = True
@@ -54,6 +55,20 @@ class TPMSService:
 
     def stop(self) -> None:
         self._running = False
+        # Kill the rtl_433 child so the blocking `for line in proc.stdout` returns
+        # and the RTL-SDR dongle is released (otherwise a restart can't reopen it).
+        proc = self._proc
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+        if self._thread is not None:
+            self._thread.join(timeout=3)
 
     def _run(self) -> None:
         while self._running:
@@ -64,6 +79,9 @@ class TPMSService:
                 return
             except Exception as e:
                 print(f"[TPMSService] error: {e} — restarting in 5s")
+            # rtl_433 exited (crash, EOF, or transient) — back off before respawn
+            # so a device that fails immediately can't pin the CPU in a tight loop.
+            if self._running:
                 time.sleep(5)
 
     def _launch_rtl433(self) -> None:
@@ -74,6 +92,7 @@ class TPMSService:
             stderr=subprocess.DEVNULL,
             text=True,
         )
+        self._proc = proc
         print("[TPMSService] rtl_433 started")
         try:
             for line in proc.stdout:  # type: ignore[union-attr]
@@ -84,12 +103,21 @@ class TPMSService:
                     continue
                 try:
                     payload = json.loads(line)
-                    self._handle_payload(payload)
                 except json.JSONDecodeError:
-                    pass
+                    continue
+                # A single malformed reading (non-numeric pressure/temp) must not
+                # tear down the reader and force a full rtl_433 restart.
+                try:
+                    self._handle_payload(payload)
+                except (ValueError, TypeError) as e:
+                    print(f"[TPMSService] bad reading skipped: {e}")
         finally:
-            proc.terminate()
-            proc.wait(timeout=3)
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except Exception:
+                pass
+            self._proc = None
 
     def _handle_payload(self, payload: dict) -> None:
         # rtl_433 TPMS protocol 161 fields: id, pressure_PSI, temperature_C, etc.

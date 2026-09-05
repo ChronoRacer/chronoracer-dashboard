@@ -90,34 +90,41 @@ class ElmCanSnifferService:
         print(f"[ElmCanSniffer] started (monitor mode on {self._port})")
 
     def stop(self) -> None:
+        # Signal the reader and let IT close the port from its own thread. The
+        # read timeout (0.2 s) makes the loop notice _running quickly; touching
+        # the serial handle from here would race the in-flight read/close.
         self._running = False
-        if self._ser is not None:
-            try:
-                self._ser.write(b"\r")   # break out of ATMA
-                self._ser.close()
-            except Exception:
-                pass
+        t = self._thread
+        if t is not None and t.is_alive():
+            t.join(timeout=2.0)
         self._set_connected(False)
 
     # ── main loop ────────────────────────────────────────────────────────────
     def _run(self) -> None:
         import serial
         while self._running:
+            errored = False
             try:
                 self._ser = serial.Serial(self._port, self._baudrate, timeout=0.2)
                 if not self._init_elm(self._ser):
                     raise RuntimeError("ELM init failed")
-                self._monitor(self._ser)
+                self._monitor(self._ser)   # returns cleanly on the stale watchdog
             except Exception as e:
+                errored = True
                 if self._running:
                     print(f"[ElmCanSniffer] {e} — retry in 5s")
                 self._set_connected(False)
+            finally:
+                # Always close before the next iteration re-opens the port — the
+                # stale-watchdog path returns without raising, so relying on the
+                # except branch alone leaked an FD every ~4 s with the engine off.
                 try:
                     if self._ser:
                         self._ser.close()
                 except Exception:
                     pass
                 self._ser = None
+            if errored and self._running:
                 time.sleep(5.0)
 
     def _send(self, ser, cmd: str, timeout: float) -> str:
