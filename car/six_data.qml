@@ -46,9 +46,10 @@ Rectangle {
         return null
     }
 
-    function valueColor(value, warning, alarm) {
-        if (value >= alarm) return "#E74C3C"
-        if (value >= warning) return "#F39C12"
+    function valueColor(value, warning, alarm, direction) {
+        var low = direction === "low"
+        if (low ? value <= alarm   : value >= alarm)   return "#E74C3C"
+        if (low ? value <= warning : value >= warning) return "#F39C12"
         return "#4758a8"
     }
 
@@ -87,6 +88,7 @@ Rectangle {
                     property real maxVal: prof ? prof.max : 100
                     property real warnVal: prof ? prof.warning : 80
                     property real alarmVal: prof ? prof.alarm : 90
+                    property string dirVal: prof ? prof.alarmDirection : "high"
 
                     // Sensor name (left)
                     Text {
@@ -108,7 +110,7 @@ Rectangle {
                             if (unit === "bar") return sValue.toFixed(2) + " " + unit
                             return Math.round(sValue) + " " + unit
                         }
-                        color: valueColor(sValue, warnVal, alarmVal)
+                        color: valueColor(sValue, warnVal, alarmVal, dirVal)
                         font.pixelSize: Math.max(13, parent.height * 0.28)
                         font.bold: true
                         anchors.right: parent.right
@@ -135,7 +137,7 @@ Rectangle {
                             width: Math.max(2, parent.width * barFraction(sValue, minVal, maxVal))
                             height: parent.height
                             radius: 3
-                            color: valueColor(sValue, warnVal, alarmVal)
+                            color: valueColor(sValue, warnVal, alarmVal, dirVal)
 
                             Behavior on width {
                                 NumberAnimation { duration: 300; easing.type: Easing.OutQuad }
