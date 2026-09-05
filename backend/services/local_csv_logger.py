@@ -45,7 +45,28 @@ class LocalCsvLoggerService:
             self._thread.join(timeout=2.0)
 
     def _run(self) -> None:
+        header = ["ts", "iso"] + self._columns
         new_file = (not os.path.exists(self._path)) or os.path.getsize(self._path) == 0
+
+        # If appending, make sure the existing header still matches our columns.
+        # The catalog (and thus column set/order) can change between runs; writing
+        # new-shaped rows under an old header silently misaligns every column for
+        # the rest of the file. On a mismatch, archive the old file and start fresh.
+        if not new_file:
+            try:
+                with open(self._path, "r", newline="") as rf:
+                    existing = next(csv.reader(rf), [])
+            except Exception:
+                existing = []
+            if existing != header:
+                archive = f"{self._path}.{time.strftime('%Y%m%d-%H%M%S')}.bak"
+                try:
+                    os.rename(self._path, archive)
+                    print(f"[csvlog] column set changed — archived old log to {archive}")
+                except Exception as e:
+                    print(f"[csvlog] header mismatch but archive failed: {e}")
+                new_file = True
+
         try:
             f = open(self._path, "a", newline="", buffering=1)
         except Exception as e:
@@ -53,7 +74,7 @@ class LocalCsvLoggerService:
             return
         w = csv.writer(f)
         if new_file:
-            w.writerow(["ts", "iso"] + self._columns)
+            w.writerow(header)
         while not self._stop.is_set():
             t0 = time.time()
             vals = self._store.get_sensor_values()

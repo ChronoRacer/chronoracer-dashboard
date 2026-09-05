@@ -295,7 +295,16 @@ class MqttTelemetryService:
         except Exception as e:
             print("[mqtt] bad command payload:", e)
             return
-        self._handle_command(payload)
+        # A valid-JSON but non-object payload ("hi", 123, [...]) would blow up on
+        # .get() inside _handle_command; on some paho builds that kills the network
+        # loop thread. Reject anything that isn't a command object.
+        if not isinstance(payload, dict):
+            print("[mqtt] ignoring non-object command payload:", type(payload).__name__)
+            return
+        try:
+            self._handle_command(payload)
+        except Exception as e:
+            print("[mqtt] command handler error:", e)
 
     # ── Incoming command routing ──────────────────────────────────────────────
 
