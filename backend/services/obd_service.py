@@ -95,6 +95,12 @@ class OBDService:
         while self._running:
             try:
                 self._connect_and_poll()
+                # Backoff on the normal-return path too: if the link connects and
+                # is_connected() flips false immediately (flaky adapter), the poll
+                # loop exits at once and without this we'd reconnect in a tight
+                # churn. The exception/initial-fail paths have their own sleeps.
+                if self._running:
+                    time.sleep(2)
             except Exception as e:
                 print(f"[OBDService] error: {e} — retrying in 5s")
                 time.sleep(5)
