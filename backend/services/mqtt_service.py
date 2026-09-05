@@ -773,14 +773,21 @@ class MqttTelemetryService:
                 break
 
         confirmed: list[int] = []
+        # ONE shared time budget for the whole confirm loop, not 3 s per row: the
+        # publisher thread also sends the liveness heartbeat, and a batch of 25 at
+        # 3 s each could block it for over a minute on a slow link and trip the
+        # keepalive. Rows still unconfirmed when the budget runs out stay queued
+        # and retry next tick.
+        deadline = time.monotonic() + 3.0
         for rid, info in infos:
             if info is None:
                 confirmed.append(rid)       # corrupt row → safe to remove
                 continue
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break                        # out of budget → keep the rest
             try:
-                # Short wait: the publisher thread also sends the liveness
-                # heartbeat, so we must not block it long on a slow link.
-                info.wait_for_publish(timeout=3.0)
+                info.wait_for_publish(timeout=remaining)
                 if info.is_published():
                     confirmed.append(rid)
                 else:
