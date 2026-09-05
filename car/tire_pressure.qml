@@ -48,23 +48,20 @@ Rectangle {
         return "#2ECC71"
     }
 
+    // Up/Down pick which threshold is highlighted, Left/Right nudge its value.
+    // OK/Cancel close the menu — those are owned centrally by Python at the
+    // gauge-menu level (see handle_button), so the module must not consume them
+    // (and there was no single-menu-close slot to call anyway).
     function handleButton(btn) {
         if (!menuActive) return
-        if (!adjusting) {
-            if (btn === "Up") selectedOptionIndex = (selectedOptionIndex - 1 + 2) % 2
-            else if (btn === "Down") selectedOptionIndex = (selectedOptionIndex + 1) % 2
-            else if (btn === "OK") adjusting = true
-            else if (btn === "Cancel") dashboard.gaugeMenuActive[sectionIndex] = false
-        } else {
-            if (btn === "Up") {
-                if (selectedOptionIndex === 0) minPressure += 0.05
-                else maxPressure += 0.05
-            } else if (btn === "Down") {
-                if (selectedOptionIndex === 0) minPressure = Math.max(0, minPressure - 0.05)
-                else maxPressure = Math.max(0, maxPressure - 0.05)
-            } else if (btn === "OK" || btn === "Cancel") {
-                adjusting = false
-            }
+        if (btn === "Up")        selectedOptionIndex = (selectedOptionIndex - 1 + 2) % 2
+        else if (btn === "Down") selectedOptionIndex = (selectedOptionIndex + 1) % 2
+        else if (btn === "Left") {
+            if (selectedOptionIndex === 0) minPressure = Math.max(0, minPressure - 0.05)
+            else                           maxPressure = Math.max(0, maxPressure - 0.05)
+        } else if (btn === "Right") {
+            if (selectedOptionIndex === 0) minPressure += 0.05
+            else                           maxPressure += 0.05
         }
     }
 
@@ -411,9 +408,19 @@ Rectangle {
         Text {
             anchors.bottom: parent.bottom; anchors.bottomMargin: 10
             anchors.horizontalCenter: parent.horizontalCenter
-            text: adjusting ? "▲▼  ADJUST   ·   OK  CONFIRM   ·   CANCEL  BACK"
-                            : "▲▼  SELECT   ·   OK  ADJUST   ·   CANCEL  CLOSE"
+            text: "▲▼  SELECT   ·   ◀▶  ADJUST   ·   OK/CANCEL  CLOSE"
             color: "#3a4a58"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 2
+        }
+    }
+
+    // Physical/remote buttons reach modules via dashboard.buttonPressed. This
+    // block was missing, so the pressure MIN/MAX menu never received input.
+    Connections {
+        target: dashboard
+        function onButtonPressed(btn) {
+            if (dashboard.selectedSection !== root.sectionIndex) return
+            if (dashboard.dashboardLevel !== 3 || !menuActive) return
+            handleButton(btn)
         }
     }
 }

@@ -106,7 +106,7 @@ Rectangle {
 
                 Text {
                     id: brakeText
-                    text: Math.round(brakeTemp).toString() + "�C"
+                    text: Math.round(brakeTemp).toString() + "°C"
                     color: "#FFFFFF"
                     font.pixelSize: Math.max(24, boundingItem.width * 0.05)
                     font.bold: true

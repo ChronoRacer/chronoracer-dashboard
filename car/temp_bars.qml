@@ -81,7 +81,10 @@ Rectangle {
 
                     Rectangle {
                         id: bar
-                        width: Math.max(5, parent.width * (sValue / sMax))
+                        // Clamp the fill fraction to 0..1 and guard sMax<=0, so an
+                        // over-range reading can't spill past the track and a zero
+                        // max can't produce an Infinity width.
+                        width: Math.max(5, parent.width * Math.max(0, Math.min(1, sMax > 0 ? sValue / sMax : 0)))
                         height: parent.height
                         radius: 8
                         color: getBarColor(index)

@@ -406,8 +406,11 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
+                        // Setting the index updates selectedSensorKey (see
+                        // onSelectedProfileIndexChanged), which Python captures on
+                        // save. There is no confirmGaugeSelection slot — calling it
+                        // threw a TypeError and aborted the selection.
                         root.selectedProfileIndex = parent.index
-                        dashboard.confirmGaugeSelection(root.sectionIndex, parent.modelData.key)
                     }
                 }
             }
