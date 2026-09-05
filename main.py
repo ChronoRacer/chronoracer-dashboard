@@ -1795,20 +1795,10 @@ class AdminBackend(QObject):
         self.adminStateChanged.emit()
 
     def _on_refresh(self):
-        """Drives the 100 ms QML refresh, and mirrors the stint elapsed back to
-        the server ~1 Hz (extra.display_stint) so the pit wall shows an on-car
-        readout, exactly like display_position."""
+        """Drives the 100 ms QML refresh. The stint/countdown are NOT streamed as
+        ticking values — the pit wall extrapolates them from the static anchors in
+        race_config.json that mqtt_service mirrors into telemetry `extra`."""
         self.adminStateChanged.emit()
-        now = time.monotonic()
-        if now - self._last_stint_pub >= 1.0:
-            self._last_stint_pub = now
-            try:
-                self._bus.publish("event/display_stint", {
-                    "elapsed": self.stintElapsedWall,
-                    "running": self.stintStarted,
-                })
-            except Exception:
-                pass
 
     def _on_stint_cmd(self, topic, data):
         """Server-pushed stint control (MQTT `stint` / `stint_*` command).

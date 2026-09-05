@@ -146,7 +146,14 @@ class MqttTelemetryService:
         self._display_state = None  # full dash layout snapshot; from event/display_state
         self._obd_status = None     # real OBD link status; from event/obd_status
         self._display_position = None  # position the dash shows; from event/display_position
-        self._display_stint = None     # stint elapsed the dash shows; from event/display_stint
+        # Dash clock/target anchors read straight from race_config.json (mtime-cached).
+        # We mirror STATIC anchors (race end epoch, stint start epoch, correction,
+        # target/best/gap) — NOT ticking values — so the pit wall extrapolates the
+        # clocks locally instead of us sending a value every second.
+        self._race_cfg_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "race_config.json")
+        self._race_cfg_cache: dict = {}
+        self._race_cfg_mtime = None
         self._last_defs_ts = 0.0       # monotonic of last definitions publish (debounce)
 
         # Disk-backed store-and-forward queue for unsent telemetry. Any rows left
@@ -201,7 +208,6 @@ class MqttTelemetryService:
         bus.subscribe("event/obd_status", self._on_obd_status)
         # Mirror the race position the dash is showing back to the server.
         bus.subscribe("event/display_position", self._on_display_position)
-        bus.subscribe("event/display_stint", self._on_display_stint)
         # Re-send sensor definitions when the crew edits thresholds in-car.
         bus.subscribe("event/sensor_defs_changed", self._on_defs_changed)
 
@@ -483,13 +489,43 @@ class MqttTelemetryService:
         with self._lock:
             self._display_position = pos
 
-    def _on_display_stint(self, topic: str, data: Any) -> None:
+    def _dash_anchors(self) -> dict:
+        """Static dash clock/target anchors from race_config.json (mtime-cached).
+        These do NOT tick — the pit wall extrapolates the countdown/stint locally
+        from these anchors + the car clock (telemetry `ts`), so nothing has to be
+        re-sent every second. Returns keys ready to drop into telemetry `extra`."""
         try:
-            elapsed = float(data.get("elapsed")) if isinstance(data, dict) else float(data)
-        except (TypeError, ValueError):
-            return
-        with self._lock:
-            self._display_stint = round(elapsed, 1)
+            mt = os.path.getmtime(self._race_cfg_path)
+        except OSError:
+            return self._race_cfg_cache
+        if mt != self._race_cfg_mtime:
+            try:
+                with open(self._race_cfg_path) as f:
+                    cfg = json.load(f)
+            except (OSError, ValueError):
+                return self._race_cfg_cache
+            def _f(k, d=0.0):
+                try: return float(cfg.get(k) if cfg.get(k) is not None else d)
+                except (TypeError, ValueError): return d
+            start = cfg.get("start_epoch")
+            dur   = _f("duration_secs", 21600.0)
+            corr  = _f("correction_secs", 0.0)
+            stint = cfg.get("stint_start_epoch")
+            tgt   = _f("target_lap_secs"); best = _f("best_lap_secs"); gap = _f("gap_ahead_secs")
+            out = {
+                # ms epoch (car clock) when the race countdown hits 0 — null if not started
+                "race_end_ms":    int((float(start) + dur + corr) * 1000) if start is not None else None,
+                # ms epoch (car clock) the stint started — null if not started
+                "stint_start_ms": int(float(stint) * 1000) if stint is not None else None,
+                "stint_corr_s":   _f("stint_correction_secs", 0.0),
+                # static lap targets (ms) / gap (s) — mirror what the dash shows
+                "target_lap_ms":  int(tgt * 1000) if tgt > 0 else None,
+                "best_lap_ms":    int(best * 1000) if best > 0 else None,
+                "gap_s":          round(gap, 3) if gap > 0 else None,
+            }
+            self._race_cfg_cache = out
+            self._race_cfg_mtime = mt
+        return self._race_cfg_cache
 
     # ── Telemetry publishing ──────────────────────────────────────────────────
 
@@ -524,7 +560,6 @@ class MqttTelemetryService:
             display_state = self._display_state
             obd_status = self._obd_status
             display_position = self._display_position
-            display_stint = self._display_stint
         # Real OBD link status so the pit wall knows if engine data is live.
         if obd_status is not None:
             extra["obd"]           = obd_status
@@ -532,10 +567,12 @@ class MqttTelemetryService:
         # Mirror the race position the dash is showing (0 = none shown).
         if display_position is not None:
             extra["display_position"] = display_position
-        # Mirror the stint elapsed the dash shows (seconds) for the pit wall's
-        # "on car:" readout — lets the server reconcile its stint clock with ours.
-        if display_stint is not None:
-            extra["display_stint"] = display_stint
+        # Static dash clock/target anchors (race countdown end, stint start +
+        # correction, target/best/gap). The pit wall extrapolates the ticking
+        # clocks locally — nothing here changes second-to-second.
+        for k, v in self._dash_anchors().items():
+            if v is not None:
+                extra[k] = v
         extra["display_flag"]    = _DISPLAY_FLAG_MAP.get(top["flag_type"], "") if top else ""
         extra["display_message"] = (top.get("message") or "") if top else ""
         if mode is not None:
