@@ -430,7 +430,8 @@ class Dashboard(QObject):
             self.check_warnings()
             # Update current lap time counter
             if self._lapStartTs is not None:
-                self._currentLapTime = time.time() - self._lapStartTs
+                # monotonic: immune to an NTP/GPS clock step on the RTC-less Pi
+                self._currentLapTime = time.monotonic() - self._lapStartTs
         except Exception as e:
             print("Error updating sensors:", e)
 
@@ -1165,6 +1166,7 @@ class Dashboard(QObject):
         result = []
         pattern = os.path.join(config.LOG_DIR, "session_*.db")
         for path in sorted(_glob.glob(pattern), reverse=True):
+            con = None
             try:
                 con = _sqlite3.connect(path, check_same_thread=False)
                 cur = con.cursor()
@@ -1173,7 +1175,6 @@ class Dashboard(QObject):
                     "FROM sessions LIMIT 1"
                 )
                 row = cur.fetchone()
-                con.close()
                 if row:
                     result.append({
                         "path":       path,
@@ -1187,6 +1188,14 @@ class Dashboard(QObject):
                     })
             except Exception:
                 pass
+            finally:
+                # A corrupt/partial session_*.db can make execute() raise before
+                # the old in-try close() ran, leaking a connection/FD per call.
+                if con is not None:
+                    try:
+                        con.close()
+                    except Exception:
+                        pass
         return result
 
     @Slot(str, float)
@@ -1325,7 +1334,7 @@ class Dashboard(QObject):
         self._gpsLapTimes.insert(0, data)
         if len(self._gpsLapTimes) > 200:
             self._gpsLapTimes = self._gpsLapTimes[:200]
-        self._lapStartTs     = time.time()
+        self._lapStartTs     = time.monotonic()   # duration anchor (see update_data)
         self._currentSector  = 0
         QMetaObject.invokeMethod(self, "_emit_lap_timing_changed", Qt.QueuedConnection)
 
@@ -1503,7 +1512,7 @@ class AdminBackend(QObject):
         # remaining time. correction_secs is a ± fudge the crew tweaks later.
         self._race_cfg_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "race_config.json")
-        self._race_cfg = self._load_race_config()
+        self._race_cfg = self._load_race_config() or self._default_race_cfg()
         self._race_cfg_mtime = self._race_cfg_file_mtime()
 
         # Mode / lock state
@@ -1569,28 +1578,43 @@ class AdminBackend(QObject):
     # ── Race countdown (wall-clock anchored) ───────────────────────────────────
     _DEFAULT_RACE_DURATION = 21600.0   # 6 h
 
-    def _load_race_config(self) -> dict:
-        cfg = {"start_epoch": None,
-               "duration_secs": self._DEFAULT_RACE_DURATION,
-               "correction_secs": 0.0,
-               "target_lap_secs": 0.0,
-               "best_lap_secs": 0.0,
-               "gap_ahead_secs": 0.0,
-               "stint_start_epoch": None,
-               "stint_correction_secs": 0.0}
+    def _default_race_cfg(self) -> dict:
+        return {"start_epoch": None,
+                "duration_secs": self._DEFAULT_RACE_DURATION,
+                "correction_secs": 0.0,
+                "target_lap_secs": 0.0,
+                "best_lap_secs": 0.0,
+                "gap_ahead_secs": 0.0,
+                "stint_start_epoch": None,
+                "stint_correction_secs": 0.0}
+
+    def _load_race_config(self):
+        """Return the merged config, or None if the file exists but couldn't be
+        read/parsed (e.g. caught mid-write). A missing file yields defaults."""
         try:
             with open(self._race_cfg_path) as f:
                 data = json.load(f)
-            if isinstance(data, dict):
-                cfg.update({k: data[k] for k in cfg if k in data})
-        except (FileNotFoundError, ValueError, OSError):
-            pass
+        except FileNotFoundError:
+            return self._default_race_cfg()
+        except (ValueError, OSError):
+            return None  # partial/corrupt read — caller keeps the current config
+        if not isinstance(data, dict):
+            return None
+        cfg = self._default_race_cfg()
+        cfg.update({k: data[k] for k in cfg if k in data})
         return cfg
 
     def _save_race_config(self) -> None:
+        # Atomic write: dump to a temp file then os.replace, so a concurrent
+        # reader (this app's own live reload, or the crew tailing the file) can
+        # never observe a half-written, unparseable race_config.json.
         try:
-            with open(self._race_cfg_path, "w") as f:
+            tmp = self._race_cfg_path + ".tmp"
+            with open(tmp, "w") as f:
                 json.dump(self._race_cfg, f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self._race_cfg_path)
             self._race_cfg_mtime = self._race_cfg_file_mtime()
         except OSError as e:
             print("[race] config save error:", e)
@@ -1606,8 +1630,13 @@ class AdminBackend(QObject):
         start time or ± correction can be applied mid-race."""
         mt = self._race_cfg_file_mtime()
         if mt is not None and mt != self._race_cfg_mtime:
-            self._race_cfg = self._load_race_config()
-            self._race_cfg_mtime = mt
+            cfg = self._load_race_config()
+            if cfg is not None:
+                # Only adopt a successfully parsed config (and only then advance
+                # mtime); a mid-write partial read keeps the current values and
+                # retries next frame, avoiding a one-frame jump to "not started".
+                self._race_cfg = cfg
+                self._race_cfg_mtime = mt
 
     @Property(float, notify=adminStateChanged)
     def raceRemaining(self):
@@ -2431,6 +2460,12 @@ def button_listener(dashboard):
             # stdin closed (e.g. launched without a terminal) — back off instead
             # of spinning or letting the thread die on an uncaught exception.
             time.sleep(0.5)
+            continue
+        except Exception as e:
+            # Any other decode/parse error must not kill the listener — that would
+            # silently drop ALL physical button input for the rest of the session.
+            print(f"[buttons] read error: {e}")
+            time.sleep(0.2)
             continue
         if btn:
             QMetaObject.invokeMethod(
