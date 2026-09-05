@@ -112,6 +112,15 @@ def _lttb(data: list[tuple[float, float]], n_out: int) -> list:
     if n_out >= len(data):
         return [[x, y] for x, y in data]
 
+    # The bucketed algorithm needs at least 3 output points (first, ≥1 bucket,
+    # last); n_out==2 would divide by zero at (n_out - 2). Degrade gracefully.
+    if n_out < 3:
+        if n_out <= 0:
+            return []
+        if n_out == 1:
+            return [[data[0][0], data[0][1]]]
+        return [[data[0][0], data[0][1]], [data[-1][0], data[-1][1]]]
+
     result = []
     # Always include first point
     result.append([data[0][0], data[0][1]])
@@ -131,8 +140,13 @@ def _lttb(data: list[tuple[float, float]], n_out: int) -> list:
         for j in range(next_bucket_start, next_bucket_end):
             avg_x += data[j][0]
             avg_y += data[j][1]
-        avg_x /= count
-        avg_y /= count
+        if count > 0:
+            avg_x /= count
+            avg_y /= count
+        else:
+            # Empty trailing bucket — fall back to the last real point so the
+            # triangle-area step doesn't divide by zero.
+            avg_x, avg_y = data[min(next_bucket_start, len(data) - 1)]
 
         # Current bucket range
         bucket_start = int(i * bucket_size) + 1

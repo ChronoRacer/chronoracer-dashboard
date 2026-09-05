@@ -60,12 +60,12 @@ class DriverManager:
     def _load(self) -> dict:
         if not os.path.exists(DRIVER_PROFILES_FILE):
             self._save(_DEFAULT_DATA)
-            return dict(_DEFAULT_DATA)
+            return copy.deepcopy(_DEFAULT_DATA)
         try:
             with open(DRIVER_PROFILES_FILE, "r") as f:
                 data = json.load(f)
             if not data or "profiles" not in data:
-                return dict(_DEFAULT_DATA)
+                return copy.deepcopy(_DEFAULT_DATA)
             # Migrate legacy format: "slots" → "configs"
             changed = False
             for profile in data["profiles"].values():
@@ -74,7 +74,7 @@ class DriverManager:
                     profile.setdefault("activeConfig", 0)
                     changed = True
                 elif "configs" not in profile:
-                    profile["configs"] = [{"name": "Default", "slots": list(_DEFAULT_SLOTS)}]
+                    profile["configs"] = [{"name": "Default", "slots": copy.deepcopy(_DEFAULT_SLOTS)}]
                     profile.setdefault("activeConfig", 0)
                     changed = True
             if changed:
@@ -82,7 +82,7 @@ class DriverManager:
             return data
         except Exception as e:
             print(f"[DriverManager] load error: {e}")
-            return dict(_DEFAULT_DATA)
+            return copy.deepcopy(_DEFAULT_DATA)
 
     def _save(self, data: dict) -> None:
         try:
@@ -97,11 +97,11 @@ class DriverManager:
         if name not in profiles:
             profiles[name] = {
                 "activeConfig": 0,
-                "configs": [{"name": "Default", "slots": list(_DEFAULT_SLOTS)}],
+                "configs": [{"name": "Default", "slots": copy.deepcopy(_DEFAULT_SLOTS)}],
             }
         p = profiles[name]
         if "configs" not in p:
-            p["configs"] = [{"name": "Default", "slots": list(_DEFAULT_SLOTS)}]
+            p["configs"] = [{"name": "Default", "slots": copy.deepcopy(_DEFAULT_SLOTS)}]
             p.setdefault("activeConfig", 0)
         return p
 
@@ -137,7 +137,7 @@ class DriverManager:
             profile = self._profile(name)
             configs = profile.get("configs", [])
             if not configs:
-                return list(_DEFAULT_SLOTS)
+                return copy.deepcopy(_DEFAULT_SLOTS)
             idx = max(0, min(profile.get("activeConfig", 0), len(configs) - 1))
             return list(configs[idx].get("slots", _DEFAULT_SLOTS))
 
@@ -153,7 +153,7 @@ class DriverManager:
                 return False
             self._data.setdefault("profiles", {})[name] = {
                 "activeConfig": 0,
-                "configs": [{"name": "Default", "slots": list(_DEFAULT_SLOTS)}],
+                "configs": [{"name": "Default", "slots": copy.deepcopy(_DEFAULT_SLOTS)}],
             }
             self._save(self._data)
         return True
