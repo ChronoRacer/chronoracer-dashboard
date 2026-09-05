@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480">
   <!-- Electra Racing Mazda MX-5 NC (hardtop, wide-body, GT wing) — side profile, nose RIGHT.
-       Scale 0.25 px/mm on real NC dims (wheelbase 2330 mm → 580 px). Ground line y=400.
-       Rear axle (300,322), front axle (880,322); wheels are separate (mx5_wheel.svg, r=90).
-       Livery per the team photo: graphite upper body/roof, white-silver flank with thin dark
-       speed bars, large dark ELECTRA on the door, sky-blue swoosh on the front fender + bonnet.
+       Geometry taken off the factory NC blueprint at 0.25 px/mm: wheelbase 2330 → 580 px,
+       front axle x=880, rear axle x=300, ground y=400. Cowl ~550 mm behind the front axle
+       (x≈742), windscreen header x≈631, roof peak x≈536, C-pillar meets the deck ~1940 mm
+       behind the front axle (x≈396), rear overhang 870 mm (bumper to x≈82), front 790 mm.
+       Wheels are separate (mx5_wheel.svg, r=90). Livery per the team photo.
        NB: QtSvg mis-parses percentage radialGradient geometry — use fractions / userSpaceOnUse. -->
   <defs>
     <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
@@ -45,19 +46,19 @@
       <stop offset="1.0" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
     <path id="silhouette"
-      d="M124 374
-         C 104 356, 96 320, 98 292
-         C 100 262, 110 228, 132 208
-         C 150 196, 190 190, 232 188
-         L 340 188
-         C 356 188, 372 172, 392 152
-         C 412 132, 436 118, 462 112
-         C 500 100, 540 98, 566 106
-         C 604 114, 642 152, 672 190
-         C 770 194, 906 208, 1002 222
-         C 1052 230, 1082 246, 1090 262
-         C 1100 292, 1106 330, 1104 352
-         L 1118 368 L 1000 378
+      d="M106 372
+         C 88 352, 80 320, 84 292
+         C 86 262, 92 236, 108 220
+         C 120 206, 140 192, 170 184
+         L 396 186
+         C 410 186, 424 156, 436 136
+         C 456 110, 490 96, 520 92
+         C 545 90, 565 94, 577 102
+         C 615 128, 668 164, 705 182
+         C 800 188, 930 206, 1010 224
+         C 1050 232, 1074 246, 1080 260
+         C 1088 292, 1092 332, 1090 350
+         L 1104 366 L 1000 378
          L 970 374
          A 104 104 0 1 0 790 374
          L 790 366 L 390 366
@@ -68,24 +69,24 @@
   </defs>
 
   <!-- ground shadow -->
-  <ellipse cx="600" cy="404" rx="530" ry="26" fill="url(#shadow)"/>
+  <ellipse cx="590" cy="404" rx="540" ry="26" fill="url(#shadow)"/>
 
-  <!-- ── GT wing: thin aluminium blade on two black swan-neck posts, small low-contrast endplates ── -->
+  <!-- ── GT wing on the trailing edge of the trunk lid; blade overhangs the bumper ── -->
   <g id="wing">
-    <!-- posts from the rear of the trunk lid (black swan-necks) -->
-    <path d="M 246 190 L 262 190 C 266 156, 270 126, 276 106 L 262 104 C 256 126, 250 156, 246 190 Z" fill="#101317"/>
-    <path d="M 284 190 L 298 190 C 302 156, 306 126, 312 106 L 300 104 C 294 126, 288 156, 284 190 Z" fill="#20252b"/>
-    <!-- far endplate: slim strip just around the blade (depth hint) -->
-    <polygon points="184,90 372,84 376,110 188,116" fill="#39414a"/>
-    <!-- blade: long, thin, cambered aluminium; leading edge (front, right) a touch higher -->
-    <path d="M 166 104 C 230 92, 310 86, 378 94 C 310 106, 230 116, 166 116 Z" fill="url(#alu)"/>
-    <path d="M 166 104 C 230 92, 310 86, 378 94" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.95"/>
-    <path d="M 166 116 C 230 116, 310 106, 378 94" fill="none" stroke="#2b3138" stroke-width="1.4"/>
-    <!-- gurney flap at the trailing edge -->
-    <rect x="164" y="100" width="4" height="18" fill="#0b0d10"/>
-    <!-- near endplate: slim, dark, semi-transparent so the blade stays the dominant read -->
-    <polygon points="178,94 366,88 370,116 182,122" fill="#1b2026" opacity="0.55"/>
-    <polygon points="178,94 366,88 370,116 182,122" fill="none" stroke="#5a6570" stroke-width="1.2"/>
+    <!-- posts: two black swan-necks leaning back from the lid edge -->
+    <path d="M 126 190 L 142 190 C 140 160, 132 130, 122 112 L 108 114 C 116 132, 122 160, 126 190 Z" fill="#101317"/>
+    <path d="M 152 190 L 166 190 C 164 160, 156 130, 146 112 L 134 114 C 142 132, 148 160, 152 190 Z" fill="#20252b"/>
+    <!-- far endplate (depth hint) -->
+    <polygon points="60,90 194,86 198,110 64,116" fill="#39414a"/>
+    <!-- blade: long thin cambered aluminium, leading edge (front) a touch higher -->
+    <path d="M 44 104 C 90 92, 150 88, 200 96 C 150 106, 90 116, 44 116 Z" fill="url(#alu)"/>
+    <path d="M 44 104 C 90 92, 150 88, 200 96" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.95"/>
+    <path d="M 44 116 C 90 116, 150 106, 200 96" fill="none" stroke="#2b3138" stroke-width="1.4"/>
+    <!-- gurney flap -->
+    <rect x="42" y="100" width="4" height="18" fill="#0b0d10"/>
+    <!-- near endplate: slim, semi-transparent so the blade dominates -->
+    <polygon points="54,94 188,90 192,116 58,122" fill="#1b2026" opacity="0.55"/>
+    <polygon points="54,94 188,90 192,116 58,122" fill="none" stroke="#5a6570" stroke-width="1.2"/>
   </g>
 
   <!-- wheel wells (dark) so the tyres sit inside the arches -->
@@ -97,32 +98,32 @@
 
   <!-- livery, clipped to the body -->
   <g clip-path="url(#bodyClip)">
-    <!-- white-silver flank: rear quarter + door, from just under the shoulder down to the sill -->
-    <path d="M 120 236 C 160 226, 240 222, 330 222 L 700 226 L 690 366 L 130 366 Z" fill="url(#white)"/>
-    <!-- thin dark speed bars (tapered) across the flank -->
-    <polygon points="150,262 540,258 552,264 160,268" fill="#1c2026"/>
-    <polygon points="200,276 660,272 672,278 206,282" fill="#1c2026"/>
-    <polygon points="170,290 430,288 440,294 176,296" fill="#1c2026"/>
-    <polygon points="510,290 690,288 696,294 516,296" fill="#1c2026" opacity="0.8"/>
-    <!-- big dark ELECTRA across the lower door (photo: large graphite lettering) -->
-    <text x="414" y="352" font-family="AspireSCBlackOblique-Regular, DejaVu Sans, Liberation Sans, Arial, sans-serif"
+    <!-- white-silver flank: rear quarter + door, under the shoulder down to the sill -->
+    <path d="M 104 240 C 140 230, 220 226, 330 226 L 706 230 L 696 366 L 116 366 Z" fill="url(#white)"/>
+    <!-- thin dark speed bars (tapered) -->
+    <polygon points="132,262 560,258 572,264 142,268" fill="#1c2026"/>
+    <polygon points="180,276 676,272 688,278 186,282" fill="#1c2026"/>
+    <polygon points="150,290 440,288 450,294 156,296" fill="#1c2026"/>
+    <polygon points="520,290 700,288 706,294 526,296" fill="#1c2026" opacity="0.8"/>
+    <!-- large dark ELECTRA across the lower door -->
+    <text x="464" y="352" font-family="AspireSCBlackOblique-Regular, DejaVu Sans, Liberation Sans, Arial, sans-serif"
           font-weight="bold" font-style="italic" font-size="46" letter-spacing="4"
           fill="#252a31">ELECTRA</text>
-    <!-- sky-blue swoosh on the front fender, sweeping from the bonnet down to the sill -->
-    <path d="M 684 194 L 772 198 C 768 240, 752 290, 720 366 L 676 366 C 704 300, 716 250, 716 236 C 706 226, 694 212, 684 194 Z" fill="url(#blue)"/>
-    <path d="M 736 200 L 772 198 C 768 236, 756 280, 736 340 L 716 340 C 736 290, 746 244, 736 200 Z" fill="#ffffff" opacity="0.55"/>
-    <!-- blue bands across the bonnet behind the vents -->
-    <path d="M 700 191 C 760 194, 820 200, 872 206 L 868 222 C 816 216, 758 210, 700 208 Z" fill="url(#blue)" opacity="0.95"/>
-    <path d="M 930 214 C 990 220, 1046 234, 1082 254 L 1078 270 C 1042 250, 988 238, 930 232 Z" fill="url(#blue)" opacity="0.9"/>
-    <path d="M 946 224 C 1000 230, 1044 240, 1074 258" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.7"/>
+    <!-- sky-blue swoosh on the front fender, from the cowl down to the sill -->
+    <path d="M 700 184 L 768 190 C 762 240, 744 290, 712 366 L 664 366 C 694 300, 710 250, 712 236 C 704 224, 702 200, 700 184 Z" fill="url(#blue)"/>
+    <path d="M 734 188 L 768 190 C 764 236, 752 280, 730 340 L 710 340 C 730 290, 742 244, 734 188 Z" fill="#ffffff" opacity="0.55"/>
+    <!-- blue bands across the bonnet -->
+    <path d="M 740 186 C 800 190, 860 198, 910 206 L 906 222 C 856 216, 798 206, 740 204 Z" fill="url(#blue)" opacity="0.95"/>
+    <path d="M 950 216 C 1000 222, 1044 234, 1074 252 L 1070 268 C 1040 250, 998 240, 950 234 Z" fill="url(#blue)" opacity="0.9"/>
+    <path d="M 964 226 C 1006 232, 1040 242, 1066 258" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.7"/>
     <!-- lower rear bumper / diffuser section -->
-    <path d="M 98 300 C 100 330, 108 356, 124 374 L 214 374 L 214 340 L 110 340 Z" fill="#0d1013" opacity="0.92"/>
+    <path d="M 84 300 C 86 332, 94 356, 106 372 L 210 372 L 210 340 L 96 340 Z" fill="#0d1013" opacity="0.92"/>
     <!-- rocker shadow along the sill -->
     <rect x="200" y="352" width="600" height="16" fill="#000000" opacity="0.25"/>
     <!-- shoulder highlight -->
-    <path d="M 134 212 C 152 200, 190 194, 232 192 L 340 192 C 356 192, 372 176, 392 156 C 412 136, 436 122, 462 116 C 500 104, 540 102, 566 110 C 604 118, 642 156, 672 194 C 770 198, 906 212, 1002 226"
+    <path d="M 110 224 C 122 208, 140 196, 170 188 L 396 190 C 410 190, 424 160, 436 140 C 456 114, 490 100, 520 96 C 545 94, 565 98, 577 106 C 615 132, 668 168, 705 186 C 800 192, 930 210, 1010 228"
           fill="none" stroke="#8a97a6" stroke-width="1.6" opacity="0.5"/>
-    <!-- wide-body fender flares: bulging band over each arch + crisp highlight edge -->
+    <!-- wide-body fender flares -->
     <path d="M 396 380 A 110 110 0 1 0 204 380" fill="none" stroke="#3b434d" stroke-width="12" opacity="0.95"/>
     <path d="M 401 382 A 116 116 0 1 0 199 382" fill="none" stroke="#7a8592" stroke-width="1.8" opacity="0.8"/>
     <path d="M 976 380 A 110 110 0 1 0 784 380" fill="none" stroke="#3b434d" stroke-width="12" opacity="0.95"/>
@@ -130,53 +131,51 @@
   </g>
 
   <!-- trunk lid shut lines -->
-  <path d="M 232 190 C 200 192, 160 198, 138 210" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
-  <path d="M 340 190 L 344 204" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
+  <path d="M 170 192 C 150 196, 130 206, 116 220" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
+  <path d="M 396 188 L 400 204" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
 
-  <!-- tail lamp: slim almond wrapping the rear corner -->
-  <path d="M 106 240 C 104 226, 116 216, 142 214 L 176 213 C 166 220, 158 230, 154 240 Z" fill="url(#lamp)"/>
-  <path d="M 112 234 C 116 224, 128 219, 146 218 L 166 217 C 160 222, 156 228, 154 234 Z" fill="#ff8a7e" opacity="0.35"/>
+  <!-- tail lamp: ovoid wrapping the rear corner (blueprint: sits lower, on the bumper shoulder) -->
+  <path d="M 90 262 C 88 240, 104 226, 132 224 L 172 223 C 160 234, 152 250, 148 266 Z" fill="url(#lamp)"/>
+  <path d="M 98 256 C 100 240, 112 230, 134 229 L 160 228 C 152 236, 148 246, 146 256 Z" fill="#ff8a7e" opacity="0.35"/>
 
   <!-- hardtop: roof panel -->
-  <path d="M 340 188 C 356 188, 372 172, 392 152 C 412 132, 436 118, 462 112 C 500 100, 540 98, 566 106 C 604 114, 642 152, 672 190
-           L 650 190 C 626 158, 594 126, 560 118 C 526 110, 484 112, 462 122 C 438 132, 414 150, 398 168 C 388 180, 376 188, 364 188 Z"
+  <path d="M 396 186 C 410 186, 424 156, 436 136 C 456 110, 490 96, 520 92 C 545 90, 565 94, 577 102 C 615 128, 668 164, 705 182
+           L 684 182 C 652 156, 612 128, 578 116 C 556 108, 534 106, 520 108 C 492 112, 466 126, 450 146 C 438 162, 428 178, 418 186 Z"
         fill="url(#roof)"/>
   <!-- rear window sliver along the C-pillar -->
-  <path d="M 356 188 C 370 176, 384 160, 400 146 C 408 140, 416 134, 426 130 L 436 128 C 424 138, 412 150, 400 164 C 392 174, 384 184, 378 188 Z" fill="url(#glass)"/>
-  <!-- door glass -->
-  <path d="M 468 124 C 500 114, 536 112, 560 116 C 596 124, 630 156, 652 188 L 480 188 Z" fill="url(#glass)"/>
-  <!-- rear quarter glass -->
-  <path d="M 388 188 C 404 166, 428 140, 458 126 L 470 126 L 476 188 Z" fill="url(#glass)"/>
-  <!-- B-pillar -->
-  <polygon points="466,124 474,124 480,190 470,190" fill="#0b0f13"/>
+  <path d="M 404 186 C 414 176, 422 160, 434 146 C 442 136, 452 128, 464 122 L 476 120 C 462 132, 452 146, 442 162 C 434 174, 428 182, 424 186 Z" fill="url(#glass)"/>
+  <!-- door glass (one long pane under the hardtop; door edge divider) -->
+  <path d="M 470 120 C 500 106, 540 100, 577 104 C 615 130, 660 164, 692 182 L 430 186 C 440 166, 454 140, 470 120 Z" fill="url(#glass)"/>
+  <!-- door-frame divider (rear edge of the door glass) -->
+  <polygon points="466,122 474,122 446,186 436,186" fill="#0b0f13"/>
   <!-- glass reflections -->
-  <path d="M 590 128 L 636 176 L 626 176 L 582 130 Z" fill="#ffffff" opacity="0.16"/>
-  <path d="M 404 176 L 444 136 L 452 136 L 412 176 Z" fill="#ffffff" opacity="0.10"/>
+  <path d="M 600 118 L 664 172 L 654 172 L 592 120 Z" fill="#ffffff" opacity="0.16"/>
+  <path d="M 446 172 L 486 128 L 494 128 L 454 172 Z" fill="#ffffff" opacity="0.10"/>
   <!-- windscreen surround -->
-  <path d="M 562 106 C 604 114, 642 152, 672 190" fill="none" stroke="#0a0d11" stroke-width="5"/>
+  <path d="M 577 102 C 615 128, 668 164, 705 182" fill="none" stroke="#0a0d11" stroke-width="5"/>
   <!-- mirror -->
-  <path d="M 656 178 L 682 174 L 690 188 L 666 194 Z" fill="#1c2127"/>
-  <!-- door shut lines -->
-  <path d="M 404 212 L 396 366" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.7"/>
-  <path d="M 674 196 L 700 372" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.6"/>
+  <path d="M 688 170 L 714 166 L 722 180 L 698 186 Z" fill="#1c2127"/>
+  <!-- door shut lines (door spans ~410..707) -->
+  <path d="M 416 212 L 410 366" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.7"/>
+  <path d="M 672 190 L 696 372" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.6"/>
 
   <!-- bonnet vents (louvres) -->
   <g fill="#06080b">
-    <polygon points="800,206 834,208 830,213 796,211"/>
-    <polygon points="810,213 844,215 840,220 806,218"/>
-    <polygon points="820,220 854,222 850,227 816,225"/>
-    <polygon points="910,212 944,215 940,220 906,217"/>
-    <polygon points="920,219 954,222 950,227 916,224"/>
+    <polygon points="828,200 862,203 858,208 824,205"/>
+    <polygon points="838,207 872,210 868,215 834,212"/>
+    <polygon points="848,214 882,217 878,222 844,219"/>
+    <polygon points="930,211 964,214 960,219 926,216"/>
+    <polygon points="940,218 974,221 970,226 936,223"/>
   </g>
 
-  <!-- headlamp (almond, wraps onto the fender) -->
-  <path d="M 1012 232 C 1044 232, 1072 244, 1086 260 L 1082 272 C 1064 260, 1038 254, 1006 254 Z" fill="#cfdce6" opacity="0.92"/>
-  <path d="M 1014 236 C 1042 236, 1066 246, 1080 258" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+  <!-- headlamp pod (blueprint: ovoid high on the fender corner) -->
+  <path d="M 1004 230 C 1036 230, 1062 242, 1076 258 L 1072 270 C 1054 258, 1028 252, 998 252 Z" fill="#cfdce6" opacity="0.92"/>
+  <path d="M 1006 234 C 1034 234, 1056 244, 1070 256" fill="none" stroke="#ffffff" stroke-width="2.5"/>
   <!-- lower bumper LED light bar -->
-  <rect x="1026" y="326" width="62" height="10" rx="3" fill="#06080b"/>
-  <rect id="lightbar" x="1030" y="328" width="54" height="6" rx="2" fill="#e4f6ff"/>
+  <rect x="1016" y="326" width="60" height="10" rx="3" fill="#06080b"/>
+  <rect id="lightbar" x="1020" y="328" width="52" height="6" rx="2" fill="#e4f6ff"/>
   <!-- splitter -->
-  <polygon points="1104,352 1118,368 1000,378 1000,370" fill="#0a0c0f"/>
+  <polygon points="1090,350 1104,366 1000,378 1000,370" fill="#0a0c0f"/>
   <!-- side skirt -->
   <polygon points="390,366 790,366 790,376 390,376" fill="#0a0c0f"/>
 </svg>
