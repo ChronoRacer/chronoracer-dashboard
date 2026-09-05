@@ -76,9 +76,21 @@ class OverlayManager:
             if not profile:
                 return
 
-            alarm_thr   = profile.get("alarm",   float("inf"))
-            warning_thr = profile.get("warning", float("inf"))
+            # Coerce thresholds: a present-but-null or string value in the profile
+            # must not raise inside the comparison below (the exception would be
+            # swallowed by the bus and the alarm would silently never fire). An
+            # unusable threshold falls back to "never triggers" for that side.
+            inf = float("inf")
             direction   = profile.get("alarmDirection", "high")
+            miss = -inf if direction == "low" else inf  # a bound that never trips
+            try:
+                alarm_thr = float(profile.get("alarm"))
+            except (TypeError, ValueError):
+                alarm_thr = miss
+            try:
+                warning_thr = float(profile.get("warning"))
+            except (TypeError, ValueError):
+                warning_thr = miss
             disp_name   = profile.get("displayName", key)
 
             if direction == "low":
@@ -276,12 +288,20 @@ class OverlayManager:
     # ── Queries ───────────────────────────────────────────────────────────────
 
     def get_active_overlays(self) -> list[dict]:
-        """All active overlays, sorted by priority desc (CRITICAL first)."""
+        """All active overlays, sorted by priority desc (CRITICAL first).
+
+        Returns per-overlay copies, not the live dicts: acquisition threads mutate
+        value/threshold under the lock, and the GUI thread reads these fields after
+        the lock is released, so handing out live references let it read a dict
+        mid-update (mismatched value/threshold)."""
         with self._lock:
-            return sorted(
-                self._overlays.values(),
-                key=lambda o: (-o["priority"], o["created_ts"]),
-            )
+            return [
+                dict(o)
+                for o in sorted(
+                    self._overlays.values(),
+                    key=lambda o: (-o["priority"], o["created_ts"]),
+                )
+            ]
 
     def get_top_flag(self) -> dict | None:
         """The current active FLAG overlay, or None."""
