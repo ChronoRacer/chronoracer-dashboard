@@ -36,26 +36,32 @@
       <stop offset="0.5" stop-color="#9aa6b1"/>
       <stop offset="1.0" stop-color="#5c6772"/>
     </linearGradient>
-    <linearGradient id="lamp" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0.0" stop-color="#ff5347"/>
-      <stop offset="0.7" stop-color="#b8140f"/>
-      <stop offset="1.0" stop-color="#6a0b09"/>
+    <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#5c0d0b"/>
+      <stop offset="0.5" stop-color="#a8140f"/>
+      <stop offset="1.0" stop-color="#d42a20"/>
     </linearGradient>
+    <radialGradient id="lens" cx="0.4" cy="0.35" r="0.65">
+      <stop offset="0.0" stop-color="#ffb3ab"/>
+      <stop offset="0.45" stop-color="#ff3b30"/>
+      <stop offset="1.0" stop-color="#7a0e0b"/>
+    </radialGradient>
     <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0.0" stop-color="#000000" stop-opacity="0.8"/>
       <stop offset="1.0" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
     <path id="silhouette"
-      d="M106 372
-         C 88 352, 80 320, 84 292
-         C 86 262, 92 236, 108 220
-         C 120 206, 140 192, 170 184
-         L 396 186
-         C 410 186, 424 156, 436 136
-         C 456 110, 490 96, 520 92
-         C 545 90, 565 94, 577 102
-         C 615 128, 668 164, 705 182
-         C 800 188, 930 204, 1010 218
+      d="M110 372
+         C 92 356, 86 330, 86 300
+         C 85 280, 86 262, 90 252
+         C 94 232, 104 208, 124 190
+         C 140 186, 160 184, 180 184
+         L 313 186
+         C 326 170, 344 154, 368 129
+         C 388 115, 408 107, 425 106
+         C 462 100, 520 100, 551 108
+         C 600 136, 650 172, 686 193
+         C 780 196, 920 206, 1010 218
          C 1052 224, 1078 236, 1084 250
          C 1092 288, 1094 330, 1092 350
          L 1104 366 L 1000 378
@@ -99,7 +105,7 @@
   <!-- livery, clipped to the body -->
   <g clip-path="url(#bodyClip)">
     <!-- white-silver flank: rear quarter + door, under the shoulder down to the sill -->
-    <path d="M 104 240 C 140 230, 220 226, 330 226 L 706 230 L 696 366 L 116 366 Z" fill="url(#white)"/>
+    <path d="M 96 258 C 130 254, 220 228, 330 226 L 706 230 L 696 366 L 116 366 Z" fill="url(#white)"/>
     <!-- thin dark speed bars (tapered) -->
     <polygon points="132,262 560,258 572,264 142,268" fill="#1c2026"/>
     <polygon points="180,276 676,272 688,278 186,282" fill="#1c2026"/>
@@ -117,11 +123,11 @@
     <path d="M 950 212 C 1000 216, 1046 226, 1078 244 L 1074 260 C 1044 242, 998 234, 950 230 Z" fill="url(#blue)" opacity="0.9"/>
     <path d="M 964 222 C 1006 226, 1042 236, 1070 250" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.7"/>
     <!-- lower rear bumper / diffuser section -->
-    <path d="M 84 300 C 86 332, 94 356, 106 372 L 210 372 L 210 340 L 96 340 Z" fill="#0d1013" opacity="0.92"/>
+    <path d="M 86 300 C 86 332, 94 356, 110 372 L 214 372 L 214 340 L 96 340 Z" fill="#0d1013" opacity="0.92"/>
     <!-- rocker shadow along the sill -->
     <rect x="200" y="352" width="600" height="16" fill="#000000" opacity="0.25"/>
     <!-- shoulder highlight -->
-    <path d="M 110 224 C 122 208, 140 196, 170 188 L 396 190 C 410 190, 424 160, 436 140 C 456 114, 490 100, 520 96 C 545 94, 565 98, 577 106 C 615 132, 668 168, 705 186 C 800 192, 930 208, 1010 222"
+    <path d="M 126 194 C 140 190, 160 188, 180 188 L 313 190 C 326 174, 344 158, 368 133 C 388 119, 408 111, 425 110 C 462 104, 520 104, 551 112 C 600 140, 650 176, 686 197 C 780 200, 920 210, 1010 222"
           fill="none" stroke="#8a97a6" stroke-width="1.6" opacity="0.5"/>
     <!-- wide-body fender flares -->
     <path d="M 396 380 A 110 110 0 1 0 204 380" fill="none" stroke="#3b434d" stroke-width="12" opacity="0.95"/>
@@ -131,33 +137,41 @@
   </g>
 
   <!-- trunk lid shut lines -->
-  <path d="M 170 192 C 150 196, 130 206, 116 220" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
-  <path d="M 396 188 L 400 204" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
+  <path d="M 178 186 C 152 190, 134 198, 122 210" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
+  <path d="M 313 188 L 316 204" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
+  <!-- bumper / quarter seam -->
+  <path d="M 90 256 L 214 256" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
+  <!-- fuel filler flap on the rear quarter -->
+  <ellipse cx="330" cy="212" rx="16" ry="11" fill="none" stroke="#0a0d11" stroke-width="1.2" opacity="0.6"/>
 
   <!-- tail lamp: ovoid wrapping the rear corner (blueprint: sits lower, on the bumper shoulder) -->
-  <path d="M 90 262 C 88 240, 104 226, 132 224 L 172 223 C 160 234, 152 250, 148 266 Z" fill="url(#lamp)"/>
-  <path d="M 98 256 C 100 240, 112 230, 134 229 L 160 228 C 152 236, 148 246, 146 256 Z" fill="#ff8a7e" opacity="0.35"/>
+  <path d="M 150 196 L 236 208 C 252 210, 262 214, 268 218 C 260 224, 246 236, 230 246 C 214 254, 190 256, 168 254 C 152 252, 146 240, 146 226 C 146 212, 148 202, 150 196 Z" fill="url(#lamp)"/>
+  <path d="M 150 196 L 236 208 C 252 210, 262 214, 268 218 C 260 224, 246 236, 230 246 C 214 254, 190 256, 168 254 C 152 252, 146 240, 146 226 C 146 212, 148 202, 150 196 Z" fill="none" stroke="#2a0705" stroke-width="1.6"/>
+  <path d="M 152 200 L 234 211 C 246 213, 254 216, 260 219" fill="none" stroke="#ff9d92" stroke-width="1.2" opacity="0.5"/>
+  <circle cx="171" cy="226" r="17" fill="#d9dee3"/><circle cx="171" cy="226" r="14" fill="url(#lens)"/>
+  <circle cx="215" cy="226" r="14" fill="#d9dee3"/><circle cx="215" cy="226" r="11.5" fill="url(#lens)"/>
+  <circle cx="166" cy="220" r="4" fill="#ffffff" opacity="0.55"/><circle cx="211" cy="221" r="3" fill="#ffffff" opacity="0.55"/>
 
   <!-- hardtop: roof panel -->
-  <path d="M 396 186 C 410 186, 424 156, 436 136 C 456 110, 490 96, 520 92 C 545 90, 565 94, 577 102 C 615 128, 668 164, 705 182
-           L 684 182 C 652 156, 612 128, 578 116 C 556 108, 534 106, 520 108 C 492 112, 466 126, 450 146 C 438 162, 428 178, 418 186 Z"
+  <path d="M 313 186 C 326 170, 344 154, 368 129 C 388 115, 408 107, 425 106 C 462 100, 520 100, 551 108 C 600 136, 650 172, 686 193
+           L 668 193 C 632 166, 592 134, 552 118 C 520 110, 470 110, 430 116 C 410 118, 392 128, 372 140 C 352 160, 336 176, 326 186 Z"
         fill="url(#roof)"/>
   <!-- rear window sliver along the C-pillar -->
-  <path d="M 404 186 C 414 176, 422 160, 434 146 C 442 136, 452 128, 464 122 L 476 120 C 462 132, 452 146, 442 162 C 434 174, 428 182, 424 186 Z" fill="url(#glass)"/>
+  <path d="M 328 186 C 340 170, 352 154, 372 138 C 388 126, 406 118, 424 116 L 424 186 Z" fill="url(#glass)"/>
   <!-- door glass (one long pane under the hardtop; door edge divider) -->
-  <path d="M 470 120 C 500 106, 540 100, 577 104 C 615 130, 660 164, 692 182 L 430 186 C 440 166, 454 140, 470 120 Z" fill="url(#glass)"/>
+  <path d="M 430 116 C 470 108, 520 108, 556 118 C 596 140, 640 176, 674 193 L 432 193 Z" fill="url(#glass)"/>
   <!-- door-frame divider (rear edge of the door glass) -->
-  <polygon points="466,122 474,122 446,186 436,186" fill="#0b0f13"/>
+  <polygon points="422,114 432,114 432,193 422,193" fill="#0b0f13"/>
   <!-- glass reflections -->
-  <path d="M 600 118 L 664 172 L 654 172 L 592 120 Z" fill="#ffffff" opacity="0.16"/>
-  <path d="M 446 172 L 486 128 L 494 128 L 454 172 Z" fill="#ffffff" opacity="0.10"/>
+  <path d="M 572 124 L 646 184 L 636 184 L 564 126 Z" fill="#ffffff" opacity="0.16"/>
+  <path d="M 350 172 L 396 130 L 404 130 L 358 172 Z" fill="#ffffff" opacity="0.10"/>
   <!-- windscreen surround -->
-  <path d="M 577 102 C 615 128, 668 164, 705 182" fill="none" stroke="#0a0d11" stroke-width="5"/>
+  <path d="M 551 108 C 600 136, 650 172, 686 193" fill="none" stroke="#0a0d11" stroke-width="5"/>
   <!-- mirror -->
-  <path d="M 688 170 L 714 166 L 722 180 L 698 186 Z" fill="#1c2127"/>
+  <path d="M 668 180 L 694 176 L 702 190 L 678 196 Z" fill="#1c2127"/>
   <!-- door shut lines (door spans ~410..707) -->
-  <path d="M 416 212 L 410 366" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.7"/>
-  <path d="M 672 190 L 696 372" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.6"/>
+  <path d="M 424 212 L 416 366" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.7"/>
+  <path d="M 690 200 L 712 372" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.6"/>
 
   <!-- bonnet vents (louvres) -->
   <g fill="#06080b">
