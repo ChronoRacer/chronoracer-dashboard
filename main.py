@@ -976,7 +976,17 @@ class Dashboard(QObject):
 
     @Slot()
     def restartApp(self):
-        """Replace the current process with a fresh instance (clean restart)."""
+        """Replace the current process with a fresh instance (clean restart).
+
+        Stop the acquisition services first — os.execv never returns, so without
+        this the serial ports, the rtl_433 subprocess (RTL-SDR), the MQTT socket
+        and sqlite handles would be leaked and the fresh process could fail to
+        reopen the busy devices."""
+        if _service_cleanup is not None:
+            try:
+                _service_cleanup()
+            except Exception as e:
+                print(f"[restart] cleanup error: {e}")
         os.execv(sys.executable, [sys.executable] + sys.argv)
 
     # ---------- GPS PROPERTIES ----------
@@ -2447,6 +2457,10 @@ def _clear_qt_location_cache():
             shutil.rmtree(d, ignore_errors=True)
 
 
+# Set by main() to the service-cleanup closure; called on quit and by restartApp.
+_service_cleanup = None
+
+
 def main():
     # ── CLI flags ─────────────────────────────────────────────────────────────
     # Simulation has been removed entirely: the app always runs on real hardware
@@ -2653,26 +2667,34 @@ def main():
 
     threading.Thread(target=button_listener, args=(dashboard,), daemon=True).start()
 
+    # Single cleanup path for every service, used on normal quit AND on restartApp
+    # (os.execv). Guarded so it runs once even if both fire. Each stop is isolated
+    # so one failing service can't leave the rest running.
+    _cleaned = {"done": False}
+
+    def _cleanup_services():
+        if _cleaned["done"]:
+            return
+        _cleaned["done"] = True
+        for name, svc in (
+            ("mqtt", mqtt_service), ("gps", gps_service), ("obd", obd_service),
+            ("can_obd", can_obd_service), ("can", can_service),
+            ("tpms", tpms_service), ("lap_timing", lap_timing_svc),
+            ("csv_logger", csv_logger),
+        ):
+            if svc is None:
+                continue
+            try:
+                svc.stop()
+            except Exception as e:
+                print(f"[shutdown] {name}.stop() failed: {e}")
+
+    global _service_cleanup
+    _service_cleanup = _cleanup_services
+    app.aboutToQuit.connect(_cleanup_services)
+
     ret = app.exec()
-    if mqtt_service is not None:
-        mqtt_service.stop()
-    try:
-        gps_service.stop()
-    except Exception:
-        pass
-    try:
-        obd_service.stop()
-    except Exception:
-        pass
-    if can_obd_service is not None:
-        try:
-            can_obd_service.stop()
-        except Exception:
-            pass
-    try:
-        csv_logger.stop()
-    except Exception:
-        pass
+    _cleanup_services()
     sys.exit(ret)
 
 
