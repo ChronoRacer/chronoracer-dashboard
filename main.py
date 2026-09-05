@@ -1485,6 +1485,7 @@ class AdminBackend(QObject):
         bus.subscribe("event/best_lap", self._on_best_lap)
         bus.subscribe("event/gap_ahead", self._on_gap_ahead)
         bus.subscribe("event/stint_cmd", self._on_stint_cmd)
+        bus.subscribe("event/race_cmd", self._on_race_cmd)
 
         # Race countdown: a wall-clock-anchored timer that counts DOWN from
         # duration (default 6 h). Anchored to a real start epoch persisted in
@@ -1665,6 +1666,48 @@ class AdminBackend(QObject):
         """Nudge the correction by a delta (e.g. +90 for +1:30)."""
         cur = float(self._race_cfg.get("correction_secs") or 0.0)
         self.setRaceCorrection(cur + float(delta_secs))
+
+    @Slot(float)
+    def setRaceRemaining(self, secs: float):
+        """Server-authoritative: start the countdown now with `secs` remaining.
+        Anchors start=now, duration=secs, correction=0 so it counts down to 0."""
+        secs = max(0.0, float(secs))
+        self._race_cfg["start_epoch"] = time.time()
+        self._race_cfg["duration_secs"] = secs
+        self._race_cfg["correction_secs"] = 0.0
+        self._save_race_config()
+        self.adminStateChanged.emit()
+
+    @Slot()
+    def clearRace(self):
+        """Clear the race countdown (no active race)."""
+        self._race_cfg["start_epoch"] = None
+        self._save_race_config()
+        self.adminStateChanged.emit()
+
+    def _on_race_cmd(self, topic, data):
+        """Server-pushed race-countdown control (MQTT race_set / race_clear)."""
+        if not isinstance(data, dict):
+            return
+        action = str(data.get("action") or "").lower()
+        if action == "clear":
+            QMetaObject.invokeMethod(self, "clearRace", Qt.QueuedConnection)
+        elif action == "set":
+            body = data.get("body")
+            secs = None
+            if isinstance(body, dict):
+                if body.get("remaining_ms") is not None:
+                    try: secs = float(body["remaining_ms"]) / 1000.0
+                    except (TypeError, ValueError): secs = None
+                elif body.get("remaining_s") is not None:
+                    secs = _parse_lap_seconds(body.get("remaining_s"))
+                else:
+                    secs = _parse_lap_seconds(body)
+            else:
+                secs = _parse_lap_seconds(body)   # number or "H:MM:SS"
+            if secs is not None:
+                QMetaObject.invokeMethod(self, "setRaceRemaining",
+                                         Qt.QueuedConnection, Q_ARG(float, secs))
 
     # ── Target / best lap (from server or race_config.json) ────────────────────
     @Property(float, notify=adminStateChanged)
