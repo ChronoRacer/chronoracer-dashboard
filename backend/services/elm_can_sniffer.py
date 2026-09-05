@@ -42,6 +42,12 @@ _SKIP_TOKENS = {"NODATA", "SEARCHING", "STOPPED", "BUFFERFULL",
 # full per-PID timeout below.
 _DIAG_PERIOD = 12.0
 _DIAG_PID_TIMEOUT = 0.4   # per-PID reply deadline (CAN replies are fast)
+# The NC's generic OBD-II doesn't expose every PID we ask for; each unsupported
+# one costs the full timeout with ATMA suspended (RPM/speed/etc. frozen). After a
+# PID returns NODATA this many polls running, stop asking it — but re-probe every
+# _DIAG_REPROBE_EVERY polls so a channel that appears after engine start recovers.
+_DIAG_NODATA_MAX = 3
+_DIAG_REPROBE_EVERY = 20
 
 def _trim(d):  return (d[0] - 128) * 100.0 / 128.0
 # pid -> fn(data_bytes) -> {sensor_key: value}
@@ -82,6 +88,10 @@ class ElmCanSnifferService:
         self._connected = None   # None → first _set_connected always emits
         self._ser = None
         self._thread: Optional[threading.Thread] = None
+        # Diagnostic-poll adaptive skip: consecutive NODATA count per PID, and a
+        # poll counter used to periodically re-probe skipped PIDs.
+        self._diag_nodata: dict[str, int] = {}
+        self._diag_poll_n = 0
 
     def start(self) -> None:
         self._running = True
@@ -225,6 +235,8 @@ class ElmCanSnifferService:
         then resume monitor. ~1×/min so the broadcast blackout stays tiny. Always
         re-enters ATMA (even on error) so a failed poll can't kill the stream."""
         got = 0
+        self._diag_poll_n += 1
+        reprobe = (self._diag_poll_n % _DIAG_REPROBE_EVERY == 0)
         try:
             ser.write(b"\r")               # break ATMA → command mode
             time.sleep(0.1)
@@ -236,10 +248,17 @@ class ElmCanSnifferService:
             self._send(ser, "ATCAF1", 0.5)   # CAN auto-format on for PID requests
             self._send(ser, "ATH0", 0.5)     # headers off → clean PID replies
             for pid, fn in _DIAG_PIDS:
+                # Skip PIDs the ECU has repeatedly refused (each unsupported one
+                # costs a full timeout with the broadcast stream frozen), but
+                # re-probe them occasionally in case the channel appears later.
+                if self._diag_nodata.get(pid, 0) >= _DIAG_NODATA_MAX and not reprobe:
+                    continue
                 resp = self._send(ser, "01" + pid, _DIAG_PID_TIMEOUT)
                 data = _pid_data(resp, pid)
                 if not data:
+                    self._diag_nodata[pid] = self._diag_nodata.get(pid, 0) + 1
                     continue
+                self._diag_nodata[pid] = 0   # responded — keep polling it
                 try:
                     for key, val in fn(data).items():
                         self._bus.publish(f"sensor/{key}", float(val))
