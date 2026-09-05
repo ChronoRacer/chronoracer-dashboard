@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100">
+  <!-- Wide elliptical bloom for the LED light bar in the front bumper.
+       Elliptical falloff via a circular userSpace gradient under a non-uniform scale
+       (QtSvg mis-parses percentage radialGradient geometry). -->
+  <defs>
+    <radialGradient id="g" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="50">
+      <stop offset="0.00" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.20" stop-color="#e6f7ff" stop-opacity="0.5"/>
+      <stop offset="0.50" stop-color="#8fd2f7" stop-opacity="0.16"/>
+      <stop offset="1.00" stop-color="#2f9de0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="scale(3 1)">
+    <circle cx="50" cy="50" r="50" fill="url(#g)"/>
+  </g>
+</svg>

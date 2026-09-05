@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480">
+  <!-- Electra Racing Mazda MX-5 NC (hardtop, wide-body, rear wing) — side profile, nose RIGHT.
+       Scale 0.25 px/mm on real NC dims (wheelbase 2330 mm → 580 px). Ground line y=400.
+       Rear axle (300,322), front axle (880,322); wheels are separate (mx5_wheel.svg, r=78).
+       Roadster proportions: short low cabin set back behind mid-wheelbase, very long
+       bonnet, short high rear deck. -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.00" stop-color="#535b69"/>
+      <stop offset="0.30" stop-color="#2d323a"/>
+      <stop offset="0.70" stop-color="#1e2228"/>
+      <stop offset="1.00" stop-color="#121417"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#454c56"/>
+      <stop offset="1.0" stop-color="#1a1e23"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.0" stop-color="#4a6a84"/>
+      <stop offset="0.5" stop-color="#101820"/>
+      <stop offset="1.0" stop-color="#0a0f14"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#72c8f7"/>
+      <stop offset="1.0" stop-color="#1f86cc"/>
+    </linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#ffffff"/>
+      <stop offset="1.0" stop-color="#c4d1db"/>
+    </linearGradient>
+    <linearGradient id="wingTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#48505a"/>
+      <stop offset="0.5" stop-color="#22262c"/>
+      <stop offset="1.0" stop-color="#0f1215"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.0" stop-color="#000000" stop-opacity="0.8"/>
+      <stop offset="1.0" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <path id="silhouette"
+      d="M118 372
+         C 106 350, 102 310, 106 268
+         C 108 240, 118 212, 140 196
+         L 336 190
+         C 362 190, 402 148, 442 120
+         C 474 102, 526 98, 562 106
+         C 604 114, 642 152, 672 190
+         C 770 194, 906 208, 1002 222
+         C 1052 230, 1082 246, 1090 262
+         C 1100 292, 1106 330, 1104 352
+         L 1118 368 L 1000 378
+         L 970 374
+         A 104 104 0 1 0 790 374
+         L 790 366 L 390 366
+         L 390 374
+         A 104 104 0 1 0 210 374
+         Z"/>
+    <clipPath id="bodyClip"><use href="#silhouette"/></clipPath>
+  </defs>
+
+  <!-- ground shadow -->
+  <ellipse cx="600" cy="404" rx="530" ry="26" fill="url(#shadow)"/>
+
+  <!-- rear wing (behind the body): uprights, thick airfoil, two endplates -->
+  <g id="wing">
+    <polygon points="246,192 270,192 262,92 250,92" fill="#181c21"/>
+    <polygon points="286,192 308,192 300,92 290,92" fill="#2b3139"/>
+    <!-- airfoil -->
+    <path d="M126 78 C 200 60, 330 60, 392 82 C 330 102, 200 102, 126 94 Z" fill="url(#wingTop)"/>
+    <path d="M126 78 C 200 60, 330 60, 392 82" fill="none" stroke="#d3dce4" stroke-width="2.4"/>
+    <!-- gurney flap -->
+    <path d="M126 78 L 126 94" stroke="#0b0d10" stroke-width="3"/>
+    <!-- endplates -->
+    <polygon points="116,46 142,46 148,114 122,116" fill="url(#white)"/>
+    <polygon points="120,54 138,54 142,108 126,109" fill="#2f9de0" opacity="0.9"/>
+    <polygon points="384,54 404,54 408,112 388,114" fill="url(#white)"/>
+    <polygon points="388,62 400,62 403,106 391,107" fill="#2f9de0" opacity="0.9"/>
+  </g>
+
+  <!-- wheel wells (dark) so the tyres sit inside the arches -->
+  <circle cx="300" cy="322" r="97" fill="#04060a"/>
+  <circle cx="880" cy="322" r="97" fill="#04060a"/>
+
+  <!-- main body -->
+  <use href="#silhouette" fill="url(#body)"/>
+
+  <!-- livery, clipped to the body -->
+  <g clip-path="url(#bodyClip)">
+    <!-- blue rear quarter -->
+    <polygon points="100,204 356,204 322,372 100,372" fill="url(#blue)"/>
+    <!-- white tech band across the door -->
+    <polygon points="150,266 700,266 680,302 150,302" fill="url(#white)"/>
+    <!-- blue chevron on the band -->
+    <polygon points="536,266 730,266 700,302 506,302" fill="url(#blue)"/>
+    <!-- white sill stripe -->
+    <polygon points="400,338 790,338 782,352 392,352" fill="url(#white)" opacity="0.9"/>
+    <!-- blue diagonal on the front fender -->
+    <path d="M 690 194 L 764 198 L 742 300 L 702 372 L 664 372 L 686 300 Z" fill="url(#blue)"/>
+    <!-- bonnet: white swoosh with blue leading edge -->
+    <path d="M 884 206 C 964 210, 1040 226, 1078 248 L 1074 266 C 1034 246, 964 232, 884 226 Z" fill="url(#white)" opacity="0.94"/>
+    <path d="M 922 228 C 994 232, 1046 244, 1082 262 L 1078 278 C 1044 262, 994 250, 922 246 Z" fill="url(#blue)"/>
+    <!-- ELECTRA wordmark on the door -->
+    <text x="426" y="334" font-family="AspireSCBlackOblique-Regular, DejaVu Sans, Liberation Sans, Arial, sans-serif"
+          font-weight="bold" font-style="italic" font-size="34" letter-spacing="5"
+          fill="#ffffff" opacity="0.96">ELECTRA</text>
+    <!-- shoulder highlight -->
+    <path d="M 140 200 L 336 194 C 362 194, 402 152, 442 124 C 474 106, 526 102, 562 110 C 604 118, 642 156, 672 194 C 770 198, 906 212, 1002 226"
+          fill="none" stroke="#8a97a6" stroke-width="1.6" opacity="0.5"/>
+    <!-- fender flare lips -->
+    <!-- wide-body fender flares: a bulging band over each arch + crisp highlight edge -->
+    <path d="M 396 380 A 110 110 0 1 0 204 380" fill="none" stroke="#3b434d" stroke-width="12" opacity="0.95"/>
+    <path d="M 401 382 A 116 116 0 1 0 199 382" fill="none" stroke="#7a8592" stroke-width="1.8" opacity="0.8"/>
+    <path d="M 976 380 A 110 110 0 1 0 784 380" fill="none" stroke="#3b434d" stroke-width="12" opacity="0.95"/>
+    <path d="M 981 382 A 116 116 0 1 0 779 382" fill="none" stroke="#7a8592" stroke-width="1.8" opacity="0.8"/>
+  </g>
+
+  <!-- hardtop: roof panel -->
+  <path d="M 336 190 C 362 190, 402 148, 442 120 C 474 102, 526 98, 562 106 C 604 114, 642 152, 672 190
+           L 650 190 C 626 158, 594 126, 560 118 C 526 110, 480 114, 452 130 C 420 150, 386 184, 366 190 Z"
+        fill="url(#roof)"/>
+  <!-- door glass -->
+  <path d="M 468 124 C 500 114, 536 112, 560 116 C 596 124, 630 156, 652 188 L 480 188 Z" fill="url(#glass)"/>
+  <!-- rear quarter glass -->
+  <path d="M 374 190 C 396 164, 428 138, 458 126 L 470 126 L 476 188 Z" fill="url(#glass)"/>
+  <!-- B-pillar -->
+  <polygon points="466,124 474,124 480,190 470,190" fill="#0b0f13"/>
+  <!-- glass reflections -->
+  <path d="M 590 128 L 636 176 L 626 176 L 582 130 Z" fill="#ffffff" opacity="0.16"/>
+  <path d="M 396 176 L 440 136 L 448 136 L 404 176 Z" fill="#ffffff" opacity="0.10"/>
+  <!-- windscreen surround -->
+  <path d="M 562 106 C 604 114, 642 152, 672 190" fill="none" stroke="#0a0d11" stroke-width="5"/>
+  <!-- mirror -->
+  <path d="M 656 178 L 682 174 L 690 188 L 666 194 Z" fill="#1c2127"/>
+  <!-- door shut lines -->
+  <path d="M 404 210 L 396 366" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.85"/>
+  <path d="M 674 196 L 700 372" fill="none" stroke="#0a0d11" stroke-width="1.6" opacity="0.6"/>
+
+  <!-- bonnet vents (louvres) -->
+  <g fill="#06080b">
+    <polygon points="800,206 834,208 830,213 796,211"/>
+    <polygon points="810,213 844,215 840,220 806,218"/>
+    <polygon points="820,220 854,222 850,227 816,225"/>
+    <polygon points="910,212 944,215 940,220 906,217"/>
+    <polygon points="920,219 954,222 950,227 916,224"/>
+  </g>
+
+  <!-- headlamp (almond, wraps onto the fender) -->
+  <path d="M 1012 232 C 1044 232, 1072 244, 1086 260 L 1082 272 C 1064 260, 1038 254, 1006 254 Z" fill="#cfdce6" opacity="0.92"/>
+  <path d="M 1014 236 C 1042 236, 1066 246, 1080 258" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+  <!-- lower bumper LED light bar -->
+  <rect x="1026" y="326" width="62" height="10" rx="3" fill="#06080b"/>
+  <rect id="lightbar" x="1030" y="328" width="54" height="6" rx="2" fill="#e4f6ff"/>
+  <!-- splitter -->
+  <polygon points="1104,352 1118,368 1000,378 1000,370" fill="#0a0c0f"/>
+  <!-- side skirt -->
+  <polygon points="390,366 790,366 790,376 390,376" fill="#0a0c0f"/>
+  <!-- tail light -->
+  <path d="M 108 246 C 105 268, 105 286, 110 304 L 122 304 C 118 286, 118 268, 121 246 Z" fill="#8c1a1a"/>
+  <path d="M 110 250 C 108 268, 108 284, 112 300" fill="none" stroke="#ff4a3a" stroke-width="2"/>
+</svg>
