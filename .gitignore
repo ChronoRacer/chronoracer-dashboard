@@ -1,0 +1,44 @@
+# ── Secrets (NEVER commit) ────────────────────────────────────────────────
+backend/secrets_local.py
+secrets_local.py
+*.pem
+*.key
+
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+*.egg-info/
+
+# ── Runtime state / session (device-local) ────────────────────────────────
+mqtt_session.json
+timer_state.json
+race_config.json
+*.db
+*.db-shm
+*.db-wal
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+*.log
+edid-capture.log
+
+# ── OBD data logs (keep curated obd_logs/diagnostics/) ────────────────────
+obd_logs/*.csv
+obd_logs/*.log
+
+# ── Backups / scratch ─────────────────────────────────────────────────────
+*.bak
+*.bak2
+*.orig
+driver_profiles.json.bak*
+sensor_profiles.json.bak*
+
+# ── Accidental junk files ─────────────────────────────────────────────────
+/2
+/echo
+/sleep
+
+# Core dumps
+core
+core.*
