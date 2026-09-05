@@ -20,6 +20,7 @@ import json
 import os
 import sqlite3
 import time
+from contextlib import contextmanager
 from typing import Optional
 
 from services.telemetry_bus import TelemetryBus
@@ -150,7 +151,8 @@ class TrackProfileService:
             cur = conn.execute(
                 "UPDATE track_profiles SET name=? WHERE id=?", (new_name, profile_id)
             )
-        if cur.rowcount == 0:
+            changed = cur.rowcount
+        if changed == 0:
             return False
         if self._active and self._active.get("id") == profile_id:
             self._active = self.get(profile_id)
@@ -163,9 +165,10 @@ class TrackProfileService:
             cur = conn.execute(
                 "DELETE FROM track_profiles WHERE id = ?", (profile_id,)
             )
+            deleted = cur.rowcount
         if self._active and self._active.get("id") == profile_id:
             self._active = None
-        return cur.rowcount > 0
+        return deleted > 0
 
     # ── Active profile ────────────────────────────────────────────────────────
 
@@ -203,10 +206,18 @@ class TrackProfileService:
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
+        """Open a connection, commit on success, and ALWAYS close it. sqlite3's
+        own `with conn:` commits/rolls back but never closes, so every CRUD call
+        used to leak a connection/file descriptor."""
         conn = sqlite3.connect(self._db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            yield conn
+            conn.commit()
+        finally:
+            conn.close()
 
     def _row_to_dict(self, row) -> dict:
         return {col: row[col] for col in _COLUMNS if col in row.keys()}

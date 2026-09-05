@@ -178,7 +178,9 @@ def _parse_cgnssinfo(lines: list[str]) -> Optional[dict]:
             if ew.upper() == "W":
                 lon = -lon
             alt     = float(parts[11]) if parts[11] else 0.0
-            speed   = float(parts[12]) if parts[12] else 0.0
+            # CGNSSINFO course-over-ground speed is in knots — convert to km/h to
+            # match the NMEA path (sensor/gps_speed is published as km/h).
+            speed   = (float(parts[12]) * 1.852) if parts[12] else 0.0
             heading = float(parts[13]) if parts[13] else 0.0
             hdop    = float(parts[15]) if parts[15] else 99.9
             sats    = int(parts[3])    if parts[3]  else 0
@@ -217,7 +219,8 @@ def _parse_cgpsinfo(lines: list[str]) -> Optional[dict]:
             if ew.upper() == "W":
                 lon = -lon
             alt     = float(parts[6]) if parts[6].strip() else 0.0
-            speed   = float(parts[7]) if parts[7].strip() else 0.0
+            # CGPSINFO speed is in knots — convert to km/h (matches NMEA path).
+            speed   = (float(parts[7]) * 1.852) if parts[7].strip() else 0.0
             heading = float(parts[8]) if parts[8].strip() else 0.0
         except (ValueError, IndexError):
             return None
