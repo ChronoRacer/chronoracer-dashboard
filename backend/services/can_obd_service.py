@@ -52,7 +52,10 @@ def _decode_0x201(d: bytes) -> dict:
     return {
         "obd_rpm":           _u16(d, 0) / 4.0,
         "obd_vehicle_speed": (_s16(d, 4) / 100.0) - 100.0,   # m/s*3.6 → km/h
-        "obd_accel_pos":     _s8(d, 6) * 2.0,                 # %
+        # Accelerator %: read UNSIGNED (pedal is 0-100%, never negative — the old
+        # signed _s8 flipped any raw >=128 to a large negative) and clamp. Scaling
+        # still TBC on car like the rest of this reverse-engineered group.
+        "obd_accel_pos":     max(0.0, min(100.0, d[6] * 2.0)),
     }
 
 
