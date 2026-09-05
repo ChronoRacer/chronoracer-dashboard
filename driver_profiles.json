@@ -1,0 +1,244 @@
+{
+    "profiles": {
+        "Default": {
+            "configs": [
+                {
+                    "name": "Default",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_rpm",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ],
+            "activeConfig": 0
+        },
+        "AAA": {
+            "configs": [
+                {
+                    "name": "Default",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_rpm",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ],
+            "activeConfig": 0
+        },
+        "Milosz": {
+            "configs": [
+                {
+                    "name": "Default",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_rpm",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "test",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_rpm",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "yy",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_map",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ],
+            "activeConfig": 2
+        },
+        "Michal": {
+            "role": "engineer",
+            "configs": [
+                {
+                    "name": "Default",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_rpm",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ],
+            "activeConfig": 0
+        },
+        "KUBA": {
+            "activeConfig": 0,
+            "configs": [
+                {
+                    "name": "Default",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_rpm",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        "MATEUSZ": {
+            "activeConfig": 0,
+            "configs": [
+                {
+                    "name": "Default",
+                    "slots": [
+                        {
+                            "module": 0,
+                            "config": {
+                                "sensorKey": "obd_coolant_temp"
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {}
+                        },
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensors": [
+                                    "obd_rpm",
+                                    "obd_throttle_pos",
+                                    "obd_coolant_temp",
+                                    "obd_intake_temp"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "activeProfile": "Milosz"
+}

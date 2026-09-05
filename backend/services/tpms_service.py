@@ -1,0 +1,127 @@
+"""
+TPMSService — reads TPMS sensor data via rtl_433 subprocess.
+
+Launches: rtl_433 -F json -R 161 -f 433920000
+Reads stdout line-by-line, parses JSON.
+Maps sensor IDs to wheel positions (FL/FR/RL/RR) via TPMS_ID_MAP in config.
+Publishes: sensor/tire_pressure_{wheel} (pressure in bar)
+
+Restarts subprocess on crash.
+"""
+import json
+import subprocess
+import threading
+import time
+from typing import Optional
+
+from services.telemetry_bus import TelemetryBus
+
+
+# PSI to bar conversion
+_PSI_TO_BAR = 0.0689476
+
+
+class TPMSService:
+    def __init__(
+        self,
+        bus: TelemetryBus,
+        rtl433_args: Optional[list[str]] = None,
+        tpms_id_map: Optional[dict] = None,
+    ):
+        """
+        tpms_id_map: {sensor_id_hex_str: "fl"/"fr"/"rl"/"rr"}
+                     e.g. {"0xABCD1234": "fl"}
+        """
+        self._bus = bus
+        self._rtl433_args = rtl433_args or ["-F", "json", "-R", "161", "-f", "433920000"]
+        self._id_map: dict[int, str] = {}
+        if tpms_id_map:
+            for k, v in tpms_id_map.items():
+                try:
+                    self._id_map[int(k, 16)] = v
+                except (ValueError, TypeError):
+                    pass
+
+        self._running = False
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self) -> None:
+        self._running = True
+        self._thread = threading.Thread(
+            target=self._run, name="TPMSService", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._running = False
+
+    def _run(self) -> None:
+        while self._running:
+            try:
+                self._launch_rtl433()
+            except FileNotFoundError:
+                print("[TPMSService] rtl_433 not found — TPMS disabled")
+                return
+            except Exception as e:
+                print(f"[TPMSService] error: {e} — restarting in 5s")
+                time.sleep(5)
+
+    def _launch_rtl433(self) -> None:
+        cmd = ["rtl_433"] + self._rtl433_args
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        print("[TPMSService] rtl_433 started")
+        try:
+            for line in proc.stdout:  # type: ignore[union-attr]
+                if not self._running:
+                    break
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    payload = json.loads(line)
+                    self._handle_payload(payload)
+                except json.JSONDecodeError:
+                    pass
+        finally:
+            proc.terminate()
+            proc.wait(timeout=3)
+
+    def _handle_payload(self, payload: dict) -> None:
+        # rtl_433 TPMS protocol 161 fields: id, pressure_PSI, temperature_C, etc.
+        sensor_id = payload.get("id")
+        if sensor_id is None:
+            return
+
+        # Normalise ID to int
+        try:
+            sid = int(sensor_id)
+        except (ValueError, TypeError):
+            try:
+                sid = int(str(sensor_id), 16)
+            except (ValueError, TypeError):
+                return
+
+        # Determine wheel from id map; skip unknown IDs
+        wheel = self._id_map.get(sid)
+        if wheel is None:
+            # Unknown sensor — publish with raw ID so user can configure
+            topic = f"sensor/tpms_unknown_{sid:08X}"
+            pressure_psi = payload.get("pressure_PSI")
+            if pressure_psi is not None:
+                self._bus.publish(topic, float(pressure_psi) * _PSI_TO_BAR)
+            return
+
+        pressure_psi = payload.get("pressure_PSI")
+        if pressure_psi is not None:
+            bar = float(pressure_psi) * _PSI_TO_BAR
+            self._bus.publish(f"sensor/tire_pressure_{wheel}", bar)
+
+        # Also publish temperature if available
+        temp = payload.get("temperature_C")
+        if temp is not None:
+            self._bus.publish(f"sensor/tpms_temp_{wheel}", float(temp))
