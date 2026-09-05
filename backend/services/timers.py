@@ -31,6 +31,10 @@ class MonotonicTimer:
         self._lock = threading.RLock()
         self._accumulated: float = 0.0   # seconds elapsed before last pause
         self._start_mono: Optional[float] = None  # monotonic time at last resume
+        # Wall-clock time the current running segment began — the only clock that
+        # survives a power-cut (monotonic resets on reboot). Lets a running timer
+        # recover its elapsed time, including the downtime, across a restart.
+        self._start_wall: Optional[float] = None
         self._running = False
         self._laps: list[float] = []
 
@@ -40,13 +44,16 @@ class MonotonicTimer:
         with self._lock:
             if not self._running:
                 self._start_mono = time.monotonic()
+                self._start_wall = time.time()
                 self._running = True
+        self._persist()
 
     def pause(self) -> None:
         with self._lock:
             if self._running and self._start_mono is not None:
                 self._accumulated += time.monotonic() - self._start_mono
                 self._start_mono = None
+                self._start_wall = None
                 self._running = False
         self._persist()
 
@@ -54,12 +61,15 @@ class MonotonicTimer:
         with self._lock:
             if not self._running:
                 self._start_mono = time.monotonic()
+                self._start_wall = time.time()
                 self._running = True
+        self._persist()
 
     def reset(self) -> None:
         with self._lock:
             self._accumulated = 0.0
             self._start_mono = None
+            self._start_wall = None
             self._running = False
             self._laps = []
         self._persist()
@@ -76,6 +86,7 @@ class MonotonicTimer:
             "split": split,
             "elapsed": current,
         })
+        self._persist()
         return split
 
     # ── queries ───────────────────────────────────────────────────────────────
@@ -105,6 +116,10 @@ class MonotonicTimer:
                 "name": self._name,
                 "accumulated": self._accumulated,
                 "running": self._running,
+                # Wall-clock anchor for the in-progress running segment, so a
+                # restart can recover the time that elapsed while it was running
+                # (and during the downtime).
+                "start_wall": self._start_wall if self._running else None,
                 "laps": list(self._laps),
             }
 
@@ -112,9 +127,20 @@ class MonotonicTimer:
         with self._lock:
             self._accumulated = state.get("accumulated", 0.0)
             self._laps = state.get("laps", [])
-            # We never restore _running=True (can't resume monotonic across restart)
-            self._running = False
-            self._start_mono = None
+            start_wall = state.get("start_wall")
+            if state.get("running") and start_wall is not None:
+                # Timer was running at the last checkpoint. Fold the running
+                # segment so far — from its wall-clock start to now, which also
+                # covers the power-off gap — into accumulated, and keep running.
+                # A race/stint clock must not silently stop across a power-cut.
+                self._accumulated += max(0.0, time.time() - float(start_wall))
+                self._start_mono = time.monotonic()
+                self._start_wall = time.time()
+                self._running = True
+            else:
+                self._running = False
+                self._start_mono = None
+                self._start_wall = None
 
     def _persist(self) -> None:
         pass  # override in concrete classes

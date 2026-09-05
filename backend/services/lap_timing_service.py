@@ -233,7 +233,7 @@ class LapTimingService:
         with self._lock:
             if self._lap_start_ts is None:
                 return 0.0
-            return time.time() - self._lap_start_ts
+            return time.monotonic() - self._lap_start_ts
 
     # ── Manual force triggers (bypass quality gate — for testing) ─────────────
 
@@ -241,19 +241,19 @@ class LapTimingService:
         with self._lock:
             lat = self._curr_lat
             lon = self._curr_lon
-        self._on_start_crossed(time.time(), lat, lon)
+        self._on_start_crossed(time.monotonic(), lat, lon)
 
     def force_sector1(self) -> None:
         with self._lock:
             lat = self._curr_lat
             lon = self._curr_lon
-        self._on_sector1_crossed(time.time(), lat, lon)
+        self._on_sector1_crossed(time.monotonic(), lat, lon)
 
     def force_sector2(self) -> None:
         with self._lock:
             lat = self._curr_lat
             lon = self._curr_lon
-        self._on_sector2_crossed(time.time(), lat, lon)
+        self._on_sector2_crossed(time.monotonic(), lat, lon)
 
     # ── Bus callbacks (any thread) ────────────────────────────────────────────
 
@@ -345,7 +345,10 @@ class LapTimingService:
             return  # need two points for a step
 
         # ── Distance tracking ─────────────────────────────────────────────────
-        now_ts = time.time()
+        # All lap/sector timing uses time.monotonic() (durations only, never a
+        # stored wall-clock instant) so an NTP/GPS clock step on the RTC-less Pi
+        # can't produce a bogus or negative lap time mid-session.
+        now_ts = time.monotonic()
         step_m = _haversine(prev_lat, prev_lon, lat, lon)
         dt     = (now_ts - self._last_step_ts) if self._last_step_ts else 1.0
         self._last_step_ts = now_ts
@@ -360,7 +363,7 @@ class LapTimingService:
 
         # ── Lap metrics (only when a lap is in progress) ──────────────────────
         if self._lap_start_ts is not None:
-            elapsed = time.time() - self._lap_start_ts
+            elapsed = time.monotonic() - self._lap_start_ts
             self._curr_lap_trace.append((elapsed, self._lap_distance_m))
 
             delta = self._compute_delta_to_best(elapsed, self._lap_distance_m)
@@ -386,7 +389,7 @@ class LapTimingService:
         if profile is None:
             return
 
-        now = time.time()
+        now = time.monotonic()
         lines = [
             ("start",
              profile.get("start_lat", 0.0),   profile.get("start_lon", 0.0),
