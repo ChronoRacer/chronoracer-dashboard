@@ -53,7 +53,8 @@ Rectangle {
             res.push({ name: list[i].displayName, key: list[i].key,
                        sensorIndex: list[i].sensorIndex, unit: list[i].unit,
                        min: list[i].min, warning: list[i].warning,
-                       alarm: list[i].alarm, max: list[i].max })
+                       alarm: list[i].alarm, max: list[i].max,
+                       alarmDirection: list[i].alarmDirection })
         sensorProfiles = res
         if (selectedSensorKey !== "")
             for (var j = 0; j < sensorProfiles.length; j++)

@@ -64,6 +64,7 @@ Rectangle {
                     "warning": list[i].warning,
                     "alarm": list[i].alarm,
                     "max": list[i].max,
+                    "alarmDirection": list[i].alarmDirection,
                     "byKey": false
                 })
             }
@@ -81,6 +82,7 @@ Rectangle {
                     "warning": obd[k].warning,
                     "alarm": obd[k].alarm,
                     "max": obd[k].max,
+                    "alarmDirection": obd[k].alarmDirection,
                     "byKey": true
                 })
             }
@@ -173,7 +175,8 @@ Rectangle {
                 startDeg, endDeg,
                 minVal, warnVal, alarmVal, maxVal,
                 clampedVal,
-                dataArcThickness
+                dataArcThickness,
+                prof.alarmDirection
             )
 
             if (finalAngleDeg !== null) {
@@ -183,7 +186,8 @@ Rectangle {
         }
 
         function valToDeg(v, minV, maxV, startD, endD) {
-            var fraction = (v - minV) / (maxV - minV)
+            var span = maxV - minV
+            var fraction = span !== 0 ? (v - minV) / span : 0
             if (fraction < 0) fraction = 0
             if (fraction > 1) fraction = 1
             return startD + fraction * (endD - startD)
@@ -239,61 +243,50 @@ Rectangle {
                                    startDeg, endDeg,
                                    minVal, warnVal, alarmVal, maxVal,
                                    currentVal,
-                                   arcThickness) {
+                                   arcThickness, direction) {
             function valToDeg(v) {
-                var fraction = (v - minVal) / (maxVal - minVal)
+                var span = maxVal - minVal
+                var fraction = span !== 0 ? (v - minVal) / span : 0
                 if (fraction < 0) fraction = 0
                 if (fraction > 1) fraction = 1
                 return startDeg + fraction * (endDeg - startDeg)
             }
 
             var angleMin   = valToDeg(minVal)
-            var angleWarn  = valToDeg(warnVal)
-            var angleAlarm = valToDeg(alarmVal)
             var angleValue = valToDeg(currentVal)
-            var finalAngleDeg = null
 
             if (angleValue < angleMin) return null
             if (angleValue > endDeg)   angleValue = endDeg
 
-            var fadeBoundaryDeg = angleMin + 70
-            var blueEnd = Math.min(angleValue, angleWarn)
-
-            var sub1End = Math.min(blueEnd, fadeBoundaryDeg)
-            if (sub1End > angleMin) {
-                drawArcSegment(ctx, cx, cy, radius,
-                               angleMin, sub1End,
-                               "#004758a8", "#4758a8",
-                               arcThickness, true)
-                finalAngleDeg = sub1End
+            // Severity bands across the whole scale (min→max), ordered left→right.
+            // "low" sensors (e.g. oil/tyre pressure) are worst near min, so the red
+            // band sits at the low end; "high" sensors are worst near max.
+            var bands
+            if (direction === "low") {
+                bands = [
+                    [angleMin,               valToDeg(alarmVal), "#FF3B30"],  // red   [min..alarm]
+                    [valToDeg(alarmVal),     valToDeg(warnVal),  "#FFD60A"],  // amber [alarm..warn]
+                    [valToDeg(warnVal),      endDeg,             "#4758a8"]   // blue  [warn..max]
+                ]
+            } else {
+                bands = [
+                    [angleMin,               valToDeg(warnVal),  "#4758a8"],  // blue  [min..warn]
+                    [valToDeg(warnVal),      valToDeg(alarmVal), "#FFD60A"],  // amber [warn..alarm]
+                    [valToDeg(alarmVal),     endDeg,             "#FF3B30"]   // red   [alarm..max]
+                ]
             }
-            if (blueEnd > fadeBoundaryDeg) {
-                drawArcSegment(ctx, cx, cy, radius,
-                               fadeBoundaryDeg, blueEnd,
-                               "#4758a8", "#4758a8",
-                               arcThickness, false)
-                finalAngleDeg = blueEnd
-            }
 
-            if (angleValue > angleWarn) {
-                var yellowEnd = Math.min(angleValue, angleAlarm)
-                if (yellowEnd > angleWarn) {
+            // Draw each band clipped to the filled portion [angleMin .. angleValue].
+            var finalAngleDeg = null
+            for (var i = 0; i < bands.length; i++) {
+                var segStart = Math.max(bands[i][0], angleMin)
+                var segEnd   = Math.min(bands[i][1], angleValue)
+                if (segEnd > segStart) {
                     drawArcSegment(ctx, cx, cy, radius,
-                                   angleWarn, yellowEnd,
-                                   "#FFD60A", "#FFD60A",
+                                   segStart, segEnd,
+                                   bands[i][2], bands[i][2],
                                    arcThickness, false)
-                    finalAngleDeg = yellowEnd
-                }
-            }
-
-            if (angleValue > angleAlarm) {
-                var redEnd = angleValue
-                if (redEnd > angleAlarm) {
-                    drawArcSegment(ctx, cx, cy, radius,
-                                   angleAlarm, redEnd,
-                                   "#FF3B30", "#FF3B30",
-                                   arcThickness, false)
-                    finalAngleDeg = redEnd
+                    finalAngleDeg = segEnd
                 }
             }
 
