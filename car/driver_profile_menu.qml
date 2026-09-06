@@ -25,7 +25,16 @@ Rectangle {
 
     // Pit-wall mirror: list/cursor/mode + the in-progress name/char so the
     // operator sees the same screen as the driver (reported, not assumed).
+    // Pit-wall reporting is only for the driver's dash; the admin window embeds a
+    // second DashContent (mirrorInstance) whose copies of us must stay silent.
+    function _isMirror() {
+        for (var p = parent; p; p = p.parent)
+            if (p.mirrorInstance !== undefined) return p.mirrorInstance
+        return false
+    }
+
     function reportUi() {
+        if (_isMirror()) return
         var items = []
         for (var i = 0; i < profileModel.count; i++) items.push(profileModel.get(i).profileName)
         var cfgs = []
