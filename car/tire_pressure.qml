@@ -23,7 +23,16 @@ Rectangle {
     property int selectedOptionIndex: 0
 
     // Pit-wall mirror of this slot's menu: the two range options + cursor.
+    // Pit-wall reporting is only for the driver's dash; the admin window embeds a
+    // second DashContent (mirrorInstance) whose copies of us must stay silent.
+    function _isMirror() {
+        for (var p = parent; p; p = p.parent)
+            if (p.mirrorInstance !== undefined) return p.mirrorInstance
+        return false
+    }
+
     function reportMenu() {
+        if (_isMirror()) return
         if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
         dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "TIRE PRESSURE",
                                                      "items": ["MIN  " + minPressure.toFixed(2) + " bar", "MAX  " + maxPressure.toFixed(2) + " bar"],

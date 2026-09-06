@@ -21,7 +21,16 @@ Rectangle {
     property var sensorProfilesList: []
 
     // Pit-wall mirror of this slot's menu: 4 cells + the sensor list cursor.
+    // Pit-wall reporting is only for the driver's dash; the admin window embeds a
+    // second DashContent (mirrorInstance) whose copies of us must stay silent.
+    function _isMirror() {
+        for (var p = parent; p; p = p.parent)
+            if (p.mirrorInstance !== undefined) return p.mirrorInstance
+        return false
+    }
+
     function reportMenu() {
+        if (_isMirror()) return
         if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
         var cells = [], items = []
         for (var c = 0; c < selectedSensors.length; c++) {

@@ -309,7 +309,13 @@ Window {
 
             Loader {
                 anchors.fill: parent
+                // Only instantiate the 1:1 dash clone while the admin window is actually
+                // shown (single-screen cars never show it — the copy would just burn CPU
+                // and double every QML log line). It's a mirror: it must not report
+                // layout/menu state to the pit wall — the driver's instance does that.
+                active: root.visible
                 source: "../car/DashContent.qml"
+                onLoaded: item.mirrorInstance = true
             }
         }
 
