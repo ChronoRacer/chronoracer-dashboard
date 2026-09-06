@@ -36,7 +36,13 @@ Rectangle {
     // ── Entrance animation: fade + slide-in ────────────────────────────────────
     opacity: 0
     transform: Translate { id: slideIn; x: -48 }
-    Component.onCompleted: introAnim.start()
+    // Pit-wall mirror: report exactly what is on screen (list + cursor). The
+    // server only ever draws what we report — never assumes a press "worked".
+    function reportUi() {
+        dashboard.report_ui("settings", { "title": "SETTINGS", "items": menuItems, "index": listView.currentIndex })
+    }
+    Component.onCompleted: { introAnim.start(); reportUi() }
+    Component.onDestruction: dashboard.report_ui("settings", null)
     ParallelAnimation {
         id: introAnim
         NumberAnimation { target: root;    property: "opacity"; from: 0; to: 1;  duration: 200; easing.type: Easing.OutCubic }
@@ -127,6 +133,7 @@ Rectangle {
         clip: true
         currentIndex: 0
         model: menuItems
+        onCurrentIndexChanged: root.reportUi()
 
         highlightFollowsCurrentItem: true
         highlightMoveDuration: 160

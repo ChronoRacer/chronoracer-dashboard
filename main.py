@@ -138,6 +138,14 @@ class Dashboard(QObject):
         self._activeWarnings = []
         self._warningAcknowledged = False
         self._acknowledged_sensor_keys: set = set()  # keys suppressed by last ACK
+        # Driver-UI mirror: overlays/module menus report their cursor + mode here
+        # (via report_ui) so the pit wall can draw exactly what the driver sees.
+        self._ui_state: dict = {}
+        self._display_seq = 0            # bumps on every display_state publish
+        self._uiPublishTimer = QTimer()
+        self._uiPublishTimer.setSingleShot(True)
+        self._uiPublishTimer.setInterval(40)   # coalesce bursts of cursor moves
+        self._uiPublishTimer.timeout.connect(self._publish_display_state)
         self._activeFlagOverlay: dict = {}
 
         self._dashboardLevel = 1
@@ -258,6 +266,7 @@ class Dashboard(QObject):
         if -1 <= val < 3:
             self._selectedSection = val
             self.selectionChanged.emit()
+            self._schedule_display_publish()
 
     @Property("QVariantList", notify=gaugeMenuActiveChanged)
     def gaugeMenuActive(self):
@@ -693,6 +702,10 @@ class Dashboard(QObject):
             "configName":      cfg_name,
             "level":           self._dashboardLevel,
             "selectedSection": self._selectedSection,
+            "seq":             self._display_seq,   # monotonic; lets the pit wall tell "changed" from "same"
+            "ts":              time.time(),
+            "gaugeMenu":       list(self._gaugeMenuActive),   # per-slot module-menu open flags
+            "ui":              self._current_ui_state(),      # overlay / module-menu cursors (what the driver sees)
             "panels":          panels,         # [left, middle, right] module indices
             "panelNames":      panel_names,    # [left, middle, right] module names
             "panelSensors":    panel_sensors,  # [left, middle, right] sensor key(s)/None
@@ -705,10 +718,56 @@ class Dashboard(QObject):
         """Publish the current display snapshot on the bus (mqtt mirrors it)."""
         if not self._appEngine:
             return
+        self._uiPublishTimer.stop()
+        self._display_seq += 1
         try:
             self._bus.publish("event/display_state", self._build_display_state())
         except Exception as e:
             print(f"[Dashboard] display_state publish error: {e}")
+
+    def _schedule_display_publish(self) -> None:
+        """Coalesced publish for high-rate cursor changes (one frame per burst)."""
+        if self._appEngine:
+            self._uiPublishTimer.start()
+
+    # Overlay loader → ui-state key, so closing an overlay also clears its mirror entry.
+    _UI_KEY_BY_LOADER = {
+        "loaderSettings":       "settings",
+        "loaderSensorList":     "sensor_list",
+        "loaderDriverProfile":  "driver_profile",
+        "loaderDriverMessages": "driver_messages",
+        "loaderMap":            "gps_map",
+    }
+
+    def _current_ui_state(self) -> dict:
+        """ui entries that are actually on screen: module-menu entries (slot0..2)
+        only while that slot's menu is open; overlay entries as reported."""
+        out = {}
+        for k, v in self._ui_state.items():
+            if k.startswith("slot"):
+                try:
+                    if not self._gaugeMenuActive[int(k[4:])]:
+                        continue
+                except (ValueError, IndexError):
+                    continue
+            out[k] = v
+        return out
+
+    @Slot(str, "QVariant")
+    def report_ui(self, name: str, state) -> None:
+        """Called by QML overlays / module menus whenever their visible state
+        (cursor, mode, edited value) changes. `state` = JS object or null (gone).
+        Mirrored to the server inside display_state.ui so the pit wall shows what
+        the driver sees — only ever what the car reports, never a guess."""
+        if state is not None and hasattr(state, "toVariant"):
+            state = state.toVariant()
+        if not isinstance(state, dict) or not state:
+            changed = self._ui_state.pop(name, None) is not None
+        else:
+            changed = self._ui_state.get(name) != state
+            self._ui_state[name] = state
+        if changed:
+            self._schedule_display_publish()
 
     def _restore_sensor_keys(self):
         """Apply saved sensor key selections to the currently loaded QML items in all windows."""
@@ -833,11 +892,13 @@ class Dashboard(QObject):
                     self._sectionSensorSelection[self._selectedSection] - 1
                 ) % _N_MODULES
                 self.selectionChanged.emit()
+                self._schedule_display_publish()
             elif button == "Down":
                 self._sectionSensorSelection[self._selectedSection] = (
                     self._sectionSensorSelection[self._selectedSection] + 1
                 ) % _N_MODULES
                 self.selectionChanged.emit()
+                self._schedule_display_publish()
             elif button == "OK":
                 self._gaugeMenuActive[self._selectedSection] = True
                 self.gaugeMenuActiveChanged.emit()
@@ -883,6 +944,10 @@ class Dashboard(QObject):
             if loader:
                 loader.setProperty("source", source)
                 loader.setProperty("visible", visible)
+        if not visible:
+            key = self._UI_KEY_BY_LOADER.get(loader_name)
+            if key and self._ui_state.pop(key, None) is not None:
+                self._schedule_display_publish()
 
     @Slot()
     def open_settings_menu(self):

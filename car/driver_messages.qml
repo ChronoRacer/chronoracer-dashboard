@@ -24,6 +24,13 @@ Rectangle {
 
     property int currentIndex: 0
 
+    // Pit-wall mirror: list + cursor as actually shown to the driver.
+    function reportUi() {
+        dashboard.report_ui("driver_messages", { "title": "MESSAGE TO PIT", "items": messages, "index": currentIndex })
+    }
+    onCurrentIndexChanged: reportUi()
+    Component.onDestruction: dashboard.report_ui("driver_messages", null)
+
     // Gradient backdrop
     Rectangle {
         anchors.fill: parent
@@ -36,7 +43,7 @@ Rectangle {
     // Entrance animation
     opacity: 0
     transform: Translate { id: slideIn; x: -48 }
-    Component.onCompleted: introAnim.start()
+    Component.onCompleted: { introAnim.start(); reportUi() }
     ParallelAnimation {
         id: introAnim
         NumberAnimation { target: root;    property: "opacity"; from: 0; to: 1;  duration: 200; easing.type: Easing.OutCubic }

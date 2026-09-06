@@ -23,7 +23,31 @@ Rectangle {
 
     ListModel { id: profileModel }
 
-    Component.onCompleted: { refreshModel(); introAnim.start() }
+    // Pit-wall mirror: list/cursor/mode + the in-progress name/char so the
+    // operator sees the same screen as the driver (reported, not assumed).
+    function reportUi() {
+        var items = []
+        for (var i = 0; i < profileModel.count; i++) items.push(profileModel.get(i).profileName)
+        var cfgs = []
+        var dc = dashboard.driverConfigs || []
+        for (var j = 0; j < dc.length; j++) cfgs.push(dc[j].name || ("Config " + (j + 1)))
+        dashboard.report_ui("driver_profile", {
+            "title": mode === 3 ? "LOAD CONFIG" : mode === 2 ? "NEW PROFILE" : mode === 1 ? "CONFIRM DELETE" : "DRIVER PROFILES",
+            "mode": mode,
+            "items": items, "index": profileListView.currentIndex,
+            "activeProfile": dashboard.activeProfileName,
+            "configs": cfgs, "configIndex": configListView.currentIndex, "activeConfigIndex": dashboard.activeConfigIndex,
+            "pendingDeleteName": pendingDeleteName,
+            "newProfileName": newProfileName, "char": profileChars[charIndex]
+        })
+    }
+    onModeChanged: reportUi()
+    onCharIndexChanged: reportUi()
+    onNewProfileNameChanged: reportUi()
+    onPendingDeleteNameChanged: reportUi()
+    Component.onDestruction: dashboard.report_ui("driver_profile", null)
+
+    Component.onCompleted: { refreshModel(); introAnim.start(); reportUi() }
 
     function refreshModel() {
         profileModel.clear()
@@ -37,6 +61,7 @@ Rectangle {
         profileModel.append({"profileName": "Load Config...", "isActive": false})
         profileModel.append({"profileName": "+ Create New",  "isActive": false})
         profileModel.append({"profileName": "Save Current Layout", "isActive": false})
+        reportUi()
     }
 
     // Gradient backdrop
@@ -145,6 +170,7 @@ Rectangle {
         clip: true
         currentIndex: 0
         model: profileModel
+        onCurrentIndexChanged: root.reportUi()
         highlightFollowsCurrentItem: true
         highlightMoveDuration: 160
         highlightResizeDuration: 0
@@ -205,6 +231,7 @@ Rectangle {
             spacing: 2; clip: true
             currentIndex: dashboard.activeConfigIndex
             model: dashboard.driverConfigs
+            onCurrentIndexChanged: root.reportUi()
             highlightFollowsCurrentItem: true
             highlightMoveDuration: 160
             highlightResizeDuration: 0
