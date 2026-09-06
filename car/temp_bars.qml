@@ -13,11 +13,13 @@ Rectangle {
     // in Qt 6 where context-property bindings inside delegates may not fire).
     property var cachedValues: []
 
+    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
             var v = dashboard.getSensorValues()
             if (v && v.length > 0) cachedValues = v
+            cachedAvail = dashboard.getSensorAvailable()
         }
     }
 
@@ -29,7 +31,7 @@ Rectangle {
     }
 
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues()
+        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
         barSensors   = buildBarSensors()
     }
 
@@ -60,6 +62,7 @@ Rectangle {
                 property var    sensor: barSensors[index]
                 property int    sIdx:   sensor ? sensor.sensorIndex : 0
                 property real   sValue: cachedValues.length > sIdx ? cachedValues[sIdx] : 0
+                property bool   sAvail: cachedAvail.length > sIdx && cachedAvail[sIdx] === true
                 property real   sMax:   sensor ? sensor.max : 100
                 property string sUnit:  sensor ? sensor.unit : ""
 
@@ -84,7 +87,7 @@ Rectangle {
                         // Clamp the fill fraction to 0..1 and guard sMax<=0, so an
                         // over-range reading can't spill past the track and a zero
                         // max can't produce an Infinity width.
-                        width: Math.max(5, parent.width * Math.max(0, Math.min(1, sMax > 0 ? sValue / sMax : 0)))
+                        width: Math.max(sAvail ? 5 : 0, parent.width * Math.max(0, Math.min(1, (sAvail && sMax > 0) ? sValue / sMax : 0)))
                         height: parent.height
                         radius: 8
                         color: getBarColor(index)
@@ -99,6 +102,7 @@ Rectangle {
 
                     Text {
                         text: {
+                            if (!sAvail) return "—"
                             if (sUnit === "bar") return sValue.toFixed(2) + " " + sUnit
                             return Math.round(sValue) + " " + sUnit
                         }

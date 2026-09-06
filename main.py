@@ -48,8 +48,18 @@ _KEY_TO_INDEX: dict[str, int] = {
     "tire_pressure_rl":     9,
     "tire_pressure_rr":     10,
     "ambient_temperature":  11,
+    "simulated_temp":       12,   # synthetic channel (services/sim_sensor_service.py)
 }
 _N_SENSOR_SLOTS = 15  # keep room for future sensors
+
+# A sensor counts as "no reading" (dash shows "—") until its bus key has been
+# received, and again once it stops updating for this long. TPMS sensors only
+# transmit every few minutes, so they get a much longer window.
+_SENSOR_STALE_SECS      = 30.0
+_SENSOR_STALE_SECS_TPMS = 600.0
+
+def _sensor_stale_after(key: str) -> float:
+    return _SENSOR_STALE_SECS_TPMS if key.startswith("tire_pressure") else _SENSOR_STALE_SECS
 
 # Dash module QML files, indexed by the slot "module" integer. Server uses
 # moduleName (basename) to reconstruct which widget each slot renders.
@@ -135,6 +145,7 @@ class Dashboard(QObject):
         self._chart_service = chart_service
 
         self._sensorValues = [0.0] * _N_SENSOR_SLOTS
+        self._sensorAvailable = [False] * _N_SENSOR_SLOTS   # per index: fresh reading present
         self._activeWarnings = []
         self._warningAcknowledged = False
         self._acknowledged_sensor_keys: set = set()  # keys suppressed by last ACK
@@ -407,6 +418,12 @@ class Dashboard(QObject):
         return list(self._sensorValues)
 
     @Slot(result="QVariantList")
+    def getSensorAvailable(self):
+        """Per registry index: True only while a fresh reading exists (see
+        _SENSOR_STALE_SECS). Modules show "—" for False instead of a bogus 0."""
+        return list(self._sensorAvailable)
+
+    @Slot(result="QVariantList")
     def sensorCatalogBySource(self):
         """Full sensor catalog grouped by source (for the DiagTab)."""
         from sensor_catalog import grouped_by_source
@@ -414,8 +431,14 @@ class Dashboard(QObject):
 
     @Slot(result="QVariantMap")
     def sensorValuesByKey(self):
-        """Live value for every published bus key (catalog channels)."""
-        return self._state_store.get_sensor_values()
+        """Live value for every published bus key (catalog channels) that is
+        still fresh — a key that stopped updating (adapter unplugged) drops out,
+        so modules fall back to "—" instead of freezing on the last value."""
+        values = self._state_store.get_sensor_values()
+        stamps = self._state_store.get_sensor_timestamps()
+        now = time.time()
+        return {k: v for k, v in values.items()
+                if now - stamps.get(k, 0.0) <= _sensor_stale_after(k)}
 
     @Slot(result="QVariantList")
     def obdGaugeProfiles(self):
@@ -429,12 +452,17 @@ class Dashboard(QObject):
         try:
             self._overlay_manager.tick()
             sensor_values = self._state_store.get_sensor_values()
+            stamps = self._state_store.get_sensor_timestamps()
+            now = time.time()
             new_list = list(self._sensorValues)
+            avail = [False] * _N_SENSOR_SLOTS
             for key, value in sensor_values.items():
                 idx = _KEY_TO_INDEX.get(key)
                 if idx is not None and idx < _N_SENSOR_SLOTS:
                     new_list[idx] = value
+                    avail[idx] = (now - stamps.get(key, 0.0)) <= _sensor_stale_after(key)
             self._sensorValues = new_list
+            self._sensorAvailable = avail
             self.sensorValuesChanged.emit()
             self.check_warnings()
             # Update current lap time counter
@@ -1448,7 +1476,10 @@ class Dashboard(QObject):
         QMetaObject.invokeMethod(self, "_emit_lap_timing_changed", Qt.QueuedConnection)
 
     def _on_race_started(self, topic: str, data) -> None:
-        # Official race start: clear the dash lap display so laps count from 1.
+        # Official race start (pit wall's race_set for a NEW race — see
+        # AdminBackend.setRaceRemaining): clear the dash lap display so laps
+        # count from 1. Resends of the same race after a reconnect don't fire this.
+        print("[Dashboard] race started → lap display reset", flush=True)
         self._lapCount       = 0
         self._currentLapTime = 0.0
         self._lastLapTime    = 0.0
@@ -1775,16 +1806,31 @@ class AdminBackend(QObject):
         cur = float(self._race_cfg.get("correction_secs") or 0.0)
         self.setRaceCorrection(cur + float(delta_secs))
 
+    # A race_set whose finish time moves by more than this is a NEW race, not a
+    # resend (server re-pushes dash state after every reconnect) or a small
+    # mid-race correction — only a new race resets the driver's lap display.
+    _NEW_RACE_SHIFT_SECS = 30 * 60
+
     @Slot(float)
     def setRaceRemaining(self, secs: float):
         """Server-authoritative: start the countdown now with `secs` remaining.
-        Anchors start=now, duration=secs, correction=0 so it counts down to 0."""
+        Anchors start=now, duration=secs, correction=0 so it counts down to 0.
+        Publishes event/race_started when this is a fresh race (no countdown
+        running, or the finish time moved a lot) so the dash restarts laps at 1."""
         secs = max(0.0, float(secs))
-        self._race_cfg["start_epoch"] = time.time()
+        now = time.time()
+        old_start = self._race_cfg.get("start_epoch")
+        old_end = (old_start + float(self._race_cfg.get("duration_secs") or 0.0)
+                   + float(self._race_cfg.get("correction_secs") or 0.0)) if old_start else None
+        new_race = (old_end is None or old_end <= now
+                    or abs((now + secs) - old_end) > self._NEW_RACE_SHIFT_SECS)
+        self._race_cfg["start_epoch"] = now
         self._race_cfg["duration_secs"] = secs
         self._race_cfg["correction_secs"] = 0.0
         self._save_race_config()
         self.adminStateChanged.emit()
+        if new_race:
+            self._bus.publish("event/race_started", {"source": "pitwall", "remaining_secs": secs})
 
     @Slot()
     def clearRace(self):
@@ -2198,6 +2244,12 @@ def main():
     )
     csv_logger.start()
 
+    # Synthetic "Symulowany" temperature channel — exercises the dash, the
+    # uplink and the pit-wall mirror without hardware attached.
+    from services.sim_sensor_service import SimSensorService
+    sim_sensor = SimSensorService(bus)
+    sim_sensor.start()
+
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
     dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service)
@@ -2265,7 +2317,7 @@ def main():
             ("mqtt", mqtt_service), ("gps", gps_service), ("obd", obd_service),
             ("can_obd", can_obd_service), ("can", can_service),
             ("tpms", tpms_service), ("lap_timing", lap_timing_svc),
-            ("csv_logger", csv_logger),
+            ("csv_logger", csv_logger), ("sim_sensor", sim_sensor),
         ):
             if svc is None:
                 continue

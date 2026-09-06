@@ -32,6 +32,7 @@ SRC_REAR   = "rear"
 SRC_MAIN   = "main"
 SRC_TPMS   = "tpms"
 SRC_ANALOG = "analog"
+SRC_SIM    = "sim"      # synthetic channels (no hardware) — see services/sim_sensor_service.py
 
 SOURCE_LABELS = {
     SRC_OBD:    "OBD / Engine CAN",
@@ -40,6 +41,7 @@ SOURCE_LABELS = {
     SRC_MAIN:   "Main Computer",
     SRC_TPMS:   "TPMS",
     SRC_ANALOG: "Analog Senders",
+    SRC_SIM:    "Simulated",
 }
 
 # Display order of sources (DiagTab + docs).
@@ -127,6 +129,7 @@ CATALOG = [
     {"key": "brake_temp_rl",       "label": "Brake Temp RL","unit": "°C",  "source": SRC_ANALOG, "category": "brakes",      "status": "planned"},
     {"key": "brake_temp_rr",       "label": "Brake Temp RR","unit": "°C",  "source": SRC_ANALOG, "category": "brakes",      "status": "planned"},
     {"key": "ambient_temperature", "label": "Ambient Temp", "unit": "°C",  "source": SRC_ANALOG, "category": "temperature", "status": "planned"},
+    {"key": "simulated_temp",      "label": "Symulowany",   "unit": "°C",  "source": SRC_SIM,    "category": "temperature", "status": "live"},
 ]
 
 # Fast lookup

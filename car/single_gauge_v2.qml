@@ -12,6 +12,7 @@ Rectangle {
     property var    cachedValues:        []
 
     // Pit-wall mirror of this slot's sensor menu (only while open).
+    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     property bool   _menuOpen: dashboard.gaugeMenuActive && dashboard.gaugeMenuActive.length > sectionIndex
                                ? dashboard.gaugeMenuActive[sectionIndex] : false
     function reportMenu() {
@@ -24,13 +25,14 @@ Rectangle {
 
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
+    property bool _hasVal: false   // fresh reading for the selected sensor
     Behavior on _animVal { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
 
     property var   _prof:    sensorProfiles.length > 0 ? sensorProfiles[selectedProfileIndex] : null
-    property bool  _isAlarm: _prof ? (
+    property bool  _isAlarm: _prof && _hasVal ? (
         _prof.alarmDirection === "low" ? _animVal <= _prof.alarm : _animVal >= _prof.alarm
     ) : false
-    property bool  _isWarn:  _prof ? (
+    property bool  _isWarn:  _prof && _hasVal ? (
         !_isAlarm && (_prof.alarmDirection === "low" ? _animVal <= _prof.warning : _animVal >= _prof.warning)
     ) : false
     property real  _frac:    _prof ? Math.max(0, Math.min(1, (_animVal - _prof.min) / Math.max(1, _prof.max - _prof.min))) : 0
@@ -51,7 +53,7 @@ Rectangle {
 
     // ── Init ───────────────────────────────────────────────────────────────
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues()
+        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
         _buildList()
         _applyConfig()
     }
@@ -100,8 +102,11 @@ Rectangle {
             var v = dashboard.getSensorValues()
             if (!v || v.length === 0) return
             cachedValues = v
+            cachedAvail = dashboard.getSensorAvailable()
             if (!root._prof) return
-            root._animVal = Math.min(Math.max(v[root._prof.sensorIndex] || 0, root._prof.min), root._prof.max)
+            var si = root._prof.sensorIndex
+            root._hasVal = si >= 0 && cachedAvail.length > si && cachedAvail[si] === true
+            root._animVal = root._hasVal ? Math.min(Math.max(v[si] || 0, root._prof.min), root._prof.max) : root._prof.min
         }
     }
 
@@ -282,7 +287,7 @@ Rectangle {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: {
-                if (!root._prof) return "—"
+                if (!root._prof || !root._hasVal) return "—"
                 if (root._prof.unit === "bar") return root._animVal.toFixed(2)
                 return Math.round(root._animVal).toString()
             }
