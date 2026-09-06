@@ -229,8 +229,7 @@ Item {
                 y: sectionLeft.height; z: 0
                 property bool _pendingAnim:    false
                 property bool _pendingFromTop: false
-                onStatusChanged: {
-                    if (status !== Loader.Ready) return
+                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
                     if (item) item.sectionIndex = 0
                     if (_pendingAnim) {
                         _pendingAnim = false
@@ -249,8 +248,7 @@ Item {
                 width: parent.width; height: parent.height
                 y: 0; z: 1
                 property bool _swapping: false
-                onStatusChanged: {
-                    if (status !== Loader.Ready) return
+                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
                     if (item) item.sectionIndex = 0
                     if (_swapping) {
                         _swapping = false
@@ -333,8 +331,7 @@ Item {
                 y: sectionMiddle.height; z: 0
                 property bool _pendingAnim:    false
                 property bool _pendingFromTop: false
-                onStatusChanged: {
-                    if (status !== Loader.Ready) return
+                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
                     if (item) item.sectionIndex = 1
                     if (_pendingAnim) {
                         _pendingAnim = false
@@ -353,8 +350,7 @@ Item {
                 width: parent.width; height: parent.height
                 y: 0; z: 1
                 property bool _swapping: false
-                onStatusChanged: {
-                    if (status !== Loader.Ready) return
+                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
                     if (item) item.sectionIndex = 1
                     if (_swapping) {
                         _swapping = false
@@ -460,8 +456,7 @@ Item {
                 y: sectionRight.height; z: 0
                 property bool _pendingAnim:    false
                 property bool _pendingFromTop: false
-                onStatusChanged: {
-                    if (status !== Loader.Ready) return
+                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
                     if (item) item.sectionIndex = 2
                     if (_pendingAnim) {
                         _pendingAnim = false
@@ -480,8 +475,7 @@ Item {
                 width: parent.width; height: parent.height
                 y: 0; z: 1
                 property bool _swapping: false
-                onStatusChanged: {
-                    if (status !== Loader.Ready) return
+                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
                     if (item) item.sectionIndex = 2
                     if (_swapping) {
                         _swapping = false
