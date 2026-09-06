@@ -21,7 +21,6 @@ Rectangle {
         dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
     }
     on_MenuOpenChanged: reportMenu()
-    onSelectedProfileIndexChanged: if (_menuOpen) reportMenu()
 
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
@@ -92,6 +91,7 @@ Rectangle {
         if (sensorProfiles.length > 0)
             selectedSensorKey = sensorProfiles[selectedProfileIndex].key
         gaugeCanvas.requestPaint()
+        if (_menuOpen) reportMenu()   // pit-wall mirror
     }
 
     Timer {

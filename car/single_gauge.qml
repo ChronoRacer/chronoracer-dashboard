@@ -31,7 +31,6 @@ Rectangle {
         dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
     }
     onMenuActiveChanged: reportMenu()
-    onSelectedProfileIndexChanged: if (menuActive) reportMenu()
 
     // Cached sensor values — updated by signal argument (avoids Qt 6 context-property binding issues)
     property var cachedValues: []
@@ -137,6 +136,7 @@ Rectangle {
             selectedSensorKey = sensorProfiles[selectedProfileIndex].key
         }
         gaugeCanvas.requestPaint()
+        if (menuActive) reportMenu()   // pit-wall mirror
     }
 
     Canvas {
