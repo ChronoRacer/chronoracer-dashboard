@@ -1,8 +1,8 @@
 """
 SimSensorService — a synthetic "Symulowany" temperature channel.
 
-Publishes sensor/simulated_temp on the bus a couple of times a second: a slow
-sine wave (a few minutes per cycle) with a little noise, so it looks like a
+Publishes sensor/simulated_temp on the bus a couple of times a second: a sine
+wave (one minute per cycle, 90–110 °C) with a little noise, so it looks like a
 real temperature sender warming up and cooling down. Exists so the dash, the
 telemetry uplink and the pit-wall mirror can be exercised end-to-end without
 any hardware attached. Registry entry: sensor_profiles.DEFAULT_SENSOR_PROFILES
@@ -18,8 +18,9 @@ KEY = "simulated_temp"
 
 class SimSensorService:
     def __init__(self, bus, period: float = 0.5,
-                 base: float = 76.0, amplitude: float = 14.0,
-                 cycle_secs: float = 180.0, noise: float = 0.4):
+                 base: float = 100.0, amplitude: float = 10.0,
+                 cycle_secs: float = 60.0, noise: float = 0.3):
+        # Defaults: swings 90–110 °C, touching both ends about once a minute.
         self._bus = bus
         self._period = period
         self._base = base
