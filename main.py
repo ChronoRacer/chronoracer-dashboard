@@ -668,6 +668,12 @@ class Dashboard(QObject):
                 sensor_key = item.property("selectedSensorKey")
                 if sensor_key:
                     config_dict["sensorKey"] = str(sensor_key)
+                # two_slot keeps two independent keys (_keyA/_keyB); it restores
+                # them from config.sensorKeyA/sensorKeyB (see two_slot.qml).
+                for prop, ckey in (("_keyA", "sensorKeyA"), ("_keyB", "sensorKeyB")):
+                    v = item.property(prop)
+                    if v:
+                        config_dict[ckey] = str(v)
                 selected_sensors = item.property("selectedSensors")
                 if selected_sensors is not None:
                     try:
@@ -703,6 +709,8 @@ class Dashboard(QObject):
                 sensor = cfg["sensorKey"]
             elif cfg.get("sensors"):
                 sensor = cfg["sensors"]
+            elif cfg.get("sensorKeyA") or cfg.get("sensorKeyB"):
+                sensor = [cfg.get("sensorKeyA") or None, cfg.get("sensorKeyB") or None]
             else:
                 sensor = None
             out_slots.append({
@@ -773,6 +781,13 @@ class Dashboard(QObject):
                     continue
             out[k] = v
         return out
+
+    @Slot()
+    def layout_changed(self) -> None:
+        """QML tells us a slot's module swap has finished on screen (the swap is
+        animated, so the real loader only takes the new module ~300 ms after the
+        press) — re-snapshot the layout for the pit-wall mirror."""
+        self._schedule_display_publish()
 
     @Slot(str, "QVariant")
     def report_ui(self, name: str, state) -> None:
@@ -978,13 +993,15 @@ class Dashboard(QObject):
 
     @Slot()
     def open_settings_menu(self):
-        self.dashboardLevel = LEVEL_SETTINGS
+        # Overlay first (its report_ui lands synchronously), level last: the
+        # level setter publishes display_state, so one publish carries it all.
         self._set_overlay("loaderSettings", "settings_menu.qml", True)
+        self.dashboardLevel = LEVEL_SETTINGS
 
     @Slot()
     def open_sensor_list(self):
-        self.dashboardLevel = LEVEL_SENSOR_LIST
         self._set_overlay("loaderSensorList", "sensor_list.qml", True)
+        self.dashboardLevel = LEVEL_SENSOR_LIST
 
     @Slot()
     def close_sensor_list(self):
@@ -993,8 +1010,8 @@ class Dashboard(QObject):
 
     @Slot()
     def open_driver_profile_menu(self):
-        self.dashboardLevel = LEVEL_DRIVER_PROFILE
         self._set_overlay("loaderDriverProfile", "driver_profile_menu.qml", True)
+        self.dashboardLevel = LEVEL_DRIVER_PROFILE
 
     @Slot()
     def close_driver_profile_menu(self):
@@ -1004,8 +1021,8 @@ class Dashboard(QObject):
     # ---------- DRIVER MESSAGES ----------
     @Slot()
     def open_driver_messages(self):
-        self.dashboardLevel = LEVEL_DRIVER_MESSAGES
         self._set_overlay("loaderDriverMessages", "driver_messages.qml", True)
+        self.dashboardLevel = LEVEL_DRIVER_MESSAGES
 
     @Slot()
     def close_driver_messages(self):
@@ -1049,14 +1066,14 @@ class Dashboard(QObject):
     @Slot()
     def openGpsMap(self):
         self._gpsMapMode = "start"
-        self.dashboardLevel = LEVEL_GPS_MAP
         self._set_overlay("loaderMap", "gps_map.qml", True)
+        self.dashboardLevel = LEVEL_GPS_MAP
 
     @Slot(str)
     def openGpsMapMode(self, mode: str):
         self._gpsMapMode = mode if mode in ("start", "s1", "s2") else "start"
-        self.dashboardLevel = LEVEL_GPS_MAP
         self._set_overlay("loaderMap", "gps_map.qml", True)
+        self.dashboardLevel = LEVEL_GPS_MAP
 
     @Property(str)
     def gpsMapMode(self):

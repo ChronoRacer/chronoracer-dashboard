@@ -804,6 +804,9 @@ class MqttTelemetryService:
             if payload is None:
                 infos.append((rid, None))   # corrupt row → drop it
                 continue
+            # Mark as history: the server stores it but must not push it to the
+            # cockpit as live (it would roll gauges / the dash mirror back).
+            payload["replay"] = True
             try:
                 info = self._client.publish(
                     self._topic_tele, json.dumps(payload), qos=self._qos
