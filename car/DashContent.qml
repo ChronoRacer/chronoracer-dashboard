@@ -258,6 +258,7 @@ Item {
                         loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
                         loaderLeftAnim.source = ""
                         sectionLeft._animating = false
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -274,6 +275,7 @@ Item {
                         loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
                         loaderLeftAnim.source = ""
                         sectionLeft._animating = false
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderLeft._swapping = true
                         loaderLeft.source = newSrc
@@ -360,6 +362,7 @@ Item {
                         loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
                         loaderMiddleAnim.source = ""
                         sectionMiddle._animating = false
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -376,6 +379,7 @@ Item {
                         loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
                         loaderMiddleAnim.source = ""
                         sectionMiddle._animating = false
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderMiddle._swapping = true
                         loaderMiddle.source = newSrc
@@ -485,6 +489,7 @@ Item {
                         loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
                         loaderRightAnim.source = ""
                         sectionRight._animating = false
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -501,6 +506,7 @@ Item {
                         loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
                         loaderRightAnim.source = ""
                         sectionRight._animating = false
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderRight._swapping = true
                         loaderRight.source = newSrc
