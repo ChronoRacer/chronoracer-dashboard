@@ -36,16 +36,33 @@
       <stop offset="0.5" stop-color="#9aa6b1"/>
       <stop offset="1.0" stop-color="#5c6772"/>
     </linearGradient>
-    <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.0" stop-color="#5c0d0b"/>
-      <stop offset="0.5" stop-color="#a8140f"/>
-      <stop offset="1.0" stop-color="#d42a20"/>
+    <!-- NC1 tail lamp: smoked housing, chrome bezel, one big red round lens + a small clear indicator -->
+    <linearGradient id="lampHousing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#2b3038"/>
+      <stop offset="0.35" stop-color="#14171c"/>
+      <stop offset="1.0" stop-color="#090b0e"/>
     </linearGradient>
-    <radialGradient id="lens" cx="0.4" cy="0.35" r="0.65">
-      <stop offset="0.0" stop-color="#ffb3ab"/>
-      <stop offset="0.45" stop-color="#ff3b30"/>
-      <stop offset="1.0" stop-color="#7a0e0b"/>
+    <linearGradient id="lampGloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="lensRed" cx="0.38" cy="0.32" r="0.7">
+      <stop offset="0.0" stop-color="#ffd2cc"/>
+      <stop offset="0.22" stop-color="#ff5a4e"/>
+      <stop offset="0.7" stop-color="#c8170f"/>
+      <stop offset="1.0" stop-color="#5a0906"/>
     </radialGradient>
+    <radialGradient id="lensClear" cx="0.38" cy="0.32" r="0.7">
+      <stop offset="0.0" stop-color="#ffffff"/>
+      <stop offset="0.35" stop-color="#e9edf1"/>
+      <stop offset="0.8" stop-color="#9aa4ae"/>
+      <stop offset="1.0" stop-color="#4a535c"/>
+    </radialGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#f4f7f9"/>
+      <stop offset="0.5" stop-color="#9aa5af"/>
+      <stop offset="1.0" stop-color="#d7dde2"/>
+    </linearGradient>
     <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0.0" stop-color="#000000" stop-opacity="0.8"/>
       <stop offset="1.0" stop-color="#000000" stop-opacity="0"/>
@@ -144,13 +161,34 @@
   <!-- fuel filler flap on the rear quarter -->
   <ellipse cx="330" cy="212" rx="16" ry="11" fill="none" stroke="#0a0d11" stroke-width="1.2" opacity="0.6"/>
 
-  <!-- tail lamp: ovoid wrapping the rear corner (blueprint: sits lower, on the bumper shoulder) -->
-  <path d="M 150 196 L 236 208 C 252 210, 262 214, 268 218 C 260 224, 246 236, 230 246 C 214 254, 190 256, 168 254 C 152 252, 146 240, 146 226 C 146 212, 148 202, 150 196 Z" fill="url(#lamp)"/>
-  <path d="M 150 196 L 236 208 C 252 210, 262 214, 268 218 C 260 224, 246 236, 230 246 C 214 254, 190 256, 168 254 C 152 252, 146 240, 146 226 C 146 212, 148 202, 150 196 Z" fill="none" stroke="#2a0705" stroke-width="1.6"/>
-  <path d="M 152 200 L 234 211 C 246 213, 254 216, 260 219" fill="none" stroke="#ff9d92" stroke-width="1.2" opacity="0.5"/>
-  <circle cx="171" cy="226" r="17" fill="#d9dee3"/><circle cx="171" cy="226" r="14" fill="url(#lens)"/>
-  <circle cx="215" cy="226" r="14" fill="#d9dee3"/><circle cx="215" cy="226" r="11.5" fill="url(#lens)"/>
-  <circle cx="166" cy="220" r="4" fill="#ffffff" opacity="0.55"/><circle cx="211" cy="221" r="3" fill="#ffffff" opacity="0.55"/>
+  <!-- tail lamp (NC1): smoked capsule wrapping the rear corner and tapering forward along
+       the fender crease; chrome bezel; big round red tail/brake lens at the corner, small
+       clear indicator lens ahead of it — both drawn as ellipses (seen at an angle). -->
+  <g id="taillamp">
+    <path id="lampShape" d="M 150 196 L 236 208 C 252 210, 262 214, 268 218 C 260 224, 246 236, 230 246 C 214 254, 190 256, 168 254 C 152 252, 146 240, 146 226 C 146 212, 148 202, 150 196 Z"
+          fill="url(#lampHousing)" stroke="#05070a" stroke-width="1.8"/>
+    <!-- inner bezel line -->
+    <path d="M 154 201 L 234 212 C 247 214, 255 217, 260 220 C 253 226, 242 236, 228 244 C 213 251, 190 252, 170 250 C 157 248, 151 238, 151 226 C 151 214, 152 206, 154 201 Z"
+          fill="none" stroke="#7f8a94" stroke-width="1" opacity="0.55"/>
+    <!-- big red lens with chrome ring -->
+    <ellipse cx="180" cy="226" rx="19" ry="21" fill="url(#chrome)"/>
+    <ellipse cx="180" cy="226" rx="16.5" ry="18.5" fill="#0b0d10"/>
+    <ellipse cx="180" cy="226" rx="15" ry="17" fill="url(#lensRed)"/>
+    <!-- fresnel rings + specular -->
+    <ellipse cx="180" cy="226" rx="10.5" ry="12" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.22"/>
+    <ellipse cx="180" cy="226" rx="6" ry="7" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
+    <ellipse cx="174" cy="218" rx="5.5" ry="3.5" fill="#ffffff" opacity="0.55"/>
+    <!-- small clear indicator lens -->
+    <ellipse cx="218" cy="225" rx="10.5" ry="12" fill="url(#chrome)"/>
+    <ellipse cx="218" cy="225" rx="8.5" ry="10" fill="#0b0d10"/>
+    <ellipse cx="218" cy="225" rx="7.3" ry="8.8" fill="url(#lensClear)"/>
+    <ellipse cx="215" cy="220.5" rx="3" ry="2" fill="#ffffff" opacity="0.7"/>
+    <!-- recessed housing floor between/around the lenses (reads as depth) -->
+    <path d="M 158 240 C 170 247, 200 249, 226 243" fill="none" stroke="#3a4149" stroke-width="1" opacity="0.6"/>
+    <!-- glossy cover: highlight sweep across the upper half of the capsule -->
+    <path d="M 152 199 L 236 209 C 250 211, 259 215, 264 219 C 258 222, 246 224, 232 224 L 156 216 C 151 214, 150 206, 152 199 Z"
+          fill="url(#lampGloss)"/>
+  </g>
 
   <!-- hardtop: roof panel -->
   <path d="M 313 186 C 326 170, 344 154, 368 129 C 388 115, 408 107, 425 106 C 462 100, 520 100, 551 108 C 600 136, 650 172, 686 193

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Red bloom for the lit tail lamp (userSpaceOnUse: QtSvg mis-parses % radial geometry). -->
+  <defs>
+    <radialGradient id="g" gradientUnits="userSpaceOnUse" cx="100" cy="100" r="100">
+      <stop offset="0.00" stop-color="#ffb4ad" stop-opacity="0.9"/>
+      <stop offset="0.18" stop-color="#ff4a3d" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#e0201a" stop-opacity="0.18"/>
+      <stop offset="1.00" stop-color="#b3130e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="100" fill="url(#g)"/>
+</svg>
