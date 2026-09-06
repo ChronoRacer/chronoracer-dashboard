@@ -54,6 +54,23 @@ Rectangle {
         var idx = prof.sensorIndex
         return (idx >= 0 && cachedValues.length > idx) ? cachedValues[idx] : 0
     }
+    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
+    // so the driver can compare sensors before choosing one.
+    function liveText(prof) {
+        if (!prof) return "—"
+        var v
+        if (prof.byKey) {
+            v = cachedByKey[prof.key]
+            if (v === undefined) return "—"
+        } else {
+            var i = prof.sensorIndex
+            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
+            v = cachedValues[i]
+        }
+        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
+        return prof.unit ? s + " " + prof.unit : s
+    }
+
     function hasValueForProf(prof) {
         if (!prof) return false
         if (prof.byKey) return cachedByKey[prof.key] !== undefined
@@ -524,8 +541,8 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 Text {
-                    text: modelData.unit
-                    color: "#3a4a58"; font.pixelSize: 11; font.family: "monospace"
+                    text: root.liveText(modelData)
+                    color: menuDelegate.current ? "#e8edf2" : "#3a4a58"; font.pixelSize: 12; font.family: "monospace"
                     anchors.right: chevron.left; anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                 }

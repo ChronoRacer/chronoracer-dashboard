@@ -315,12 +315,22 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 Row {
-                    visible: parent.current
                     anchors.right: parent.right; anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
-                    Text { text: "\u25c0"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true }
-                    Text { text: "\u25b6"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true }
+                    Text { text: "\u25c0"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; visible: parent.parent.current }
+                    Text {
+                        // live reading of the sensor in this slot
+                        text: {
+                            var i = currentSensorIdx
+                            if (!sProf || !(root.cachedAvail.length > i && root.cachedAvail[i] === true)) return "—"
+                            var v = root.cachedValues[i]
+                            return (sProf.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()) + (sProf.unit ? " " + sProf.unit : "")
+                        }
+                        color: parent.parent.current ? "#e8edf2" : "#3a4a58"; font.pixelSize: 12; font.family: "monospace"
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text { text: "\u25b6"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; visible: parent.parent.current }
                 }
             }
         }

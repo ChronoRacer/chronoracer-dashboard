@@ -26,6 +26,24 @@ Rectangle {
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
     property bool _hasVal: false   // fresh reading for the selected sensor
+    property var  cachedByKey: ({})  // not used by this module's registry-only list; keeps liveText() generic
+
+    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
+    // so the driver can compare sensors before choosing one.
+    function liveText(prof) {
+        if (!prof) return "—"
+        var v
+        if (prof.byKey) {
+            v = cachedByKey[prof.key]
+            if (v === undefined) return "—"
+        } else {
+            var i = prof.sensorIndex
+            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
+            v = cachedValues[i]
+        }
+        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
+        return prof.unit ? s + " " + prof.unit : s
+    }
     Behavior on _animVal { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
 
     property var   _prof:    sensorProfiles.length > 0 ? sensorProfiles[selectedProfileIndex] : null
@@ -415,10 +433,10 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 Text {
-                    text: modelData.unit; color: "#29506a"; font.pixelSize: 10; font.family: "monospace"
+                    text: root.liveText(modelData); color: parent.current ? "#e8edf2" : "#29506a"
+                    font.pixelSize: 11; font.family: "monospace"
                     anchors.right: parent.right; anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: parent.current
                 }
                 MouseArea {
                     anchors.fill: parent
