@@ -858,10 +858,16 @@ class Dashboard(QObject):
             return
 
         # Not consumed by an overlay ACK → let the QML modules see it too.
+        # Snapshot the level BEFORE the emit: QML overlays handle the press
+        # synchronously and may already have changed the level (e.g. Cancel in
+        # the driver-profile menu → back to Settings). Dispatching on the
+        # post-emit level would then handle the same press a second time at the
+        # new level (Cancel → Settings → closed to live dash).
+        level = self._dashboardLevel
         self.buttonPressed.emit(button)
 
         if button == "Menu":
-            if self._dashboardLevel in _OVERLAY_LEVELS:
+            if level in _OVERLAY_LEVELS:
                 return
             for i in range(_N_SECTIONS):
                 self._gaugeMenuActive[i] = False
@@ -872,7 +878,7 @@ class Dashboard(QObject):
             self.open_settings_menu()
             return
 
-        if self._dashboardLevel == LEVEL_NORMAL:
+        if level == LEVEL_NORMAL:
             if button == "Down" and self._warningAcknowledged and self._activeWarnings:
                 self._warningAcknowledged = False
                 self.warningStatusChanged.emit()
@@ -882,7 +888,7 @@ class Dashboard(QObject):
                 self.dashboardLevel = LEVEL_SECTION
             return
 
-        elif self._dashboardLevel == LEVEL_SECTION:
+        elif level == LEVEL_SECTION:
             if button == "Left":
                 self.selectedSection = (self._selectedSection - 1) % _N_SECTIONS
             elif button == "Right":
@@ -907,7 +913,7 @@ class Dashboard(QObject):
                 self.selectedSection = -1
                 self.dashboardLevel = LEVEL_NORMAL
 
-        elif self._dashboardLevel == LEVEL_GAUGE_MENU:
+        elif level == LEVEL_GAUGE_MENU:
             # Up/Down are handled inside the module (via buttonPressed); Python
             # only owns closing the menu on OK/Cancel.
             if button in ("OK", "Cancel"):
@@ -915,23 +921,23 @@ class Dashboard(QObject):
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_SECTION
 
-        elif self._dashboardLevel == LEVEL_SETTINGS:
+        elif level == LEVEL_SETTINGS:
             if button == "Cancel":
                 self.close_settings_menu()
 
-        elif self._dashboardLevel == LEVEL_DRIVER_PROFILE:
+        elif level == LEVEL_DRIVER_PROFILE:
             if button == "Cancel":
                 self.close_driver_profile_menu()
 
-        elif self._dashboardLevel == LEVEL_DRIVER_MESSAGES:
+        elif level == LEVEL_DRIVER_MESSAGES:
             if button == "Cancel":
                 self.close_driver_messages()
 
-        elif self._dashboardLevel == LEVEL_GPS_MAP:
+        elif level == LEVEL_GPS_MAP:
             if button == "Cancel":
                 self.closeGpsMap()
 
-        elif self._dashboardLevel == LEVEL_SENSOR_LIST:
+        elif level == LEVEL_SENSOR_LIST:
             # Overlay owns all navigation (incl. Cancel) via buttonPressed.
             pass
 
