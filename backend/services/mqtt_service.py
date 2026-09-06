@@ -142,7 +142,6 @@ class MqttTelemetryService:
         self._connected  = False
         self._running    = False
         self._lap_number = None
-        self._display_mode = None   # "pit" | "driving"; set from event/admin_mode
         self._display_state = None  # full dash layout snapshot; from event/display_state
         self._obd_status = None     # real OBD link status; from event/obd_status
         self._display_position = None  # position the dash shows; from event/display_position
@@ -201,7 +200,6 @@ class MqttTelemetryService:
         # Track current lap so every telemetry sample carries lapNumber.
         bus.subscribe("event/lap_completed", self._on_lap_completed)
         # Mirror the driver dash mode (pit/driving) so the pit wall can render it.
-        bus.subscribe("event/admin_mode", self._on_admin_mode)
         # Mirror the full dash layout so the server can reconstruct the display.
         bus.subscribe("event/display_state", self._on_display_state)
         bus.subscribe("event/button_done", self._on_button_done)
@@ -492,12 +490,6 @@ class MqttTelemetryService:
             with self._lock:
                 self._lap_number = int(data["lap_num"]) + 1
 
-    def _on_admin_mode(self, topic: str, data: Any) -> None:
-        mode = data.get("mode") if isinstance(data, dict) else data
-        if mode in ("pit", "driving"):
-            with self._lock:
-                self._display_mode = mode
-
     def _on_display_state(self, topic: str, data: Any) -> None:
         if isinstance(data, dict):
             with self._lock:
@@ -598,7 +590,6 @@ class MqttTelemetryService:
         # the pit wall can confirm a command landed (display_flag ≠ sent → mismatch).
         top = self._overlay.get_top_flag()
         with self._lock:
-            mode = self._display_mode
             display_state = self._display_state
             obd_status = self._obd_status
             display_position = self._display_position
@@ -617,8 +608,6 @@ class MqttTelemetryService:
                 extra[k] = v
         extra["display_flag"]    = _DISPLAY_FLAG_MAP.get(top["flag_type"], "") if top else ""
         extra["display_message"] = (top.get("message") or "") if top else ""
-        if mode is not None:
-            extra["display_mode"] = mode
         if display_state is not None:
             # Full snapshot for exact reconstruction (driver/config/level/slots).
             extra["display_state"] = display_state

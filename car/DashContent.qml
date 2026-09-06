@@ -5,9 +5,6 @@ Item {
     id: root
 
     property bool dashboardReady: (typeof dashboard !== "undefined")
-    // True for the copy embedded in the admin window. Only the driver's instance
-    // reports layout/menu state to the pit wall (the mirror copy would race it).
-    property bool mirrorInstance: false
 
     readonly property var modules: [
         "single_gauge.qml",     // 0
@@ -259,7 +256,7 @@ Item {
                         loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
                         loaderLeftAnim.source = ""
                         sectionLeft._animating = false
-                        if (!root.mirrorInstance) dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -277,7 +274,7 @@ Item {
                         loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
                         loaderLeftAnim.source = ""
                         sectionLeft._animating = false
-                        if (!root.mirrorInstance) dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderLeft._swapping = true
                         loaderLeft.source = newSrc
@@ -362,7 +359,7 @@ Item {
                         loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
                         loaderMiddleAnim.source = ""
                         sectionMiddle._animating = false
-                        if (!root.mirrorInstance) dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -380,7 +377,7 @@ Item {
                         loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
                         loaderMiddleAnim.source = ""
                         sectionMiddle._animating = false
-                        if (!root.mirrorInstance) dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderMiddle._swapping = true
                         loaderMiddle.source = newSrc
@@ -411,7 +408,7 @@ Item {
                 loaderMiddleAnim.source = newSrc
             }
 
-            // Overlay loaders (driver-only — stay empty in the admin mirror)
+            // Overlay loaders
             Loader {
                 id: loaderSettings
                 objectName: "loaderSettings"
@@ -488,7 +485,7 @@ Item {
                         loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
                         loaderRightAnim.source = ""
                         sectionRight._animating = false
-                        if (!root.mirrorInstance) dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -506,7 +503,7 @@ Item {
                         loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
                         loaderRightAnim.source = ""
                         sectionRight._animating = false
-                        if (!root.mirrorInstance) dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderRight._swapping = true
                         loaderRight.source = newSrc

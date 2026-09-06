@@ -47,20 +47,12 @@ SIM_MODE = False
 POSITION_DECAY_SECS = 60
 
 # ── Display screens ───────────────────────────────────────────────────────────
-# Each window is bound to a SPECIFIC physical output by connector name (matched
-# against QScreen.name(), case-insensitive substring — also matches manufacturer/
-# model). The car dashboard always shows on its panel; the admin app always shows
-# on its monitor. A window is shown only if its target screen is connected:
-#   • car panel only      → just the car dashboard (on the panel)
-#   • admin monitor only  → just the admin app (on the monitor)
-#   • both                → dashboard on panel, admin on monitor
-# Set to a connector name ("HDMI-A-1") or a model substring ("Waveshare", "BBC").
+# The dashboard is bound to a SPECIFIC physical output by connector name (matched
+# against QScreen.name(), case-insensitive substring — also manufacturer/model).
+# Set to a connector name ("HDMI-A-1") or a model substring ("Waveshare"); the
+# index is only a fallback.
 DASH_SCREEN_NAME  = "HDMI-A-1"   # car-dash panel (WSH Waveshare-079, 1280x400)
-ADMIN_SCREEN_NAME = "HDMI-A-2"   # admin monitor (BBC HDP-V104, 1080p)
-
-# Fallback indices used only if name matching finds nothing (e.g. unknown output).
 DASH_SCREEN_INDEX = 0
-ADMIN_SCREEN_INDEX = 1
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 LOG_DIR = "logs"

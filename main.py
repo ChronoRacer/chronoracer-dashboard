@@ -27,7 +27,7 @@ from services.can_service import CANService
 from services.obd_service import OBDService
 from services.tpms_service import TPMSService
 from services.chart_service import ChartDataService
-from services.timers import RaceTimer, StintTimer, MonotonicTimer
+from services.timers import RaceTimer, StintTimer
 from services.gps_service import ModemSerialWorker, GPSService, NmeaGPSService
 from services.track_profile_service import TrackProfileService
 from services.lap_timing_service import LapTimingService
@@ -624,7 +624,7 @@ class Dashboard(QObject):
             if module_idx < 0 or module_idx >= len(modules):
                 module_idx = 0
             self._sectionSensorSelection[i] = module_idx
-            # Update the named loader in every root window (dash + admin mirror)
+            # Update the named loader in every root window
             for root_obj in self._appEngine.rootObjects():
                 loader = root_obj.findChild(QObject, loader_names[i])
                 if loader:
@@ -978,7 +978,7 @@ class Dashboard(QObject):
             pass
 
     def _set_overlay(self, loader_name: str, source: str, visible: bool) -> None:
-        """Set source + visible on a named overlay loader in ALL root windows (dash + admin mirror)."""
+        """Set source + visible on a named overlay loader in every root window."""
         if not self._appEngine:
             return
         for root_obj in self._appEngine.rootObjects():
@@ -1542,53 +1542,24 @@ def _parse_signed_seconds(data):
 
 class AdminBackend(QObject):
     """
-    Backend for AdminWindow.qml — wraps race/stint/pit timers, flag management,
-    and lap tracking. Exposed to QML as the `admin` context property.
+    Race/stint/pit timers, flags, position and lap tracking for the driver dash
+    (race_info.qml) — driven by pit-wall commands over MQTT. Exposed to QML as
+    the `admin` context property (historical name; the admin window is gone).
 
     A 100 ms QTimer drives adminStateChanged so timer displays refresh smoothly
     without the main Dashboard 42 ms tick.
     """
     adminStateChanged = Signal()
 
-    def __init__(
-        self,
-        race_timer:      RaceTimer,
-        stint_timer:     StintTimer,
-        bus:             TelemetryBus,
-        overlay_manager: "OverlayManager",
-        dashboard:       "Dashboard",
-        chart_service:   "ChartDataService",
-    ):
+    def __init__(self, race_timer: RaceTimer, stint_timer: StintTimer, bus: TelemetryBus):
         super().__init__()
-        self._race_timer      = race_timer
-        self._stint_timer     = stint_timer
-        self._pit_timer       = MonotonicTimer("pit", bus)  # base class = no persist
-        self._overlay_manager = overlay_manager
-        self._bus             = bus
-        self._dashboard       = dashboard
-        self._chart_service   = chart_service
+        self._race_timer  = race_timer
+        self._stint_timer = stint_timer
+        self._bus         = bus
 
-        # Wired after construction in main(); guarded with getattr where used.
-        self._lap_timing_service = None
-        self._race_started       = False
-        self._recording          = False
-
-        # Pit history
-        self._pit_history: list[dict] = []
-
-        # Driver messages
-        self._driver_messages: list[dict] = []
-        bus.subscribe_prefix("event/driver_message", self._on_driver_message)
         # Race position from the server (delivered as an MQTT command, same inbound
         # path as flags). Marshalled onto the GUI thread before touching QML state.
         bus.subscribe("event/race_position", self._on_race_position)
-
-        # Chart state
-        self._chart_series:      list  = []   # up to 4 sensor keys
-        self._chart_time_window: int   = 60   # seconds
-        self._chart_paused:      bool  = False
-        self._chart_events:      list  = []   # [{ts, type, label}]
-        bus.subscribe_prefix("event/", self._on_chart_event)
 
         self._lap_times: list[dict] = []
         self._position_in_class: int = 0
@@ -1623,17 +1594,6 @@ class AdminBackend(QObject):
             os.path.dirname(os.path.abspath(__file__)), "race_config.json")
         self._race_cfg = self._load_race_config() or self._default_race_cfg()
         self._race_cfg_mtime = self._race_cfg_file_mtime()
-
-        # Mode / lock state
-        self._admin_mode: str = "pit"      # "pit" | "driving"
-        self._admin_unlocked: bool = True   # pit mode = always accessible
-        self._unlock_expires_at: float = 0.0
-        self._driver_change_log: list[dict] = []
-
-        self._relock_timer = QTimer()
-        self._relock_timer.setSingleShot(True)
-        self._relock_timer.setInterval(30_000)
-        self._relock_timer.timeout.connect(self._do_relock)
 
         self._last_stint_pub = 0.0   # throttle for the display_stint mirror
         self._refresh_timer = QTimer()
@@ -2022,193 +1982,17 @@ class AdminBackend(QObject):
                     QMetaObject.invokeMethod(self, "setStintCorrection",
                                              Qt.QueuedConnection, Q_ARG(float, secs))
 
-    @Slot()
-    def raceStart(self):
-        self._race_timer.start()
-        self.adminStateChanged.emit()
-
-    @Property(bool, notify=adminStateChanged)
-    def raceStarted(self):
-        return self._race_started
-
-    @Property(bool, notify=adminStateChanged)
-    def recording(self):
-        return self._recording
-
-    @Slot(str)
-    def startRecording(self, driver=""):
-        """Begin the official recording session with the chosen driver. Splits
-        off a fresh, driver-tagged session so everything from here is grouped."""
-        if driver:
-            self._dashboard.switch_profile(driver)
-        active_driver = driver or self._dashboard.activeProfileName
-        self._recording = True
-        self._bus.publish("event/recording_started", {"driver": active_driver})
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def stopRecording(self):
-        """Mark recording as stopped (logger keeps a session open on disk, but
-        the UI treats this as 'not recording' — START RACE is hidden again)."""
-        self._recording    = False
-        self._race_started = False
-        self._bus.publish("event/recording_stopped", {})
-        self.adminStateChanged.emit()
-
-    @Slot(str)
-    def startRace(self, driver=""):
-        """Mark the official race start: optionally switch driver, restart lap
-        counting from lap 1, restart the race timer, and split the recording
-        into a new session named "Race" (the pre-race recording is kept)."""
-        if driver:
-            self._dashboard.switch_profile(driver)
-        active_driver = driver or self._dashboard.activeProfileName
-
-        # Lap counting restarts from lap 1 (timer laps + GPS lap timing).
-        self._lap_times = []
-        if self._lap_timing_service is not None:
-            self._lap_timing_service.reset()
-
-        # Race timer starts from the moment START RACE is pressed.
-        self._race_timer.reset()
-        self._race_timer.start()
-
-        self._race_started = True
-        self._bus.publish("event/race_started", {"driver": active_driver})
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def racePause(self):
-        self._race_timer.pause()
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def raceReset(self):
-        self._race_timer.reset()
-        self._lap_times = []
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def raceLap(self):
-        elapsed = self._race_timer.elapsed()
-        prev = self._lap_times[-1]["elapsed"] if self._lap_times else 0.0
-        split = elapsed - prev
-        self._lap_times.append({
-            "split": split,
-            "elapsed": elapsed,
-            "driver": self._dashboard.activeProfileName,
-        })
-        self._race_timer.lap()  # publishes event/lap → logger records it
-        self.adminStateChanged.emit()
-
-    # ── Stint timer ───────────────────────────────────────────────────────────
+    # ── Stint elapsed (StintTimer-based; race_info.qml) ───────────────────────
 
     @Property(float, notify=adminStateChanged)
     def stintElapsed(self):
         return self._stint_timer.elapsed()
 
-    @Property(bool, notify=adminStateChanged)
-    def stintRunning(self):
-        return self._stint_timer.is_running
-
-    @Slot()
-    def stintStart(self):
-        self._stint_timer.start()
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def stintPause(self):
-        self._stint_timer.pause()
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def stintReset(self):
-        self._stint_timer.reset()
-        self.adminStateChanged.emit()
-
-    # ── Pit timer ─────────────────────────────────────────────────────────────
-
-    @Property(float, notify=adminStateChanged)
-    def pitElapsed(self):
-        return self._pit_timer.elapsed()
-
-    @Property(bool, notify=adminStateChanged)
-    def pitActive(self):
-        return self._pit_timer.is_running
-
-    @Slot()
-    def pitStart(self):
-        self._pit_timer.start()
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def pitStop(self):
-        self._pit_timer.pause()
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def pitReset(self):
-        self._pit_timer.reset()
-        self.adminStateChanged.emit()
-
-    # ── Flags ─────────────────────────────────────────────────────────────────
-
-    @Property(str, notify=adminStateChanged)
-    def currentFlag(self):
-        flag = self._overlay_manager.get_top_flag()
-        return flag.get("flag_type", "") if flag else ""
-
-    @Property(float, notify=adminStateChanged)
-    def flagCountdown(self):
-        flag = self._overlay_manager.get_top_flag()
-        if not flag or flag.get("expires_at") is None:
-            return 0.0
-        return max(0.0, flag["expires_at"] - time.time())
-
-    @Property(str, notify=adminStateChanged)
-    def flagState(self):
-        flag = self._overlay_manager.get_top_flag()
-        if not flag:
-            return "none"
-        return flag.get("ack_state", "pending")
-
-    @Property("QVariantList", notify=adminStateChanged)
-    def flagHistory(self):
-        return self._overlay_manager.get_flag_event_log()
-
-    @Slot(str)
-    def setFlag(self, flag_type: str):
-        self._overlay_manager.push_flag(flag_type, "", source="admin")
-        self.adminStateChanged.emit()
-
-    @Slot(str, str)
-    def setFlagWithMessage(self, flag_type: str, message: str):
-        self._overlay_manager.push_flag(flag_type, message.strip(), source="admin")
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def clearFlag(self):
-        self._overlay_manager.cancel_top_flag()
-        self.adminStateChanged.emit()
-
-    # ── Lap times + race info ──────────────────────────────────────────────────
-
-    @Property("QVariantList", notify=adminStateChanged)
-    def lapTimes(self):
-        return list(self._lap_times)
+    # ── Lap number shown by race_info.qml ────────────────────────────────────
 
     @Property(int, notify=adminStateChanged)
     def lapNumber(self):
         return len(self._lap_times) + 1
-
-    @Property(float, notify=adminStateChanged)
-    def lastLapTime(self):
-        return self._lap_times[-1]["split"] if self._lap_times else 0.0
-
-    @Property(float, notify=adminStateChanged)
-    def currentLapTime(self):
-        elapsed = self._race_timer.elapsed()
-        return elapsed - self._lap_times[-1]["elapsed"] if self._lap_times else elapsed
 
     # ── Position in class ─────────────────────────────────────────────────────
 
@@ -2251,315 +2035,6 @@ class AdminBackend(QObject):
         QMetaObject.invokeMethod(
             self, "setPositionInClass", Qt.QueuedConnection, Q_ARG(int, pos)
         )
-
-    # ── Admin mode / lock ─────────────────────────────────────────────────────
-
-    @Property(str, notify=adminStateChanged)
-    def adminMode(self):
-        return self._admin_mode
-
-    @Property(bool, notify=adminStateChanged)
-    def adminUnlocked(self):
-        return self._admin_unlocked
-
-    @Property(float, notify=adminStateChanged)
-    def unlockExpiresAt(self):
-        return self._unlock_expires_at
-
-    @Slot()
-    def toggleMode(self):
-        if self._admin_mode == "pit":
-            self._admin_mode = "driving"
-            self._admin_unlocked = False
-            self._relock_timer.stop()
-        else:
-            self._admin_mode = "pit"
-            self._admin_unlocked = True
-        self._bus.publish("event/admin_mode", {"mode": self._admin_mode})
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def unlockTemporarily(self):
-        if self._admin_mode == "driving":
-            self._admin_unlocked = True
-            self._unlock_expires_at = time.time() + 30.0
-            self._relock_timer.stop()
-            self._relock_timer.start()
-            self.adminStateChanged.emit()
-
-    def _do_relock(self):
-        self._admin_unlocked = False
-        self.adminStateChanged.emit()
-
-    # ── Driver change approval ─────────────────────────────────────────────────
-
-    @Property("QVariantList", notify=adminStateChanged)
-    def driverChangeLog(self):
-        return list(self._driver_change_log)
-
-    @Slot(str, str, str, str)
-    def updateSessionMeta(self, car: str, track: str, driver: str, notes: str) -> None:
-        """Publish session metadata on the bus (e.g. for downstream consumers)."""
-        self._bus.publish("event/session_info", {
-            "car":    car.strip(),
-            "track":  track.strip(),
-            "driver": driver.strip(),
-            "notes":  notes.strip(),
-        })
-
-    @Slot(str, str, bool)
-    def approveDriverChange(self, new_driver: str, reason: str, sync_stint: bool):
-        out_driver = self._dashboard.activeProfileName
-        if not new_driver or new_driver == out_driver:
-            return
-        entry = {
-            "ts":         time.time(),
-            "driver_out": out_driver,
-            "driver_in":  new_driver,
-            "reason":     reason.strip(),
-            "sync_stint": sync_stint,
-        }
-        self._bus.publish("event/driver_change", entry)
-        self._driver_change_log.insert(0, entry)
-        if len(self._driver_change_log) > 50:
-            self._driver_change_log = self._driver_change_log[:50]
-        self._dashboard.switch_profile(new_driver)
-        if sync_stint:
-            self._stint_timer.reset()
-            if self._race_timer.is_running:
-                self._stint_timer.start()
-        self.adminStateChanged.emit()
-
-
-    # ── Charts ────────────────────────────────────────────────────────────────
-
-    # ── Driver messages ────────────────────────────────────────────────────────
-
-    def _on_driver_message(self, topic: str, data) -> None:
-        self._driver_messages.insert(0, data)
-        if len(self._driver_messages) > 30:
-            self._driver_messages = self._driver_messages[:30]
-        self.adminStateChanged.emit()
-
-    @Property("QVariantList", notify=adminStateChanged)
-    def driverMessages(self):
-        return list(self._driver_messages)
-
-    def _on_chart_event(self, topic: str, data) -> None:
-        event_type = topic[len("event/"):]
-        labels = {
-            "lap":            "LAP",
-            "driver_change":  "DRV",
-            "flag_raised":    "FLAG",
-            "flag_cleared":   "CLR",
-            "pit_in":         "PIT IN",
-            "pit_out":        "PIT OUT",
-        }
-        if event_type not in labels:
-            return
-        self._chart_events.insert(0, {
-            "ts":    time.time(),
-            "type":  event_type,
-            "label": labels[event_type],
-        })
-        if len(self._chart_events) > 300:
-            self._chart_events = self._chart_events[:300]
-
-    @Property("QVariantList", notify=adminStateChanged)
-    def chartSeries(self):
-        return list(self._chart_series)
-
-    @Property(int, notify=adminStateChanged)
-    def chartTimeWindow(self):
-        return self._chart_time_window
-
-    @Property(bool, notify=adminStateChanged)
-    def chartPaused(self):
-        return self._chart_paused
-
-    @Slot(int)
-    def setChartTimeWindow(self, secs: int):
-        self._chart_time_window = max(10, secs)
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def toggleChartPause(self):
-        self._chart_paused = not self._chart_paused
-        self.adminStateChanged.emit()
-
-    @Slot(str)
-    def toggleChartChannel(self, key: str):
-        if key in self._chart_series:
-            self._chart_series.remove(key)
-        elif len(self._chart_series) < 4:
-            self._chart_series.append(key)
-        self.adminStateChanged.emit()
-
-    @Slot(str, int, result="QVariantList")
-    def getChartPoints(self, key: str, n_points: int = 200) -> list:
-        return self._chart_service.get_chart_data_windowed(
-            key, float(self._chart_time_window), n_points
-        )
-
-    @Slot(result="QVariantList")
-    def getChartEvents(self) -> list:
-        _colors = {
-            "lap":           "#2ECC71",
-            "driver_change": "#4a90d9",
-            "flag_raised":   "#E74C3C",
-            "flag_cleared":  "#F39C12",
-            "pit_in":        "#FFD700",
-            "pit_out":       "#FFD700",
-        }
-        now    = time.time()
-        cutoff = now - self._chart_time_window
-        return [
-            {
-                "x_offset":   ev["ts"] - cutoff,
-                "type":       ev["type"],
-                "label":      ev["label"],
-                "color_hint": _colors.get(ev["type"], "#FFD700"),
-            }
-            for ev in self._chart_events
-            if ev["ts"] >= cutoff
-        ]
-
-
-    # ── Pit history ───────────────────────────────────────────────────────────
-
-    @Property("QVariantList", notify=adminStateChanged)
-    def pitHistory(self):
-        return list(self._pit_history)
-
-    @Slot(str, str, str)
-    def savePitstop(self, driver_in: str, notes: str, tasks_json: str):
-        import json as _json
-        try:
-            tasks = _json.loads(tasks_json) if tasks_json.strip() else []
-        except Exception:
-            tasks = []
-        entry = {
-            "ts":         time.time(),
-            "duration":   self._pit_timer.elapsed(),
-            "driver_out": self._dashboard.activeProfileName,
-            "driver_in":  driver_in.strip(),
-            "notes":      notes.strip(),
-            "tasks":      tasks,
-            "lap":        len(self._lap_times),
-        }
-        self._pit_history.insert(0, entry)
-        if len(self._pit_history) > 100:
-            self._pit_history = self._pit_history[:100]
-        self._bus.publish("event/pit_out", {
-            "driver_out": entry["driver_out"],
-            "driver_in":  entry["driver_in"],
-            "duration":   entry["duration"],
-            "lap":        entry["lap"],
-        })
-        self.adminStateChanged.emit()
-
-    # ── Team members ──────────────────────────────────────────────────────────
-
-    @Property("QVariantList", notify=adminStateChanged)
-    def teamMembers(self):
-        dm = self._dashboard._driver_manager
-        active = self._dashboard.activeProfileName
-        return [
-            {
-                "name":     name,
-                "role":     dm.get_member_role(name),
-                "isActive": name == active,
-            }
-            for name in dm.get_profiles()
-        ]
-
-    @Slot(str, str)
-    def createTeamMember(self, name: str, role: str):
-        dm = self._dashboard._driver_manager
-        ok = dm.create_driver(name.strip())
-        if ok and role.strip() and role.strip() != "driver":
-            dm.set_member_role(name.strip(), role.strip())
-        self._dashboard.driverProfilesChanged.emit()
-        self.adminStateChanged.emit()
-
-    @Slot(str, str)
-    def setMemberRole(self, name: str, role: str):
-        self._dashboard._driver_manager.set_member_role(name, role)
-        self.adminStateChanged.emit()
-
-    @Slot(str)
-    def deleteTeamMember(self, name: str):
-        self._dashboard._driver_manager.delete_driver(name)
-        self._dashboard.driverProfilesChanged.emit()
-        self.adminStateChanged.emit()
-
-    # ── Sensor thresholds ─────────────────────────────────────────────────────
-
-    @Slot(result="QVariantList")
-    def getSensorThresholds(self) -> list:
-        profiles = load_sensor_profiles()
-        return [
-            {
-                "key":            k,
-                "displayName":    v.get("displayName", k),
-                "unit":           v.get("unit", ""),
-                "warning":        float(v.get("warning", 0)),
-                "alarm":          float(v.get("alarm", 0)),
-                "min":            float(v.get("min", 0)),
-                "max":            float(v.get("max", 100)),
-                "alarmDirection": v.get("alarmDirection", "high"),
-            }
-            for k, v in profiles.items()
-        ]
-
-    @Slot(str, float, float)
-    def setSensorThreshold(self, key: str, warning: float, alarm: float):
-        profiles = load_sensor_profiles()
-        if key in profiles:
-            profiles[key]["warning"] = warning
-            profiles[key]["alarm"]   = alarm
-            save_sensor_profiles(profiles)
-            self._dashboard.update_sensor_profiles()
-        self.adminStateChanged.emit()
-
-    @Slot(str, str)
-    def setSensorDirection(self, key: str, direction: str):
-        if direction not in ("high", "low"):
-            return
-        profiles = load_sensor_profiles()
-        if key in profiles:
-            profiles[key]["alarmDirection"] = direction
-            save_sensor_profiles(profiles)
-            self._dashboard.update_sensor_profiles()
-        self.adminStateChanged.emit()
-
-    @Slot()
-    def completeSession(self) -> None:
-        """Pause timers (persists state), flush logger, quit application."""
-        if self._race_timer.is_running:
-            self._race_timer.pause()
-        if self._stint_timer.is_running:
-            self._stint_timer.pause()
-        self._bus.publish("event/session_end", {"reason": "manual"})
-        QApplication.instance().quit()
-
-    # ── GPS lap timing (force triggers for testing) ────────────────────────────
-
-    @Slot()
-    def forceLapTrigger(self):
-        if self._dashboard._lap_timing_service:
-            self._dashboard._lap_timing_service.force_start_finish()
-
-    @Slot()
-    def forceSector1Trigger(self):
-        if self._dashboard._lap_timing_service:
-            self._dashboard._lap_timing_service.force_sector1()
-
-    @Slot()
-    def forceSector2Trigger(self):
-        if self._dashboard._lap_timing_service:
-            self._dashboard._lap_timing_service.force_sector2()
-
 
 def button_listener(dashboard):
     while True:
@@ -2730,43 +2205,20 @@ def main():
     dashboard._track_profile_service = track_profile_svc
     dashboard._lap_timing_service    = lap_timing_svc
     dashboard._replay_service        = ReplayService(bus)
-    admin_backend = AdminBackend(race_timer, stint_timer, bus, overlay_manager, dashboard, chart_service)
-    admin_backend._lap_timing_service = lap_timing_svc
-    # Seed the MQTT display-mirror with the current dash mode (mqtt subscribed at start()).
-    bus.publish("event/admin_mode", {"mode": admin_backend._admin_mode})
-
+    admin_backend = AdminBackend(race_timer, stint_timer, bus)
     # Register context properties before loading any QML
     engine.rootContext().setContextProperty("dashboard", dashboard)
     engine.rootContext().setContextProperty("admin", admin_backend)
 
-    # Load dash window (must be first — code paths use rootObjects()[0])
+    # Load the (only) window: the car dashboard.
     dash_qml = os.path.abspath("car/DashWindow.qml")
     engine.load(dash_qml)
     if not engine.rootObjects():
         print("Error: car/DashWindow.qml not loaded.")
         sys.exit(-1)
+    dash_win = engine.rootObjects()[0]
 
-    # Load admin window
-    admin_qml = os.path.abspath("admin/AdminWindow.qml")
-    engine.load(admin_qml)
-
-    # NOTE: we intentionally do NOT open a second driver-dash window on the big
-    # (admin) screen anymore — it was a full second racing-dashboard window that
-    # looked like a duplicate app instance. rootObjects() now holds just
-    # [0]=dash, [1]=admin. (The admin window's own embedded mirror is separate.)
-
-    root_objs = engine.rootObjects()
-    dash_win  = root_objs[0]
-    admin_win = root_objs[1] if len(root_objs) > 1 else None
-
-    # ── Screen assignment (bind each window to a SPECIFIC physical output) ──────
-    # The car dashboard always shows on its panel; the admin app always shows on
-    # its monitor. A window is shown only if its target screen is connected:
-    #   • car panel only     → just the car dashboard
-    #   • admin monitor only → just the admin app
-    #   • both               → dashboard on panel, admin on monitor
-    # Both QML windows always stay LOADED (rootObjects()[0]=dash, [1]=admin) — the
-    # ones whose screen is absent are simply never shown.
+    # ── Screen assignment: bind the dashboard to the car panel ────────────────
     screens = app.screens()
     n_screens = len(screens)
 
@@ -2781,30 +2233,19 @@ def main():
                 return s
         return None
 
-    dash_screen  = _find_screen(getattr(config, "DASH_SCREEN_NAME", None))
-    admin_screen = _find_screen(getattr(config, "ADMIN_SCREEN_NAME", None))
-
-    # Fallback to configured index only if the car panel can't be matched by name
+    dash_screen = _find_screen(getattr(config, "DASH_SCREEN_NAME", None))
+    # Fallback to the configured index if the panel can't be matched by name
     # (e.g. an unknown display) so the dashboard never ends up with no screen.
     if dash_screen is None and n_screens:
-        idx = min(config.DASH_SCREEN_INDEX, n_screens - 1)
-        # don't steal the admin monitor if that's the only screen present
-        if admin_screen is None or screens[idx] is not admin_screen:
-            dash_screen = screens[idx]
+        dash_screen = screens[min(config.DASH_SCREEN_INDEX, n_screens - 1)]
 
     if dash_screen is not None:
         dash_win.setScreen(dash_screen)
         dash_win.showFullScreen()
 
-    if admin_win and admin_screen is not None:
-        admin_win.setScreen(admin_screen)
-        admin_win.show()
-
-    print("[main] screens=%d | dash=%s | admin=%s" % (
+    print("[main] screens=%d | dash=%s" % (
         n_screens,
         ("hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
-        ("hidden" if (admin_win is None or admin_screen is None)
-         else "→ %s" % admin_screen.name()),
     ), flush=True)
 
     dashboard._apply_profile()
