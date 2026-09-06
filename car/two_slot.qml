@@ -13,6 +13,24 @@ Rectangle {
     property string _keyA: ""
     property string _keyB: ""
     property var sensorProfiles: []
+    property var cachedByKey: ({})   // registry-only list; keeps liveText() generic
+
+    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
+    // so the driver can compare sensors before choosing one.
+    function liveText(prof) {
+        if (!prof) return "—"
+        var v
+        if (prof.byKey) {
+            v = cachedByKey[prof.key]
+            if (v === undefined) return "—"
+        } else {
+            var i = prof.sensorIndex
+            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
+            v = cachedValues[i]
+        }
+        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
+        return prof.unit ? s + " " + prof.unit : s
+    }
 
     // Which slot is being configured in the menu (0=top, 1=bottom)
     property int _menuSlot: 0
@@ -279,11 +297,10 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
-                    text: modelData.unit
-                    color: "#29506a"; font.pixelSize: 10
+                    text: root.liveText(modelData)
+                    color: index === menuList._curIdx ? "#e8edf2" : "#29506a"; font.pixelSize: 11; font.family: "monospace"
                     anchors.right: parent.right; anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: index === menuList._curIdx
                 }
                 MouseArea {
                     anchors.fill: parent

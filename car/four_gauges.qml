@@ -22,6 +22,23 @@ Rectangle {
     property var sensorProfilesList: []
 
     // Pit-wall mirror of this slot's menu: 4 cells + the sensor list cursor.
+    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
+    // so the driver can compare sensors before choosing one.
+    function liveText(prof) {
+        if (!prof) return "—"
+        var v
+        if (prof.byKey) {
+            v = cachedByKey[prof.key]
+            if (v === undefined) return "—"
+        } else {
+            var i = prof.sensorIndex
+            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
+            v = cachedValues[i]
+        }
+        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
+        return prof.unit ? s + " " + prof.unit : s
+    }
+
     function reportMenu() {
         if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
         var cells = [], items = []
@@ -382,8 +399,8 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 Text {
-                    text:  modelData.unit
-                    color: "#3a4a58"; font.pixelSize: 10; font.family: "monospace"
+                    text:  root.liveText(modelData)
+                    color: parent.current ? "#e8edf2" : "#3a4a58"; font.pixelSize: 11; font.family: "monospace"
                     anchors.right: parent.right; anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                 }
