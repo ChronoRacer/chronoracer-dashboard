@@ -154,7 +154,7 @@
   </g>
 
   <!-- trunk lid shut lines -->
-  <path d="M 178 186 C 152 190, 134 198, 122 210" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
+  <path d="M 178 186 C 156 189, 136 193, 116 198" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
   <path d="M 313 188 L 316 204" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
   <!-- bumper / quarter seam -->
   <path d="M 90 256 L 214 256" fill="none" stroke="#0a0d11" stroke-width="1.4" opacity="0.7"/>
@@ -165,28 +165,27 @@
        the fender crease; chrome bezel; big round red tail/brake lens at the corner, small
        clear indicator lens ahead of it — both drawn as ellipses (seen at an angle). -->
   <g id="taillamp">
-    <path id="lampShape" d="M 150 196 L 236 208 C 252 210, 262 214, 268 218 C 260 224, 246 236, 230 246 C 214 254, 190 256, 168 254 C 152 252, 146 240, 146 226 C 146 212, 148 202, 150 196 Z"
-          fill="url(#lampHousing)" stroke="#05070a" stroke-width="1.8"/>
-    <!-- inner bezel line -->
-    <path d="M 154 201 L 234 212 C 247 214, 255 217, 260 220 C 253 226, 242 236, 228 244 C 213 251, 190 252, 170 250 C 157 248, 151 238, 151 226 C 151 214, 152 206, 154 201 Z"
-          fill="none" stroke="#7f8a94" stroke-width="1" opacity="0.55"/>
-    <!-- big red lens with chrome ring -->
-    <ellipse cx="180" cy="226" rx="19" ry="21" fill="url(#chrome)"/>
-    <ellipse cx="180" cy="226" rx="16.5" ry="18.5" fill="#0b0d10"/>
-    <ellipse cx="180" cy="226" rx="15" ry="17" fill="url(#lensRed)"/>
-    <!-- fresnel rings + specular -->
-    <ellipse cx="180" cy="226" rx="10.5" ry="12" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.22"/>
-    <ellipse cx="180" cy="226" rx="6" ry="7" fill="none" stroke="#ffffff" stroke-width="0.8" opacity="0.18"/>
-    <ellipse cx="174" cy="218" rx="5.5" ry="3.5" fill="#ffffff" opacity="0.55"/>
-    <!-- small clear indicator lens -->
-    <ellipse cx="218" cy="225" rx="10.5" ry="12" fill="url(#chrome)"/>
-    <ellipse cx="218" cy="225" rx="8.5" ry="10" fill="#0b0d10"/>
-    <ellipse cx="218" cy="225" rx="7.3" ry="8.8" fill="url(#lensClear)"/>
-    <ellipse cx="215" cy="220.5" rx="3" ry="2" fill="#ffffff" opacity="0.7"/>
-    <!-- recessed housing floor between/around the lenses (reads as depth) -->
-    <path d="M 158 240 C 170 247, 200 249, 226 243" fill="none" stroke="#3a4149" stroke-width="1" opacity="0.6"/>
-    <!-- glossy cover: highlight sweep across the upper half of the capsule -->
-    <path d="M 152 199 L 236 209 C 250 211, 259 215, 264 219 C 258 222, 246 224, 232 224 L 156 216 C 151 214, 150 206, 152 199 Z"
+    <!-- capsule outline traced from the factory side view: rear end on the corner
+         (x≈104), rounded front end at x≈163, top edge just under the deck lid -->
+    <path id="lampShape" d="M 159 205 C 145 203, 124 200, 112 199 C 106 200, 104 210, 104.5 218 C 105 228, 108 234, 114 235 C 128 236, 146 235, 154 233 C 160 230, 163 222, 163 216 C 163 210, 161 206, 159 205 Z"
+          fill="url(#lampHousing)" stroke="#05070a" stroke-width="1.6"/>
+    <path d="M 157 208 C 145 206, 126 203.5, 115 202.5 C 110.5 203.5, 108 211, 108 218 C 108.5 226, 110.5 231, 115 232 C 128 233, 145 232, 152 230.5 C 157 228, 159.5 222, 159.5 216.5 C 159.5 212, 158.5 209, 157 208 Z"
+          fill="none" stroke="#7f8a94" stroke-width="0.9" opacity="0.5"/>
+    <!-- big red tail/brake lens at the corner (bp: rearmost, larger) -->
+    <ellipse cx="119" cy="215.5" rx="12" ry="15.5" fill="url(#chrome)"/>
+    <ellipse cx="119" cy="215.5" rx="10.4" ry="13.8" fill="#0b0d10"/>
+    <ellipse cx="119" cy="215.5" rx="9.3" ry="12.6" fill="url(#lensRed)"/>
+    <ellipse cx="119" cy="215.5" rx="6.3" ry="8.6" fill="none" stroke="#ffffff" stroke-width="0.7" opacity="0.22"/>
+    <ellipse cx="119" cy="215.5" rx="3.4" ry="4.8" fill="none" stroke="#ffffff" stroke-width="0.7" opacity="0.18"/>
+    <ellipse cx="115.5" cy="209.5" rx="3.4" ry="2.3" fill="#ffffff" opacity="0.55"/>
+    <!-- small clear indicator lens ahead of it -->
+    <ellipse cx="145" cy="217" rx="8.6" ry="11.6" fill="url(#chrome)"/>
+    <ellipse cx="145" cy="217" rx="7.2" ry="10" fill="#0b0d10"/>
+    <ellipse cx="145" cy="217" rx="6.2" ry="8.8" fill="url(#lensClear)"/>
+    <ellipse cx="142.5" cy="212.5" rx="2.4" ry="1.7" fill="#ffffff" opacity="0.7"/>
+    <!-- recessed housing floor + glossy cover highlight -->
+    <path d="M 112 230 C 124 234, 142 234, 154 230" fill="none" stroke="#3a4149" stroke-width="0.9" opacity="0.6"/>
+    <path d="M 158 206 C 145 204, 126 201.5, 113 200.5 C 108 202, 106 208, 106 214 C 118 215, 140 216, 161 214 C 162 210, 160.5 207, 158 206 Z"
           fill="url(#lampGloss)"/>
   </g>
 

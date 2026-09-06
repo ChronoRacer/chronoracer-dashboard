@@ -198,7 +198,7 @@ Rectangle {
         Image {
             source: "../assets/splash/glow_tail.svg"; smooth: true
             width: car.height * 0.30; height: width; sourceSize.width: width
-            x: 180 * splash.cs - width / 2; y: 226 * splash.cs - height / 2
+            x: 119 * splash.cs - width / 2; y: 215 * splash.cs - height / 2
             opacity: splash.lightsOn * 0.75
         }
     }
