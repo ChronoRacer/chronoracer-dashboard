@@ -13,7 +13,8 @@ Rectangle {
 
     property var cachedValues: []
 
-    Component.onCompleted: { cachedValues = dashboard.getSensorValues(); applySlotConfig() }
+    property var cachedAvail: []   // per index: fresh reading present (else show "—")
+    Component.onCompleted: { cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable(); applySlotConfig() }
 
     property bool menuActive: {
         if (dashboard.gaugeMenuActive.length > sectionIndex) {
@@ -97,6 +98,7 @@ Rectangle {
                     property int sIdx: root.selectedSensors[index]
                     property var prof: getSensorProfile(sIdx)
                     property real sValue: root.cachedValues.length > sIdx ? root.cachedValues[sIdx] : 0
+                    property bool sAvail: root.cachedAvail.length > sIdx && root.cachedAvail[sIdx] === true
                     property string displayName: prof ? prof.displayName : ("Sensor " + sIdx)
                     property string unit: prof ? prof.unit : ""
                     property real minVal: prof ? prof.min : 0
@@ -122,10 +124,11 @@ Rectangle {
                     Text {
                         id: valueText
                         text: {
+                            if (!sAvail) return "—"
                             if (unit === "bar") return sValue.toFixed(2) + " " + unit
                             return Math.round(sValue) + " " + unit
                         }
-                        color: valueColor(sValue, warnVal, alarmVal, dirVal)
+                        color: sAvail ? valueColor(sValue, warnVal, alarmVal, dirVal) : "#4758a8"
                         font.pixelSize: Math.max(13, parent.height * 0.28)
                         font.bold: true
                         anchors.right: parent.right
@@ -149,10 +152,10 @@ Rectangle {
 
                         // Colored bar
                         Rectangle {
-                            width: Math.max(2, parent.width * barFraction(sValue, minVal, maxVal))
+                            width: Math.max(2, parent.width * (sAvail ? barFraction(sValue, minVal, maxVal) : 0))
                             height: parent.height
                             radius: 3
-                            color: valueColor(sValue, warnVal, alarmVal, dirVal)
+                            color: sAvail ? valueColor(sValue, warnVal, alarmVal, dirVal) : "#4758a8"
 
                             Behavior on width {
                                 NumberAnimation { duration: 300; easing.type: Easing.OutQuad }
@@ -343,6 +346,7 @@ Rectangle {
         onTriggered: {
             var v = dashboard.getSensorValues()
             if (v && v.length > 0) cachedValues = v
+            cachedAvail = dashboard.getSensorAvailable()
         }
     }
 

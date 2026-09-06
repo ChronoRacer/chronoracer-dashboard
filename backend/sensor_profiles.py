@@ -133,6 +133,17 @@ DEFAULT_SENSOR_PROFILES = {
         "alarm": 40,
         "max": 85,
         "alarmDirection": "high"
+    },
+    "simulated_temp": {
+        "name": "simulated_temp",
+        "displayName": "Symulowany",
+        "sensorIndex": 12,
+        "unit": "\u00b0C",
+        "min": 0,
+        "warning": 95,
+        "alarm": 105,
+        "max": 120,
+        "alarmDirection": "high"
     }
 }
 
@@ -147,6 +158,13 @@ def load_sensor_profiles():
             profiles = json.load(f)
             if not profiles:
                 profiles = DEFAULT_SENSOR_PROFILES.copy()
+                save_sensor_profiles(profiles)
+            # Sensors added to the defaults after the file was first written
+            # (e.g. simulated_temp) get merged in, keeping the user's edits to
+            # the existing entries.
+            missing = {k: dict(v) for k, v in DEFAULT_SENSOR_PROFILES.items() if k not in profiles}
+            if missing:
+                profiles.update(missing)
                 save_sensor_profiles(profiles)
             return profiles
     except Exception as e:

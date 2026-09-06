@@ -34,10 +34,11 @@ Rectangle {
 
     // Cached sensor values — updated by signal argument (avoids Qt 6 context-property binding issues)
     property var cachedValues: []
+    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     property var cachedByKey: ({})   // live values by bus key (for OBD channels)
 
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues()
+        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
         cachedByKey = dashboard.sensorValuesByKey()
         buildSensorList()
         applySlotConfig()
@@ -56,7 +57,7 @@ Rectangle {
     function hasValueForProf(prof) {
         if (!prof) return false
         if (prof.byKey) return cachedByKey[prof.key] !== undefined
-        return prof.sensorIndex >= 0 && cachedValues.length > prof.sensorIndex
+        return prof.sensorIndex >= 0 && cachedAvail.length > prof.sensorIndex && cachedAvail[prof.sensorIndex] === true
     }
 
     function buildSensorList() {
@@ -160,7 +161,8 @@ Rectangle {
             var alarmVal = prof.alarm
             var maxVal   = prof.max
 
-            var actualValue = root.valueForProf(prof)
+            var hasVal = root.hasValueForProf(prof)
+            var actualValue = hasVal ? root.valueForProf(prof) : minVal   // no reading → needle parked, no pointer
             var clampedVal = Math.min(Math.max(actualValue, minVal), maxVal)
 
             var cx = width / 2
@@ -189,7 +191,7 @@ Rectangle {
                 prof.alarmDirection
             )
 
-            if (finalAngleDeg !== null) {
+            if (hasVal && finalAngleDeg !== null) {
                 var outerEdge = rCol + (dataArcThickness / 2)
                 drawPointerLineInward(ctx, cx, cy, outerEdge, finalAngleDeg, 70)
             }
@@ -376,7 +378,7 @@ Rectangle {
                 if (prof.unit === "bar") return val.toFixed(2)
                 return Math.round(val).toString()
             }
-            return "No Data"
+            return "—"
         }
     }
 
@@ -559,6 +561,7 @@ Rectangle {
         onTriggered: {
             var v = dashboard.getSensorValues()
             if (v && v.length > 0) cachedValues = v
+            cachedAvail = dashboard.getSensorAvailable()
             cachedByKey = dashboard.sensorValuesByKey()
             gaugeCanvas.requestPaint()
         }

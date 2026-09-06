@@ -39,18 +39,24 @@ Rectangle {
 
     // Sensor indices from central registry: FL=7, FR=8, RL=9, RR=10
     property var cachedValues: []
+    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     property real pFL: cachedValues.length > 7  ? cachedValues[7]  : 0
     property real pFR: cachedValues.length > 8  ? cachedValues[8]  : 0
     property real pRL: cachedValues.length > 9  ? cachedValues[9]  : 0
     property real pRR: cachedValues.length > 10 ? cachedValues[10] : 0
+    property bool aFL: cachedAvail.length > 7  && cachedAvail[7]  === true
+    property bool aFR: cachedAvail.length > 8  && cachedAvail[8]  === true
+    property bool aRL: cachedAvail.length > 9  && cachedAvail[9]  === true
+    property bool aRR: cachedAvail.length > 10 && cachedAvail[10] === true
 
-    Component.onCompleted: cachedValues = dashboard.getSensorValues()
+    Component.onCompleted: cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
 
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
             var v = dashboard.getSensorValues()
             if (v && v.length > 0) cachedValues = v
+            cachedAvail = dashboard.getSensorAvailable()
         }
     }
 
@@ -82,6 +88,7 @@ Rectangle {
     component PressureBadge: Column {
         id: badge
         property real pressureValue: 0.0
+        property bool hasValue: false
         property string wheelLabel: ""
         property color accentColor: "#555"
         property bool alignRight: false
@@ -101,7 +108,7 @@ Rectangle {
 
         Text {
             id: valText
-            text: badge.pressureValue > 0 ? badge.pressureValue.toFixed(2) : "-.--"
+            text: badge.hasValue ? badge.pressureValue.toFixed(2) : "—"
             color: badge.accentColor
             font.pixelSize: Math.max(24, root.height * 0.088)
             font.bold: true
@@ -260,32 +267,32 @@ Rectangle {
 
         // Pressure labels positioned outside the wheels
         PressureBadge {
-            pressureValue: pFL; wheelLabel: "FL"
-            accentColor: pressureColor(pFL); alignRight: true
+            pressureValue: pFL; wheelLabel: "FL"; hasValue: aFL
+            accentColor: aFL ? pressureColor(pFL) : "#555555"; alignRight: true
             anchors.right: parent.horizontalCenter
             anchors.rightMargin: mainContent.carW * 0.76 + 8
             y: mainContent.frontCY - height / 2
         }
 
         PressureBadge {
-            pressureValue: pFR; wheelLabel: "FR"
-            accentColor: pressureColor(pFR)
+            pressureValue: pFR; wheelLabel: "FR"; hasValue: aFR
+            accentColor: aFR ? pressureColor(pFR) : "#555555"
             anchors.left: parent.horizontalCenter
             anchors.leftMargin: mainContent.carW * 0.76 + 8
             y: mainContent.frontCY - height / 2
         }
 
         PressureBadge {
-            pressureValue: pRL; wheelLabel: "RL"
-            accentColor: pressureColor(pRL); alignRight: true
+            pressureValue: pRL; wheelLabel: "RL"; hasValue: aRL
+            accentColor: aRL ? pressureColor(pRL) : "#555555"; alignRight: true
             anchors.right: parent.horizontalCenter
             anchors.rightMargin: mainContent.carW * 0.76 + 8
             y: mainContent.rearCY - height / 2
         }
 
         PressureBadge {
-            pressureValue: pRR; wheelLabel: "RR"
-            accentColor: pressureColor(pRR)
+            pressureValue: pRR; wheelLabel: "RR"; hasValue: aRR
+            accentColor: aRR ? pressureColor(pRR) : "#555555"
             anchors.left: parent.horizontalCenter
             anchors.leftMargin: mainContent.carW * 0.76 + 8
             y: mainContent.rearCY - height / 2

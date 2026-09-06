@@ -1,134 +1,145 @@
 {
-  "oil_temperature": {
-    "name": "oil_temperature",
-    "displayName": "Oil Temperature",
-    "sensorIndex": 0,
-    "unit": "°C",
-    "min": 50,
-    "warning": 115,
-    "alarm": 125,
-    "max": 140,
-    "alarmDirection": "high"
-  },
-  "water_temperature": {
-    "name": "water_temperature",
-    "displayName": "Water Temperature",
-    "sensorIndex": 1,
-    "unit": "°C",
-    "min": 50,
-    "warning": 108,
-    "alarm": 111,
-    "max": 120,
-    "alarmDirection": "high"
-  },
-  "oil_pressure": {
-    "name": "oil_pressure",
-    "displayName": "Oil Pressure",
-    "sensorIndex": 2,
-    "unit": "bar",
-    "min": 0,
-    "warning": 1.5,
-    "alarm": 0.8,
-    "max": 7,
-    "alarmDirection": "low"
-  },
-  "brake_temp_fl": {
-    "name": "brake_temp_fl",
-    "displayName": "Brake Temp FL",
-    "sensorIndex": 3,
-    "unit": "°C",
-    "min": 0,
-    "warning": 500,
-    "alarm": 600,
-    "max": 700,
-    "alarmDirection": "high"
-  },
-  "brake_temp_fr": {
-    "name": "brake_temp_fr",
-    "displayName": "Brake Temp FR",
-    "sensorIndex": 4,
-    "unit": "°C",
-    "min": 0,
-    "warning": 500,
-    "alarm": 600,
-    "max": 700,
-    "alarmDirection": "high"
-  },
-  "brake_temp_rl": {
-    "name": "brake_temp_rl",
-    "displayName": "Brake Temp RL",
-    "sensorIndex": 5,
-    "unit": "°C",
-    "min": 0,
-    "warning": 500,
-    "alarm": 600,
-    "max": 700,
-    "alarmDirection": "high"
-  },
-  "brake_temp_rr": {
-    "name": "brake_temp_rr",
-    "displayName": "Brake Temp RR",
-    "sensorIndex": 6,
-    "unit": "°C",
-    "min": 0,
-    "warning": 500,
-    "alarm": 600,
-    "max": 700,
-    "alarmDirection": "high"
-  },
-  "tire_pressure_fl": {
-    "name": "tire_pressure_fl",
-    "displayName": "Tire Pressure FL",
-    "sensorIndex": 7,
-    "unit": "bar",
-    "min": 1.0,
-    "warning": 1.8,
-    "alarm": 1.5,
-    "max": 3.0,
-    "alarmDirection": "low"
-  },
-  "tire_pressure_fr": {
-    "name": "tire_pressure_fr",
-    "displayName": "Tire Pressure FR",
-    "sensorIndex": 8,
-    "unit": "bar",
-    "min": 1.0,
-    "warning": 1.8,
-    "alarm": 1.5,
-    "max": 3.0,
-    "alarmDirection": "low"
-  },
-  "tire_pressure_rl": {
-    "name": "tire_pressure_rl",
-    "displayName": "Tire Pressure RL",
-    "sensorIndex": 9,
-    "unit": "bar",
-    "min": 1.0,
-    "warning": 1.7,
-    "alarm": 1.4,
-    "max": 3.0,
-    "alarmDirection": "low"
-  },
-  "tire_pressure_rr": {
-    "name": "tire_pressure_rr",
-    "displayName": "Tire Pressure RR",
-    "sensorIndex": 10,
-    "unit": "bar",
-    "min": 1.0,
-    "warning": 1.7,
-    "alarm": 1.4,
-    "max": 3.0,
-    "alarmDirection": "low"
-  },
-  "ambient_temperature": {
-    "name": "ambient_temperature",
-    "displayName": "Ambient Temperature",
-    "sensorIndex": 11,
-    "unit": "°C",
-    "min": -40,
-    "warning": 37.0,
-    "alarm": 40.0,
-    "max": 85,
-    "alarmDirection": "high"
-  }
+    "oil_temperature": {
+        "name": "oil_temperature",
+        "displayName": "Oil Temperature",
+        "sensorIndex": 0,
+        "unit": "\u00b0C",
+        "min": 50,
+        "warning": 115,
+        "alarm": 125,
+        "max": 140,
+        "alarmDirection": "high"
+    },
+    "water_temperature": {
+        "name": "water_temperature",
+        "displayName": "Water Temperature",
+        "sensorIndex": 1,
+        "unit": "\u00b0C",
+        "min": 50,
+        "warning": 108,
+        "alarm": 111,
+        "max": 120,
+        "alarmDirection": "high"
+    },
+    "oil_pressure": {
+        "name": "oil_pressure",
+        "displayName": "Oil Pressure",
+        "sensorIndex": 2,
+        "unit": "bar",
+        "min": 0,
+        "warning": 1.5,
+        "alarm": 0.8,
+        "max": 7,
+        "alarmDirection": "low"
+    },
+    "brake_temp_fl": {
+        "name": "brake_temp_fl",
+        "displayName": "Brake Temp FL",
+        "sensorIndex": 3,
+        "unit": "\u00b0C",
+        "min": 0,
+        "warning": 500,
+        "alarm": 600,
+        "max": 700,
+        "alarmDirection": "high"
+    },
+    "brake_temp_fr": {
+        "name": "brake_temp_fr",
+        "displayName": "Brake Temp FR",
+        "sensorIndex": 4,
+        "unit": "\u00b0C",
+        "min": 0,
+        "warning": 500,
+        "alarm": 600,
+        "max": 700,
+        "alarmDirection": "high"
+    },
+    "brake_temp_rl": {
+        "name": "brake_temp_rl",
+        "displayName": "Brake Temp RL",
+        "sensorIndex": 5,
+        "unit": "\u00b0C",
+        "min": 0,
+        "warning": 500,
+        "alarm": 600,
+        "max": 700,
+        "alarmDirection": "high"
+    },
+    "brake_temp_rr": {
+        "name": "brake_temp_rr",
+        "displayName": "Brake Temp RR",
+        "sensorIndex": 6,
+        "unit": "\u00b0C",
+        "min": 0,
+        "warning": 500,
+        "alarm": 600,
+        "max": 700,
+        "alarmDirection": "high"
+    },
+    "tire_pressure_fl": {
+        "name": "tire_pressure_fl",
+        "displayName": "Tire Pressure FL",
+        "sensorIndex": 7,
+        "unit": "bar",
+        "min": 1.0,
+        "warning": 1.8,
+        "alarm": 1.5,
+        "max": 3.0,
+        "alarmDirection": "low"
+    },
+    "tire_pressure_fr": {
+        "name": "tire_pressure_fr",
+        "displayName": "Tire Pressure FR",
+        "sensorIndex": 8,
+        "unit": "bar",
+        "min": 1.0,
+        "warning": 1.8,
+        "alarm": 1.5,
+        "max": 3.0,
+        "alarmDirection": "low"
+    },
+    "tire_pressure_rl": {
+        "name": "tire_pressure_rl",
+        "displayName": "Tire Pressure RL",
+        "sensorIndex": 9,
+        "unit": "bar",
+        "min": 1.0,
+        "warning": 1.7,
+        "alarm": 1.4,
+        "max": 3.0,
+        "alarmDirection": "low"
+    },
+    "tire_pressure_rr": {
+        "name": "tire_pressure_rr",
+        "displayName": "Tire Pressure RR",
+        "sensorIndex": 10,
+        "unit": "bar",
+        "min": 1.0,
+        "warning": 1.7,
+        "alarm": 1.4,
+        "max": 3.0,
+        "alarmDirection": "low"
+    },
+    "ambient_temperature": {
+        "name": "ambient_temperature",
+        "displayName": "Ambient Temperature",
+        "sensorIndex": 11,
+        "unit": "\u00b0C",
+        "min": -40,
+        "warning": 37.0,
+        "alarm": 40.0,
+        "max": 85,
+        "alarmDirection": "high"
+    },
+    "simulated_temp": {
+        "name": "simulated_temp",
+        "displayName": "Symulowany",
+        "sensorIndex": 12,
+        "unit": "\u00b0C",
+        "min": 0,
+        "warning": 95,
+        "alarm": 105,
+        "max": 120,
+        "alarmDirection": "high"
+    }
 }

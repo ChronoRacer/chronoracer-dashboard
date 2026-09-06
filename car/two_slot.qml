@@ -9,6 +9,7 @@ Rectangle {
     property var cachedValues: []
 
     // ── Two independent sensor selections ────────────────────────────────────
+    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     property string _keyA: ""
     property string _keyB: ""
     property var sensorProfiles: []
@@ -40,7 +41,7 @@ Rectangle {
     on_MenuIndexBChanged: if (_menuActive) reportMenu()
 
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues()
+        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
         _buildSensorList()
         _applySlotConfig()
     }
@@ -95,6 +96,7 @@ Rectangle {
         onTriggered: {
             var v = dashboard.getSensorValues()
             if (v && v.length > 0) cachedValues = v
+            cachedAvail = dashboard.getSensorAvailable()
         }
     }
 
@@ -112,6 +114,7 @@ Rectangle {
             sensorKey: root._keyA
             profiles: root.sensorProfiles
             cached: root.cachedValues
+            avail:  root.cachedAvail
 
             MouseArea {
                 anchors.fill: parent
@@ -136,6 +139,7 @@ Rectangle {
             sensorKey: root._keyB
             profiles: root.sensorProfiles
             cached: root.cachedValues
+            avail:  root.cachedAvail
 
             MouseArea {
                 anchors.fill: parent
@@ -335,24 +339,26 @@ Rectangle {
         property string sensorKey: ""
         property var    profiles:  []
         property var    cached:    []
+        property var    avail:     []
 
         property var _prof: {
             for (var i = 0; i < profiles.length; i++)
                 if (profiles[i].key === sensorKey) return profiles[i]
             return profiles.length > 0 ? profiles[0] : null
         }
-        property real _val: _prof && cached.length > _prof.sensorIndex
-                            ? cached[_prof.sensorIndex] : 0
+        property bool _hasVal: _prof && _prof.sensorIndex >= 0 && avail.length > _prof.sensorIndex
+                               && avail[_prof.sensorIndex] === true
+        property real _val: _hasVal ? cached[_prof.sensorIndex] : (_prof ? _prof.min : 0)
 
         property real _animVal: _val
         Behavior on _animVal {
             NumberAnimation { duration: 500; easing.type: Easing.OutCubic }
         }
 
-        property bool _isAlarm: _prof ? (
+        property bool _isAlarm: _prof && _hasVal ? (
             _prof.alarmDirection === "low" ? _animVal <= _prof.alarm : _animVal >= _prof.alarm
         ) : false
-        property bool _isWarn:  _prof ? (
+        property bool _isWarn:  _prof && _hasVal ? (
             !_isAlarm && (_prof.alarmDirection === "low" ? _animVal <= _prof.warning : _animVal >= _prof.warning)
         ) : false
         property color _valColor: _isAlarm ? "#E74C3C" : _isWarn ? "#F39C12" : "#e8edf2"
@@ -373,7 +379,7 @@ Rectangle {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -6
             text: {
-                if (!_prof) return "—"
+                if (!_prof || !_hasVal) return "—"
                 if (_prof.unit === "bar") return _animVal.toFixed(2)
                 return _animVal.toFixed(1)
             }

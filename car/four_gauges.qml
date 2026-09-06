@@ -17,6 +17,7 @@ Rectangle {
     }
 
     property var cachedValues: []
+    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     property var cachedByKey: ({})
     property var sensorProfilesList: []
 
@@ -37,7 +38,7 @@ Rectangle {
     onSelectedSensorsChanged: if (menuActive) reportMenu()
 
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues()
+        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
         cachedByKey = dashboard.sensorValuesByKey()
         buildSensorList()
         applySlotConfig()
@@ -113,6 +114,7 @@ Rectangle {
         onTriggered: {
             var v = dashboard.getSensorValues()
             if (v && v.length > 0) cachedValues = v
+            cachedAvail = dashboard.getSensorAvailable()
             cachedByKey = dashboard.sensorValuesByKey()
         }
     }
@@ -137,9 +139,17 @@ Rectangle {
                 height: (gaugeGrid.height - gaugeGrid.spacing) / 2
 
                 property var  prof: root.getProfile(root.selectedSensors[gaugeCell.index])
+                property bool hasVal: {
+                    var p = gaugeCell.prof
+                    if (!p) return false
+                    if (p.byKey) return root.cachedByKey[p.key] !== undefined
+                    var idx = p.sensorIndex
+                    return idx >= 0 && root.cachedAvail.length > idx && root.cachedAvail[idx] === true
+                }
                 property real val: {
                     var p = gaugeCell.prof
                     if (!p) return 0
+                    if (!gaugeCell.hasVal) return p.min   // no reading → dial parked at min
                     if (p.byKey) {
                         var bv = root.cachedByKey[p.key]
                         return bv === undefined ? 0 : bv
@@ -150,7 +160,7 @@ Rectangle {
                 property color thresholdColor: {
                     var p = gaugeCell.prof
                     var v = gaugeCell.val
-                    if (!p) return "#666666"
+                    if (!p || !gaugeCell.hasVal) return "#666666"
                     var low = p.alarmDirection === "low"
                     if (low ? v <= p.alarm   : v >= p.alarm)   return "#FF3B30"
                     if (low ? v <= p.warning : v >= p.warning) return "#FFD60A"
@@ -164,7 +174,7 @@ Rectangle {
                     border.color: {
                         var v = gaugeCell.val
                         var p = gaugeCell.prof
-                        if (!p) return "#1f1f1f"
+                        if (!p || !gaugeCell.hasVal) return "#1f1f1f"
                         var low = p.alarmDirection === "low"
                         if (low ? v <= p.alarm   : v >= p.alarm)   return "#FF3B30"
                         if (low ? v <= p.warning : v >= p.warning) return "#FFD60A"
@@ -173,7 +183,7 @@ Rectangle {
                     border.width: {
                         var p = gaugeCell.prof
                         var v = gaugeCell.val
-                        if (!p) return 1
+                        if (!p || !gaugeCell.hasVal) return 1
                         var low = p.alarmDirection === "low"
                         return (low ? v <= p.warning : v >= p.warning) ? 2 : 1
                     }
@@ -195,7 +205,7 @@ Rectangle {
                         anchors.verticalCenterOffset: -6
                         text: {
                             var p = gaugeCell.prof
-                            if (!p) return "—"
+                            if (!p || !gaugeCell.hasVal) return "—"
                             var v = gaugeCell.val
                             return p.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
                         }
