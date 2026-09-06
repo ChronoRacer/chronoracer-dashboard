@@ -258,6 +258,7 @@ class Dashboard(QObject):
         # MQTT command. Marshalled onto the GUI thread → handle_button (same as a
         # physical Zigbee/keyboard press).
         bus.subscribe("event/remote_button",      self._on_remote_button)
+        bus.subscribe("event/save_layout",        self._on_save_layout)
 
     # ---------- PROPERTIES ----------
     @Property("QVariantList", notify=sensorValuesChanged)
@@ -591,6 +592,12 @@ class Dashboard(QObject):
             self, "handle_remote_button", Qt.QueuedConnection,
             Q_ARG(str, str(key)), Q_ARG(str, str(cid)),
         )
+
+    def _on_save_layout(self, topic, data):
+        """Bus callback (MQTT thread) for the pit wall's save-layout command:
+        persist the current on-screen layout into the active profile's active
+        config. Marshalled to the GUI thread (reads live QML slot state)."""
+        QMetaObject.invokeMethod(self, "saveCurrentConfig", Qt.QueuedConnection)
 
     @Slot(str, str)
     def handle_remote_button(self, key: str, cid: str) -> None:

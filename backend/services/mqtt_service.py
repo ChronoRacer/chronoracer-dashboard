@@ -453,6 +453,10 @@ class MqttTelemetryService:
         elif ctype in ("race_clear", "raceclear"):
             # Clear the race countdown (no active race).
             self._bus.publish("event/race_cmd", {"action": "clear"})
+        elif ctype in ("save_layout", "savelayout", "save_config"):
+            # Pit wall asks the car to persist what the driver dash is showing
+            # right now as the active profile's active layout config.
+            self._bus.publish("event/save_layout", {"source": "pitwall"})
         elif ctype == "status":
             pass  # heartbeat — no driver-facing action
         else:
