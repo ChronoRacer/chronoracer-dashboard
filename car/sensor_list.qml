@@ -24,7 +24,27 @@ Rectangle {
 
     ListModel { id: sensorModel }
 
-    Component.onCompleted: { refreshModel(); introAnim.start() }
+    // Pit-wall mirror: the list (name/unit/W/A), cursor and the edit form.
+    function reportUi() {
+        var items = []
+        for (var i = 0; i < sensorModel.count; i++) {
+            var it = sensorModel.get(i)
+            items.push({ "name": formatName(it.sensorName), "unit": it.sensorUnit || "", "w": it.sensorWarning, "a": it.sensorAlarm })
+        }
+        dashboard.report_ui("sensor_list", {
+            "title": editMode ? "EDIT SENSOR" : "SENSOR LIST",
+            "items": items, "index": sensorListView.currentIndex,
+            "editMode": editMode, "editName": formatName(editName), "editField": editField,
+            "editWarning": editWarning, "editAlarm": editAlarm
+        })
+    }
+    onEditModeChanged: reportUi()
+    onEditFieldChanged: reportUi()
+    onEditWarningChanged: reportUi()
+    onEditAlarmChanged: reportUi()
+    Component.onDestruction: dashboard.report_ui("sensor_list", null)
+
+    Component.onCompleted: { refreshModel(); introAnim.start(); reportUi() }
 
     Connections {
         target: dashboard
@@ -49,6 +69,7 @@ Rectangle {
         }
         if (idx >= 0 && idx < sensorModel.count)
             sensorListView.currentIndex = idx
+        reportUi()
     }
 
     function formatName(name) {
@@ -134,6 +155,7 @@ Rectangle {
         clip: true
         currentIndex: 0
         model: sensorModel
+        onCurrentIndexChanged: root.reportUi()
 
         highlightFollowsCurrentItem: true
         highlightMoveDuration: 160

@@ -11,6 +11,18 @@ Rectangle {
     property int    selectedProfileIndex: 0
     property var    cachedValues:        []
 
+    // Pit-wall mirror of this slot's sensor menu (only while open).
+    property bool   _menuOpen: dashboard.gaugeMenuActive && dashboard.gaugeMenuActive.length > sectionIndex
+                               ? dashboard.gaugeMenuActive[sectionIndex] : false
+    function reportMenu() {
+        if (!_menuOpen) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        var items = []
+        for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
+        dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
+    }
+    on_MenuOpenChanged: reportMenu()
+    onSelectedProfileIndexChanged: if (_menuOpen) reportMenu()
+
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
     Behavior on _animVal { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }

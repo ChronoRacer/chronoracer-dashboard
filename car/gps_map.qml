@@ -25,6 +25,16 @@ Rectangle {
     property real moveStep: moveSizes[moveSizeIdx]
     property real rotStep:  rotSizes[rotSizeIdx]
 
+    // Pit-wall mirror: which line is being edited + step sizes (as shown).
+    function reportUi() {
+        dashboard.report_ui("gps_map", { "title": "GPS MAP", "editMode": editMode, "moveStep": moveStep, "rotStep": rotStep,
+                                         "gpsFix": dashboard.gpsFix })
+    }
+    onEditModeChanged: reportUi()
+    onMoveStepChanged: reportUi()
+    onRotStepChanged: reportUi()
+    Component.onDestruction: dashboard.report_ui("gps_map", null)
+
     // ── Per-line data ─────────────────────────────────────────────────────────
     property var lineData: ({
         "start": { lat: 0, lon: 0, heading: 90, width: 50 },
@@ -439,5 +449,6 @@ Rectangle {
         var p = dashboard.activeTrackProfile
         if (p && p.id) loadFromProfile(p)
         root.editMode = dashboard.gpsMapMode || "start"
+        reportUi()
     }
 }

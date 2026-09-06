@@ -23,6 +23,16 @@ Rectangle {
     property var sensorProfiles: []
     property int selectedProfileIndex: 0
 
+    // Pit-wall mirror of this slot's sensor menu (only while open).
+    function reportMenu() {
+        if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        var items = []
+        for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
+        dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
+    }
+    onMenuActiveChanged: reportMenu()
+    onSelectedProfileIndexChanged: if (menuActive) reportMenu()
+
     // Cached sensor values — updated by signal argument (avoids Qt 6 context-property binding issues)
     property var cachedValues: []
     property var cachedByKey: ({})   // live values by bus key (for OBD channels)

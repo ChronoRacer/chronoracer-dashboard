@@ -25,6 +25,21 @@ Rectangle {
     // Menu state
     property int menuSlotIndex: 0  // Which of the 6 slots is selected in menu
 
+    // Pit-wall mirror of this slot's menu: the 6 cells (current sensor names) + cursor.
+    function reportMenu() {
+        if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        var names = []
+        var list = dashboard.sensorList || []
+        for (var i = 0; i < selectedSensors.length; i++) {
+            var p = list[selectedSensors[i]]
+            names.push(p ? (p.displayName || p.name || ("Index " + selectedSensors[i])) : ("Index " + selectedSensors[i]))
+        }
+        dashboard.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "SIX DATA", "cells": names, "cell": menuSlotIndex })
+    }
+    onMenuActiveChanged: reportMenu()
+    onMenuSlotIndexChanged: if (menuActive) reportMenu()
+    onSelectedSensorsChanged: if (menuActive) reportMenu()
+
     // Component.onCompleted moved above to also init cachedValues
 
     function applySlotConfig() {

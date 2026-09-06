@@ -20,6 +20,22 @@ Rectangle {
     property var cachedByKey: ({})
     property var sensorProfilesList: []
 
+    // Pit-wall mirror of this slot's menu: 4 cells + the sensor list cursor.
+    function reportMenu() {
+        if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        var cells = [], items = []
+        for (var c = 0; c < selectedSensors.length; c++) {
+            var pi = profileIndexOf(selectedSensors[c])
+            cells.push(pi >= 0 && sensorProfilesList[pi] ? sensorProfilesList[pi].name : String(selectedSensors[c]))
+        }
+        for (var i = 0; i < sensorProfilesList.length; i++) items.push(sensorProfilesList[i].name + (sensorProfilesList[i].unit ? "  " + sensorProfilesList[i].unit : ""))
+        dashboard.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "FOUR GAUGES", "cells": cells, "cell": menuCellIndex,
+                                                     "items": items, "index": profileIndexOf(selectedSensors[menuCellIndex]) })
+    }
+    onMenuActiveChanged: reportMenu()
+    onMenuCellIndexChanged: if (menuActive) reportMenu()
+    onSelectedSensorsChanged: if (menuActive) reportMenu()
+
     Component.onCompleted: {
         cachedValues = dashboard.getSensorValues()
         cachedByKey = dashboard.sensorValuesByKey()
