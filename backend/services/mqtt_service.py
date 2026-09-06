@@ -637,21 +637,36 @@ class MqttTelemetryService:
         per connect on …/comm, so the server learns where every channel comes
         from without us tagging each telemetry frame."""
         try:
-            from sensor_catalog import definitions_payload, SOURCE_LABELS
+            from sensor_catalog import definitions_payload, SOURCE_LABELS, OBD_GAUGE_PROFILES
             from sensor_profiles import load_sensor_profiles
             sensors = definitions_payload()
-            # Merge in the live alarm thresholds (only the registry sensors have
-            # them) so the server can render gauge fills / colour zones / markers
-            # 1:1 with the dash. Sensors without a profile get no threshold fields.
+            # Merge in the live gauge profiles so the pit-wall mirror renders
+            # 1:1 with the dash: registry sensors (sensor_profiles.json, with
+            # their menu index) AND the OBD gauge profiles the dash modules use
+            # for obd_* channels. `dashLabel` is the exact name the driver sees.
             profs = load_sensor_profiles()
+            obd_profs = {o["key"]: o for o in OBD_GAUGE_PROFILES}
+            _NO_ALARM = 10 ** 8   # OBD profiles use a huge sentinel for "no alarm"
             for s in sensors:
                 p = profs.get(s["key"])
+                o = obd_profs.get(s["key"])
                 if p:
                     s["min"]            = p.get("min")
                     s["warning"]        = p.get("warning")
                     s["alarm"]          = p.get("alarm")
                     s["max"]            = p.get("max")
                     s["alarmDirection"] = p.get("alarmDirection", "high")
+                    s["dashLabel"]      = p.get("displayName", s["key"])
+                    s["sensorIndex"]    = p.get("sensorIndex")
+                elif o:
+                    s["min"]            = o.get("min")
+                    s["max"]            = o.get("max")
+                    for k in ("warning", "alarm"):
+                        v = o.get(k)
+                        if v is not None and v < _NO_ALARM:
+                            s[k] = v
+                    s["alarmDirection"] = o.get("alarmDirection", "high")
+                    s["dashLabel"]      = o.get("name", s["key"])
             msg = {
                 "type":    "definitions",
                 "carKey":  self._car_key,
