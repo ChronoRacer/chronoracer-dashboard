@@ -558,9 +558,30 @@ class Dashboard(QObject):
         key = data.get("key") if isinstance(data, dict) else data
         if not key:
             return
+        cid = (data.get("id") if isinstance(data, dict) else None) or ""
         QMetaObject.invokeMethod(
-            self, "handle_button", Qt.QueuedConnection, Q_ARG(str, str(key))
+            self, "handle_remote_button", Qt.QueuedConnection,
+            Q_ARG(str, str(key)), Q_ARG(str, str(cid)),
         )
+
+    @Slot(str, str)
+    def handle_remote_button(self, key: str, cid: str) -> None:
+        """GUI-thread handler for a pit-wall press: apply it exactly like a
+        physical button, make sure the resulting screen state has been published,
+        then report completion (→ MQTT ack carrying seqBefore/seq)."""
+        if self._uiPublishTimer.isActive():      # flush anything still coalescing
+            self._publish_display_state()
+        seq_before = self._display_seq
+        self.handle_button(key)
+        # QML overlays/modules react synchronously inside handle_button (signal
+        # emit + synchronous Loader), so their report_ui calls have landed by now.
+        if self._uiPublishTimer.isActive():
+            self._publish_display_state()
+        if cid:
+            self._bus.publish("event/button_done", {
+                "id": cid, "key": key,
+                "seqBefore": seq_before, "seq": self._display_seq,
+            })
 
     @Slot(str)
     def create_profile(self, name):

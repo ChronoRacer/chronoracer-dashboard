@@ -204,6 +204,7 @@ class MqttTelemetryService:
         bus.subscribe("event/admin_mode", self._on_admin_mode)
         # Mirror the full dash layout so the server can reconstruct the display.
         bus.subscribe("event/display_state", self._on_display_state)
+        bus.subscribe("event/button_done", self._on_button_done)
         # Real OBD link status (connected / disconnected / unavailable).
         bus.subscribe("event/obd_status", self._on_obd_status)
         # Mirror the race position the dash is showing back to the server.
@@ -312,6 +313,9 @@ class MqttTelemetryService:
         ctype = (cmd.get("type") or "").lower()
         body  = cmd.get("body") or ""
         cid   = cmd.get("id")
+        # Button presses are acked only AFTER the GUI thread has applied them
+        # (see _on_button_done) so the ack carries the resulting screen state.
+        ack_now = True
 
         if ctype == "flag":
             flag = str(body).lower().strip()
@@ -413,7 +417,8 @@ class MqttTelemetryService:
             mapped = _BUTTON_MAP.get(str(key).lower().strip()) if key else None
             if mapped:
                 self._bus.publish("event/remote_button",
-                                  {"key": mapped, "source": "pitwall"})
+                                  {"key": mapped, "source": "pitwall", "id": cid})
+                ack_now = cid is None
             else:
                 print("[mqtt] unknown button body:", body)
         elif ctype in ("target_lap", "targetlap", "target"):
@@ -455,8 +460,22 @@ class MqttTelemetryService:
         else:
             print("[mqtt] unhandled command type:", ctype)
 
-        if cid is not None:
+        if cid is not None and ack_now:
             self._publish_comm({"type": "ack", "ackId": cid})
+
+    def _on_button_done(self, topic: str, data: Any) -> None:
+        """GUI thread finished handling a pit-wall button press: ack it now, with
+        the display_state seq before/after so the pit wall can tell "the screen
+        changed" from "delivered but nothing happened" without guessing."""
+        if not isinstance(data, dict) or data.get("id") is None:
+            return
+        self._publish_comm({
+            "type":      "ack",
+            "ackId":     data["id"],
+            "key":       data.get("key"),
+            "seqBefore": data.get("seqBefore"),
+            "seq":       data.get("seq"),
+        })
 
     def _on_driver_message(self, topic: str, data: Any) -> None:
         if not isinstance(data, dict):
@@ -483,6 +502,13 @@ class MqttTelemetryService:
         if isinstance(data, dict):
             with self._lock:
                 self._display_state = data
+            # Push the new screen state to the server right away as its own
+            # message (event-driven, QoS'd), instead of waiting for the next
+            # telemetry frame — which may be up to 250 ms away, is dropped under
+            # uplink back-pressure, and gets replayed from the outbox after a
+            # reconnect (stale states arriving late). Telemetry still embeds it
+            # as the fallback / for the DB.
+            self._publish_comm({"type": "display_state", "state": data})
 
     def _on_obd_status(self, topic: str, data: Any) -> None:
         if isinstance(data, dict):
