@@ -38,16 +38,7 @@ Rectangle {
     transform: Translate { id: slideIn; x: -48 }
     // Pit-wall mirror: report exactly what is on screen (list + cursor). The
     // server only ever draws what we report — never assumes a press "worked".
-    // Pit-wall reporting is only for the driver's dash; the admin window embeds a
-    // second DashContent (mirrorInstance) whose copies of us must stay silent.
-    function _isMirror() {
-        for (var p = parent; p; p = p.parent)
-            if (p.mirrorInstance !== undefined) return p.mirrorInstance
-        return false
-    }
-
     function reportUi() {
-        if (_isMirror()) return
         dashboard.report_ui("settings", { "title": "SETTINGS", "items": menuItems, "index": listView.currentIndex })
     }
     Component.onCompleted: { introAnim.start(); reportUi() }

@@ -25,16 +25,7 @@ Rectangle {
     ListModel { id: sensorModel }
 
     // Pit-wall mirror: the list (name/unit/W/A), cursor and the edit form.
-    // Pit-wall reporting is only for the driver's dash; the admin window embeds a
-    // second DashContent (mirrorInstance) whose copies of us must stay silent.
-    function _isMirror() {
-        for (var p = parent; p; p = p.parent)
-            if (p.mirrorInstance !== undefined) return p.mirrorInstance
-        return false
-    }
-
     function reportUi() {
-        if (_isMirror()) return
         var items = []
         for (var i = 0; i < sensorModel.count; i++) {
             var it = sensorModel.get(i)

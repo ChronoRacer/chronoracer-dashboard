@@ -25,16 +25,7 @@ Rectangle {
     property int currentIndex: 0
 
     // Pit-wall mirror: list + cursor as actually shown to the driver.
-    // Pit-wall reporting is only for the driver's dash; the admin window embeds a
-    // second DashContent (mirrorInstance) whose copies of us must stay silent.
-    function _isMirror() {
-        for (var p = parent; p; p = p.parent)
-            if (p.mirrorInstance !== undefined) return p.mirrorInstance
-        return false
-    }
-
     function reportUi() {
-        if (_isMirror()) return
         dashboard.report_ui("driver_messages", { "title": "MESSAGE TO PIT", "items": messages, "index": currentIndex })
     }
     onCurrentIndexChanged: reportUi()
