@@ -266,6 +266,7 @@ Item {
                 target: loaderLeftAnim; property: "y"
                 duration: 280; easing.type: Easing.OutCubic
                 onFinished: {
+                    animLeftOut.stop()   // its final frame must not override the y=0 reset below
                     loaderLeftAnim.z = 1; loaderLeft.z = 0
                     var newSrc = loaderLeftAnim.source.toString()
                     if (loaderLeft.source.toString() === newSrc) {
@@ -368,6 +369,7 @@ Item {
                 target: loaderMiddleAnim; property: "y"
                 duration: 280; easing.type: Easing.OutCubic
                 onFinished: {
+                    animMidOut.stop()   // its final frame must not override the y=0 reset below
                     loaderMiddleAnim.z = 1; loaderMiddle.z = 0
                     var newSrc = loaderMiddleAnim.source.toString()
                     if (loaderMiddle.source.toString() === newSrc) {
@@ -493,6 +495,7 @@ Item {
                 target: loaderRightAnim; property: "y"
                 duration: 280; easing.type: Easing.OutCubic
                 onFinished: {
+                    animRightOut.stop()   // its final frame must not override the y=0 reset below
                     loaderRightAnim.z = 1; loaderRight.z = 0
                     var newSrc = loaderRightAnim.source.toString()
                     if (loaderRight.source.toString() === newSrc) {
