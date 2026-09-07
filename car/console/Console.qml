@@ -114,9 +114,13 @@ Item {
                  : "▲ ▼ kanał · OK zatwierdź · Cancel anuluj")
     }
 
-    // Takeover overlay lands in Task 9 — empty placeholder for now.
-    Item {
+    // Screen takeover for a pit-wall message / race flag (Task 9, spec R31)
+    // — below the legacy overlay Loaders (z 9999+) and SplashScreen
+    // (z 100000) above, above Strip/view/Rail below.
+    Takeover {
         id: takeover
+        anchors.fill: parent
+        z: 500
     }
 
     SplashScreen {
