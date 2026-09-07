@@ -115,10 +115,11 @@ class ChartDataService:
             pts = [(t, v) for t, v in buf if t >= cutoff]
         if len(pts) < 2:
             return None
-        from backend.projection import slope_per_min
+        from backend.projection import median_slope
         vals = [v for _, v in pts]
         return {"first": pts[0][1], "last": pts[-1][1], "min": min(vals), "max": max(vals),
-                "n": len(pts), "span_secs": pts[-1][0] - pts[0][0], "slope_per_min": slope_per_min(pts)}
+                "n": len(pts), "span_secs": pts[-1][0] - pts[0][0],
+                "slope_per_min": median_slope(pts, window_secs)}
 
 
 def _lttb(data: list[tuple[float, float]], n_out: int) -> list:
