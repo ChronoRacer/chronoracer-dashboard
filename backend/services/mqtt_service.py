@@ -241,6 +241,15 @@ class MqttTelemetryService:
             pass
         self._outbox.close()
 
+    def outbox_depth(self) -> int:
+        """Rows currently queued in the persistent outbox (0 on any error, e.g.
+        before start()/after stop()). Used by Dashboard.diagRows to show the
+        pit-wall link's backlog."""
+        try:
+            return self._outbox.count()
+        except Exception:
+            return 0
+
     # ── Session id (live-configurable) ────────────────────────────────────────
 
     def _load_session_id(self, force: bool = False) -> None:
