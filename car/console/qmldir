@@ -7,3 +7,6 @@ Strip 1.0 Strip.qml
 Rail 1.0 Rail.qml
 Tile 1.0 Tile.qml
 Trace 1.0 Trace.qml
+SegArc 1.0 SegArc.qml
+SegLadder 1.0 SegLadder.qml
+TrendChip 1.0 TrendChip.qml
