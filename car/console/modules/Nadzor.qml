@@ -66,21 +66,14 @@ Item {
     readonly property bool hasEta: root.etaRaw >= 0
     readonly property real deltaToWarn: (!root.stale && !isNaN(root.warningThr)) ? Math.abs(root.warningThr - root.numValue) : NaN
 
-    // Nadzór's whole purpose is anticipatory: "ile zapasu do progu i kiedy
-    // go dotknie" (see the mockup's "0 single_gauge" caption). A channel
-    // still numerically below its warning threshold but on a confirmed
-    // collision course with it (a valid ETA) reads as `displaySt: "warn"`
-    // here — only for THIS module's own colouring, not SensorFeed.state()
-    // itself (Band/Tile elsewhere keep the plain instantaneous threshold
-    // check). Matches mockup fragment "0 single_gauge" (104°C, warning
-    // 108°C — not yet crossed — rendered amber because of the ≈3 min ETA)
-    // vs "0b ... calm" (no ETA, rendered calm). See task-4-report.md.
-    readonly property string displaySt: (root.st === "calm" && root.hasEta) ? "warn" : root.st
-    // The trace line specifically dims to Theme.fillCalm (not full
-    // Theme.bone) when calm — same "should not catch the eye" muting Band
-    // uses for its calm fill — while the hero digit/stat text stay at full
+    // Colour = state (controller ruling, fix round 1): every state-coloured
+    // element uses the plain, instantaneous SensorFeed.state()-derived
+    // `st` — no anticipatory/projection-based override. The trace line
+    // still specifically dims to Theme.fillCalm (not full Theme.bone) when
+    // calm — same "should not catch the eye" muting Band uses for its calm
+    // fill — while the hero digit/stat text stay at full
     // Theme.stateColor("calm")==bone (see mockup fragment "0b ... calm").
-    readonly property color traceColor: (root.stale || root.displaySt === "calm") ? Theme.fillCalm : Theme.stateColor(root.displaySt)
+    readonly property color traceColor: (root.stale || root.st === "calm") ? Theme.fillCalm : Theme.stateColor(root.st)
 
     readonly property int windowMin: Math.round(root.windowSecs / 60)
     readonly property var otherWindowMins: [5, 20, 60].filter(function (m) { return m !== root.windowMin })
@@ -93,6 +86,18 @@ Item {
     readonly property var traceSeries: (SensorFeed.tick, (typeof dashboard !== "undefined" && dashboard
                                          && typeof dashboard.getChartDataWindowed === "function")
                                          ? dashboard.getChartDataWindowed(root.key, root.windowSecs, 60) : [])
+
+    // Nadzór is not a full-bleed tile grid (that's only Cztery/Szesc style
+    // 1) — the mockup's `.slot` has 16/18px padding (docs/design/console-
+    // mockup.html:199-201), so every child anchors to this padded
+    // container, not `parent` (=root, unpadded).
+    Item {
+        id: content
+        anchors.fill: parent
+        anchors.leftMargin: Theme.slotPadH
+        anchors.rightMargin: Theme.slotPadH
+        anchors.topMargin: Theme.slotPadV
+        anchors.bottomMargin: Theme.slotPadV
 
     NameBar {
         id: nameBar
@@ -122,12 +127,11 @@ Item {
             Text {
                 id: heroDigit
                 anchors.left: parent.left
-                anchors.leftMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.stale ? "—" : SensorFeed.fmt(root.rawValue, root.unit)
                 font.family: Theme.fontDigitsBold
                 font.pixelSize: 118
-                color: root.stale ? Theme.slate : Theme.stateColor(root.displaySt)
+                color: root.stale ? Theme.slate : Theme.stateColor(root.st)
             }
             Text {
                 id: heroUnit
@@ -143,7 +147,6 @@ Item {
             Column {
                 id: statsCol
                 anchors.right: parent.right
-                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 14
 
@@ -163,7 +166,7 @@ Item {
                             text: root.rateArrow + " " + Math.abs(root.slope6).toFixed(1)
                             font.family: Theme.fontDigitsBold
                             font.pixelSize: 28
-                            color: root.stale ? Theme.slate : Theme.stateColor(root.displaySt)
+                            color: root.stale ? Theme.slate : Theme.stateColor(root.st)
                         }
                         Text {
                             id: rateUnitText
@@ -186,7 +189,7 @@ Item {
                                  + (root.hasEta ? "≈" + Math.round(root.etaRaw) + " min" : "stabilnie"))
                         font.family: Theme.fontDigitsBold
                         font.pixelSize: 22
-                        color: root.stale ? Theme.slate : Theme.stateColor(root.displaySt)
+                        color: root.stale ? Theme.slate : Theme.stateColor(root.st)
                     }
                 }
             }
@@ -291,7 +294,7 @@ Item {
                     text: root.stale ? "—" : SensorFeed.fmt(root.rawValue, root.unit)
                     font.family: Theme.fontDigitsBold
                     font.pixelSize: 40
-                    color: root.stale ? Theme.slate : Theme.stateColor(root.displaySt)
+                    color: root.stale ? Theme.slate : Theme.stateColor(root.st)
                 }
                 Text {
                     id: chartValueUnit
@@ -355,4 +358,5 @@ Item {
             }
         }
     }
+    } // content
 }

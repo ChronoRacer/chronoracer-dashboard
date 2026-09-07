@@ -14,5 +14,9 @@ QtObject {
     readonly property string fontText: "Saira";              readonly property string fontTextMedium: "Saira Medium"
     readonly property int strip: 44; readonly property int rail: 22; readonly property int slotW: 416; readonly property int slotH: 334
     readonly property int moduleW: 425; readonly property int gutter: 10
+    // Mockup `.slot` padding (docs/design/console-mockup.html:199-201) — for
+    // modules that aren't a full-bleed tile grid (Cztery/Szesc style 1 are
+    // the only exception).
+    readonly property int slotPadV: 16; readonly property int slotPadH: 18
     function stateColor(s) { return s === "alarm" ? redline : s === "warn" ? amber : bone }
 }

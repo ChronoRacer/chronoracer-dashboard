@@ -81,12 +81,33 @@ Item {
     onProjectionMinutesChanged: canvas.requestPaint()
     onWindowSecsChanged: canvas.requestPaint()
     onFutureSecsChanged: canvas.requestPaint()
-    onYMinChanged: canvas.requestPaint()
-    onYMaxChanged: canvas.requestPaint()
+    // yMin/yMax get the same "only repaint on a meaningful change" gate as
+    // series (above): for a threshold-less channel, Nadzor.qml derives
+    // these from SensorFeed.stats(...).min/max, which can wobble by
+    // insignificant amounts as the ring-buffer window rolls — repainting
+    // on every such wobble would defeat the whole gating exercise.
+    property real _paintedYMin: NaN
+    property real _paintedYMax: NaN
+    function _maybeRepaintForRange() {
+        var tol = Math.max(root.ySpan * 0.005, 1e-9)
+        if (isNaN(root._paintedYMin) || isNaN(root._paintedYMax)
+            || Math.abs(root.yMin - root._paintedYMin) >= tol
+            || Math.abs(root.yMax - root._paintedYMax) >= tol) {
+            root._paintedYMin = root.yMin
+            root._paintedYMax = root.yMax
+            canvas.requestPaint()
+        }
+    }
+    onYMinChanged: root._maybeRepaintForRange()
+    onYMaxChanged: root._maybeRepaintForRange()
     onLineColorChanged: canvas.requestPaint()
     onWidthChanged: canvas.requestPaint()
     onHeightChanged: canvas.requestPaint()
-    Component.onCompleted: canvas.requestPaint()
+    Component.onCompleted: {
+        root._paintedYMin = root.yMin
+        root._paintedYMax = root.yMax
+        canvas.requestPaint()
+    }
 
     Canvas {
         id: canvas
@@ -133,9 +154,15 @@ Item {
             ctx.lineWidth = 2.5
             ctx.lineJoin = "round"
             ctx.stroke()
-            // last-sample ("now") marker
+            // last-sample ("now") marker — inset by the marker radius so
+            // it isn't clipped at a canvas edge. With futureSecs: 0 (style
+            // 2), xForOffset(0) === width exactly, so the un-inset dot
+            // would render half off-canvas and read as missing.
             var lastPx = pts[pts.length - 1]
-            ctx.beginPath(); ctx.arc(lastPx[0], lastPx[1], 1.7, 0, Math.PI * 2); ctx.fillStyle = root.lineColor; ctx.fill()
+            var markerR = 1.7
+            var mx = Math.max(markerR, Math.min(root.width - markerR, lastPx[0]))
+            var my = Math.max(markerR, Math.min(root.height - markerR, lastPx[1]))
+            ctx.beginPath(); ctx.arc(mx, my, markerR, 0, Math.PI * 2); ctx.fillStyle = root.lineColor; ctx.fill()
             // dotted projection to the threshold crossing, only when it
             // actually lands inside the reserved future area
             if (!isNaN(root.projectionMinutes) && root.futureSecs > 0) {
