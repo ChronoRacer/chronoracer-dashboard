@@ -74,7 +74,7 @@
 export const CONSOLE_VIEWS = ['overview', 'pit', 'stint', 'stop', 'diag'] as const;
 export type ConsoleView = (typeof CONSOLE_VIEWS)[number];
 export interface DisplayStateSlot { slot: number; module: number; moduleName: string; config: Record<string, unknown> & { style?: number } }
-export interface DisplayStateVerdict { level: 'calm' | 'warn' | 'alarm' | string; text: string }
+export interface DisplayStateVerdict { level: 'calm' | 'watch' | 'alarm' | 'call' | string; text: string }  // poziomy z backend/verdict.py::compute_verdict (watch = bursztyn, call = zielone potwierdzenie ≤2 s)
 export interface DisplayStateTakeover { id: string; kind: string; text: string; state: 'pending' | 'acked' | 'none' }
 export interface DisplayStateModule { id: number; name: string; styles: number }
 export interface DisplayState {
