@@ -78,7 +78,11 @@ Item {
                 required property var modelData
                 readonly property string key: modelData
                 width: list.width
-                height: (Theme.slotH - 32) / 6
+                // 6 rows + 5 * list.spacing must fill the 302px column
+                // (334 - 2*16 margins) exactly, so the bottom row's margin
+                // matches the top's — spacing subtracted here, not just
+                // in the row height's own numerator (fix round 1).
+                height: (Theme.slotH - 32 - 5 * list.spacing) / 6
 
                 readonly property var rawValue: (SensorFeed.tick, SensorFeed.value(row.key))
                 readonly property bool stale: row.rawValue === undefined
