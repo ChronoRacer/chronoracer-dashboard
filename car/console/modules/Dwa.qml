@@ -2,14 +2,17 @@ import QtQuick 6.8
 import console 1.0
 
 // Module 3 — Dwa kanały (configKind pair). Two independent sensor channels,
-// styleCount 2. Style 1 ("8 two_slot"): two full-width rows split by a
-// hairline — each row = 84px state-coloured digit left, name/margin-to-
-// threshold/rate column right, full-width Band (with drift from
-// stats(key,360)) underneath. Style 2 ("3b two_slot columns"): two columns
-// split by a 1px rule — each column = name, 64px digit, and a full-column-
-// width SegLadder (gate ticks + threshold captions, per SegLadder.qml's own
-// built-in behaviour — task-6-brief carried item 1: reused unmodified, not
-// re-implemented). See task-6-brief.md. Contract block below is
+// styleCount 2. Style 1 ("8 two_slot"): two rows separated by a hairline —
+// each row = 84px state-coloured digit left, name/margin-to-threshold/rate
+// column right, full-width Band (with drift from stats(key,360)) underneath.
+// Style 2 ("3b two_slot columns"): two columns split by a 1px rule — each
+// column = name, 64px digit, and a full-column-width SegLadder (gate lines
+// + threshold captions baked into the bar's own right edge, via
+// SegLadder's `captionsInside`/`showEnds` — task-6-brief fix round 1).
+// `DwaRow`/`DwaCol` below are inline components (task-6-brief fix round 1
+// item 3 — same pattern as Wyscig.qml's `StatRow`): one channel's markup
+// written once, instantiated twice (A/B), each instance owning its own
+// per-channel computed state. See task-6-brief.md. Contract block below is
 // intentionally duplicated (not inherited) per every console module in
 // this plan.
 Item {
@@ -43,6 +46,201 @@ Item {
         }
     }
 
+    // One channel's style-1 row: 84px digit + unit (left), name/do-progu/
+    // tempo stat column (right, bottom-aligned with the digit), full-width
+    // Band underneath. `height` is the Column's own natural stack height
+    // (digit-or-statcol max height + spacing + Band's implicitHeight) — not
+    // a guessed/half-split constant — so instances can be anchored top/
+    // bottom directly and any leftover slot space becomes the inter-row
+    // gap (task-6-brief fix round 1 item 2). (Inline component must be
+    // declared as a child of the root object, not a file-level sibling —
+    // see Wyscig.qml's StatRow for the same note.)
+    component DwaRow: Item {
+        id: dwaRow
+        property string key: ""
+
+        readonly property var rawValue: (SensorFeed.tick, SensorFeed.value(dwaRow.key))
+        readonly property bool stale: dwaRow.rawValue === undefined
+        readonly property real numValue: dwaRow.stale ? NaN : dwaRow.rawValue
+        readonly property var thr: (SensorFeed.tick, SensorFeed.threshold(dwaRow.key))
+        readonly property string st: dwaRow.stale ? "calm" : SensorFeed.state(dwaRow.key)
+        readonly property string unit: SensorFeed.unit(dwaRow.key)
+        readonly property real span: (dwaRow.thr && dwaRow.thr.min !== undefined && dwaRow.thr.min !== null
+                                       && dwaRow.thr.max !== undefined && dwaRow.thr.max !== null)
+                                      ? (dwaRow.thr.max - dwaRow.thr.min) : 0
+        readonly property real warningThr: (dwaRow.thr && dwaRow.thr.warning !== undefined && dwaRow.thr.warning !== null) ? dwaRow.thr.warning : NaN
+        readonly property real deltaToWarn: (!dwaRow.stale && !isNaN(dwaRow.warningThr)) ? Math.abs(dwaRow.warningThr - dwaRow.numValue) : NaN
+        readonly property var chStats: (SensorFeed.tick, SensorFeed.stats(dwaRow.key, 360))
+        readonly property real slope6: (dwaRow.chStats && dwaRow.chStats.slope_per_min !== undefined) ? dwaRow.chStats.slope_per_min : 0
+        readonly property string rateArrow: (dwaRow.span > 0 && Math.abs(dwaRow.slope6) >= 0.02 * dwaRow.span)
+                                             ? (dwaRow.slope6 > 0 ? "▲" : "▼") : "—"
+        readonly property var driftVal: (dwaRow.chStats && dwaRow.chStats.first !== undefined)
+            ? ({ from: dwaRow.chStats.first, to: dwaRow.chStats.last }) : null
+
+        height: rowBody.height
+
+        Column {
+            id: rowBody
+            width: dwaRow.width
+            spacing: 9
+
+            Item {
+                id: hrow
+                width: rowBody.width
+                height: Math.max(digitWrap.height, statCol.height)
+
+                Item {
+                    id: digitWrap
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    width: rowDigit.implicitWidth + 6 + rowUnit.implicitWidth
+                    height: rowDigit.implicitHeight
+                    Text {
+                        id: rowDigit
+                        anchors.left: parent.left
+                        anchors.bottom: parent.bottom
+                        text: dwaRow.stale ? "—" : SensorFeed.fmt(dwaRow.rawValue, dwaRow.unit)
+                        font.family: Theme.fontDigitsBold
+                        font.pixelSize: 84
+                        color: dwaRow.stale ? Theme.slate : Theme.stateColor(dwaRow.st)
+                    }
+                    Text {
+                        id: rowUnit
+                        anchors.left: rowDigit.right
+                        anchors.leftMargin: 6
+                        anchors.baseline: rowDigit.baseline
+                        text: dwaRow.stale ? "" : dwaRow.unit
+                        font.family: Theme.fontText
+                        font.pixelSize: 84 * 0.3
+                        color: Theme.slate
+                    }
+                }
+
+                Item {
+                    id: statCol
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    readonly property int statSpacing: 6
+                    width: Math.max(nameText.implicitWidth, toRow.implicitWidth, tempoRow.implicitWidth)
+                    height: nameText.implicitHeight + statSpacing + toRow.implicitHeight + statSpacing + tempoRow.implicitHeight
+
+                    Text {
+                        id: nameText
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        text: SensorFeed.label(dwaRow.key)
+                        font.family: Theme.fontTextMedium
+                        font.pixelSize: 21
+                        color: Theme.bone
+                    }
+                    Row {
+                        id: toRow
+                        anchors.top: nameText.bottom
+                        anchors.topMargin: statCol.statSpacing
+                        anchors.right: parent.right
+                        spacing: 6
+                        Text { text: "do progu"; font.family: Theme.fontText; font.pixelSize: 13; color: Theme.slate }
+                        Text {
+                            text: isNaN(dwaRow.deltaToWarn) ? "—" : (Math.round(dwaRow.deltaToWarn) + " " + dwaRow.unit)
+                            font.family: Theme.fontText; font.pixelSize: 17; color: Theme.slateHi
+                        }
+                    }
+                    Row {
+                        id: tempoRow
+                        anchors.top: toRow.bottom
+                        anchors.topMargin: statCol.statSpacing
+                        anchors.right: parent.right
+                        spacing: 6
+                        Text { text: "tempo"; font.family: Theme.fontText; font.pixelSize: 13; color: Theme.slate }
+                        Text {
+                            text: dwaRow.rateArrow + " " + Math.abs(dwaRow.slope6).toFixed(1) + " / min"
+                            font.family: Theme.fontText; font.pixelSize: 17
+                            color: dwaRow.st === "calm" ? Theme.slateHi : Theme.stateColor(dwaRow.st)
+                        }
+                    }
+                }
+            }
+
+            Band {
+                id: band
+                width: rowBody.width
+                value: dwaRow.numValue
+                thr: dwaRow.thr
+                drift: dwaRow.driftVal
+            }
+        }
+    }
+
+    // One channel's style-2 column: name, 64px digit + unit, full-column-
+    // width SegLadder with its threshold captions baked into the bar's own
+    // right edge (`captionsInside: true`) and no min/max captions
+    // (`showEnds: false`) — SegLadder.qml's Task 5 defaults are otherwise
+    // preserved unchanged (task-6-brief fix round 1 item 1).
+    component DwaCol: Item {
+        id: dwaCol
+        property string key: ""
+
+        readonly property var rawValue: (SensorFeed.tick, SensorFeed.value(dwaCol.key))
+        readonly property bool stale: dwaCol.rawValue === undefined
+        readonly property real numValue: dwaCol.stale ? NaN : dwaCol.rawValue
+        readonly property var thr: (SensorFeed.tick, SensorFeed.threshold(dwaCol.key))
+        readonly property string st: dwaCol.stale ? "calm" : SensorFeed.state(dwaCol.key)
+        readonly property string unit: SensorFeed.unit(dwaCol.key)
+
+        Text {
+            id: colName
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            text: SensorFeed.label(dwaCol.key)
+            font.family: Theme.fontTextMedium
+            font.pixelSize: 19
+            color: Theme.bone
+            elide: Text.ElideRight
+        }
+
+        Item {
+            id: colDigitWrap
+            anchors.top: colName.bottom
+            anchors.topMargin: 6
+            anchors.left: parent.left
+            width: colDigit.implicitWidth + 4 + colUnit.implicitWidth
+            height: colDigit.implicitHeight
+
+            Text {
+                id: colDigit
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                text: dwaCol.stale ? "—" : SensorFeed.fmt(dwaCol.rawValue, dwaCol.unit)
+                font.family: Theme.fontDigitsBold
+                font.pixelSize: 64
+                color: dwaCol.stale ? Theme.slate : Theme.stateColor(dwaCol.st)
+            }
+            Text {
+                id: colUnit
+                anchors.left: colDigit.right
+                anchors.leftMargin: 4
+                anchors.baseline: colDigit.baseline
+                text: dwaCol.stale ? "" : dwaCol.unit
+                font.family: Theme.fontText
+                font.pixelSize: 64 * 0.3
+                color: Theme.slate
+            }
+        }
+
+        SegLadder {
+            anchors.top: colDigitWrap.bottom
+            anchors.topMargin: 10
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            captionsInside: true
+            showEnds: false
+            value: dwaCol.numValue
+            thr: dwaCol.thr
+        }
+    }
+
     // Mockup `.slot` padding (docs/design/console-mockup.html:199-201) — see
     // Nadzor.qml/Jeden.qml for the same padded-content pattern. Dwa's two
     // mockup fragments ("8 two_slot", "3b two_slot columns") have no
@@ -57,263 +255,40 @@ Item {
         anchors.topMargin: Theme.slotPadV
         anchors.bottomMargin: Theme.slotPadV
 
-        // ---------------- Style 1: two full-width rows ----------------
+        // ---------------- Style 1: two rows, content-derived heights ----------------
         Item {
             id: styleOne
             visible: root.style === 1
             anchors.fill: parent
 
-            // Hairline margin above/below the divider (mockup `.hrule`
-            // margin: 14px 0) — a fixed visual-rhythm gap, not a value
-            // derived from any one font's metrics (same category as
-            // Theme.slotPadH/slotPadV or Cztery's 3px tile gutter).
-            readonly property real rowGap: 14
-
-            Item {
+            DwaRow {
                 id: rowA
+                key: root._keyA
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: (styleOne.height - 1 - styleOne.rowGap * 2) / 2
-
-                readonly property string key: root._keyA
-                readonly property var rawValue: (SensorFeed.tick, SensorFeed.value(rowA.key))
-                readonly property bool stale: rowA.rawValue === undefined
-                readonly property real numValue: rowA.stale ? NaN : rowA.rawValue
-                readonly property var thr: (SensorFeed.tick, SensorFeed.threshold(rowA.key))
-                readonly property string st: rowA.stale ? "calm" : SensorFeed.state(rowA.key)
-                readonly property string unit: SensorFeed.unit(rowA.key)
-                readonly property real span: (rowA.thr && rowA.thr.min !== undefined && rowA.thr.min !== null
-                                               && rowA.thr.max !== undefined && rowA.thr.max !== null)
-                                              ? (rowA.thr.max - rowA.thr.min) : 0
-                readonly property real warningThr: (rowA.thr && rowA.thr.warning !== undefined && rowA.thr.warning !== null) ? rowA.thr.warning : NaN
-                readonly property real deltaToWarn: (!rowA.stale && !isNaN(rowA.warningThr)) ? Math.abs(rowA.warningThr - rowA.numValue) : NaN
-                readonly property var chStats: (SensorFeed.tick, SensorFeed.stats(rowA.key, 360))
-                readonly property real slope6: (rowA.chStats && rowA.chStats.slope_per_min !== undefined) ? rowA.chStats.slope_per_min : 0
-                readonly property string rateArrow: (rowA.span > 0 && Math.abs(rowA.slope6) >= 0.02 * rowA.span)
-                                                     ? (rowA.slope6 > 0 ? "▲" : "▼") : "—"
-                readonly property var driftVal: (rowA.chStats && rowA.chStats.first !== undefined)
-                    ? ({ from: rowA.chStats.first, to: rowA.chStats.last }) : null
-
-                Column {
-                    id: rowAContent
-                    anchors.verticalCenter: rowA.verticalCenter
-                    spacing: 9
-
-                    Item {
-                        id: hrowA
-                        width: rowA.width
-                        height: Math.max(digitWrapA.height, statColA.height)
-
-                        Item {
-                            id: digitWrapA
-                            anchors.left: parent.left
-                            anchors.bottom: parent.bottom
-                            width: rowDigitA.implicitWidth + 6 + rowUnitA.implicitWidth
-                            height: rowDigitA.implicitHeight
-                            Text {
-                                id: rowDigitA
-                                anchors.left: parent.left
-                                anchors.bottom: parent.bottom
-                                text: rowA.stale ? "—" : SensorFeed.fmt(rowA.rawValue, rowA.unit)
-                                font.family: Theme.fontDigitsBold
-                                font.pixelSize: 84
-                                color: rowA.stale ? Theme.slate : Theme.stateColor(rowA.st)
-                            }
-                            Text {
-                                id: rowUnitA
-                                anchors.left: rowDigitA.right
-                                anchors.leftMargin: 6
-                                anchors.baseline: rowDigitA.baseline
-                                text: rowA.stale ? "" : rowA.unit
-                                font.family: Theme.fontText
-                                font.pixelSize: 84 * 0.3
-                                color: Theme.slate
-                            }
-                        }
-
-                        Item {
-                            id: statColA
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            readonly property int statSpacing: 6
-                            width: Math.max(nameTextA.implicitWidth, toRowA.implicitWidth, tempoRowA.implicitWidth)
-                            height: nameTextA.implicitHeight + statSpacing + toRowA.implicitHeight + statSpacing + tempoRowA.implicitHeight
-
-                            Text {
-                                id: nameTextA
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                text: SensorFeed.label(rowA.key)
-                                font.family: Theme.fontTextMedium
-                                font.pixelSize: 21
-                                color: Theme.bone
-                            }
-                            Row {
-                                id: toRowA
-                                anchors.top: nameTextA.bottom
-                                anchors.topMargin: statColA.statSpacing
-                                anchors.right: parent.right
-                                spacing: 6
-                                Text { text: "do progu"; font.family: Theme.fontText; font.pixelSize: 13; color: Theme.slate }
-                                Text {
-                                    text: isNaN(rowA.deltaToWarn) ? "—" : (Math.round(rowA.deltaToWarn) + " " + rowA.unit)
-                                    font.family: Theme.fontText; font.pixelSize: 17; color: Theme.slateHi
-                                }
-                            }
-                            Row {
-                                id: tempoRowA
-                                anchors.top: toRowA.bottom
-                                anchors.topMargin: statColA.statSpacing
-                                anchors.right: parent.right
-                                spacing: 6
-                                Text { text: "tempo"; font.family: Theme.fontText; font.pixelSize: 13; color: Theme.slate }
-                                Text {
-                                    text: rowA.rateArrow + " " + Math.abs(rowA.slope6).toFixed(1) + " / min"
-                                    font.family: Theme.fontText; font.pixelSize: 17
-                                    color: rowA.st === "calm" ? Theme.slateHi : Theme.stateColor(rowA.st)
-                                }
-                            }
-                        }
-                    }
-
-                    Band {
-                        id: bandA
-                        width: rowA.width
-                        value: rowA.numValue
-                        thr: rowA.thr
-                        drift: rowA.driftVal
-                    }
-                }
             }
 
+            // Centred in whatever space is left between the two rows' own
+            // content-derived heights — never a fixed margin, so rowB's
+            // Band always ends exactly at styleOne's (= content's, already
+            // inset by Theme.slotPadV) bottom edge, never eating into the
+            // slot padding (task-6-brief fix round 1 item 2).
             Rectangle {
                 id: divider
-                anchors.top: rowA.bottom
-                anchors.topMargin: styleOne.rowGap
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 1
+                y: rowA.height + (styleOne.height - rowA.height - rowB.height) / 2 - 0.5
                 color: Theme.rule
             }
 
-            Item {
+            DwaRow {
                 id: rowB
-                anchors.top: divider.bottom
-                anchors.topMargin: styleOne.rowGap
+                key: root._keyB
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-
-                readonly property string key: root._keyB
-                readonly property var rawValue: (SensorFeed.tick, SensorFeed.value(rowB.key))
-                readonly property bool stale: rowB.rawValue === undefined
-                readonly property real numValue: rowB.stale ? NaN : rowB.rawValue
-                readonly property var thr: (SensorFeed.tick, SensorFeed.threshold(rowB.key))
-                readonly property string st: rowB.stale ? "calm" : SensorFeed.state(rowB.key)
-                readonly property string unit: SensorFeed.unit(rowB.key)
-                readonly property real span: (rowB.thr && rowB.thr.min !== undefined && rowB.thr.min !== null
-                                               && rowB.thr.max !== undefined && rowB.thr.max !== null)
-                                              ? (rowB.thr.max - rowB.thr.min) : 0
-                readonly property real warningThr: (rowB.thr && rowB.thr.warning !== undefined && rowB.thr.warning !== null) ? rowB.thr.warning : NaN
-                readonly property real deltaToWarn: (!rowB.stale && !isNaN(rowB.warningThr)) ? Math.abs(rowB.warningThr - rowB.numValue) : NaN
-                readonly property var chStats: (SensorFeed.tick, SensorFeed.stats(rowB.key, 360))
-                readonly property real slope6: (rowB.chStats && rowB.chStats.slope_per_min !== undefined) ? rowB.chStats.slope_per_min : 0
-                readonly property string rateArrow: (rowB.span > 0 && Math.abs(rowB.slope6) >= 0.02 * rowB.span)
-                                                     ? (rowB.slope6 > 0 ? "▲" : "▼") : "—"
-                readonly property var driftVal: (rowB.chStats && rowB.chStats.first !== undefined)
-                    ? ({ from: rowB.chStats.first, to: rowB.chStats.last }) : null
-
-                Column {
-                    id: rowBContent
-                    anchors.verticalCenter: rowB.verticalCenter
-                    spacing: 9
-
-                    Item {
-                        id: hrowB
-                        width: rowB.width
-                        height: Math.max(digitWrapB.height, statColB.height)
-
-                        Item {
-                            id: digitWrapB
-                            anchors.left: parent.left
-                            anchors.bottom: parent.bottom
-                            width: rowDigitB.implicitWidth + 6 + rowUnitB.implicitWidth
-                            height: rowDigitB.implicitHeight
-                            Text {
-                                id: rowDigitB
-                                anchors.left: parent.left
-                                anchors.bottom: parent.bottom
-                                text: rowB.stale ? "—" : SensorFeed.fmt(rowB.rawValue, rowB.unit)
-                                font.family: Theme.fontDigitsBold
-                                font.pixelSize: 84
-                                color: rowB.stale ? Theme.slate : Theme.stateColor(rowB.st)
-                            }
-                            Text {
-                                id: rowUnitB
-                                anchors.left: rowDigitB.right
-                                anchors.leftMargin: 6
-                                anchors.baseline: rowDigitB.baseline
-                                text: rowB.stale ? "" : rowB.unit
-                                font.family: Theme.fontText
-                                font.pixelSize: 84 * 0.3
-                                color: Theme.slate
-                            }
-                        }
-
-                        Item {
-                            id: statColB
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            readonly property int statSpacing: 6
-                            width: Math.max(nameTextB.implicitWidth, toRowB.implicitWidth, tempoRowB.implicitWidth)
-                            height: nameTextB.implicitHeight + statSpacing + toRowB.implicitHeight + statSpacing + tempoRowB.implicitHeight
-
-                            Text {
-                                id: nameTextB
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                text: SensorFeed.label(rowB.key)
-                                font.family: Theme.fontTextMedium
-                                font.pixelSize: 21
-                                color: Theme.bone
-                            }
-                            Row {
-                                id: toRowB
-                                anchors.top: nameTextB.bottom
-                                anchors.topMargin: statColB.statSpacing
-                                anchors.right: parent.right
-                                spacing: 6
-                                Text { text: "do progu"; font.family: Theme.fontText; font.pixelSize: 13; color: Theme.slate }
-                                Text {
-                                    text: isNaN(rowB.deltaToWarn) ? "—" : (Math.round(rowB.deltaToWarn) + " " + rowB.unit)
-                                    font.family: Theme.fontText; font.pixelSize: 17; color: Theme.slateHi
-                                }
-                            }
-                            Row {
-                                id: tempoRowB
-                                anchors.top: toRowB.bottom
-                                anchors.topMargin: statColB.statSpacing
-                                anchors.right: parent.right
-                                spacing: 6
-                                Text { text: "tempo"; font.family: Theme.fontText; font.pixelSize: 13; color: Theme.slate }
-                                Text {
-                                    text: rowB.rateArrow + " " + Math.abs(rowB.slope6).toFixed(1) + " / min"
-                                    font.family: Theme.fontText; font.pixelSize: 17
-                                    color: rowB.st === "calm" ? Theme.slateHi : Theme.stateColor(rowB.st)
-                                }
-                            }
-                        }
-                    }
-
-                    Band {
-                        id: bandB
-                        width: rowB.width
-                        value: rowB.numValue
-                        thr: rowB.thr
-                        drift: rowB.driftVal
-                    }
-                }
             }
         }
 
@@ -325,81 +300,14 @@ Item {
 
             readonly property real colGap: 14
             readonly property real colWidth: (styleTwo.width - 1 - colGap * 2) / 2
-            // SegLadder.qml draws its gate ticks 20px right of `width` plus
-            // a threshold-value caption further right, and its min/max
-            // captions to the *left* of x=0 (task-5-brief carried item 1 /
-            // SegLadder.qml comments) — reused unmodified here, so each
-            // column reserves fixed pixel margins for those decorations
-            // rather than handing SegLadder the column's full pixel width.
-            readonly property real ladderLeftMargin: 26
-            readonly property real ladderRightMargin: 56
 
-            Item {
+            DwaCol {
                 id: colA
+                key: root._keyA
                 x: 0
                 width: styleTwo.colWidth
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-
-                readonly property string key: root._keyA
-                readonly property var rawValue: (SensorFeed.tick, SensorFeed.value(colA.key))
-                readonly property bool stale: colA.rawValue === undefined
-                readonly property real numValue: colA.stale ? NaN : colA.rawValue
-                readonly property var thr: (SensorFeed.tick, SensorFeed.threshold(colA.key))
-                readonly property string st: colA.stale ? "calm" : SensorFeed.state(colA.key)
-                readonly property string unit: SensorFeed.unit(colA.key)
-
-                Text {
-                    id: nameA2
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    text: SensorFeed.label(colA.key)
-                    font.family: Theme.fontTextMedium
-                    font.pixelSize: 19
-                    color: Theme.bone
-                    elide: Text.ElideRight
-                }
-
-                Item {
-                    id: digitWrapA2
-                    anchors.top: nameA2.bottom
-                    anchors.topMargin: 6
-                    anchors.left: parent.left
-                    width: digitA2.implicitWidth + 4 + unitA2.implicitWidth
-                    height: digitA2.implicitHeight
-
-                    Text {
-                        id: digitA2
-                        anchors.left: parent.left
-                        anchors.bottom: parent.bottom
-                        text: colA.stale ? "—" : SensorFeed.fmt(colA.rawValue, colA.unit)
-                        font.family: Theme.fontDigitsBold
-                        font.pixelSize: 64
-                        color: colA.stale ? Theme.slate : Theme.stateColor(colA.st)
-                    }
-                    Text {
-                        id: unitA2
-                        anchors.left: digitA2.right
-                        anchors.leftMargin: 4
-                        anchors.baseline: digitA2.baseline
-                        text: colA.stale ? "" : colA.unit
-                        font.family: Theme.fontText
-                        font.pixelSize: 64 * 0.3
-                        color: Theme.slate
-                    }
-                }
-
-                SegLadder {
-                    id: ladderA
-                    x: styleTwo.ladderLeftMargin
-                    width: styleTwo.colWidth - styleTwo.ladderLeftMargin - styleTwo.ladderRightMargin
-                    anchors.top: digitWrapA2.bottom
-                    anchors.topMargin: 10
-                    anchors.bottom: parent.bottom
-                    value: colA.numValue
-                    thr: colA.thr
-                }
             }
 
             Rectangle {
@@ -411,72 +319,13 @@ Item {
                 color: Theme.rule
             }
 
-            Item {
+            DwaCol {
                 id: colB
+                key: root._keyB
                 x: styleTwo.colWidth + styleTwo.colGap * 2 + 1
                 width: styleTwo.colWidth
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-
-                readonly property string key: root._keyB
-                readonly property var rawValue: (SensorFeed.tick, SensorFeed.value(colB.key))
-                readonly property bool stale: colB.rawValue === undefined
-                readonly property real numValue: colB.stale ? NaN : colB.rawValue
-                readonly property var thr: (SensorFeed.tick, SensorFeed.threshold(colB.key))
-                readonly property string st: colB.stale ? "calm" : SensorFeed.state(colB.key)
-                readonly property string unit: SensorFeed.unit(colB.key)
-
-                Text {
-                    id: nameB2
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    text: SensorFeed.label(colB.key)
-                    font.family: Theme.fontTextMedium
-                    font.pixelSize: 19
-                    color: Theme.bone
-                    elide: Text.ElideRight
-                }
-
-                Item {
-                    id: digitWrapB2
-                    anchors.top: nameB2.bottom
-                    anchors.topMargin: 6
-                    anchors.left: parent.left
-                    width: digitB2.implicitWidth + 4 + unitB2.implicitWidth
-                    height: digitB2.implicitHeight
-
-                    Text {
-                        id: digitB2
-                        anchors.left: parent.left
-                        anchors.bottom: parent.bottom
-                        text: colB.stale ? "—" : SensorFeed.fmt(colB.rawValue, colB.unit)
-                        font.family: Theme.fontDigitsBold
-                        font.pixelSize: 64
-                        color: colB.stale ? Theme.slate : Theme.stateColor(colB.st)
-                    }
-                    Text {
-                        id: unitB2
-                        anchors.left: digitB2.right
-                        anchors.leftMargin: 4
-                        anchors.baseline: digitB2.baseline
-                        text: colB.stale ? "" : colB.unit
-                        font.family: Theme.fontText
-                        font.pixelSize: 64 * 0.3
-                        color: Theme.slate
-                    }
-                }
-
-                SegLadder {
-                    id: ladderB
-                    x: styleTwo.ladderLeftMargin
-                    width: styleTwo.colWidth - styleTwo.ladderLeftMargin - styleTwo.ladderRightMargin
-                    anchors.top: digitWrapB2.bottom
-                    anchors.topMargin: 10
-                    anchors.bottom: parent.bottom
-                    value: colB.numValue
-                    thr: colB.thr
-                }
             }
         }
     } // content
