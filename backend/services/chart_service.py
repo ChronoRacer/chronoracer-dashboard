@@ -104,14 +104,15 @@ class ChartDataService:
 
     def stats(self, key: str, window_secs: float):
         """Return {first,last,min,max,n,span_secs,slope_per_min} for the last
-        window_secs of samples on `key`, or None if unknown key or n < 2."""
-        # Small tolerance absorbs the microseconds elapsed between a caller
-        # timestamping "now" and this method's own time.time() read, so a
-        # sample exactly at the window edge isn't dropped by clock-read skew.
-        cutoff = time.time() - float(window_secs) - 0.01
+        window_secs of samples on `key`, measured back from the newest sample
+        in the buffer (not the wall clock), or None if unknown key or n < 2."""
         with self._lock:
             buf = self._buffers.get(key)
-            pts = [(t, v) for t, v in buf if t >= cutoff] if buf else []
+            if not buf:
+                return None
+            t_end = buf[-1][0]
+            cutoff = t_end - float(window_secs)
+            pts = [(t, v) for t, v in buf if t >= cutoff]
         if len(pts) < 2:
             return None
         from backend.projection import slope_per_min
