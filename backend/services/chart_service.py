@@ -102,6 +102,23 @@ class ChartDataService:
         with self._lock:
             return sorted(self._buffers.keys())
 
+    def stats(self, key: str, window_secs: float):
+        """Return {first,last,min,max,n,span_secs,slope_per_min} for the last
+        window_secs of samples on `key`, or None if unknown key or n < 2."""
+        # Small tolerance absorbs the microseconds elapsed between a caller
+        # timestamping "now" and this method's own time.time() read, so a
+        # sample exactly at the window edge isn't dropped by clock-read skew.
+        cutoff = time.time() - float(window_secs) - 0.01
+        with self._lock:
+            buf = self._buffers.get(key)
+            pts = [(t, v) for t, v in buf if t >= cutoff] if buf else []
+        if len(pts) < 2:
+            return None
+        from backend.projection import slope_per_min
+        vals = [v for _, v in pts]
+        return {"first": pts[0][1], "last": pts[-1][1], "min": min(vals), "max": max(vals),
+                "n": len(pts), "span_secs": pts[-1][0] - pts[0][0], "slope_per_min": slope_per_min(pts)}
+
 
 def _lttb(data: list[tuple[float, float]], n_out: int) -> list:
     """
