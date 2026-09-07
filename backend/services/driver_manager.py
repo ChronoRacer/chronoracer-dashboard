@@ -21,21 +21,26 @@ Legacy migration: profiles with "slots" (no "configs") are upgraded automaticall
 import copy
 import json
 import os
+import shutil
 import threading
 from typing import Any, Optional
 
 from services.telemetry_bus import TelemetryBus
 
 DRIVER_PROFILES_FILE = "driver_profiles.json"
+DRIVER_PROFILES_BACKUP_FILE = "driver_profiles.json.pre-v2"
+
+PROFILE_VERSION = 2
 
 _DEFAULT_SLOTS = [
-    {"module": 0, "config": {"sensorKey": "obd_coolant_temp"}},   # left = coolant gauge (OBD)
-    {"module": 5, "config": {}},   # centre = race_info (shows race position) by default
-    {"module": 6, "config": {"sensors": [                         # right = 4 OBD dials
+    {"module": 1, "config": {"sensorKey": "obd_coolant_temp", "style": 1}},   # left = coolant gauge (OBD)
+    {"module": 7, "config": {}},   # centre = race_info (shows race position) by default
+    {"module": 4, "config": {"sensors": [                         # right = 4 OBD dials
         "obd_rpm", "obd_throttle_pos", "obd_coolant_temp", "obd_intake_temp"]}},
 ]
 
 _DEFAULT_DATA: dict[str, Any] = {
+    "version": PROFILE_VERSION,
     "profiles": {
         "Default": {
             "activeConfig": 0,
@@ -48,12 +53,36 @@ _DEFAULT_DATA: dict[str, Any] = {
 MAX_CONFIGS = 5
 
 
+def _migrate_v1_to_v2(data: dict) -> dict:
+    """Remap legacy module indices (0-8) to the new module ids (1-7), carrying
+    a per-slot `style` and turning numeric sensor indices into sensor keys."""
+    from backend.modules import migrate_legacy_slot
+    from backend.sensor_profiles import get_sensor_list_for_qml
+    idx_to_key = {p["sensorIndex"]: p["key"] for p in get_sensor_list_for_qml()}
+    for profile in data.get("profiles", {}).values():
+        for cfg in profile.get("configs", []):
+            for slot in cfg.get("slots", []):
+                new_id, style = migrate_legacy_slot(slot.get("module", 0))
+                slot["module"] = new_id
+                conf = slot.setdefault("config", {})
+                conf.setdefault("style", style)
+                if isinstance(conf.get("sensors"), list):
+                    conf["sensors"] = [idx_to_key.get(s, str(s)) if isinstance(s, int) else s
+                                        for s in conf["sensors"]]
+    data["version"] = PROFILE_VERSION
+    return data
+
+
 class DriverManager:
-    def __init__(self, bus: TelemetryBus):
+    def __init__(self, bus: Optional[TelemetryBus] = None):
         self._bus = bus
         self._lock = threading.RLock()
         self._data = self._load()
         self._pending_driver: Optional[str] = None
+
+    def load_version(self) -> int:
+        with self._lock:
+            return self._data.get("version", 1)
 
     # ── persistence ───────────────────────────────────────────────────────────
 
@@ -77,6 +106,15 @@ class DriverManager:
                     profile["configs"] = [{"name": "Default", "slots": copy.deepcopy(_DEFAULT_SLOTS)}]
                     profile.setdefault("activeConfig", 0)
                     changed = True
+            # One-time migration: legacy module ids (v1) → new module ids + style (v2)
+            if data.get("version", 1) < PROFILE_VERSION:
+                if not os.path.exists(DRIVER_PROFILES_BACKUP_FILE):
+                    try:
+                        shutil.copyfile(DRIVER_PROFILES_FILE, DRIVER_PROFILES_BACKUP_FILE)
+                    except Exception as e:
+                        print(f"[DriverManager] backup error: {e}")
+                data = _migrate_v1_to_v2(data)
+                changed = True
             if changed:
                 self._save(data)
             return data
@@ -85,9 +123,12 @@ class DriverManager:
             return copy.deepcopy(_DEFAULT_DATA)
 
     def _save(self, data: dict) -> None:
+        data.setdefault("version", PROFILE_VERSION)
         try:
-            with open(DRIVER_PROFILES_FILE, "w") as f:
+            tmp_path = DRIVER_PROFILES_FILE + ".tmp"
+            with open(tmp_path, "w") as f:
                 json.dump(data, f, indent=4)
+            os.replace(tmp_path, DRIVER_PROFILES_FILE)
         except Exception as e:
             print(f"[DriverManager] save error: {e}")
 
@@ -211,8 +252,10 @@ class DriverManager:
         return True
 
     def save_slot_configs(self, driver: Optional[str], slots: list) -> None:
-        """Overwrite slots in the active config."""
+        """Overwrite slots in the active config. Slots are stored as given (no
+        key filtering), so any per-slot `style` value passes straight through."""
         with self._lock:
+            slots = copy.deepcopy(slots)
             name = driver or self._data.get("activeProfile", "Default")
             profile = self._profile(name)
             configs = profile.setdefault("configs", [])
@@ -236,7 +279,8 @@ class DriverManager:
             if name not in self._data.get("profiles", {}):
                 return False
             self._pending_driver = name
-        self._bus.publish("event/driver_change_request", {"driver": name})
+        if self._bus:
+            self._bus.publish("event/driver_change_request", {"driver": name})
         return True
 
     def approve_switch(self) -> None:
@@ -247,7 +291,8 @@ class DriverManager:
             self._data["activeProfile"] = name
             self._save(self._data)
             self._pending_driver = None
-        self._bus.publish("event/driver_change", {"driver": name})
+        if self._bus:
+            self._bus.publish("event/driver_change", {"driver": name})
 
     def cancel_switch(self) -> None:
         with self._lock:
@@ -271,5 +316,6 @@ class DriverManager:
                 return False
             self._data["activeProfile"] = name
             self._save(self._data)
-        self._bus.publish("event/driver_change", {"driver": name})
+        if self._bus:
+            self._bus.publish("event/driver_change", {"driver": name})
         return True

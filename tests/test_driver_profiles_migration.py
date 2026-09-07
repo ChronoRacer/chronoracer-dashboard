@@ -1,0 +1,48 @@
+import json, shutil, pathlib
+FIX = pathlib.Path(__file__).parent / "fixtures" / "driver_profiles_v1.json"
+
+def _mgr(tmp_repo):
+    shutil.copy(FIX, tmp_repo / "driver_profiles.json")
+    from backend.services.driver_manager import DriverManager
+    return DriverManager()
+
+def test_migration_writes_version_2_and_backup(tmp_repo):
+    _mgr(tmp_repo)
+    data = json.loads((tmp_repo / "driver_profiles.json").read_text())
+    assert data["version"] == 2
+    assert (tmp_repo / "driver_profiles.json.pre-v2").exists()
+
+def test_legacy_indices_are_remapped_with_style(tmp_repo):
+    m = _mgr(tmp_repo)
+    slots = m.get_slot_configs("LEGACY_CHECK")
+    assert slots[0]["module"] == 1 and slots[0]["config"]["style"] == 2      # LiveChart → nadzor styl 2
+    assert slots[1]["module"] == 5 and slots[1]["config"]["style"] == 2      # temp_bars → szesc styl 2
+    assert slots[2]["module"] == 3 and slots[2]["config"]["sensorKeyA"] == "obd_rpm"
+
+def test_numeric_sensors_become_keys(tmp_repo):
+    m = _mgr(tmp_repo)
+    sensors = m.get_slot_configs("LEGACY_CHECK")[1]["config"]["sensors"]
+    assert all(isinstance(s, str) for s in sensors) and len(sensors) == 6
+
+def test_default_profile_after_migration_uses_new_ids(tmp_repo):
+    m = _mgr(tmp_repo)
+    assert [s["module"] for s in m.get_slot_configs("Default")] == [1, 7, 4]
+
+def test_migration_is_idempotent(tmp_repo):
+    _mgr(tmp_repo)
+    before = (tmp_repo / "driver_profiles.json").read_text()
+    from backend.services.driver_manager import DriverManager
+    DriverManager()
+    assert (tmp_repo / "driver_profiles.json").read_text() == before
+
+def test_save_slot_configs_keeps_style(tmp_repo):
+    m = _mgr(tmp_repo)
+    m.save_slot_configs("Default", [{"module": 2, "config": {"sensorKey": "obd_rpm", "style": 3}}] * 3)
+    assert m.get_slot_configs("Default")[0]["config"]["style"] == 3
+
+def test_new_file_is_created_at_version_2(tmp_repo):
+    from backend.services.driver_manager import DriverManager, _DEFAULT_SLOTS
+    DriverManager()
+    data = json.loads((tmp_repo / "driver_profiles.json").read_text())
+    assert data["version"] == 2
+    assert [s["module"] for s in _DEFAULT_SLOTS] == [1, 7, 4]
