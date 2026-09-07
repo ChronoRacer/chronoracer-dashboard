@@ -19,6 +19,9 @@ from sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
 from zigbee import read_zigbee_buttons
 import config
 
+from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
+                             module_id_for_file, registry_for_qml)
+
 from services.telemetry_bus import TelemetryBus
 from services.state_store import StateStore
 from services.overlay_manager import OverlayManager
@@ -61,17 +64,13 @@ _SENSOR_STALE_SECS_TPMS = 600.0
 def _sensor_stale_after(key: str) -> float:
     return _SENSOR_STALE_SECS_TPMS if key.startswith("tire_pressure") else _SENSOR_STALE_SECS
 
-# Dash module QML files, indexed by the slot "module" integer. Server uses
-# moduleName (basename) to reconstruct which widget each slot renders.
-_MODULE_FILES = [
-    "single_gauge.qml", "tire_pressure.qml", "temp_bars.qml",
-    "six_data.qml", "QML/LiveChart.qml", "race_info.qml",
-    "four_gauges.qml", "single_gauge_v2.qml", "two_slot.qml",
-]
-
 # Layout dimensions (avoid hard-coded magic numbers in button navigation).
 _N_SECTIONS = 3                 # left / middle / right slots
-_N_MODULES  = len(_MODULE_FILES)  # selectable widgets when cycling a slot
+_N_MODULES  = len(MODULES)      # selectable widgets when cycling a slot
+
+# Legacy sectionSensorSelection indices (0-8) that DashContent.qml still reads,
+# reverse-mapped from the new module ids (1-7) until Plan 2 rewrites the QML.
+_ID_TO_LEGACY_INDEX = {1: 0, 2: 7, 3: 8, 4: 6, 5: 3, 6: 1, 7: 5}
 
 # Dashboard navigation levels (single source of truth — used by handle_button
 # and the open_*/close_* overlay helpers). Kept in sync with the QML modules,
@@ -161,7 +160,7 @@ class Dashboard(QObject):
 
         self._dashboardLevel = 1
         self._selectedSection = -1
-        self._sectionSensorSelection = [0, 0, 0]
+        self._sectionSensorSelection = [1, 1, 1]  # module ids (1-7), default "nadzor"
 
         self._gaugeMenuActive = [False, False, False]
         self._gaugeAdjusting = [False, False, False]
@@ -267,7 +266,21 @@ class Dashboard(QObject):
 
     @Property("QVariantList", notify=selectionChanged)
     def sectionSensorSelection(self):
+        # DashContent.qml still indexes its own legacy 0-8 module list; translate
+        # the new module ids (1-7) back until Plan 2 rewrites the QML.
+        return [_ID_TO_LEGACY_INDEX.get(mid, 0) for mid in self._sectionSensorSelection]
+
+    @Property("QVariantList", notify=selectionChanged)
+    def sectionModuleIds(self):
         return self._sectionSensorSelection
+
+    @Property("QVariantList", constant=True)
+    def moduleRegistry(self):
+        return registry_for_qml()
+
+    @Property("QVariantList", constant=True)
+    def cycleOrder(self):
+        return CYCLE_ORDER
 
     @Property(int, notify=selectionChanged)
     def selectedSection(self):
@@ -646,24 +659,23 @@ class Dashboard(QObject):
     def _apply_profile(self):
         if not self._appEngine:
             return
-        modules = ["single_gauge.qml", "tire_pressure.qml",
-                   "temp_bars.qml", "six_data.qml", "QML/LiveChart.qml",
-                   "race_info.qml", "four_gauges.qml",
-                   "single_gauge_v2.qml", "two_slot.qml"]
         loader_names = ["loaderLeft", "loaderMiddle", "loaderRight"]
 
         for i, slot_cfg in enumerate(self._slotConfigs):
             if i >= 3:
                 break
-            module_idx = slot_cfg.get("module", 0)
-            if module_idx < 0 or module_idx >= len(modules):
-                module_idx = 0
-            self._sectionSensorSelection[i] = module_idx
+            module_id = slot_cfg.get("module", 1)
+            try:
+                module_file = module_by_id(module_id)["file"]
+            except KeyError:
+                module_id = 1
+                module_file = module_by_id(1)["file"]
+            self._sectionSensorSelection[i] = module_id
             # Update the named loader in every root window
             for root_obj in self._appEngine.rootObjects():
                 loader = root_obj.findChild(QObject, loader_names[i])
                 if loader:
-                    loader.setProperty("source", modules[module_idx])
+                    loader.setProperty("source", module_file)
         self.selectionChanged.emit()
         # Restore sensor key selections after QML items finish loading
         QTimer.singleShot(600, self._restore_sensor_keys)
@@ -677,26 +689,18 @@ class Dashboard(QObject):
         if not rootObjs:
             return []
         rootWin = rootObjs[0]
-        modules = ["single_gauge.qml", "tire_pressure.qml",
-                   "temp_bars.qml", "six_data.qml", "QML/LiveChart.qml",
-                   "race_info.qml", "four_gauges.qml",
-                   "single_gauge_v2.qml", "two_slot.qml"]
         loader_names = ["loaderLeft", "loaderMiddle", "loaderRight"]
         slots = []
         for ln in loader_names:
             loader = rootWin.findChild(QObject, ln)
             if not loader:
-                slots.append({"module": 0, "config": {}})
+                slots.append({"module": 1, "config": {}})
                 continue
             # QUrl.toString() gives the URL string; str() gives the Python repr
             src_prop = loader.property("source")
             source = src_prop.toString() if hasattr(src_prop, "toString") else str(src_prop)
             source_file = source.split("/")[-1] if "/" in source else source
-            module_idx = 0
-            for mi, m in enumerate(modules):
-                if source_file == m.split("/")[-1]:
-                    module_idx = mi
-                    break
+            module_id = module_id_for_file(source_file) or 1
             config_dict = {}
             item = loader.property("item")
             if item:
@@ -719,7 +723,7 @@ class Dashboard(QObject):
                         sensors_list = list(v) if v else []
                     if sensors_list:
                         config_dict["sensors"] = sensors_list
-            slots.append({"module": module_idx, "config": config_dict})
+            slots.append({"module": module_id, "config": config_dict})
         return slots
 
     def _build_display_state(self) -> dict:
@@ -732,10 +736,10 @@ class Dashboard(QObject):
         panel_names = []   # module basename per panel
         panel_sensors = [] # selected sensor(s) per panel (str | list | None)
         for i, s in enumerate(slots):
-            midx = s.get("module", 0)
-            if 0 <= midx < len(_MODULE_FILES):
-                mname = _MODULE_FILES[midx].rsplit("/", 1)[-1][:-4]  # strip ".qml"
-            else:
+            midx = s.get("module", 1)
+            try:
+                mname = module_by_id(midx)["name"]
+            except KeyError:
                 mname = str(midx)
             cfg = s.get("config", {}) or {}
             # Single-sensor modules expose sensorKey; multi-sensor modules
@@ -965,15 +969,19 @@ class Dashboard(QObject):
             elif button == "Right":
                 self.selectedSection = (self._selectedSection + 1) % _N_SECTIONS
             elif button == "Up":
+                cur = self._sectionSensorSelection[self._selectedSection]
+                i = CYCLE_ORDER.index(cur) if cur in CYCLE_ORDER else 0
                 self._sectionSensorSelection[self._selectedSection] = (
-                    self._sectionSensorSelection[self._selectedSection] - 1
-                ) % _N_MODULES
+                    CYCLE_ORDER[(i - 1) % _N_MODULES]
+                )
                 self.selectionChanged.emit()
                 self._schedule_display_publish()
             elif button == "Down":
+                cur = self._sectionSensorSelection[self._selectedSection]
+                i = CYCLE_ORDER.index(cur) if cur in CYCLE_ORDER else 0
                 self._sectionSensorSelection[self._selectedSection] = (
-                    self._sectionSensorSelection[self._selectedSection] + 1
-                ) % _N_MODULES
+                    CYCLE_ORDER[(i + 1) % _N_MODULES]
+                )
                 self.selectionChanged.emit()
                 self._schedule_display_publish()
             elif button == "OK":
