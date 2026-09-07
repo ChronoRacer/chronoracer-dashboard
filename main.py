@@ -21,6 +21,7 @@ import config
 
 from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
                              module_id_for_file, registry_for_qml)
+from backend.verdict import CALM
 
 from services.telemetry_bus import TelemetryBus
 from services.state_store import StateStore
@@ -127,6 +128,7 @@ class Dashboard(QObject):
     trackProfilesChanged = Signal()
     activeTrackChanged = Signal()
     lapTimingChanged = Signal()
+    verdictChanged = Signal()
 
     def __init__(
         self,
@@ -168,6 +170,9 @@ class Dashboard(QObject):
         self._signalStrength = 0
         self._serverConnected = False
         self._networkName = ""
+
+        self._verdict = {"level": "calm", "text": CALM, "key": None}
+        self._verdict_last_ts = 0.0
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)
@@ -312,6 +317,19 @@ class Dashboard(QObject):
     @Property(str, notify=networkNameChanged)
     def networkName(self):
         return self._networkName
+
+    # ---------- VERDICT (top strip) ----------
+    @Property(str, notify=verdictChanged)
+    def verdictLevel(self):
+        return self._verdict["level"]
+
+    @Property(str, notify=verdictChanged)
+    def verdictText(self):
+        return self._verdict["text"]
+
+    @Property(str, notify=verdictChanged)
+    def verdictKey(self):
+        return self._verdict["key"] or ""
 
     @Property(int, notify=levelChanged)
     def dashboardLevel(self):
@@ -491,8 +509,34 @@ class Dashboard(QObject):
             if self._lapStartTs is not None:
                 # monotonic: immune to an NTP/GPS clock step on the RTC-less Pi
                 self._currentLapTime = time.monotonic() - self._lapStartTs
+            if now - self._verdict_last_ts >= 0.5:
+                self._recompute_verdict()
         except Exception as e:
             print("Error updating sensors:", e)
+
+    def _takeover_summary(self):
+        return None  # Task 8 replaces this with the pit-wall takeover summary
+
+    def _recompute_verdict(self):
+        """One-sentence verdict for the top strip, recomputed at most every
+        500 ms from update_data(). Only emits + republishes display_state when
+        the verdict actually changes."""
+        from backend.verdict import compute_verdict
+        from backend.thresholds import threshold_for
+        from backend.sensor_catalog import obd_gauge_profiles
+        values = self._state_store.get_sensor_values(); stamps = self._state_store.get_sensor_timestamps(); now = time.time()
+        obd = obd_gauge_profiles(); channels = []
+        for key in set(self._sensorProfiles) | {p["key"] for p in obd}:
+            thr = threshold_for(key, self._sensorProfiles, obd)
+            if not thr or (thr["warning"] is None and thr["alarm"] is None and thr["warningHi"] is None):
+                continue
+            fresh = key in values and now - stamps.get(key, 0.0) <= _sensor_stale_after(key)
+            st = self._chart_service.stats(key, 1200) if fresh else None
+            channels.append({"key": key, "label": thr["label"], "unit": thr["unit"], "value": values.get(key), "fresh": fresh, "threshold": thr, "stats": st})
+        v = compute_verdict(channels, self._takeover_summary())
+        self._verdict_last_ts = now
+        if v != self._verdict:
+            self._verdict = v; self.verdictChanged.emit(); self._schedule_display_publish()
 
     def update_network_status(self):
         """Read the connected Wi-Fi SSID and signal strength (0-4 bars)."""
