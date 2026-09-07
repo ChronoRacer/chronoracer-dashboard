@@ -44,3 +44,6 @@ sensor_profiles.json.bak*
 # Core dumps
 core
 core.*
+
+# ── Offscreen QML render harness output (tools/render_console.py) ─────────
+docs/design/renders/
