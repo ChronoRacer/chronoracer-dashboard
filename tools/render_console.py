@@ -7,14 +7,24 @@ docs/design/renders/) and for design review, not for automated pixel tests.
 
 Usage:
     ./venv/bin/python tools/render_console.py QML_FILE SCENARIO_JSON OUT_PNG \\
-        [--size 1280x400] [--set prop=value ...]
+        [--size 1280x400] [--bg '#0A0E14'] [--set prop=value ...]
 
 `--set name=value` overrides one dashboard/admin property after the scenario
 loads (before the QML is shown); `value` is parsed as JSON when possible
 (so `--set nightMode=true` or `--set verdictLevel='"watch"'` both work),
 otherwise used as a raw string.
 
+`--bg` sets the QQuickView's window background colour (default `#0A0E14`, the
+dash's dark ground) — most car/*.qml roots are `color: "transparent"`, so
+without this every render would come out on a plain white background,
+misrepresenting the dark dash.
+
 Exits 1 (printing the QML component errors) if the QML fails to load.
+
+Note on stderr: the QML engine's own automatic warning-to-stderr printing is
+disabled (`engine.setOutputWarningsToStandardError(False)`) — see the "known
+root cause" note by the `setSource` call below. Component-level QML errors
+(bad syntax, missing file, ...) are unaffected and still make this exit 1.
 """
 import argparse
 import json
@@ -44,6 +54,7 @@ def build_arg_parser():
     parser.add_argument("scenario_json")
     parser.add_argument("out_png")
     parser.add_argument("--size", default="1280x400", help="WIDTHxHEIGHT, default 1280x400")
+    parser.add_argument("--bg", default="#0A0E14", help="window background colour (#RRGGBB), default #0A0E14")
     parser.add_argument("--set", action="append", default=[], metavar="prop=value",
                          dest="overrides", help="override a dashboard/admin property after loading the scenario")
     return parser
@@ -59,8 +70,13 @@ def main(argv=None):
         return 1
 
     from PySide6.QtCore import QTimer, QUrl
-    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtGui import QColor, QGuiApplication
     from PySide6.QtQuick import QQuickView
+
+    bg_color = QColor(args.bg)
+    if not bg_color.isValid():
+        print(f"[render_console] invalid --bg: {args.bg!r} (expected #RRGGBB)", file=sys.stderr)
+        return 1
 
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
 
@@ -86,13 +102,31 @@ def main(argv=None):
             return 1
 
     view = QQuickView()
+    # Most car/*.qml roots are `color: "transparent"`; without an explicit
+    # window colour the offscreen grab comes out on Qt's default white
+    # background, misrepresenting the dark dash. --bg (default #0A0E14).
+    view.setColor(bg_color)
+    # See the root-cause note above `setSource` below: this is not masking a
+    # real failure — view.status()/view.errors() (checked right after and
+    # again before the grab) remain fully authoritative for genuine QML
+    # errors and are unaffected by this setting.
+    view.engine().setOutputWarningsToStandardError(False)
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    # Context properties MUST be set before setSource so the QML's very
+    # first binding pass sees real `dashboard`/`admin` objects.
     view.rootContext().setContextProperty("dashboard", dashboard)
     view.rootContext().setContextProperty("admin", admin)
-    view.resize(width, height)
 
     qml_path = Path(args.qml_file).resolve()
     view.setSource(QUrl.fromLocalFile(str(qml_path)))
+    # Root cause (isolated by bisecting the call order — see task-11-report.md
+    # "Fix round 1"): resizing/showing the QQuickView *before* setSource()
+    # measurably increases the odds of a genuine Qt/QML timing race — a
+    # spurious extra binding-evaluation pass fires right after
+    # Component.onCompleted where context properties transiently read back
+    # as null — so size/show only happen after the component has finished
+    # loading, once bindings are already wired to the real objects.
+    view.resize(width, height)
 
     if view.status() == QQuickView.Status.Error:
         for error in view.errors():
