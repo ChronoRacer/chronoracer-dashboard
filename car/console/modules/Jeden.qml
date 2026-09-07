@@ -179,21 +179,70 @@ Item {
                 color: root.stale ? Theme.slate : Theme.stateColor(root.st)
             }
 
-            // Anchored to styleThree.top with a fixed pixel margin, not to
-            // mainDigit.bottom and not to a fraction of the mockup's
-            // 400×270 layout — "Saira Condensed SemiBold" at 158px carries
-            // far more ascent/descent padding in its Text bounding box
-            // (implicitHeight ~249, ink itself measured 75..185 within
-            // that box — see task-5-report.md "Fix round 1") than the
-            // mockup's SVG glyph metrics assume, so both the mockup's
-            // fractions *and* chaining off the digit's measured height
-            // underestimate the clearance the rail row actually needs.
-            // 218 leaves ~33px clear below the digit's ink (185) for the
-            // gate caption row, and ~32px below the rail for min/max/chip.
+            // Anchored to the digit's own *baseline* (mainDigit.y +
+            // baselineOffset), not to mainDigit.bottom/implicitHeight and
+            // not to a fixed pixel constant — "Saira Condensed SemiBold"
+            // at 158px carries far more ascent/descent padding in its Text
+            // bounding box (implicitHeight ~249) than the mockup's SVG
+            // glyph metrics assume, but its digits (no descenders) sit
+            // exactly ON the baseline, so `baselineOffset` tracks the
+            // visible ink bottom precisely regardless of that padding —
+            // verified empirically: baselineOffset ≈179 lines up with the
+            // pixel-measured ink bottom (≈185, incl. the 6px topMargin) to
+            // within a few px (see task-5-report.md "Fix round 1"/"Fix
+            // round 2"). This makes the rail follow the digit the way
+            // styles 1/2 already follow their own arc/ladder height,
+            // instead of a constant tied to one font build. gateRowSpace
+            // (33px) is the gate-tick + threshold-caption row's own
+            // measured footprint, reserved between the digit and the rail.
+            readonly property real gateRowSpace: 33
+
+            // Dim warn/alarm zone bands behind the rail (mockup "7E"'s own
+            // dim bands drawn under its fill) — Band itself only draws one
+            // value-coloured fill + gate ticks, no zone colouring, so these
+            // two Rectangles reproduce the effect directly rather than
+            // teaching Band a new concept only this one style needs.
+            // Declared *before* `rail` so it paints underneath: rail's own
+            // opaque fill (0..value) then naturally covers the
+            // already-reached part of a zone, leaving only the
+            // not-yet-reached part tinted — the same "strefy czekają
+            // wygaszone" rule SegArc/SegLadder already apply, reproduced
+            // here via z-order instead of per-segment opacity.
+            Item {
+                id: zoneBands
+                anchors.top: rail.top
+                anchors.left: rail.left
+                anchors.right: rail.right
+                height: rail.height
+                readonly property bool lowDir: root.thr && root.thr.direction === "low"
+                readonly property bool hasWarn: root.thr && root.thr.warning !== null && root.thr.warning !== undefined
+                readonly property bool hasAlarm: root.thr && root.thr.alarm !== null && root.thr.alarm !== undefined
+                // Fallback to the far/near end (1/0) when only one of the
+                // two thresholds is set, so a single-threshold zone still
+                // spans out to the dangerous end instead of collapsing.
+                readonly property real warnFrac: hasWarn ? rail.pct(root.thr.warning) : (lowDir ? 1 : 0)
+                readonly property real alarmFrac: hasAlarm ? rail.pct(root.thr.alarm) : (lowDir ? 0 : 1)
+                Rectangle {
+                    visible: zoneBands.hasWarn
+                    x: (zoneBands.lowDir ? zoneBands.alarmFrac : zoneBands.warnFrac) * zoneBands.width
+                    width: Math.abs(zoneBands.warnFrac - zoneBands.alarmFrac) * zoneBands.width
+                    height: parent.height
+                    color: Theme.amber
+                    opacity: 0.28
+                }
+                Rectangle {
+                    visible: zoneBands.hasAlarm
+                    x: (zoneBands.lowDir ? 0 : zoneBands.alarmFrac) * zoneBands.width
+                    width: (zoneBands.lowDir ? zoneBands.alarmFrac : (1 - zoneBands.alarmFrac)) * zoneBands.width
+                    height: parent.height
+                    color: Theme.redline
+                    opacity: 0.28
+                }
+            }
             Band {
                 id: rail
                 anchors.top: parent.top
-                anchors.topMargin: 218
+                anchors.topMargin: mainDigit.y + mainDigit.baselineOffset + styleThree.gateRowSpace
                 anchors.left: parent.left
                 anchors.right: parent.right
                 dense: true

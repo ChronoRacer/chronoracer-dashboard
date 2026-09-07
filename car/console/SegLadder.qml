@@ -22,7 +22,12 @@ Item {
     readonly property real hi: (thr && thr.max !== null && thr.max !== undefined) ? thr.max : 100
     readonly property real span: Math.max(hi - lo, 1e-9)
     readonly property real frac: isNaN(value) ? 0 : Math.max(0, Math.min(1, (value - lo) / span))
-    readonly property int litCount: isNaN(value) ? 0 : Math.max(0, Math.min(segCount, Math.floor(frac * segCount)))
+    // Trace.qml's exact gate ("Math.round(frac*200)" — 200 steps = 0.5%
+    // each); litCount is derived from this rounded value (not the raw
+    // frac) so the painted state and the repaint gate can never disagree
+    // — see SegArc.qml / task-5-report.md "Fix round 1".
+    readonly property int roundedFrac: isNaN(value) ? -1 : Math.round(frac * 200)
+    readonly property int litCount: roundedFrac < 0 ? 0 : Math.max(0, Math.min(segCount, Math.floor(roundedFrac / 200 * segCount)))
 
     function zoneAt(v) {
         if (!thr) return "calm"
@@ -37,17 +42,17 @@ Item {
     readonly property color valueColor: valueZone === "alarm" ? Theme.redline : valueZone === "warn" ? Theme.amber : Theme.bone
     function yForFrac(f) { return root.height - f * root.height }
 
-    property int _paintedLit: -1
+    property int _paintedFrac: -999
     property string _paintedZoneKey: ""
     function _repaintIfNeeded() {
         var zk = root.thr ? [root.thr.warning, root.thr.alarm, root.thr.warningHi, root.thr.alarmHi].join("|") : ""
-        if (root.litCount !== root._paintedLit || zk !== root._paintedZoneKey) {
-            root._paintedLit = root.litCount
+        if (root.roundedFrac !== root._paintedFrac || zk !== root._paintedZoneKey) {
+            root._paintedFrac = root.roundedFrac
             root._paintedZoneKey = zk
             canvas.requestPaint()
         }
     }
-    onLitCountChanged: root._repaintIfNeeded()
+    onRoundedFracChanged: root._repaintIfNeeded()
     onThrChanged: root._repaintIfNeeded()
     onWidthChanged: canvas.requestPaint()
     onHeightChanged: canvas.requestPaint()
