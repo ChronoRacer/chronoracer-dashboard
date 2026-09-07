@@ -723,6 +723,9 @@ class Dashboard(QObject):
                         sensors_list = list(v) if v else []
                     if sensors_list:
                         config_dict["sensors"] = sensors_list
+                style = item.property("style")
+                if isinstance(style, int) and style >= 1:
+                    config_dict["style"] = style
             slots.append({"module": module_id, "config": config_dict})
         return slots
 
@@ -855,7 +858,8 @@ class Dashboard(QObject):
             cfg = slot_cfg.get("config", {})
             sensor_key = cfg.get("sensorKey")
             sensors = cfg.get("sensors")
-            if not sensor_key and not sensors:
+            style = cfg.get("style")
+            if not sensor_key and not sensors and not style:
                 continue
             for root_obj in self._appEngine.rootObjects():
                 loader = root_obj.findChild(QObject, loader_names[i])
@@ -875,6 +879,10 @@ class Dashboard(QObject):
                             break
                 if sensors:
                     item.setProperty("selectedSensors", sensors)
+                if style:
+                    # Old modules have no "style" property; setProperty then
+                    # returns False, which we simply ignore.
+                    item.setProperty("style", int(style))
         self._publish_display_state()
 
     @Slot(str)
