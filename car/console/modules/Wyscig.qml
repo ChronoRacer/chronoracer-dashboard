@@ -89,6 +89,33 @@ Item {
         if (c.style) style = Math.max(1, Math.min(styleCount, c.style))
     }
     Component.onCompleted: applySlotConfig()
+    // SlotHost sets `sectionIndex` in the loaded item's onLoaded — AFTER
+    // this module's own Component.onCompleted already ran applySlotConfig()
+    // against slotConfigs[0] (sectionIndex's own literal default), which is
+    // the *wrong* slot's config whenever this module isn't in slot 0 (task-8
+    // report — SlotHost/menu cursor investigation). Re-apply once sectionIndex
+    // is corrected to the real value.
+    onSectionIndexChanged: applySlotConfig()
+
+    // ── Module menu (configKind none — Task 8) ─────────────────────────────
+    // See Opony.qml for the identical (intentionally duplicated) pattern.
+    property var menu: null
+    function _openMenu() {
+        if (!root.menu) return
+        root.menu.keys = []
+        root.menu.cursor = 0
+        root.menu.title = "brak ustawień"
+        root.menu.style = root.style
+        root.menu.styleCount = root.styleCount
+        dashboard.report_ui("slot" + sectionIndex, { kind: "list", title: root.menu.title, items: [], index: 0, style: root.style })
+    }
+    function _syncMenu() {
+        if (root.menuActive) root._openMenu()
+        else if (root.menu) dashboard.report_ui("slot" + sectionIndex, null)
+    }
+    onMenuActiveChanged: root._syncMenu()
+    onMenuChanged: root._syncMenu()
+
     Connections {
         target: dashboard
         function onSlotConfigsChanged() { applySlotConfig() }
@@ -96,6 +123,8 @@ Item {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
             if (btn === "Left") style = style > 1 ? style - 1 : styleCount
             if (btn === "Right") style = style < styleCount ? style + 1 : 1
+            if (btn === "Up" && root.menu) root.menu.moveCursor(-1)
+            if (btn === "Down" && root.menu) root.menu.moveCursor(1)
         }
     }
 

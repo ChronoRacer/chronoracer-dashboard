@@ -40,6 +40,32 @@ def test_save_slot_configs_keeps_style(tmp_repo):
     m.save_slot_configs("Default", [{"module": 2, "config": {"sensorKey": "obd_rpm", "style": 3}}] * 3)
     assert m.get_slot_configs("Default")[0]["config"]["style"] == 3
 
+def test_save_slot_configs_keeps_window(tmp_repo):
+    # Task 4 added the Nadzór chart-window config key; Task 8's
+    # _capture_current_slots/_restore_sensor_keys round-trip it the same
+    # way they do `style` — this is the on-disk persistence layer both sit
+    # on top of (main.py's Qt-glue is exercised by the render harness, not
+    # pytest).
+    m = _mgr(tmp_repo)
+    m.save_slot_configs("Default", [{"module": 1, "config": {"sensorKey": "obd_coolant_temp",
+                                                              "style": 2, "window": 3600}}] * 3)
+    cfg = m.get_slot_configs("Default")[0]["config"]
+    assert cfg["style"] == 2 and cfg["window"] == 3600
+
+def test_save_slot_configs_survives_reload(tmp_repo):
+    # A *second* DriverManager instance (a fresh process reading the same
+    # driver_profiles.json, e.g. after a restart) must see the same style +
+    # window a prior instance saved — the actual "capture, then restore"
+    # round trip main.py's _apply_profile/_restore_sensor_keys rely on.
+    m = _mgr(tmp_repo)
+    m.save_slot_configs("Default", [{"module": 1, "config": {"sensorKey": "obd_intake_temp",
+                                                              "style": 2, "window": 300}}] * 3)
+    from backend.services.driver_manager import DriverManager
+    reloaded = DriverManager().get_slot_configs("Default")[0]["config"]
+    assert reloaded["sensorKey"] == "obd_intake_temp"
+    assert reloaded["style"] == 2
+    assert reloaded["window"] == 300
+
 def test_new_file_is_created_at_version_2(tmp_repo):
     from backend.services.driver_manager import DriverManager, _DEFAULT_SLOTS
     DriverManager()
