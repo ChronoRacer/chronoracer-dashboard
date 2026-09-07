@@ -48,10 +48,10 @@ Item {
     // viewBox units (viewBox="-4 -2 108 236"), per task-7-brief.md
     // Interfaces: fl (6,48) fr (94,48) rl (6,183) rr (94,183).
     readonly property var corners: [
-        {key: "tire_pressure_fl", label: "przód L", cx: 6,  cy: 48,  tgtIdx: 0},
-        {key: "tire_pressure_fr", label: "przód P", cx: 94, cy: 48,  tgtIdx: 1},
-        {key: "tire_pressure_rl", label: "tył L",   cx: 6,  cy: 183, tgtIdx: 2},
-        {key: "tire_pressure_rr", label: "tył P",   cx: 94, cy: 183, tgtIdx: 3},
+        {key: "tire_pressure_fl", label: "przód L", cx: 6,  cy: 48,  corner: "fl"},
+        {key: "tire_pressure_fr", label: "przód P", cx: 94, cy: 48,  corner: "fr"},
+        {key: "tire_pressure_rl", label: "tył L",   cx: 6,  cy: 183, corner: "rl"},
+        {key: "tire_pressure_rr", label: "tył P",   cx: 94, cy: 183, corner: "rr"},
     ]
 
     // Not a full-bleed tile grid — padded like Nadzor.qml (task-7-brief.md
@@ -135,9 +135,13 @@ Item {
                 readonly property bool stale: corner.rawValue === undefined
                 readonly property var thr: (SensorFeed.tick, SensorFeed.threshold(corner.modelData.key))
                 readonly property string st: corner.stale ? "calm" : SensorFeed.state(corner.modelData.key)
+                // admin.tireTargets is a QVariantMap {fl,fr,rl,rr} (see
+                // main.py AdminBackend.tireTargets), not an array — fix
+                // round 1.
                 readonly property real target: (typeof admin !== "undefined" && admin && admin.tireTargets
-                                                 && admin.tireTargets.length > corner.modelData.tgtIdx)
-                                                ? admin.tireTargets[corner.modelData.tgtIdx] : NaN
+                                                 && admin.tireTargets[corner.modelData.corner] !== undefined
+                                                 && admin.tireTargets[corner.modelData.corner] !== null)
+                                                ? admin.tireTargets[corner.modelData.corner] : NaN
 
                 Column {
                     anchors.left: parent.left

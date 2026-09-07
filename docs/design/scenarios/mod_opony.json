@@ -60,7 +60,7 @@
     "gapAhead": 12,
     "stintStarted": true,
     "stintElapsedWall": 2480,
-    "tireTargets": [2.1, 2.1, 2.1, 2.1],
+    "tireTargets": {"fl": 2.1, "fr": 2.1, "rl": 2.1, "rr": 2.1},
     "fuelPerLapPct": 1.31,
     "pitTargetSecs": 42.0,
     "lapsToFlag": 31,

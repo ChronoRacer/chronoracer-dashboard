@@ -16,6 +16,65 @@ Item {
     width: Theme.moduleW
     height: Theme.slotH
 
+    // One label(top)+digit(bottom) pair, sized and positioned from *live*
+    // TextMetrics.tightBoundingRect (the real glyph-ink extents of the
+    // actual strings), not the font's implicitHeight/line-metrics box —
+    // Saira's declared ascent/descent is much taller than its visible ink
+    // (measured: pixelSize 30 -> implicitHeight ~48px, tight ink ~21px), so
+    // stacking label-then-digit by implicitHeight overflowed rows into
+    // their neighbours (fix round 1 — see task-7-report.md). `height` here
+    // is therefore itself computed from the current `label`/`value` text,
+    // not a guessed pixel constant, and reacts if either string changes
+    // length. (Inline component must be declared as a child of the root
+    // object, not a file-level sibling before it — qmllint/the QML engine
+    // reject the latter as a syntax error.)
+    component StatRow: Item {
+        id: statRow
+        property string label: ""
+        property string value: ""
+        property int digitPx: 30
+        property color digitColor: Theme.bone
+        property color labelColor: Theme.slateHi
+        property alias labelItem: lblText
+        property alias digitItem: digText
+        // Visual gap between the label's ink-bottom and the digit's
+        // ink-top — matches the mockup's `.ri .sec{gap:calc(3 *
+        // var(--u))}` (~3px at this render size).
+        readonly property int gapPx: 3
+
+        TextMetrics { id: lblM; font.family: Theme.fontText; font.pixelSize: 14; text: statRow.label !== "" ? statRow.label : " " }
+        TextMetrics { id: digM; font.family: Theme.fontDigitsBold; font.pixelSize: statRow.digitPx; text: statRow.value !== "" ? statRow.value : " " }
+
+        readonly property real labelBaseline: -lblM.tightBoundingRect.y
+        readonly property real labelInkBottom: lblM.tightBoundingRect.y + lblM.tightBoundingRect.height + statRow.labelBaseline
+        readonly property real digitBaseline: statRow.labelInkBottom + statRow.gapPx - digM.tightBoundingRect.y
+        readonly property real digitInkBottom: digM.tightBoundingRect.y + digM.tightBoundingRect.height + statRow.digitBaseline
+
+        implicitHeight: statRow.digitInkBottom
+        height: statRow.implicitHeight
+
+        Text {
+            id: lblText
+            anchors.left: parent.left
+            anchors.right: parent.right
+            y: statRow.labelBaseline - baselineOffset
+            text: statRow.label
+            font.family: Theme.fontText
+            font.pixelSize: 14
+            color: statRow.labelColor
+            elide: Text.ElideRight
+        }
+        Text {
+            id: digText
+            anchors.left: parent.left
+            y: statRow.digitBaseline - baselineOffset
+            text: statRow.value
+            font.family: Theme.fontDigitsBold
+            font.pixelSize: statRow.digitPx
+            color: statRow.digitColor
+        }
+    }
+
     property int sectionIndex: 0
     property int style: 1
     readonly property int styleCount: 1
@@ -100,39 +159,27 @@ Item {
     readonly property var fuelThr: root.hasAdmin() ? ({min: 0, max: 50, warning: admin.lapsToFlag,
                                                          alarm: admin.lapsToFlag * 0.8, direction: "low"}) : null
 
-    // Row heights are fixed (content-sized). Each row is an Item, not a
-    // Column-of-Text: Saira's line-metrics box is much taller than its
-    // visible ink (measured: pixelSize 30 -> implicitHeight ~48, but
-    // cap-height ~21 — see task-7-report.md), so stacking label-then-value
-    // via a Column (positioning the value at label.implicitHeight +
-    // spacing) overflowed rows into their neighbours (fix round 1). Anchoring
-    // the label to the row's own top and the value to its own bottom
-    // instead keeps each row's *ink* near its edges regardless of that
-    // slack, letting rows sit closer together than the raw metrics suggest
-    // — matching the mockup's own compressed `line-height:.86`. `gapPx`
-    // absorbs whatever's left of the content column so the six sections +
-    // five hairlines fill it exactly (mirrors the mockup's
-    // `justify-content:space-between`).
+    // `gapPx` absorbs whatever's left of the content column so the six
+    // sections + five hairlines fill it exactly (mirrors the mockup's
+    // `justify-content:space-between`) — computed from the rows' own
+    // (metric-derived, see StatRow above) heights, not a guessed constant.
     Item {
         id: content
         anchors.fill: parent
-        anchors.leftMargin: Theme.slotPadH
-        anchors.rightMargin: Theme.slotPadH
-        // Vertical padding is tighter than Theme.slotPadV (16): this is the
-        // one module where six dense sections must fit 334px, and the
-        // mockup itself overrides its `.slot` padding to a slimmer value
-        // for exactly this module (console-mockup.html's `<!-- 5
-        // race_info -->` slot has an inline `padding:calc(8 * var(--u))
-        // calc(6 * var(--u))` — 8px vertical at this render size — on top
-        // of `.ri`'s own 2px). Horizontal still matches Theme.slotPadH.
+        // Matches the mockup's own override for this module: `<!-- 5
+        // race_info -->`'s `.slot` has an inline `padding:calc(8 *
+        // var(--u)) calc(6 * var(--u))` (8px vertical / 6px horizontal at
+        // this render size) in place of the shared `.slot` rule's 16/18 —
+        // fix round 1.
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
         anchors.topMargin: 8
         anchors.bottomMargin: 8
 
-        readonly property int bigH: 63
-        readonly property int rowH: 52
-        readonly property int fuelH: 37
         readonly property int hrH: 1
-        readonly property real fixedSum: bigH + rowH * 4 + fuelH + hrH * 5
+        readonly property real fixedSum: bigRow.height + twoRow.height + posRow.height
+                                          + gapRow.height + stintRow.height + fuelRow.height
+                                          + hrH * 5
         readonly property real gapPx: Math.max(0, (content.height - fixedSum) / 10)
 
         Column {
@@ -140,22 +187,18 @@ Item {
             spacing: content.gapPx
 
             // ---- do mety ----
-            Item {
+            StatRow {
+                id: bigRow
                 width: parent.width
-                height: content.bigH
-                Text { anchors.top: parent.top; text: "do mety"; font.family: Theme.fontText; font.pixelSize: 14; color: Theme.slateHi }
-                Text {
-                    anchors.bottom: parent.bottom
-                    text: root.hasAdmin() ? root.fmtRace(admin.raceRemaining) : "—:—:—"
-                    font.family: Theme.fontDigitsBold
-                    font.pixelSize: 40
-                    color: root.overtime ? Theme.redline : Theme.bone
-                    SequentialAnimation on opacity {
-                        running: root.overtime
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 0.35; duration: 600; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
-                    }
+                digitPx: 40
+                label: "do mety"
+                value: root.hasAdmin() ? root.fmtRace(admin.raceRemaining) : "—:—:—"
+                digitColor: root.overtime ? Theme.redline : Theme.bone
+                SequentialAnimation on opacity {
+                    running: root.overtime
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 0.35; duration: 600; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
                 }
             }
 
@@ -165,53 +208,32 @@ Item {
             Row {
                 id: twoRow
                 width: parent.width
-                height: content.rowH
+                height: Math.max(celRow.height, bestRow.height)
                 spacing: 10
 
-                Item {
+                StatRow {
+                    id: celRow
                     width: (twoRow.width - 1 - 2 * twoRow.spacing) / 2
-                    height: twoRow.height
-                    Text { anchors.top: parent.top; text: "cel"; font.family: Theme.fontText; font.pixelSize: 14; color: Theme.slateHi }
-                    Text {
-                        anchors.bottom: parent.bottom
-                        text: root.hasAdmin() ? root.fmtLap3(admin.targetLapTime) : "—:—.———"
-                        font.family: Theme.fontDigitsBold
-                        font.pixelSize: 30
-                        color: Theme.slateHi
-                    }
+                    label: "cel"
+                    value: root.hasAdmin() ? root.fmtLap3(admin.targetLapTime) : "—:—.———"
+                    digitColor: Theme.slateHi
                 }
 
                 Rectangle { width: 1; height: twoRow.height; color: Theme.rule }
 
-                Item {
-                    id: bestCol
+                StatRow {
+                    id: bestRow
                     width: (twoRow.width - 1 - 2 * twoRow.spacing) / 2
-                    height: twoRow.height
-                    Text {
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        text: "najlepsze" + (root.hasAdmin() && root.deltaStr(admin.bestLapTime, admin.targetLapTime) !== ""
-                                              ? (" · " + root.deltaStr(admin.bestLapTime, admin.targetLapTime)) : "")
-                        font.family: Theme.fontText
-                        font.pixelSize: 14
-                        color: Theme.slateHi
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        id: bestDigit
-                        anchors.bottom: parent.bottom
-                        anchors.left: parent.left
-                        text: root.hasAdmin() ? root.fmtLap3(admin.bestLapTime) : "—:—.———"
-                        font.family: Theme.fontDigitsBold
-                        font.pixelSize: 30
-                        color: Theme.bone
-                    }
+                    label: "najlepsze" + (root.hasAdmin() && root.deltaStr(admin.bestLapTime, admin.targetLapTime) !== ""
+                                           ? (" · " + root.deltaStr(admin.bestLapTime, admin.targetLapTime)) : "")
+                    value: root.hasAdmin() ? root.fmtLap3(admin.bestLapTime) : "—:—.———"
+                    digitColor: Theme.bone
+
                     Rectangle {
                         visible: root.onTarget
-                        anchors.left: bestDigit.right
+                        anchors.left: bestRow.digitItem.right
                         anchors.leftMargin: 9
-                        anchors.verticalCenter: bestDigit.verticalCenter
+                        anchors.verticalCenter: bestRow.digitItem.verticalCenter
                         width: 26; height: 26; radius: 13
                         color: "transparent"
                         border.width: 2
@@ -224,24 +246,17 @@ Item {
             Rectangle { width: parent.width; height: content.hrH; color: Theme.rule }
 
             // ---- pozycja w klasie ----
-            Item {
+            StatRow {
+                id: posRow
                 width: parent.width
-                height: content.rowH
-                Text { anchors.top: parent.top; text: "pozycja w klasie"; font.family: Theme.fontText; font.pixelSize: 14; color: Theme.slateHi }
-                Text {
-                    id: posDigit
-                    anchors.bottom: parent.bottom
-                    anchors.left: parent.left
-                    text: (root.hasAdmin() && admin.positionInClass > 0) ? ("P" + admin.positionInClass) : "—"
-                    font.family: Theme.fontDigitsBold
-                    font.pixelSize: 30
-                    color: Theme.bone
-                }
+                label: "pozycja w klasie"
+                value: (root.hasAdmin() && admin.positionInClass > 0) ? ("P" + admin.positionInClass) : "—"
+
                 Rectangle {
-                    anchors.left: posDigit.right
+                    anchors.left: posRow.digitItem.right
                     anchors.leftMargin: 12
                     anchors.right: parent.right
-                    anchors.verticalCenter: posDigit.verticalCenter
+                    anchors.verticalCenter: posRow.digitItem.verticalCenter
                     height: 9
                     // Closest Theme token to the mockup's own freshness-
                     // track colour (a plain dark box, not a translucent
@@ -260,56 +275,40 @@ Item {
             Rectangle { width: parent.width; height: content.hrH; color: Theme.rule }
 
             // ---- strata do P(n-1) ----
-            Item {
+            StatRow {
+                id: gapRow
                 width: parent.width
-                height: content.rowH
-                Text {
-                    anchors.top: parent.top
-                    text: root.hasAdmin() ? root.gapLabel(admin.positionInClass) : "strata do lidera"
-                    font.family: Theme.fontText; font.pixelSize: 14; color: Theme.slateHi
-                }
-                Text {
-                    anchors.bottom: parent.bottom
-                    text: root.hasAdmin() ? root.gapValue(admin.gapAhead) : "—"
-                    font.family: Theme.fontDigitsBold
-                    font.pixelSize: 30
-                    color: Theme.bone
-                }
+                label: root.hasAdmin() ? root.gapLabel(admin.positionInClass) : "strata do lidera"
+                value: root.hasAdmin() ? root.gapValue(admin.gapAhead) : "—"
             }
 
             Rectangle { width: parent.width; height: content.hrH; color: Theme.rule }
 
             // ---- stint ----
-            Item {
+            StatRow {
+                id: stintRow
                 width: parent.width
-                height: content.rowH
-                Text { anchors.top: parent.top; text: "stint"; font.family: Theme.fontText; font.pixelSize: 14; color: Theme.slateHi }
-                Text {
-                    anchors.bottom: parent.bottom
-                    text: (root.hasAdmin() && admin.stintStarted) ? root.fmtRace(admin.stintElapsedWall) : "0:00:00"
-                    font.family: Theme.fontDigitsBold
-                    font.pixelSize: 30
-                    color: Theme.bone
-                }
+                label: "stint"
+                value: (root.hasAdmin() && admin.stintStarted) ? root.fmtRace(admin.stintElapsedWall) : "0:00:00"
             }
 
             Rectangle { width: parent.width; height: content.hrH; color: Theme.rule }
 
-            // ---- paliwo ----
-            Item {
+            // ---- paliwo ---- (label + Band, not a digit — Band has no
+            // font-metric ambiguity, so its own `dense` implicitHeight is
+            // exact and this row is a plain Column).
+            Column {
+                id: fuelRow
                 width: parent.width
-                height: content.fuelH
+                spacing: 3
                 Text {
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
+                    width: parent.width
                     text: root.fuelLabel
                     font.family: Theme.fontText; font.pixelSize: 14; color: Theme.slateHi
                     elide: Text.ElideRight
                 }
                 Band {
                     visible: root.fuelKnown
-                    anchors.bottom: parent.bottom
                     width: parent.width
                     dense: true
                     value: root.hasAdmin() ? admin.fuelLapsLeft : NaN
