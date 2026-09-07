@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 108 236" aria-label="Mazda MX-5 NC widziana z góry w proporcjach 1720 na 3990 mm">
+<path d="M50,2
+      C64,2 76,5 84,12 C90,18 93,24 94,30
+      C97,36 98,44 98,50 C98,58 96,64 93,70
+      C91,90 90,120 90,150
+      C91,162 94,170 97,178 C98,186 97,194 94,202
+      C91,214 82,224 68,229 C60,231 40,231 32,229
+      C18,224 9,214 6,202 C3,194 2,186 3,178
+      C6,170 9,162 10,150 C10,120 9,90 7,70
+      C4,64 2,58 2,50 C2,44 3,36 6,30
+      C7,24 10,18 16,12 C24,5 36,2 50,2 Z" fill="#13181F" stroke="#2E3641" stroke-width="1.4"/>
+<path d="M38,14 C40,40 40,70 41,92 M62,14 C60,40 60,70 59,92" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M14,20 C30,14 70,14 86,20" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M16,14 C20,9 30,7 36,8 C34,12 26,16 18,18 Z" fill="#1F2630"/><path d="M84,14 C80,9 70,7 64,8 C66,12 74,16 82,18 Z" fill="#1F2630"/>
+<path d="M34,6 C42,3 58,3 66,6" fill="none" stroke="#0A0E14" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M20,96 L80,96 L86,118 L14,118 Z" fill="#0A0E14" stroke="#2E3641" stroke-width=".8"/>
+<path d="M14,118 L86,118 L86,158 L14,158 Z" fill="#0E1219" stroke="#2E3641" stroke-width=".8"/>
+<rect x="20" y="126" width="24" height="26" rx="5" fill="#13181F"/><rect x="56" y="126" width="24" height="26" rx="5" fill="#13181F"/>
+<circle cx="32" cy="132" r="5" fill="#1F2630"/><circle cx="68" cy="132" r="5" fill="#1F2630"/>
+<path d="M22,158 C22,153 42,153 42,158 M58,158 C58,153 78,153 78,158" fill="none" stroke="#2E3641" stroke-width="1.6"/>
+<path d="M18,170 L82,170 M20,214 C35,220 65,220 80,214" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M8,100 L1,103 L1,110 L9,108 Z M92,100 L99,103 L99,110 L91,108 Z" fill="#13181F" stroke="#2E3641" stroke-width=".8"/>
+<path d="M12,208 C16,214 24,218 32,219 M88,208 C84,214 76,218 68,219" fill="none" stroke="#3A1512" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
