@@ -461,6 +461,14 @@ class Dashboard(QObject):
         from sensor_catalog import obd_gauge_profiles
         return obd_gauge_profiles()
 
+    @Slot(str, result="QVariantMap")
+    def thresholdFor(self, key: str):
+        """Unified threshold lookup for `key` — registry sensor_profiles first,
+        falling back to the OBD gauge catalog. Empty dict when unknown."""
+        from backend.thresholds import threshold_for
+        from backend.sensor_catalog import obd_gauge_profiles
+        return threshold_for(key, self._sensorProfiles, obd_gauge_profiles()) or {}
+
     @Slot()
     def update_data(self):
         try:
