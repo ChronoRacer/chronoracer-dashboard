@@ -37,6 +37,7 @@ from services.telemetry_bus import TelemetryBus
 from services.state_store import StateStore
 from services.overlay_manager import OverlayManager
 from services.mqtt_outbox import PersistentOutbox
+from commands import route_extra_command
 
 # Internal bus sensor-key → telemetry schema field. Anything not listed here is
 # emitted inside the free-form `extra` object so no data is lost.
@@ -460,7 +461,11 @@ class MqttTelemetryService:
         elif ctype == "status":
             pass  # heartbeat — no driver-facing action
         else:
-            print("[mqtt] unhandled command type:", ctype)
+            routed = route_extra_command(ctype, body)
+            if routed:
+                self._bus.publish(*routed)
+            else:
+                print("[mqtt] unhandled command type:", ctype)
 
         if cid is not None and ack_now:
             self._publish_comm({"type": "ack", "ackId": cid})
