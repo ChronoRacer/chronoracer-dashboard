@@ -88,7 +88,9 @@ DEFAULT_SENSOR_PROFILES = {
         "warning": 1.8,
         "alarm": 1.5,
         "max": 3.0,
-        "alarmDirection": "low"
+        "alarmDirection": "low",
+        "warningHi": 2.4,
+        "alarmHi": 2.6
     },
     "tire_pressure_fr": {
         "name": "tire_pressure_fr",
@@ -99,7 +101,9 @@ DEFAULT_SENSOR_PROFILES = {
         "warning": 1.8,
         "alarm": 1.5,
         "max": 3.0,
-        "alarmDirection": "low"
+        "alarmDirection": "low",
+        "warningHi": 2.4,
+        "alarmHi": 2.6
     },
     "tire_pressure_rl": {
         "name": "tire_pressure_rl",
@@ -110,7 +114,9 @@ DEFAULT_SENSOR_PROFILES = {
         "warning": 1.7,
         "alarm": 1.4,
         "max": 3.0,
-        "alarmDirection": "low"
+        "alarmDirection": "low",
+        "warningHi": 2.4,
+        "alarmHi": 2.6
     },
     "tire_pressure_rr": {
         "name": "tire_pressure_rr",
@@ -121,7 +127,9 @@ DEFAULT_SENSOR_PROFILES = {
         "warning": 1.7,
         "alarm": 1.4,
         "max": 3.0,
-        "alarmDirection": "low"
+        "alarmDirection": "low",
+        "warningHi": 2.4,
+        "alarmHi": 2.6
     },
     "ambient_temperature": {
         "name": "ambient_temperature",
@@ -163,8 +171,21 @@ def load_sensor_profiles():
             # (e.g. simulated_temp) get merged in, keeping the user's edits to
             # the existing entries.
             missing = {k: dict(v) for k, v in DEFAULT_SENSOR_PROFILES.items() if k not in profiles}
+            changed = False
             if missing:
                 profiles.update(missing)
+                changed = True
+            # Fields added to an existing default entry after the file was
+            # first written (e.g. warningHi/alarmHi) get merged into the
+            # user's existing entries, without touching fields they already set.
+            for k, d in DEFAULT_SENSOR_PROFILES.items():
+                if k not in profiles:
+                    continue
+                for f, v in d.items():
+                    if f not in profiles[k]:
+                        profiles[k][f] = v
+                        changed = True
+            if changed:
                 save_sensor_profiles(profiles)
             return profiles
     except Exception as e:
