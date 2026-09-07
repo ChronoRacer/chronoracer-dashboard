@@ -9,8 +9,14 @@ import console 1.0
 // amber past `warning` / red past `alarm`) once the value has reached it;
 // segments beyond the value sit dim — inside a threshold zone at opacity
 // .28 in that zone's colour, elsewhere at the generic .10. Repaints only
-// when the lit-segment count or the threshold set changes (module contract:
-// "Canvas przemalowywany tylko przy zmianie wartości zaokrąglonej ...").
+// when the value rounded to 0.5%-of-range steps changes, or the threshold
+// set changes — the same rule as Trace.qml's gate (module contract:
+// "Canvas przemalowywany tylko przy zmianie wartości zaokrąglonej do 0,5%
+// zakresu"), not the coarser 48-segment boundary: the 4px value marker is
+// drawn from the continuous `frac` inside this same onPaint, so gating on
+// `litCount` alone (~2.1%/segment) would leave the marker visibly stale
+// for several ticks between segment boundaries (see task-5-report.md
+// "Fix round 1").
 Item {
     id: root
     property real value: NaN
@@ -30,7 +36,11 @@ Item {
     readonly property real hi: (thr && thr.max !== null && thr.max !== undefined) ? thr.max : 100
     readonly property real span: Math.max(hi - lo, 1e-9)
     readonly property real frac: isNaN(value) ? 0 : Math.max(0, Math.min(1, (value - lo) / span))
-    readonly property int litCount: isNaN(value) ? 0 : Math.max(0, Math.min(segCount, Math.floor(frac * segCount)))
+    // Trace.qml's exact gate ("Math.round(frac*200)" — 200 steps = 0.5%
+    // each); litCount is derived from this rounded value (not the raw
+    // frac) so the painted state and the repaint gate can never disagree.
+    readonly property int roundedFrac: isNaN(value) ? -1 : Math.round(frac * 200)
+    readonly property int litCount: roundedFrac < 0 ? 0 : Math.max(0, Math.min(segCount, Math.floor(roundedFrac / 200 * segCount)))
 
     // Zone test for an absolute value — mirrors Band.qml's own _state(),
     // duplicated rather than shared per this plan's module convention.
@@ -55,17 +65,17 @@ Item {
         return Qt.point(root.cx + r * Math.cos(ang), root.cy + r * Math.sin(ang))
     }
 
-    property int _paintedLit: -1
+    property int _paintedFrac: -999
     property string _paintedZoneKey: ""
     function _repaintIfNeeded() {
         var zk = root.thr ? [root.thr.warning, root.thr.alarm, root.thr.warningHi, root.thr.alarmHi].join("|") : ""
-        if (root.litCount !== root._paintedLit || zk !== root._paintedZoneKey) {
-            root._paintedLit = root.litCount
+        if (root.roundedFrac !== root._paintedFrac || zk !== root._paintedZoneKey) {
+            root._paintedFrac = root.roundedFrac
             root._paintedZoneKey = zk
             canvas.requestPaint()
         }
     }
-    onLitCountChanged: root._repaintIfNeeded()
+    onRoundedFracChanged: root._repaintIfNeeded()
     onThrChanged: root._repaintIfNeeded()
     onWidthChanged: canvas.requestPaint()
     onHeightChanged: canvas.requestPaint()
