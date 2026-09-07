@@ -25,6 +25,9 @@ from backend.verdict import CALM
 from backend.inbox import Inbox
 from backend.commands import VIEWS
 from backend.ui_settings import load_ui_settings, save_ui_settings
+from backend.display_state import build_display_state
+from backend.diag import diag_rows
+from backend.sensor_catalog import CATALOG as SENSOR_CATALOG
 
 from services.telemetry_bus import TelemetryBus
 from services.state_store import StateStore
@@ -135,6 +138,7 @@ class Dashboard(QObject):
     verdictChanged = Signal()
     viewChanged = Signal()
     nightChanged = Signal()
+    diagChanged = Signal()
 
     def __init__(
         self,
@@ -185,6 +189,14 @@ class Dashboard(QObject):
         # ── Konsola view / night mode (pit-wall-driven, see backend/commands.py) ──
         self._currentView = "overview"
         self._nightMode = bool(load_ui_settings().get("night", False))
+
+        # ── Konsola diagnostics rows (backend/diag.py) ────────────────────────
+        self._mqtt = None   # injected after construction, see set_mqtt_service()
+        self._diagRows: list = []
+        self.diagTimer = QTimer()
+        self.diagTimer.timeout.connect(self._refresh_diag)
+        self.diagTimer.start(2000)
+        self._refresh_diag()
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)
@@ -787,6 +799,33 @@ class Dashboard(QObject):
         night = data.get("night") if isinstance(data, dict) else data
         QMetaObject.invokeMethod(self, "set_night", Qt.QueuedConnection, Q_ARG(bool, bool(night)))
 
+    # ---------- KONSOLA DIAGNOSTICS ----------
+    def set_mqtt_service(self, svc) -> None:
+        """Injected from main() once the MQTT service is constructed (it may
+        be None when MQTT_ENABLED=False) so diagRows can report the pit-wall
+        outbox backlog without Dashboard owning the service itself."""
+        self._mqtt = svc
+
+    @Property("QVariantList", notify=diagChanged)
+    def diagRows(self):
+        return self._diagRows
+
+    def _refresh_diag(self) -> None:
+        rows = diag_rows(
+            values=self._state_store.get_sensor_values(),
+            stamps=self._state_store.get_sensor_timestamps(),
+            now=time.time(),
+            catalog=SENSOR_CATALOG,
+            gps_enabled=bool(config.GPS_ENABLED),
+            network_name=self._networkName,
+            signal_strength=self._signalStrength,
+            server_connected=self._serverConnected,
+            outbox_depth=self._mqtt.outbox_depth() if self._mqtt else 0,
+        )
+        if rows != self._diagRows:
+            self._diagRows = rows
+            self.diagChanged.emit()
+
     @Slot(str, str)
     def handle_remote_button(self, key: str, cid: str) -> None:
         """GUI-thread handler for a pit-wall press: apply it exactly like a
@@ -907,58 +946,34 @@ class Dashboard(QObject):
     def _build_display_state(self) -> dict:
         """Full snapshot of what the driver dash is currently showing, so the
         server can reconstruct the layout exactly: active driver, active config,
-        navigation level, and each slot's module + sensor selection."""
+        navigation level, and each slot's module + sensor selection. Assembly
+        logic lives in backend/display_state.py (unit tested without Qt)."""
         slots = self._capture_current_slots()
-        out_slots = []
-        panels = []        # module index per panel, [left, middle, right]
-        panel_names = []   # module basename per panel
-        panel_sensors = [] # selected sensor(s) per panel (str | list | None)
-        for i, s in enumerate(slots):
-            midx = s.get("module", 1)
-            try:
-                mname = module_by_id(midx)["name"]
-            except KeyError:
-                mname = str(midx)
-            cfg = s.get("config", {}) or {}
-            # Single-sensor modules expose sensorKey; multi-sensor modules
-            # (six_data, four_gauges) expose a sensors[] list; others have none.
-            if cfg.get("sensorKey"):
-                sensor = cfg["sensorKey"]
-            elif cfg.get("sensors"):
-                sensor = cfg["sensors"]
-            elif cfg.get("sensorKeyA") or cfg.get("sensorKeyB"):
-                sensor = [cfg.get("sensorKeyA") or None, cfg.get("sensorKeyB") or None]
-            else:
-                sensor = None
-            out_slots.append({
-                "slot": i,
-                "module": midx,
-                "moduleName": mname,
-                "config": cfg,
-            })
-            panels.append(midx)
-            panel_names.append(mname)
-            panel_sensors.append(sensor)
         configs = self._driver_manager.get_configs()
         cfg_idx = self._driver_manager.get_active_config_idx()
         cfg_name = configs[cfg_idx]["name"] if 0 <= cfg_idx < len(configs) else ""
-        return {
-            "driver":          self.activeProfileName,
-            "configIndex":     cfg_idx,
-            "configName":      cfg_name,
-            "level":           self._dashboardLevel,
-            "selectedSection": self._selectedSection,
-            "seq":             self._display_seq,   # monotonic; lets the pit wall tell "changed" from "same"
-            "ts":              time.time(),
-            "gaugeMenu":       list(self._gaugeMenuActive),   # per-slot module-menu open flags
-            "ui":              self._current_ui_state(),      # overlay / module-menu cursors (what the driver sees)
-            "panels":          panels,         # [left, middle, right] module indices
-            "panelNames":      panel_names,    # [left, middle, right] module names
-            "panelSensors":    panel_sensors,  # [left, middle, right] sensor key(s)/None
-            "slots":           out_slots,      # full per-slot detail
-            "availableProfiles": list(self._driver_manager.get_profiles()),       # valid profile names the server may switch to
-            "availableConfigs":  [c.get("name", "") for c in configs],            # active driver's layout config names
-        }
+        takeover_state = self.takeoverState
+        takeover = None if takeover_state.get("state") == "none" else takeover_state
+        return build_display_state(
+            driver=self.activeProfileName,
+            config_index=cfg_idx,
+            config_name=cfg_name,
+            level=self._dashboardLevel,
+            selected_section=self._selectedSection,
+            seq=self._display_seq,   # monotonic; lets the pit wall tell "changed" from "same"
+            ts=time.time(),
+            gauge_menu=self._gaugeMenuActive,     # per-slot module-menu open flags
+            ui=self._current_ui_state(),          # overlay / module-menu cursors (what the driver sees)
+            slots=slots,
+            available_profiles=self._driver_manager.get_profiles(),       # valid profile names the server may switch to
+            available_configs=[c.get("name", "") for c in configs],       # active driver's layout config names
+            view=self._currentView,
+            verdict=self._verdict,
+            takeover=takeover,
+            night=self._nightMode,
+            module_registry=registry_for_qml(),
+            cycle_order=CYCLE_ORDER,
+        )
 
     def _publish_display_state(self) -> None:
         """Publish the current display snapshot on the bus (mqtt mirrors it)."""
@@ -2610,6 +2625,7 @@ def main():
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
     dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service)
+    dashboard.set_mqtt_service(mqtt_service)   # None when MQTT_ENABLED=False; diagRows falls back to 0
     dashboard._appEngine = engine
     dashboard._track_profile_service = track_profile_svc
     dashboard._lap_timing_service    = lap_timing_svc
