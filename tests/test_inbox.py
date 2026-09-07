@@ -45,3 +45,25 @@ def test_tie_break_later_insertion_first(tmp_repo):
 
 def test_clear(tmp_repo):
     ib = Inbox(); ib.add_incoming("a", "info", "x"); ib.clear(); assert ib.items() == [] and Inbox().items() == []
+
+
+def test_takeover_state_none_when_no_pending(tmp_repo):
+    assert Inbox().takeover_state() == {"state": "none"}
+
+
+def test_takeover_state_pending_then_acked(tmp_repo):
+    ib = Inbox()
+    ib.add_incoming("f1", "pit", "Box za 2 okrążenia")
+    assert ib.takeover_state() == {"id": "f1", "kind": "pit", "text": "Box za 2 okrążenia", "state": "pending"}
+    ib.ack("f1")
+    assert ib.takeover_state()["state"] == "acked"
+
+
+def test_takeover_state_none_after_done(tmp_repo):
+    ib = Inbox(); ib.add_incoming("f1", "pit", "x"); ib.ack("f1"); ib.mark_done("f1")
+    assert ib.takeover_state() == {"state": "none"}
+
+
+def test_takeover_state_ignores_flag_kind(tmp_repo):
+    ib = Inbox(); ib.add_incoming("r", "flag", "RED FLAG")
+    assert ib.takeover_state() == {"state": "none"}

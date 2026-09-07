@@ -77,6 +77,7 @@ class DriverManager:
     def __init__(self, bus: Optional[TelemetryBus] = None):
         self._bus = bus
         self._lock = threading.RLock()
+        self._migrated_in_memory = False
         self._data = self._load()
         self._pending_driver: Optional[str] = None
 
@@ -113,6 +114,12 @@ class DriverManager:
                         shutil.copyfile(DRIVER_PROFILES_FILE, DRIVER_PROFILES_BACKUP_FILE)
                     except Exception as e:
                         print(f"[DriverManager] backup error: {e}")
+                        # Can't guarantee a pre-migration backup was written —
+                        # don't run the destructive on-disk v1->v2 rewrite.
+                        # Migrate in memory only, for this session;
+                        # driver_profiles.json stays byte-identical on disk.
+                        self._migrated_in_memory = True
+                        return _migrate_v1_to_v2(data)
                 data = _migrate_v1_to_v2(data)
                 changed = True
             if changed:
