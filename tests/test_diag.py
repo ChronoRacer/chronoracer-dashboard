@@ -1,5 +1,6 @@
 from backend.diag import diag_rows
-CAT = [{"key": "obd_rpm", "source": "obd", "status": "live"}, {"key": "obd_short_fuel_trim", "source": "obd", "status": "live"},
+CAT = [{"key": "obd_rpm", "source": "obd", "status": "live", "category": "engine"},
+       {"key": "obd_short_fuel_trim", "source": "obd", "status": "live", "category": "diagnostics"},
        {"key": "tire_pressure_fl", "source": "tpms", "status": "planned"}, {"key": "bay_temp", "source": "front", "status": "planned"},
        {"key": "diff_temp", "source": "rear", "status": "planned"}]
 
@@ -15,8 +16,8 @@ def test_poll_row_uses_trim_age(): assert rows()["Poll diagnostyczny"]["detail"]
 def test_planned_nodes_off(): assert rows()["Moduł przedni"]["state"] == "off" and rows()["Moduł przedni"]["detail"] == "brak węzła CAN"
 def test_tpms_never_seen_is_off(): assert rows()["TPMS 433 MHz"] == {"name": "TPMS 433 MHz", "state": "off", "detail": "brak czujnika"}
 def test_tpms_stale_is_bad():
-    r = rows(values={"tire_pressure_fl": 2.0, "obd_rpm": 1.0}, stamps={"tire_pressure_fl": 100 - 6*60, "obd_rpm": 99.9})["TPMS 433 MHz"]
-    assert r["state"] == "bad" and r["detail"] == "brak ramki od 6 min"
+    r = rows(values={"tire_pressure_fl": 2.0, "obd_rpm": 1.0}, stamps={"tire_pressure_fl": 100 - 11*60, "obd_rpm": 99.9})["TPMS 433 MHz"]
+    assert r["state"] == "bad" and r["detail"] == "brak ramki od 11 min"
 def test_gps_disabled(): assert rows()["GPS"]["detail"] == "wyłączony w konfiguracji" and rows()["GPS"]["state"] == "off"
 def test_network_and_link():
     assert rows()["Modem / Wi-Fi"]["detail"] == "Orange · 3 kreski"
