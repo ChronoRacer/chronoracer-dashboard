@@ -22,7 +22,7 @@ DASHBOARD_API = {
     "currentView": "prop", "nightMode": "prop", "inbox": "prop", "takeoverState": "prop", "diagRows": "prop", "fuelMain": "prop",
     "lapCount": "prop", "lastLapTime": "prop", "bestLapTime": "prop", "gpsLapTimes": "prop", "sectionSensorSelection": "prop",
     "getSensorValues": "slot", "getSensorAvailable": "slot", "sensorValuesByKey": "slot", "obdGaugeProfiles": "slot",
-    "thresholdFor": "slot", "channelStats": "slot", "getChartDataWindowed": "slot", "report_ui": "slot", "layout_changed": "slot",
+    "thresholdFor": "slot", "channelStats": "slot", "getChartDataWindowed": "slot", "etaMinutes": "slot", "report_ui": "slot", "layout_changed": "slot",
     "acknowledge_flag": "slot", "acknowledge_warning": "slot", "inbox_mark_done": "slot", "set_view": "slot", "set_night": "slot",
     "open_settings_menu": "slot", "close_settings_menu": "slot", "send_driver_message": "slot",
     "buttonPressed": "signal", "sensorValuesChanged": "signal", "selectionChanged": "signal", "slotConfigsChanged": "signal",
@@ -118,6 +118,20 @@ def _chart_data_windowed(self, key, window_secs, n_points):
     return self._scenario.get("series", {}).get(key, [])
 
 
+def _eta_minutes(self, key):
+    # Unlike the real Dashboard.etaMinutes (which computes via
+    # backend.projection.eta_for_channel from channelStats+thresholdFor —
+    # see main.py), the fake reads a plain scenario["eta"][key] lookup:
+    # scenarios already carry independent "stats"/"thresholds" blobs for
+    # other slots (channelStats/thresholdFor), and this task's brief
+    # specifies the Nadzór scenarios' ETA value directly (e.g. "eta 3.1" for
+    # mod_nadzor_drift.json) rather than asking the fake to reproduce the
+    # real slot's arithmetic. -1.0 (not None) matches the real slot's
+    # result=float "no ETA" sentinel.
+    self.calls.append(("etaMinutes", (key,)))
+    return self._scenario.get("eta", {}).get(key, -1.0)
+
+
 def _report_ui(self, name, state):
     self.calls.append(("report_ui", (name, state)))
 
@@ -190,6 +204,7 @@ _DASHBOARD_SLOT_SPECS = {
     "thresholdFor": Slot(str, result="QVariantMap")(_named("thresholdFor", _threshold_for)),
     "channelStats": Slot(str, float, result="QVariantMap")(_named("channelStats", _channel_stats)),
     "getChartDataWindowed": Slot(str, float, int, result="QVariantList")(_named("getChartDataWindowed", _chart_data_windowed)),
+    "etaMinutes": Slot(str, result=float)(_named("etaMinutes", _eta_minutes)),
     "report_ui": Slot(str, "QVariant")(_named("report_ui", _report_ui)),
     "layout_changed": Slot()(_named("layout_changed", _layout_changed)),
     "acknowledge_flag": Slot(str)(_named("acknowledge_flag", _acknowledge_flag)),

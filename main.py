@@ -692,6 +692,21 @@ class Dashboard(QObject):
     def channelStats(self, key: str, window_secs: float):
         return self._chart_service.stats(key, window_secs) or {}
 
+    @Slot(str, result=float)
+    def etaMinutes(self, key: str):
+        """Minutes until `key` crosses its warning threshold at the current
+        20-min trend, or -1.0 when unknown/not trending toward it. Thin
+        QML-facing wrapper: current value + channelStats(key, 1200) +
+        thresholdFor(key) fed into backend.projection.eta_for_channel (see
+        task-4-report.md, Task 4 of plan 2)."""
+        from backend.projection import eta_for_channel
+        from backend.thresholds import threshold_for
+        from backend.sensor_catalog import obd_gauge_profiles
+        value = self._state_store.get_sensor_values().get(key)
+        stats = self._chart_service.stats(key, 1200)
+        thr = threshold_for(key, self._sensorProfiles, obd_gauge_profiles())
+        return eta_for_channel(value, stats, thr)
+
     # ---------- DRIVER PROFILES ----------
     @Property("QVariantList", notify=driverProfilesChanged)
     def driverProfiles(self):
@@ -955,6 +970,10 @@ class Dashboard(QObject):
                 style = item.property("style")
                 if isinstance(style, int) and style >= 1:
                     config_dict["style"] = style
+                # Nadzór's selectable trace window (task-4-brief.md), seconds.
+                window = item.property("windowSecs")
+                if isinstance(window, int) and window > 0:
+                    config_dict["window"] = window
             slots.append({"module": module_id, "config": config_dict})
         return slots
 
@@ -1064,7 +1083,8 @@ class Dashboard(QObject):
             sensor_key = cfg.get("sensorKey")
             sensors = cfg.get("sensors")
             style = cfg.get("style")
-            if not sensor_key and not sensors and not style:
+            window = cfg.get("window")
+            if not sensor_key and not sensors and not style and not window:
                 continue
             for root_obj in self._appEngine.rootObjects():
                 loader = root_obj.findChild(QObject, loader_names[i])
@@ -1088,6 +1108,8 @@ class Dashboard(QObject):
                     # Old modules have no "style" property; setProperty then
                     # returns False, which we simply ignore.
                     item.setProperty("style", int(style))
+                if window:
+                    item.setProperty("windowSecs", int(window))
         self._publish_display_state()
 
     @Slot(str)

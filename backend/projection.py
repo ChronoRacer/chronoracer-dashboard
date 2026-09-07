@@ -62,3 +62,23 @@ def eta_minutes(last, slope_per_min, threshold, direction, span_range):
 def drift_significant(first, last, span_range):
     """True when |last - first| >= 0.04*span_range."""
     return span_range > 0 and abs(last - first) >= 0.04 * span_range
+
+
+def eta_for_channel(value, stats, thr):
+    """Dashboard.etaMinutes(key)'s helper: minutes until `value` reaches the
+    channel's warning threshold, given precomputed `stats`
+    (Dashboard.channelStats(key, 1200)-shaped, needs `slope_per_min`) and
+    `thr` (Dashboard.thresholdFor(key)-shaped, needs `warning`, `direction`,
+    `min`, `max`). Thin wrapper around eta_minutes() that returns -1.0
+    instead of None whenever eta_minutes() would (`Dashboard.etaMinutes` is
+    a plain `result=float` Qt slot — QML has no native None for that)."""
+    if value is None or not stats or not thr:
+        return -1.0
+    slope = stats.get("slope_per_min")
+    threshold = thr.get("warning")
+    direction = thr.get("direction")
+    lo, hi = thr.get("min"), thr.get("max")
+    if slope is None or threshold is None or direction is None or lo is None or hi is None:
+        return -1.0
+    eta = eta_minutes(value, slope, threshold, direction, hi - lo)
+    return eta if eta is not None else -1.0

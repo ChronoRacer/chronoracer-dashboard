@@ -44,3 +44,7 @@ def test_stale_channel_with_threshold_is_ignored_not_alarm():
 def test_format_value():
     assert format_value(104, "°C") == "104 °C" and format_value(0.987, "λ") == "0.99 λ"
     assert format_value(1.71, "bar") == "1.71 bar" and format_value(22, "%") == "+22 %"
+    # Carried item 1 (task-4-brief.md): voltage always renders 1 decimal,
+    # even at/above 10 — 13.9 must never round to "14 V".
+    assert format_value(13.9, "V") == "13.9 V"
+    assert format_value(14.0, "V") == "14.0 V"
