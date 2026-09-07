@@ -28,3 +28,27 @@ def test_night_variants():
 
 def test_unknown_type():
     assert r("dance", "x") is None
+
+
+# I1: the pit-wall server (spec R47) posts dict bodies for these four
+# commands — a scalar-only parser silently drops them (falls through to
+# "unhandled command type"), and `night` was worse: a non-empty dict body
+# is truthy regardless of its "night" value, so `{"night": false}` turned
+# night mode ON.
+
+def test_fuel_per_lap_dict_body():
+    assert r("fuel_per_lap", {"pct": 1.3}) == ("event/fuel_per_lap", {"pct": 1.3})
+
+
+def test_pit_target_dict_body():
+    assert r("pit_target", {"seconds": 80}) == ("event/pit_target", {"seconds": 80.0})
+
+
+def test_view_dict_body():
+    assert r("view", {"view": "stint"}) == ("event/set_view", {"view": "stint"})
+    assert r("view", {"view": "nope"}) is None
+
+
+def test_night_dict_body():
+    assert r("night", {"night": False}) == ("event/night", {"night": False})
+    assert r("night", {"night": True}) == ("event/night", {"night": True})

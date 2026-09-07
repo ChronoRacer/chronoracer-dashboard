@@ -46,3 +46,28 @@ def test_new_file_is_created_at_version_2(tmp_repo):
     data = json.loads((tmp_repo / "driver_profiles.json").read_text())
     assert data["version"] == 2
     assert [s["module"] for s in _DEFAULT_SLOTS] == [1, 7, 4]
+
+
+# M2: if the pre-v2 backup copy can't be written, the destructive on-disk
+# migration must not run either — the live driver_profiles.json is the
+# only copy of the current layout until the backup exists.
+
+def test_backup_failure_skips_on_disk_migration(tmp_repo, monkeypatch):
+    shutil.copy(FIX, tmp_repo / "driver_profiles.json")
+    before = (tmp_repo / "driver_profiles.json").read_text()
+
+    def _raise(*a, **kw):
+        raise OSError("disk full")
+    monkeypatch.setattr("backend.services.driver_manager.shutil.copyfile", _raise)
+
+    from backend.services.driver_manager import DriverManager
+    m = DriverManager()
+
+    # On-disk file is untouched: no backup file, and the original bytes
+    # (still v1, un-migrated) are exactly what's on disk.
+    assert not (tmp_repo / "driver_profiles.json.pre-v2").exists()
+    assert (tmp_repo / "driver_profiles.json").read_text() == before
+
+    # In-memory data is migrated for this session, and flagged as such.
+    assert m._migrated_in_memory is True
+    assert [s["module"] for s in m.get_slot_configs("Default")] == [1, 7, 4]

@@ -123,3 +123,15 @@ class Inbox:
             if not e["outgoing"] and e["kind"] in ("info", "pit") and not e["done"]:
                 return e
         return None
+
+    def takeover_state(self) -> dict:
+        """{id, kind, text, state} for display_state.takeover / the QML
+        overlay-animation trigger, derived solely from `pending()` — the
+        inbox is the single source of truth (no OverlayManager dependency).
+        `state` is "acked" if the pending entry is acked, else "pending".
+        `{"state": "none"}` when nothing is pending."""
+        p = self.pending()
+        if p is None:
+            return {"state": "none"}
+        return {"id": p["id"], "kind": p["kind"], "text": p["text"],
+                "state": "acked" if p["acked"] else "pending"}

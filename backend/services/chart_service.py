@@ -5,6 +5,7 @@ Subscribes to sensor/* topics.
 Default ring size: 14 400 samples (10 min @ 24 Hz).
 get_chart_data(sensor_key, n_points=200) → list of [timestamp, value].
 """
+import itertools
 import threading
 import time
 from collections import deque
@@ -105,21 +106,39 @@ class ChartDataService:
     def stats(self, key: str, window_secs: float):
         """Return {first,last,min,max,n,span_secs,slope_per_min} for the last
         window_secs of samples on `key`, measured back from the newest sample
-        in the buffer (not the wall clock), or None if unknown key or n < 2."""
+        in the buffer (not the wall clock), or None if unknown key or n < 2.
+
+        Walks the ring backwards from the newest sample and stops at the
+        first sample older than the cutoff, instead of scanning the whole
+        ring — the ring can hold 30 min @ 24 Hz (43 200 samples) while the
+        verdict window is usually 1200 s, so this keeps both the time under
+        `self._lock` and the work bounded by the window, not the ring size."""
         with self._lock:
             buf = self._buffers.get(key)
             if not buf:
                 return None
             t_end = buf[-1][0]
             cutoff = t_end - float(window_secs)
-            pts = [(t, v) for t, v in buf if t >= cutoff]
+            pts = list(itertools.takewhile(lambda p: p[0] >= cutoff, reversed(buf)))
+            pts.reverse()
         if len(pts) < 2:
             return None
         from backend.projection import median_slope
         vals = [v for _, v in pts]
+        n = len(pts)
+        # first/last/min/max are computed on every in-window point above;
+        # only the (expensive) regression input is stride-subsampled, to at
+        # most ~600 points, always keeping the first and last point.
+        if n > 600:
+            step = max(1, n // 600)
+            sampled = pts[0::step]
+            if sampled[-1] != pts[-1]:
+                sampled.append(pts[-1])
+        else:
+            sampled = pts
         return {"first": pts[0][1], "last": pts[-1][1], "min": min(vals), "max": max(vals),
-                "n": len(pts), "span_secs": pts[-1][0] - pts[0][0],
-                "slope_per_min": median_slope(pts, window_secs)}
+                "n": n, "span_secs": pts[-1][0] - pts[0][0],
+                "slope_per_min": median_slope(sampled, window_secs)}
 
 
 def _lttb(data: list[tuple[float, float]], n_out: int) -> list:

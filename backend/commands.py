@@ -52,24 +52,32 @@ def route_extra_command(ctype: str, body) -> "tuple[str, dict] | None":
         return ("event/tire_targets", payload)
 
     if ctype == "fuel_per_lap":
+        if isinstance(body, dict):
+            body = body.get("pct", body)
         pct = _to_float(body)
         if pct is None:
             return None
         return ("event/fuel_per_lap", {"pct": pct})
 
     if ctype == "pit_target":
+        if isinstance(body, dict):
+            body = body.get("seconds", body)
         secs = _to_float(body)
         if secs is None:
             return None
         return ("event/pit_target", {"seconds": secs})
 
     if ctype == "view":
+        if isinstance(body, dict):
+            body = body.get("view", body)
         view = str(body).strip().lower()
         if view not in VIEWS:
             return None
         return ("event/set_view", {"view": view})
 
     if ctype == "night":
+        if isinstance(body, dict):
+            body = body.get("night", body)
         night = _to_bool(body)
         if night is None:
             return None

@@ -22,31 +22,26 @@ misrepresenting the dark dash.
 Exits 1 (printing the QML component errors) if the QML fails to load.
 
 QML runtime-warning handling: the engine's `warnings` signal is collected
-with a timestamp relative to `setSource()`. A known, self-healing Qt/QML
-startup race (see task-11-report.md "Fix round 1"/"Fix round 2") can cause
-one spurious binding-evaluation pass right after `Component.onCompleted`
-where context properties transiently read back as null — any warning that
-arrives within 200 ms of `setSource()` is treated as that transient pass and
-only counted in a one-line `[qml] N early warning(s) during load suppressed`
-summary. Anything arriving *after* that window is treated as a real bug and
-printed in full as `[qml] <error>` — nothing is ever silently dropped.
-`--strict` turns "at least one late warning" into exit code 2 (the PNG is
-still written either way).
+(previously it was split into an "early"/"late" window keyed off elapsed
+time since setSource(), on the theory that a known, self-healing Qt/QML
+startup race — see task-11-report.md "Fix round 1"/"Fix round 2" — only
+ever fires early. Measurement showed that split backwards in practice: a
+genuine binding error can land inside the "early" window and get reduced to
+a one-line suppressed-count, while the known transient race doesn't reach
+`engine.warnings` at all on this Qt/PySide6 build — so the split classified
+nothing correctly and let `--strict` pass over a real load-time error).
+Every collected warning is now printed in full as `[qml] <error>` —
+nothing is ever silently dropped or summarized. `--strict` exits 2 when ANY
+warning was collected (the PNG is still written either way).
 """
 import argparse
 import json
 import sys
-import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-
-# Warnings arriving within this many ms of setSource() are the known
-# transient startup-race pass (see module docstring) and get summarized
-# rather than printed individually.
-EARLY_WARNING_WINDOW_MS = 200.0
 
 
 def _parse_size(text):
@@ -71,8 +66,8 @@ def build_arg_parser():
     parser.add_argument("--set", action="append", default=[], metavar="prop=value",
                          dest="overrides", help="override a dashboard/admin property after loading the scenario")
     parser.add_argument("--strict", action="store_true",
-                         help="exit 2 if any QML warning arrives more than %gms after setSource() "
-                              "(the PNG is still written)" % EARLY_WARNING_WINDOW_MS)
+                         help="exit 2 if any QML warning was collected during the render "
+                              "(the PNG is still written)")
     return parser
 
 
@@ -128,30 +123,26 @@ def main(argv=None):
     view.rootContext().setContextProperty("dashboard", dashboard)
     view.rootContext().setContextProperty("admin", admin)
 
-    # Collect every QML engine warning (with its arrival time relative to
-    # setSource(), set just below) instead of letting Qt print it — see the
-    # module docstring for what "early" vs "late" means. `warnings` fires
-    # for genuine binding errors (verified: a probe with a deliberately bad
-    # binding path is captured here); it does NOT, on this Qt/PySide6 build,
-    # fire for the known transient startup-race error described below —
-    # that one is a *different* internal Qt reporting path Qt's own default
-    # handler still owns, is why setOutputWarningsToStandardError() is not
-    # touched here at all (round 1 disabled it wholesale, which was wrong:
-    # it also silenced genuine errors like the probe above — see
-    # task-11-report.md "Fix round 2").
-    warnings_log = []  # list of (elapsed_ms, QQmlError)
-    timing = {"set_source_at": None}
+    # Collect every QML engine warning instead of letting Qt print it.
+    # `warnings` fires for genuine binding errors (verified: a probe with a
+    # deliberately bad binding path is captured here); it does NOT, on this
+    # Qt/PySide6 build, fire for the known transient startup-race error
+    # described in the module docstring — that one is a *different* internal
+    # Qt reporting path Qt's own default handler still owns, which is why
+    # setOutputWarningsToStandardError() is not touched here at all (round 1
+    # disabled it wholesale, which was wrong: it also silenced genuine
+    # errors like the probe above — see task-11-report.md "Fix round 2").
+    # Every warning collected here is therefore a real one; no elapsed-time
+    # classification is applied (see module docstring — the earlier
+    # early/late split was backwards in practice).
+    warnings_log = []  # list of QQmlError
 
     def _on_warnings(errs):
-        t0 = timing["set_source_at"]
-        elapsed_ms = (time.monotonic() - t0) * 1000.0 if t0 is not None else 0.0
-        for error in errs:
-            warnings_log.append((elapsed_ms, error))
+        warnings_log.extend(errs)
 
     view.engine().warnings.connect(_on_warnings)
 
     qml_path = Path(args.qml_file).resolve()
-    timing["set_source_at"] = time.monotonic()
     view.setSource(QUrl.fromLocalFile(str(qml_path)))
     # Root cause (isolated by bisecting the call order — see task-11-report.md
     # "Fix round 1"): resizing/showing the QQuickView *before* setSource()
@@ -188,16 +179,12 @@ def main(argv=None):
     QTimer.singleShot(400, _grab_and_quit)
     app.exec()
 
-    early = [e for elapsed, e in warnings_log if elapsed <= EARLY_WARNING_WINDOW_MS]
-    late = [e for elapsed, e in warnings_log if elapsed > EARLY_WARNING_WINDOW_MS]
-    for error in late:
+    for error in warnings_log:
         print("[qml]", error.toString(), file=sys.stderr)
-    if early:
-        print(f"[qml] {len(early)} early warning(s) during load suppressed", file=sys.stderr)
 
     if not result["ok"]:
         return 1
-    if args.strict and late:
+    if args.strict and warnings_log:
         return 2
     return 0
 

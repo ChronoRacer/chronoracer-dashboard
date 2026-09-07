@@ -11,7 +11,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bac
 from PySide6.QtCore import (QObject, Property, Signal, Slot,
                             QTimer, QMetaObject, Qt, Q_ARG)
 from PySide6.QtWidgets import QApplication
-from PySide6.QtGui import QFontDatabase
 from PySide6.QtQml import QQmlApplicationEngine
 
 from sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
@@ -415,14 +414,16 @@ class Dashboard(QObject):
         text = flag.get("message") or f"{flag_type.upper()} FLAG"
         return kind, text
 
-    @Property("QVariantMap", notify=flagOverlayChanged)
+    @Property("QVariantMap", notify=inboxChanged)
     def takeoverState(self):
-        flag = self._activeFlagOverlay
-        if not flag:
-            return {"state": "none"}
-        kind, text = self._flag_kind_and_text(flag)
-        state = "acked" if flag.get("ack_state") == "acked" else "pending"
-        return {"id": flag.get("id"), "kind": kind, "text": text, "state": state}
+        """{id, kind, text, state} for the pit-wall takeover, derived solely
+        from the inbox (`Inbox.takeover_state()`) — not the flag overlay,
+        which is transient (auto-expires after 30 s) and cannot represent
+        the "acked" state (`OverlayManager.acknowledge_flag` removes the
+        overlay). The inbox is the single source of truth for takeover, so
+        this notifies on `inboxChanged` (every mutation path already emits
+        it: check_warnings, acknowledge_flag, inbox_mark_done, clear_inbox)."""
+        return self._inbox.takeover_state()
 
     @Slot(str)
     def acknowledge_flag(self, overlay_id: str):
@@ -433,6 +434,7 @@ class Dashboard(QObject):
         self._activeFlagOverlay = flag if flag else {}
         self.flagOverlayChanged.emit()
         self.inboxChanged.emit()
+        self._schedule_display_publish()
 
     # ---------- INBOX (pit-wall message log) ----------
     @Property("QVariantList", notify=inboxChanged)
@@ -610,12 +612,25 @@ class Dashboard(QObject):
         obd = obd_gauge_profiles(); channels = []
         for key in set(self._sensorProfiles) | {p["key"] for p in obd}:
             thr = threshold_for(key, self._sensorProfiles, obd)
-            if not thr or (thr["warning"] is None and thr["alarm"] is None and thr["warningHi"] is None):
+            if not thr or (thr["warning"] is None and thr["alarm"] is None
+                           and thr["warningHi"] is None and thr["alarmHi"] is None):
                 continue
             fresh = key in values and now - stamps.get(key, 0.0) <= _sensor_stale_after(key)
-            st = self._chart_service.stats(key, 1200) if fresh else None
-            channels.append({"key": key, "label": thr["label"], "unit": thr["unit"], "value": values.get(key), "fresh": fresh, "threshold": thr, "stats": st})
+            channels.append({"key": key, "label": thr["label"], "unit": thr["unit"], "value": values.get(key), "fresh": fresh, "threshold": thr, "stats": None})
+        # C1: don't fetch stats() for every channel — it's a bounded-but-still-
+        # not-free ring scan. Determine the verdict from value+threshold alone
+        # first (compute_verdict already handles stats=None), then fetch stats
+        # only for the single worst "watch" channel that _watch_text needs it
+        # for (none at all for alarm/calm).
         v = compute_verdict(channels, self._takeover_summary())
+        if v["level"] == "watch" and v["key"] is not None:
+            st = self._chart_service.stats(v["key"], 1200)
+            if st is not None:
+                for c in channels:
+                    if c["key"] == v["key"]:
+                        c["stats"] = st
+                        break
+                v = compute_verdict(channels, self._takeover_summary())
         self._verdict_last_ts = now
         if v != self._verdict:
             self._verdict = v; self.verdictChanged.emit(); self._schedule_display_publish()

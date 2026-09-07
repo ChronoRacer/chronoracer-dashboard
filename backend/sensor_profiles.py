@@ -193,9 +193,16 @@ def load_sensor_profiles():
         return DEFAULT_SENSOR_PROFILES.copy()
 
 def save_sensor_profiles(profiles):
+    # Atomic write: dump to a temp file then os.replace, so a concurrent
+    # reader (or a power cut mid-write) never observes a half-written,
+    # unparseable sensor_profiles.json — same pattern as ui_settings.py.
     try:
-        with open(PROFILE_FILE, "w") as f:
+        tmp = PROFILE_FILE + ".tmp"
+        with open(tmp, "w") as f:
             json.dump(profiles, f, indent=4)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, PROFILE_FILE)
     except Exception as e:
         print("Error saving sensor profiles:", e)
 

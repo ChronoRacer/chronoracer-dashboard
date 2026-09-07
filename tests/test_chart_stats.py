@@ -31,3 +31,25 @@ def test_stats_none_for_unknown_or_single():
 def test_flat_series_has_zero_slope():
     s = _svc_with([(i * 60, 92.0) for i in range(21)]).stats("k", 1200)
     assert abs(s["slope_per_min"]) < 1e-9
+
+
+def test_stats_bounded_time_on_full_ring():
+    """C1: stats() must walk back from the newest sample and stop at the
+    window cutoff instead of scanning the whole 43 200-sample ring."""
+    bus = TelemetryBus(); svc = ChartDataService(bus)
+    now = time.time()
+    with svc._lock:
+        from collections import deque
+        svc._buffers["k"] = deque(
+            ((now - 43200 + i, 90.0 + (i % 100) * 0.01) for i in range(43200)),
+            maxlen=43200,
+        )
+    t0 = time.perf_counter()
+    s = svc.stats("k", 1200)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    assert s["n"] == 1201                       # 1200 s window, 1 sample/s, inclusive of both ends
+    assert s["first"] == 90.0 + ((43200 - 1201) % 100) * 0.01
+    assert s["last"] == 90.0 + (43199 % 100) * 0.01
+    assert s["min"] == min(90.0 + (i % 100) * 0.01 for i in range(43200 - 1201, 43200))
+    assert s["max"] == max(90.0 + (i % 100) * 0.01 for i in range(43200 - 1201, 43200))
+    assert elapsed_ms < 30.0
