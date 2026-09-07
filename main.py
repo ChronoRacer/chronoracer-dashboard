@@ -2143,14 +2143,8 @@ def main():
 
     # ── Qt application ────────────────────────────────────────────────────────
     app = QApplication(sys.argv)
-    font_path = os.path.join(os.path.dirname(__file__), "assets", "fonts",
-                             "AspireSCBlackOblique-Regular.ttf")
-    font_id = QFontDatabase.addApplicationFont(font_path)
-    if font_id < 0:
-        print("Warning: can't load font.")
-    else:
-        families = QFontDatabase.applicationFontFamilies(font_id)
-        print("Loaded font families:", families)
+    from backend.fonts import register_fonts
+    print("[fonts]", register_fonts(os.path.dirname(os.path.abspath(__file__))))
 
     # ── Service layer ─────────────────────────────────────────────────────────
     bus = TelemetryBus()
