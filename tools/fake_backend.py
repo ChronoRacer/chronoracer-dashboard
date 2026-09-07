@@ -158,24 +158,48 @@ def _send_driver_message(self, message):
     self.calls.append(("send_driver_message", (message,)))
 
 
+def _named(public_name, func):
+    """Rebind `func.__name__` to `public_name` before it's wrapped in `Slot()`.
+
+    PySide6 registers a `@Slot`-wrapped callable in the QObject's Qt
+    meta-object under the *function's own* `__name__` — not under whatever
+    key it ends up assigned to in the class's attrs dict (verified with a
+    minimal repro: a Slot named `_impl` but assigned to the class as
+    `publicName` still shows up in `metaObject()` as `_impl()`). Every
+    function below is named `_get_sensor_values`-style (a private helper,
+    shared implementation detail) while its DASHBOARD_API name is
+    `getSensorValues`-style; without this rename, QML's `dashboard.X(...)`
+    calls fail with "Property 'X' ... is not a function" for every slot,
+    since Qt's meta-object never has an `X` to find — Python-level
+    `instance.X()` access still works (plain attribute lookup on the class
+    dict), which is why tests calling the fake backend directly in Python
+    (e.g. test_fake_backend_contract.py) never caught this. See
+    task-1-report.md for how this was found (render_console.py --strict on
+    car/console/dev/BandGallery.qml, then reproduced on the pre-existing
+    car/four_gauges.qml too — this bug predates and is independent of Task 1).
+    """
+    func.__name__ = public_name
+    return func
+
+
 _DASHBOARD_SLOT_SPECS = {
-    "getSensorValues": Slot(result="QVariantList")(_get_sensor_values),
-    "getSensorAvailable": Slot(result="QVariantList")(_get_sensor_available),
-    "sensorValuesByKey": Slot(result="QVariantMap")(_sensor_values_by_key),
-    "obdGaugeProfiles": Slot(result="QVariantList")(_obd_gauge_profiles),
-    "thresholdFor": Slot(str, result="QVariantMap")(_threshold_for),
-    "channelStats": Slot(str, float, result="QVariantMap")(_channel_stats),
-    "getChartDataWindowed": Slot(str, float, int, result="QVariantList")(_chart_data_windowed),
-    "report_ui": Slot(str, "QVariant")(_report_ui),
-    "layout_changed": Slot()(_layout_changed),
-    "acknowledge_flag": Slot(str)(_acknowledge_flag),
-    "acknowledge_warning": Slot()(_acknowledge_warning),
-    "inbox_mark_done": Slot(str)(_inbox_mark_done),
-    "set_view": Slot(str)(_set_view),
-    "set_night": Slot(bool)(_set_night),
-    "open_settings_menu": Slot()(_open_settings_menu),
-    "close_settings_menu": Slot()(_close_settings_menu),
-    "send_driver_message": Slot(str)(_send_driver_message),
+    "getSensorValues": Slot(result="QVariantList")(_named("getSensorValues", _get_sensor_values)),
+    "getSensorAvailable": Slot(result="QVariantList")(_named("getSensorAvailable", _get_sensor_available)),
+    "sensorValuesByKey": Slot(result="QVariantMap")(_named("sensorValuesByKey", _sensor_values_by_key)),
+    "obdGaugeProfiles": Slot(result="QVariantList")(_named("obdGaugeProfiles", _obd_gauge_profiles)),
+    "thresholdFor": Slot(str, result="QVariantMap")(_named("thresholdFor", _threshold_for)),
+    "channelStats": Slot(str, float, result="QVariantMap")(_named("channelStats", _channel_stats)),
+    "getChartDataWindowed": Slot(str, float, int, result="QVariantList")(_named("getChartDataWindowed", _chart_data_windowed)),
+    "report_ui": Slot(str, "QVariant")(_named("report_ui", _report_ui)),
+    "layout_changed": Slot()(_named("layout_changed", _layout_changed)),
+    "acknowledge_flag": Slot(str)(_named("acknowledge_flag", _acknowledge_flag)),
+    "acknowledge_warning": Slot()(_named("acknowledge_warning", _acknowledge_warning)),
+    "inbox_mark_done": Slot(str)(_named("inbox_mark_done", _inbox_mark_done)),
+    "set_view": Slot(str)(_named("set_view", _set_view)),
+    "set_night": Slot(bool)(_named("set_night", _set_night)),
+    "open_settings_menu": Slot()(_named("open_settings_menu", _open_settings_menu)),
+    "close_settings_menu": Slot()(_named("close_settings_menu", _close_settings_menu)),
+    "send_driver_message": Slot(str)(_named("send_driver_message", _send_driver_message)),
 }
 
 
