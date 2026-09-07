@@ -184,11 +184,16 @@ Item {
 
     // Threshold/floor value labels — outside the Canvas, per the brief
     // ("Etykiety osi/wartości progów — poza Canvas, Textami").
+    // Sit just above the dashed line (baseline ~2px clear of it), not
+    // straddling it — centering the label on the line's y (the previous
+    // behaviour) let the dashes strike through the digits (fix round 2;
+    // compare mockup fragments "0"/"0c", where the label sits clear above
+    // the line, left-aligned).
     Text {
         visible: !isNaN(root.warning) && root.warning >= root.yMin && root.warning <= root.yMax
         text: Math.round(root.warning)
         x: 4
-        y: Math.max(0, Math.min(root.height - height, root.yForValue(root.warning) - height / 2))
+        y: Math.max(0, Math.min(root.height - height, root.yForValue(root.warning) - height - 2))
         font.family: Theme.fontDigitsBold
         font.pixelSize: 13
         color: Theme.slateHi
@@ -197,7 +202,7 @@ Item {
         visible: !isNaN(root.alarm) && root.alarm >= root.yMin && root.alarm <= root.yMax
         text: Math.round(root.alarm)
         x: 4
-        y: Math.max(0, Math.min(root.height - height, root.yForValue(root.alarm) - height / 2))
+        y: Math.max(0, Math.min(root.height - height, root.yForValue(root.alarm) - height - 2))
         font.family: Theme.fontDigitsBold
         font.pixelSize: 13
         color: Theme.slateHi
