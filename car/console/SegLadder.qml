@@ -10,10 +10,20 @@ import console 1.0
 // extending 20px to the right of `width`, with a threshold caption; the
 // value marker is a short tick 4px to the left; min/max sit at the bottom/
 // top ends.
+//
+// `captionsInside`/`showEnds` (Task 6 fix round 1, controller ruling): both
+// default to Task 5's original rendering (ticks+captions 20px right of
+// `width`, min/max captions, left value marker) so Jeden's style 2 is
+// pixel-unchanged. Dwa's style 2 ("3b two_slot columns" — full-column-width
+// ladder, threshold value baked into the bar's own right edge, no min/max)
+// sets `captionsInside: true, showEnds: false` and hands `width` the full
+// column width instead of reserving side margins for these decorations.
 Item {
     id: root
     property real value: NaN
     property var thr: null
+    property bool captionsInside: false
+    property bool showEnds: true
 
     readonly property int segCount: 30
     readonly property real gateThickness: 2
@@ -87,7 +97,10 @@ Item {
     // never shows, unlike a sibling Item which isn't clipped to the
     // column's bounds (see task-5-report.md "Fix round 1").
     Rectangle {
-        visible: !isNaN(root.value)
+        // Mockup's `.vstack` (Dwa style 2) has no equivalent left marker —
+        // dropped whenever captionsInside (the value is already legible
+        // via the lit/unlit segment boundary itself, "battery" style).
+        visible: !isNaN(root.value) && !root.captionsInside
         x: -12
         y: root.yForFrac(root.frac) - height / 2
         width: 8; height: 4
@@ -95,8 +108,13 @@ Item {
         color: root.valueColor
     }
 
-    // Gate ticks + threshold captions, to the right of the column. A
-    // channel without warning/alarm shows neither (visible: has).
+    // Gate ticks + threshold captions. Default: 20px right of the column,
+    // caption further right (Jeden style 2, unchanged). `captionsInside`:
+    // the gate line spans the full ladder width and the caption sits
+    // right-aligned just inside the bar's own right edge, 6px from it and
+    // 4px above the line (mockup "3b two_slot columns" `.vstack .gw/.ga i`
+    // — `right: 6px`, offset above its own 2px-tall line). A channel
+    // without warning/alarm shows neither (visible: has), in both modes.
     Repeater {
         model: ["warning", "alarm"]
         delegate: Item {
@@ -107,21 +125,25 @@ Item {
             readonly property real gy: has ? root.yForFrac((root.thr[modelData] - root.lo) / root.span) : 0
             visible: has
             Rectangle {
-                x: root.width + 4; y: gateDelegate.gy - height / 2
-                width: 20; height: root.gateThickness
+                x: root.captionsInside ? 0 : root.width + 4
+                y: gateDelegate.gy - height / 2
+                width: root.captionsInside ? root.width : 20
+                height: root.gateThickness
                 color: gateDelegate.gateColor
             }
             Text {
-                x: root.width + 4 + 20 + 6; y: gateDelegate.gy - height / 2
+                x: root.captionsInside ? (root.width - 6 - implicitWidth) : (root.width + 4 + 20 + 6)
+                y: root.captionsInside ? (gateDelegate.gy - 4 - implicitHeight) : (gateDelegate.gy - height / 2)
                 text: gateDelegate.has ? Math.round(root.thr[gateDelegate.modelData]) : ""
-                font.family: Theme.fontDigitsBold; font.pixelSize: 16
+                font.family: Theme.fontDigitsBold
+                font.pixelSize: root.captionsInside ? 15 : 16
                 color: gateDelegate.gateColor
             }
         }
     }
 
     Text {
-        visible: !!root.thr
+        visible: !!root.thr && root.showEnds
         text: root.thr ? Math.round(root.lo) : ""
         x: -4 - implicitWidth
         y: root.height - implicitHeight / 2
@@ -129,7 +151,7 @@ Item {
         color: Theme.slateHi
     }
     Text {
-        visible: !!root.thr
+        visible: !!root.thr && root.showEnds
         text: root.thr ? Math.round(root.hi) : ""
         x: -4 - implicitWidth
         y: -implicitHeight / 2
