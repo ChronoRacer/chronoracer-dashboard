@@ -51,6 +51,15 @@ QtObject {
     function label(key) { var t = threshold(key); return t ? t.label : key }
     function unit(key) { var t = threshold(key); return t ? t.unit : "" }
     function fmt(v, unit) { if (v === undefined) return "—"
-        if (unit === "bar") return v.toFixed(2); if (unit === "%") return (v >= 0 ? "+" : "") + v.toFixed(0)
-        if (Math.abs(v) < 10) return unit === "λ" ? v.toFixed(2) : v.toFixed(1); return v.toFixed(0) }
+        // Per-unit precision (task-4-brief.md carried item 1 — kept in sync
+        // with backend/verdict.py::format_value): V/bar/λ always render at a
+        // fixed decimal count regardless of magnitude (a 13.9V reading must
+        // never round to "14 V"); % is signed with 0 decimals; everything
+        // else gets 1 decimal below 10, 0 at/above 10.
+        if (unit === "V") return v.toFixed(1)
+        if (unit === "bar") return v.toFixed(2)
+        if (unit === "λ") return v.toFixed(2)
+        if (unit === "%") return (v >= 0 ? "+" : "") + v.toFixed(0)
+        if (Math.abs(v) < 10) return v.toFixed(1)
+        return v.toFixed(0) }
 }

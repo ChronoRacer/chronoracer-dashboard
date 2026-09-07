@@ -1,0 +1,83 @@
+{
+  "dashboard": {
+    "dashboardLevel": 1,
+    "selectedSection": -1,
+    "sectionModuleIds": [1, 7, 6],
+    "moduleRegistry": [
+      {"id": 1, "name": "nadzor", "styles": 2, "file": "single_gauge.qml"},
+      {"id": 2, "name": "jeden", "styles": 3, "file": "single_gauge_v2.qml"},
+      {"id": 3, "name": "dwa", "styles": 2, "file": "two_slot.qml"},
+      {"id": 4, "name": "cztery", "styles": 1, "file": "four_gauges.qml"},
+      {"id": 5, "name": "szesc", "styles": 2, "file": "six_data.qml"},
+      {"id": 6, "name": "opony", "styles": 1, "file": "tire_pressure.qml"},
+      {"id": 7, "name": "wyscig", "styles": 1, "file": "race_info.qml"}
+    ],
+    "cycleOrder": [1, 2, 3, 4, 5, 6, 7],
+    "slotConfigs": [
+      {"module": 1, "config": {"sensorKey": "obd_coolant_temp", "style": 1}},
+      {"module": 7, "config": {}},
+      {"module": 6, "config": {}}
+    ],
+    "sensorList": [
+      {"key": "oil_temperature", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
+      {"key": "water_temperature", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
+    ],
+    "activeWarnings": [],
+    "hasAlarms": false,
+    "isWarningActive": false,
+    "hasFlagOverlay": false,
+    "activeFlagOverlay": {},
+    "serverConnected": true,
+    "signalStrength": 4,
+    "networkName": "Delta",
+    "activeProfileName": "Miłosz",
+    "gaugeMenuActive": [false, false, false],
+    "verdictLevel": "watch",
+    "verdictText": "Coolant rośnie — 104°C, 12°C w 20 min",
+    "verdictKey": "obd_coolant_temp",
+    "currentView": "overview",
+    "nightMode": false,
+    "inbox": [],
+    "takeoverState": {"state": "none"},
+    "diagRows": [],
+    "fuelMain": 62.0,
+    "lapCount": 14,
+    "lastLapTime": 131.204,
+    "bestLapTime": 129.812,
+    "gpsLapTimes": [131.5, 130.9, 129.812, 131.2],
+    "sectionSensorSelection": [0, 0, 0]
+  },
+  "admin": {
+    "raceRemaining": 13267,
+    "raceCountdownStarted": true,
+    "targetLapTime": 130.0,
+    "bestLapTime": 129.812,
+    "positionInClass": 4,
+    "lastPositionUpdateTs": 1000.0,
+    "now": 1005.0,
+    "positionDecayDuration": 60.0,
+    "gapAhead": 12,
+    "stintStarted": true,
+    "stintElapsedWall": 2480,
+    "tireTargets": [2.1, 2.1, 2.1, 2.1],
+    "fuelPerLapPct": 1.31,
+    "pitTargetSecs": 42.0,
+    "lapsToFlag": 31,
+    "fuelLapsLeft": 28
+  },
+  "values": {
+    "obd_coolant_temp": 104
+  },
+  "thresholds": {
+    "obd_coolant_temp": {"label": "Temperatura cieczy", "unit": "°C", "min": 60, "max": 120, "warning": 108, "alarm": 118, "warningHi": null, "alarmHi": null, "direction": "high"}
+  },
+  "stats": {
+    "obd_coolant_temp": {"first": 92, "last": 104, "min": 88, "max": 104, "n": 60, "slope_per_min": 1.3}
+  },
+  "eta": {
+    "obd_coolant_temp": 3.1
+  },
+  "series": {
+    "obd_coolant_temp": [[-1200.0, 92.0], [-1179.66, 91.81], [-1159.32, 91.61], [-1138.98, 91.42], [-1118.64, 91.23], [-1098.31, 91.03], [-1077.97, 90.84], [-1057.63, 90.64], [-1037.29, 90.45], [-1016.95, 90.26], [-996.61, 90.06], [-976.27, 89.87], [-955.93, 89.68], [-935.59, 89.48], [-915.25, 89.29], [-894.92, 89.09], [-874.58, 88.9], [-854.24, 88.71], [-833.9, 88.51], [-813.56, 88.32], [-793.22, 88.13], [-772.88, 88.15], [-752.54, 88.56], [-732.2, 88.98], [-711.86, 89.4], [-691.53, 89.81], [-671.19, 90.23], [-650.85, 90.65], [-630.51, 91.07], [-610.17, 91.48], [-589.83, 91.9], [-569.49, 92.32], [-549.15, 92.74], [-528.81, 93.15], [-508.47, 93.57], [-488.14, 93.99], [-467.8, 94.4], [-447.46, 94.82], [-427.12, 95.24], [-406.78, 95.66], [-386.44, 96.07], [-366.1, 96.49], [-345.76, 96.91], [-325.42, 97.32], [-305.08, 97.74], [-284.75, 98.16], [-264.41, 98.58], [-244.07, 98.99], [-223.73, 99.41], [-203.39, 99.83], [-183.05, 100.25], [-162.71, 100.66], [-142.37, 101.08], [-122.03, 101.5], [-101.69, 101.91], [-81.36, 102.33], [-61.02, 102.75], [-40.68, 103.17], [-20.34, 103.58], [0.0, 104.0]]
+  }
+}

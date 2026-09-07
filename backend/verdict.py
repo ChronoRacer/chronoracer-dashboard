@@ -30,13 +30,21 @@ def channel_state(value, thr):
 
 
 def format_value(value, unit):
-    """"104 °C", "0.99 λ", "+22 %", "1.71 bar" — 1 decimal when |v|<10, 2 for bar."""
-    if unit == "bar":
+    """"104 °C", "0.99 λ", "+22 %", "1.71 bar", "13.9 V" — precision fixed
+    per unit (kept in sync with car/console/SensorFeed.qml::fmt): V/bar/λ
+    always render at a fixed decimal count regardless of magnitude (so a
+    13.9V reading never rounds to "14 V"); % is signed, 0 decimals; anything
+    else gets 1 decimal below 10, 0 at/above 10."""
+    if unit == "V":
+        s = f"{value:.1f}"
+    elif unit == "bar":
+        s = f"{value:.2f}"
+    elif unit == "λ":
         s = f"{value:.2f}"
     elif unit == "%":
         s = f"{value:+.0f}"
     elif abs(value) < 10:
-        s = f"{value:.2f}" if unit == "λ" else f"{value:.1f}"
+        s = f"{value:.1f}"
     else:
         s = f"{value:.0f}"
     return f"{s} {unit}".strip()
