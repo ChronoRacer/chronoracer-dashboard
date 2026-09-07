@@ -1,0 +1,5 @@
+module console
+singleton Theme 1.0 Theme.qml
+singleton SensorFeed 1.0 SensorFeed.qml
+Band 1.0 Band.qml
+NameBar 1.0 NameBar.qml

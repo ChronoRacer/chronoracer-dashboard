@@ -113,6 +113,8 @@ def main(argv=None):
             return 1
 
     view = QQuickView()
+    # `import console 1.0` (car/console/qmldir) resolves via this import path.
+    view.engine().addImportPath(str(REPO_ROOT / "car"))
     # Most car/*.qml roots are `color: "transparent"`; without an explicit
     # window colour the offscreen grab comes out on Qt's default white
     # background, misrepresenting the dark dash. --bg (default #0A0E14).
