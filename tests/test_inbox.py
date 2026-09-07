@@ -31,7 +31,16 @@ def test_max_items(tmp_repo):
 
 def test_outgoing_and_race_flags_do_not_become_pending(tmp_repo):
     ib = Inbox(); ib.add_outgoing("przednie koła ślizgają"); ib.add_incoming("r", "flag", "RED FLAG")
-    assert ib.pending() is None and ib.items()[0]["outgoing"] is True
+    items = ib.items()
+    assert ib.pending() is None
+    assert items[0]["id"] == "r" and items[1]["outgoing"] is True
+
+
+def test_tie_break_later_insertion_first(tmp_repo):
+    ib = Inbox()
+    ib.add_incoming("a", "info", "1", ts=5)
+    ib.add_incoming("b", "info", "2", ts=5)
+    assert [i["id"] for i in ib.items()] == ["b", "a"]
 
 
 def test_clear(tmp_repo):

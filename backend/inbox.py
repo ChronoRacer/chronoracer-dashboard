@@ -7,11 +7,10 @@ Kept in memory and mirrored to `path` (default inbox.json, relative to CWD
 like the app's other state files) after every mutation via an atomic
 tmp-file + os.replace write, so a crash never leaves a half-written file.
 
-Display order (see `items()`): outgoing replies and incoming pit/info
-messages are the "conversation" and sort newest-first among themselves.
-Race-flag broadcasts (kind="flag") are already shown prominently via the
-overlay banner / takeoverState elsewhere, so here they're just an audit
-trail — always listed after the conversation, newest-flag-first.
+Display order (see `items()`): strictly newest first by `ts`. Ties (two
+entries landing on the same `ts`, e.g. both auto-timestamped within the same
+wall-clock instant) are broken by insertion order — the later-added entry
+wins the tie and sorts first.
 """
 import json
 import os
@@ -106,12 +105,16 @@ class Inbox:
 
     # ---------- queries ----------
     def items(self) -> list[dict]:
-        """Newest first — see module docstring for how flag entries are
-        ranked relative to the conversation."""
-        def sort_key(e):
-            rank = 1 if e["kind"] == "flag" else 0
-            return (rank, -e["ts"])
-        return sorted(self._items, key=sort_key)
+        """Newest first by ts; ties broken by insertion order (later-added
+        wins). `self._items` is already kept in insertion order (append-only,
+        see `_append`), so its index doubles as the tie-break key without
+        being stored on the entry dict itself."""
+        return [
+            e for _, e in sorted(
+                enumerate(self._items),
+                key=lambda pair: (-pair[1]["ts"], -pair[0]),
+            )
+        ]
 
     def pending(self) -> dict | None:
         """Newest incoming message with kind in (info, pit) and done=False
