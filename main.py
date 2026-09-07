@@ -547,6 +547,10 @@ class Dashboard(QObject):
         x_offset 0 = window start (now - window_secs) and ≈window_secs = newest."""
         return self._chart_service.get_chart_data_windowed(sensor_key, window_secs, n_points)
 
+    @Slot(str, float, result="QVariantMap")
+    def channelStats(self, key: str, window_secs: float):
+        return self._chart_service.stats(key, window_secs) or {}
+
     # ---------- DRIVER PROFILES ----------
     @Property("QVariantList", notify=driverProfilesChanged)
     def driverProfiles(self):
