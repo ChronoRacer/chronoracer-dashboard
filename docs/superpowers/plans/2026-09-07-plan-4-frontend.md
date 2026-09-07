@@ -66,7 +66,7 @@
 // api.ts
 export type ConsoleView = 'overview' | 'pit' | 'stint' | 'stop' | 'diag';
 export interface DashSlot { slot: number; module: number; moduleName: string; config: { sensorKey?: string; sensors?: string[]; sensorKeyA?: string; sensorKeyB?: string; style?: number; window?: number } & Record<string, unknown> }
-export interface DashVerdict { level: 'calm' | 'warn' | 'alarm' | string; text: string }
+export interface DashVerdict { level: 'calm' | 'watch' | 'alarm' | 'call' | string; text: string }  // poziomy z backend/verdict.py::compute_verdict (watch = bursztyn, call = zielone potwierdzenie ≤2 s)
 export interface DashTakeover { id: string; kind: string; text: string; state: 'pending' | 'acked' | 'none' }
 export interface DashModuleDef { id: number; name: string; styles: number }
 export interface DashDisplayState { …istniejące…; mode?: 'console' | string; view?: ConsoleView | string; verdict?: DashVerdict; takeover?: DashTakeover | null; night?: boolean; cycleOrder?: number[]; moduleRegistry?: DashModuleDef[]; slots?: DashSlot[] }
