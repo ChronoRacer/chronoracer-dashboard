@@ -22,6 +22,7 @@ import config
 from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
                              module_id_for_file, registry_for_qml)
 from backend.verdict import CALM
+from backend.inbox import Inbox
 
 from services.telemetry_bus import TelemetryBus
 from services.state_store import StateStore
@@ -108,6 +109,7 @@ class Dashboard(QObject):
     selectionChanged = Signal()
     warningStatusChanged = Signal()
     flagOverlayChanged = Signal()
+    inboxChanged = Signal()
     gaugeMenuActiveChanged = Signal()
     gaugeAdjustingChanged = Signal()
     levelChanged = Signal()
@@ -159,6 +161,8 @@ class Dashboard(QObject):
         self._uiPublishTimer.setInterval(40)   # coalesce bursts of cursor moves
         self._uiPublishTimer.timeout.connect(self._publish_display_state)
         self._activeFlagOverlay: dict = {}
+        self._inbox = Inbox()
+        self._last_ack_ts: float = 0.0
 
         self._dashboardLevel = 1
         self._selectedSection = -1
@@ -263,6 +267,10 @@ class Dashboard(QObject):
         # physical Zigbee/keyboard press).
         bus.subscribe("event/remote_button",      self._on_remote_button)
         bus.subscribe("event/save_layout",        self._on_save_layout)
+        # AdminBackend has no direct reference to Dashboard, so a race_clear
+        # command (see AdminBackend._on_race_cmd) reaches the inbox via the
+        # bus instead — same marshal-to-GUI-thread pattern as _on_save_layout.
+        bus.subscribe("event/inbox_clear",        self._on_inbox_clear)
 
     # ---------- PROPERTIES ----------
     @Property("QVariantList", notify=sensorValuesChanged)
@@ -374,12 +382,50 @@ class Dashboard(QObject):
     def hasFlagOverlay(self):
         return bool(self._activeFlagOverlay)
 
+    @staticmethod
+    def _flag_kind_and_text(flag: dict) -> tuple[str, str]:
+        """Shared by check_warnings (inbox logging) and takeoverState (QML
+        summary) so both agree on how a raw OverlayManager flag dict maps to
+        an inbox kind/headline."""
+        flag_type = flag.get("flag_type", "")
+        kind = "pit" if flag_type == "pit" else "info" if flag_type == "info" else "flag"
+        text = flag.get("message") or f"{flag_type.upper()} FLAG"
+        return kind, text
+
+    @Property("QVariantMap", notify=flagOverlayChanged)
+    def takeoverState(self):
+        flag = self._activeFlagOverlay
+        if not flag:
+            return {"state": "none"}
+        kind, text = self._flag_kind_and_text(flag)
+        state = "acked" if flag.get("ack_state") == "acked" else "pending"
+        return {"id": flag.get("id"), "kind": kind, "text": text, "state": state}
+
     @Slot(str)
     def acknowledge_flag(self, overlay_id: str):
         self._overlay_manager.acknowledge_flag(overlay_id)
+        self._inbox.ack(overlay_id)
+        self._last_ack_ts = time.time()
         flag = self._overlay_manager.get_top_flag()
         self._activeFlagOverlay = flag if flag else {}
         self.flagOverlayChanged.emit()
+        self.inboxChanged.emit()
+
+    # ---------- INBOX (pit-wall message log) ----------
+    @Property("QVariantList", notify=inboxChanged)
+    def inbox(self):
+        return self._inbox.items()
+
+    @Slot(str)
+    def inbox_mark_done(self, id: str):
+        if self._inbox.mark_done(id):
+            self.inboxChanged.emit()
+            self._schedule_display_publish()
+
+    @Slot()
+    def clear_inbox(self):
+        self._inbox.clear()
+        self.inboxChanged.emit()
 
     def check_warnings(self):
         overlays = self._overlay_manager.get_active_overlays()
@@ -413,6 +459,12 @@ class Dashboard(QObject):
         flag = self._overlay_manager.get_top_flag()
         new_flag = flag if flag else {}
         if new_flag != self._activeFlagOverlay:
+            prev_id = self._activeFlagOverlay.get("id")
+            if new_flag and new_flag.get("id") != prev_id:
+                kind, text = self._flag_kind_and_text(new_flag)
+                self._inbox.add_incoming(new_flag["id"], kind, text)
+                self.inboxChanged.emit()
+                self._schedule_display_publish()
             self._activeFlagOverlay = new_flag
             self.flagOverlayChanged.emit()
 
@@ -515,7 +567,14 @@ class Dashboard(QObject):
             print("Error updating sensors:", e)
 
     def _takeover_summary(self):
-        return None  # Task 8 replaces this with the pit-wall takeover summary
+        p = self._inbox.pending()
+        if p is None:
+            return None
+        return {
+            "text": p["text"],
+            "state": "acked" if p["acked"] else "pending",
+            "acked_ago_secs": (time.time() - p["ackedTs"]) if p["ackedTs"] else None,
+        }
 
     def _recompute_verdict(self):
         """One-sentence verdict for the top strip, recomputed at most every
@@ -667,6 +726,11 @@ class Dashboard(QObject):
         persist the current on-screen layout into the active profile's active
         config. Marshalled to the GUI thread (reads live QML slot state)."""
         QMetaObject.invokeMethod(self, "saveCurrentConfig", Qt.QueuedConnection)
+
+    def _on_inbox_clear(self, topic, data):
+        """Bus callback (MQTT thread) for the pit wall's race-clear command:
+        wipe the driver message inbox. Marshalled to the GUI thread."""
+        QMetaObject.invokeMethod(self, "clear_inbox", Qt.QueuedConnection)
 
     @Slot(str, str)
     def handle_remote_button(self, key: str, cid: str) -> None:
@@ -1138,6 +1202,8 @@ class Dashboard(QObject):
 
     @Slot(str)
     def send_driver_message(self, message: str):
+        self._inbox.add_outgoing(message)
+        self.inboxChanged.emit()
         self._bus.publish("event/driver_message", {
             "message": message,
             "driver":  self.activeProfileName,
@@ -1925,6 +1991,10 @@ class AdminBackend(QObject):
         action = str(data.get("action") or "").lower()
         if action == "clear":
             QMetaObject.invokeMethod(self, "clearRace", Qt.QueuedConnection)
+            # AdminBackend has no reference to Dashboard, so hand the driver
+            # inbox clear off over the bus instead (Dashboard subscribes to
+            # event/inbox_clear and marshals it to clear_inbox()).
+            self._bus.publish("event/inbox_clear", {})
         elif action == "set":
             body = data.get("body")
             secs = None

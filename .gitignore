@@ -15,6 +15,7 @@ venv/
 mqtt_session.json
 timer_state.json
 race_config.json
+inbox.json
 *.db
 *.db-shm
 *.db-wal
