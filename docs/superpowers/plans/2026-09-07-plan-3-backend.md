@@ -79,8 +79,8 @@ export interface DisplayStateTakeover { id: string; kind: string; text: string; 
 export interface DisplayStateModule { id: number; name: string; styles: number }
 export interface DisplayState {
   // legacy (dzisiejszy kontrakt, wymagane)
-  driver: string; configIndex: number; configName: string; level: string; selectedSection: number;
-  seq: number; ts: number; gaugeMenu: boolean[]; ui: unknown; panels: number[]; panelNames: string[];
+  driver: string; configIndex: number; configName: string; level: number; selectedSection: number;
+  seq: number; ts: number; gaugeMenu: boolean[]; ui: unknown; panels: number[]; panelNames: string[];  // level: liczba (1 live · 2 section · 3 module menu · 25 settings …)
   panelSensors: (string | string[] | null)[]; slots: DisplayStateSlot[]; availableProfiles: string[]; availableConfigs: string[];
   // Konsola (R41, opcjonalne — starsze firmware ich nie wysyła)
   mode?: 'console' | string; view?: ConsoleView | string; verdict?: DisplayStateVerdict;
