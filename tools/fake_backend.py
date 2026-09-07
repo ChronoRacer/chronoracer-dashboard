@@ -19,7 +19,7 @@ DASHBOARD_API = {
     "slotConfigs": "prop", "sensorList": "prop", "activeWarnings": "prop", "hasAlarms": "prop", "isWarningActive": "prop",
     "hasFlagOverlay": "prop", "activeFlagOverlay": "prop", "serverConnected": "prop", "signalStrength": "prop", "networkName": "prop",
     "activeProfileName": "prop", "gaugeMenuActive": "prop", "verdictLevel": "prop", "verdictText": "prop", "verdictKey": "prop",
-    "currentView": "prop", "nightMode": "prop", "inbox": "prop", "takeoverState": "prop", "diagRows": "prop", "fuelMain": "prop",
+    "currentView": "prop", "nightMode": "prop", "inbox": "prop", "takeoverState": "prop", "takeoverAckFlash": "prop", "diagRows": "prop", "fuelMain": "prop",
     "lapCount": "prop", "lastLapTime": "prop", "bestLapTime": "prop", "gpsLapTimes": "prop", "sectionSensorSelection": "prop",
     "getSensorValues": "slot", "getSensorAvailable": "slot", "sensorValuesByKey": "slot", "obdGaugeProfiles": "slot",
     "thresholdFor": "slot", "channelStats": "slot", "getChartDataWindowed": "slot", "etaMinutes": "slot", "report_ui": "slot", "layout_changed": "slot",

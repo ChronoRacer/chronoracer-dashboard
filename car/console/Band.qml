@@ -8,6 +8,12 @@ Item {
     readonly property real hi: thr && thr.max !== null ? thr.max : 100
     readonly property real span: Math.max(hi - lo, 1e-9)
     function pct(v) { return Math.max(0, Math.min(1, (v - lo) / span)) }
+    // Unclamped fraction, for the gate-visibility check below — pct() above
+    // clamps to [0,1] for drawing position, which used to leave an
+    // out-of-range gate parked (visibly wrong) at the track edge instead of
+    // omitting it (design rule, carried from Task 8's pit-wall mirror,
+    // which already omits).
+    function rawPct(v) { return (v - lo) / span }
     readonly property string st: stateOverride !== "" ? stateOverride : (thr ? _state() : "calm")
     function _state() {
         if (isNaN(band.value) || !band.thr) return "calm"
@@ -26,7 +32,12 @@ Item {
         color: band.st === "alarm" ? Theme.redline : band.st === "warn" ? Theme.amber : Theme.fillCalm }
     Repeater { model: [["warning", Theme.amber], ["alarm", Theme.redline], ["warningHi", Theme.amber], ["alarmHi", Theme.redline]]
         delegate: Rectangle { required property var modelData
-            visible: band.thr && band.thr[modelData[0]] !== null && band.thr[modelData[0]] !== undefined
+            readonly property bool defined: band.thr && band.thr[modelData[0]] !== null && band.thr[modelData[0]] !== undefined
+            // Omit (not clamp-to-edge) a gate whose threshold sits outside
+            // the track's [min,max] span — a gate parked at 0 or width
+            // reads as a real threshold at the track's edge, which it
+            // isn't.
+            visible: defined && band.rawPct(band.thr[modelData[0]]) >= 0 && band.rawPct(band.thr[modelData[0]]) <= 1
             x: visible ? band.pct(band.thr[modelData[0]]) * band.width - 1 : 0; width: 2
             height: band.barH + 4; anchors.bottom: parent.bottom; anchors.bottomMargin: -2; color: modelData[1] } }
     Canvas { visible: !isNaN(band.target); width: 8; height: 5; x: band.pct(band.target) * band.width - 4; anchors.bottom: track.top; anchors.bottomMargin: 1

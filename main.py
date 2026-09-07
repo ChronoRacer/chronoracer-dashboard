@@ -22,6 +22,7 @@ from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
                              module_id_for_file, registry_for_qml)
 from backend.verdict import CALM
 from backend.inbox import Inbox
+from backend.ackflash import AckFlash
 from backend.commands import VIEWS, next_view
 from backend.ui_settings import load_ui_settings, save_ui_settings
 from backend.display_state import build_display_state
@@ -138,6 +139,7 @@ class Dashboard(QObject):
     viewChanged = Signal()
     nightChanged = Signal()
     diagChanged = Signal()
+    takeoverAckFlashChanged = Signal()
 
     def __init__(
         self,
@@ -170,6 +172,11 @@ class Dashboard(QObject):
         self._activeFlagOverlay: dict = {}
         self._inbox = Inbox()
         self._last_ack_ts: float = 0.0
+        # 1.2 s "POTWIERDZONE" takeover flash after acknowledge_flag (R31) —
+        # the boolean transitions are polled from update_data()'s existing
+        # timer (see there), not a new one.
+        self._ack_flash = AckFlash()
+        self._ack_flash_active = False
 
         self._dashboardLevel = 1
         self._selectedSection = -1
@@ -430,11 +437,23 @@ class Dashboard(QObject):
         self._overlay_manager.acknowledge_flag(overlay_id)
         self._inbox.ack(overlay_id)
         self._last_ack_ts = time.time()
+        self._ack_flash.trigger(self._last_ack_ts)
+        self._ack_flash_active = True
+        self.takeoverAckFlashChanged.emit()
         flag = self._overlay_manager.get_top_flag()
         self._activeFlagOverlay = flag if flag else {}
         self.flagOverlayChanged.emit()
         self.inboxChanged.emit()
         self._schedule_display_publish()
+
+    @Property(bool, notify=takeoverAckFlashChanged)
+    def takeoverAckFlash(self):
+        """True for 1.2 s after acknowledge_flag (backend/ackflash.py) — the
+        Takeover.qml "POTWIERDZONE" green screen. The property's own value
+        transitions on its own timer-less clock (AckFlash.active(now)); the
+        `takeoverAckFlashChanged` emit that tells QML to re-read it happens
+        here on trigger, and from update_data() when the window lapses."""
+        return self._ack_flash.active(time.time())
 
     # ---------- INBOX (pit-wall message log) ----------
     @Property("QVariantList", notify=inboxChanged)
@@ -588,6 +607,9 @@ class Dashboard(QObject):
                 self._currentLapTime = time.monotonic() - self._lapStartTs
             if now - self._verdict_last_ts >= 0.5:
                 self._recompute_verdict()
+            if self._ack_flash_active and not self._ack_flash.active(now):
+                self._ack_flash_active = False
+                self.takeoverAckFlashChanged.emit()
         except Exception as e:
             print("Error updating sensors:", e)
 
