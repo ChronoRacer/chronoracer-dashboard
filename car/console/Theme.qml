@@ -9,6 +9,7 @@ QtObject {
     readonly property color ruleHi:   Qt.rgba(232/255, 237/255, 242/255, 0.16)
     readonly property color track:    Qt.rgba(232/255, 237/255, 242/255, 0.13)
     readonly property color fillCalm: Qt.rgba(232/255, 237/255, 242/255, 0.62)
+    readonly property color driftCalm: Qt.rgba(232/255, 237/255, 242/255, 0.5)
     readonly property string fontDigits: "Saira Condensed"; readonly property string fontDigitsBold: "Saira Condensed SemiBold"
     readonly property string fontText: "Saira";              readonly property string fontTextMedium: "Saira Medium"
     readonly property int strip: 44; readonly property int rail: 22; readonly property int slotW: 416; readonly property int slotH: 334

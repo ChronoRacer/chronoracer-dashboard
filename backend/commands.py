@@ -13,6 +13,22 @@ VIEWS = ("overview", "pit", "stint", "stop", "diag")
 
 _TIRE_KEYS = ("fl", "fr", "rl", "rr")
 
+
+def next_view(current: str, button: str) -> str:
+    """Console shell navigation: `Left`/`Right` step through `VIEWS` without
+    wrapping at either end; every other button leaves `current` unchanged.
+    An unrecognised `current` (shouldn't happen in practice) resets to the
+    first view rather than raising."""
+    if current not in VIEWS:
+        return VIEWS[0]
+    idx = VIEWS.index(current)
+    if button == "Right":
+        return VIEWS[min(idx + 1, len(VIEWS) - 1)]
+    if button == "Left":
+        return VIEWS[max(idx - 1, 0)]
+    return current
+
+
 _TRUE_STRINGS = {"1", "true", "on", "yes"}
 _FALSE_STRINGS = {"0", "false", "off", "no"}
 
