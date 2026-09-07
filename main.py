@@ -23,6 +23,8 @@ from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
                              module_id_for_file, registry_for_qml)
 from backend.verdict import CALM
 from backend.inbox import Inbox
+from backend.commands import VIEWS
+from backend.ui_settings import load_ui_settings, save_ui_settings
 
 from services.telemetry_bus import TelemetryBus
 from services.state_store import StateStore
@@ -131,6 +133,8 @@ class Dashboard(QObject):
     activeTrackChanged = Signal()
     lapTimingChanged = Signal()
     verdictChanged = Signal()
+    viewChanged = Signal()
+    nightChanged = Signal()
 
     def __init__(
         self,
@@ -177,6 +181,10 @@ class Dashboard(QObject):
 
         self._verdict = {"level": "calm", "text": CALM, "key": None}
         self._verdict_last_ts = 0.0
+
+        # ── Konsola view / night mode (pit-wall-driven, see backend/commands.py) ──
+        self._currentView = "overview"
+        self._nightMode = bool(load_ui_settings().get("night", False))
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)
@@ -271,6 +279,9 @@ class Dashboard(QObject):
         # command (see AdminBackend._on_race_cmd) reaches the inbox via the
         # bus instead — same marshal-to-GUI-thread pattern as _on_save_layout.
         bus.subscribe("event/inbox_clear",        self._on_inbox_clear)
+        # Pit-wall Konsola commands (see backend/commands.py: view, night).
+        bus.subscribe("event/set_view",           self._on_set_view)
+        bus.subscribe("event/night",              self._on_night)
 
     # ---------- PROPERTIES ----------
     @Property("QVariantList", notify=sensorValuesChanged)
@@ -731,6 +742,50 @@ class Dashboard(QObject):
         """Bus callback (MQTT thread) for the pit wall's race-clear command:
         wipe the driver message inbox. Marshalled to the GUI thread."""
         QMetaObject.invokeMethod(self, "clear_inbox", Qt.QueuedConnection)
+
+    # ---------- KONSOLA VIEW / NIGHT MODE ----------
+    @Property(str, notify=viewChanged)
+    def currentView(self):
+        return self._currentView
+
+    @Slot(str)
+    def set_view(self, view: str) -> None:
+        view = str(view or "").strip().lower()
+        if view not in VIEWS or view == self._currentView:
+            return
+        self._currentView = view
+        self.viewChanged.emit()
+        self._schedule_display_publish()
+
+    def _on_set_view(self, topic, data):
+        """Bus callback (MQTT thread) for the pit wall's view command (see
+        backend/commands.py: route_extra_command("view", ...)). Marshalled to
+        the GUI thread. data: {view: str}."""
+        view = data.get("view") if isinstance(data, dict) else data
+        if not view:
+            return
+        QMetaObject.invokeMethod(self, "set_view", Qt.QueuedConnection, Q_ARG(str, str(view)))
+
+    @Property(bool, notify=nightChanged)
+    def nightMode(self):
+        return self._nightMode
+
+    @Slot(bool)
+    def set_night(self, night: bool) -> None:
+        night = bool(night)
+        if night == self._nightMode:
+            return
+        self._nightMode = night
+        save_ui_settings({"night": night})
+        self.nightChanged.emit()
+        self._schedule_display_publish()
+
+    def _on_night(self, topic, data):
+        """Bus callback (MQTT thread) for the pit wall's night command (see
+        backend/commands.py: route_extra_command("night", ...)). Marshalled to
+        the GUI thread. data: {night: bool}."""
+        night = data.get("night") if isinstance(data, dict) else data
+        QMetaObject.invokeMethod(self, "set_night", Qt.QueuedConnection, Q_ARG(bool, bool(night)))
 
     @Slot(str, str)
     def handle_remote_button(self, key: str, cid: str) -> None:
@@ -1727,15 +1782,28 @@ class AdminBackend(QObject):
     """
     adminStateChanged = Signal()
 
-    def __init__(self, race_timer: RaceTimer, stint_timer: StintTimer, bus: TelemetryBus):
+    def __init__(self, race_timer: RaceTimer, stint_timer: StintTimer, bus: TelemetryBus,
+                 fuel_provider=None, lap_times_provider=None):
         super().__init__()
         self._race_timer  = race_timer
         self._stint_timer = stint_timer
         self._bus         = bus
+        # Callbacks reading Dashboard state (fuelMain %, gpsLapTimes) — used by
+        # fuelLapsLeft / lapsToFlag. Injected rather than a Dashboard reference
+        # so AdminBackend stays independent of Dashboard's full interface.
+        self._fuel_provider = fuel_provider
+        self._lap_times_provider = lap_times_provider
 
         # Race position from the server (delivered as an MQTT command, same inbound
         # path as flags). Marshalled onto the GUI thread before touching QML state.
         bus.subscribe("event/race_position", self._on_race_position)
+
+        # Car-settings commands (tire_targets / fuel_per_lap / pit_target) —
+        # see backend/commands.py. Marshalled onto the GUI thread before
+        # touching _race_cfg / emitting adminStateChanged.
+        bus.subscribe("event/tire_targets", self._on_tire_targets)
+        bus.subscribe("event/fuel_per_lap", self._on_fuel_per_lap)
+        bus.subscribe("event/pit_target",   self._on_pit_target)
 
         self._lap_times: list[dict] = []
         self._position_in_class: int = 0
@@ -1831,7 +1899,10 @@ class AdminBackend(QObject):
                 "best_lap_secs": 0.0,
                 "gap_ahead_secs": 0.0,
                 "stint_start_epoch": None,
-                "stint_correction_secs": 0.0}
+                "stint_correction_secs": 0.0,
+                "tire_targets": {"fl": 2.1, "fr": 2.1, "rl": 2.1, "rr": 2.1},
+                "fuel_per_lap_pct": 0.0,
+                "pit_target_secs": 80.0}
 
     def _load_race_config(self):
         """Return the merged config, or None if the file exists but couldn't be
@@ -2080,6 +2151,149 @@ class AdminBackend(QObject):
             QMetaObject.invokeMethod(
                 self, "setGapAhead", Qt.QueuedConnection, Q_ARG(float, secs)
             )
+
+    # ── Car settings (tire targets / fuel per lap / pit target) ────────────────
+    # Pushed by the pit wall via MQTT (see backend/commands.py: tire_targets,
+    # fuel_per_lap, pit_target) and persisted in race_config.json alongside the
+    # other server-set values, same pattern as target/best lap above.
+    _TIRE_CORNERS = ("fl", "fr", "rl", "rr")
+    _DEFAULT_TIRE_TARGET = 2.1
+    _DEFAULT_PIT_TARGET_SECS = 80.0
+
+    @Property("QVariantMap", notify=adminStateChanged)
+    def tireTargets(self):
+        self._maybe_reload_race_config()
+        tt = self._race_cfg.get("tire_targets") or {}
+        out = {}
+        for k in self._TIRE_CORNERS:
+            try:
+                out[k] = float(tt.get(k, self._DEFAULT_TIRE_TARGET))
+            except (TypeError, ValueError):
+                out[k] = self._DEFAULT_TIRE_TARGET
+        return out
+
+    @Slot(str, float)
+    def setTireTarget(self, corner: str, val: float):
+        if corner not in self._TIRE_CORNERS:
+            return
+        tt = dict(self._race_cfg.get("tire_targets") or {})
+        tt[corner] = max(0.0, float(val))
+        self._race_cfg["tire_targets"] = tt
+        self._save_race_config()
+        self.adminStateChanged.emit()
+
+    def _on_tire_targets(self, topic, data):
+        """Bus callback (MQTT thread) for a pit-wall tire_targets command.
+        data: {fl|fr|rl|rr: float} — one setTireTarget call per corner present
+        (avoids marshalling a whole dict across the Qt thread boundary)."""
+        if not isinstance(data, dict):
+            return
+        for k in self._TIRE_CORNERS:
+            if k not in data:
+                continue
+            try:
+                v = float(data[k])
+            except (TypeError, ValueError):
+                continue
+            QMetaObject.invokeMethod(
+                self, "setTireTarget", Qt.QueuedConnection,
+                Q_ARG(str, k), Q_ARG(float, v)
+            )
+
+    @Property(float, notify=adminStateChanged)
+    def fuelPerLapPct(self):
+        self._maybe_reload_race_config()
+        try:
+            return max(0.0, float(self._race_cfg.get("fuel_per_lap_pct") or 0.0))
+        except (TypeError, ValueError):
+            return 0.0
+
+    @Slot(float)
+    def setFuelPerLapPct(self, pct: float):
+        self._race_cfg["fuel_per_lap_pct"] = max(0.0, float(pct))
+        self._save_race_config()
+        self.adminStateChanged.emit()
+
+    def _on_fuel_per_lap(self, topic, data):
+        """Bus callback (MQTT thread) for a pit-wall fuel_per_lap command.
+        data: {pct: float}."""
+        if not isinstance(data, dict):
+            return
+        try:
+            pct = float(data.get("pct"))
+        except (TypeError, ValueError):
+            return
+        QMetaObject.invokeMethod(
+            self, "setFuelPerLapPct", Qt.QueuedConnection, Q_ARG(float, pct)
+        )
+
+    @Property(float, notify=adminStateChanged)
+    def pitTargetSecs(self):
+        self._maybe_reload_race_config()
+        try:
+            return max(0.0, float(self._race_cfg.get("pit_target_secs") or self._DEFAULT_PIT_TARGET_SECS))
+        except (TypeError, ValueError):
+            return self._DEFAULT_PIT_TARGET_SECS
+
+    @Slot(float)
+    def setPitTargetSecs(self, secs: float):
+        self._race_cfg["pit_target_secs"] = max(0.0, float(secs))
+        self._save_race_config()
+        self.adminStateChanged.emit()
+
+    def _on_pit_target(self, topic, data):
+        """Bus callback (MQTT thread) for a pit-wall pit_target command.
+        data: {seconds: float}."""
+        if not isinstance(data, dict):
+            return
+        try:
+            secs = float(data.get("seconds"))
+        except (TypeError, ValueError):
+            return
+        QMetaObject.invokeMethod(
+            self, "setPitTargetSecs", Qt.QueuedConnection, Q_ARG(float, secs)
+        )
+
+    # ── Derived: laps to flag / fuel laps left ──────────────────────────────────
+    def _avg_lap_secs(self) -> float:
+        """Average of the last 5 completed lap times (from the lap_times_provider
+        callback, newest-first — see Dashboard.gpsLapTimes), falling back to
+        targetLapTime, or 0 if neither is known."""
+        laps = self._lap_times_provider() if self._lap_times_provider else None
+        secs = []
+        for entry in list(laps or [])[:5]:
+            v = entry.get("lap_time") if isinstance(entry, dict) else entry
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                continue
+            if v > 0:
+                secs.append(v)
+        if secs:
+            return sum(secs) / len(secs)
+        return self.targetLapTime
+
+    @Property(float, notify=adminStateChanged)
+    def avgLapSecs(self):
+        return self._avg_lap_secs()
+
+    @Property(float, notify=adminStateChanged)
+    def lapsToFlag(self):
+        avg = self._avg_lap_secs()
+        if avg > 0:
+            return self.raceRemaining / avg
+        return 0.0
+
+    @Property(float, notify=adminStateChanged)
+    def fuelLapsLeft(self):
+        pct = self.fuelPerLapPct
+        if pct > 0:
+            try:
+                fuel = float(self._fuel_provider()) if self._fuel_provider else 0.0
+            except (TypeError, ValueError):
+                fuel = 0.0
+            return fuel / pct
+        return 0.0
 
     # ── Stint timer (wall-clock anchored, counts UP) ───────────────────────────
     # Same principle as the race countdown but counting up from a start epoch
@@ -2400,7 +2614,9 @@ def main():
     dashboard._track_profile_service = track_profile_svc
     dashboard._lap_timing_service    = lap_timing_svc
     dashboard._replay_service        = ReplayService(bus)
-    admin_backend = AdminBackend(race_timer, stint_timer, bus)
+    admin_backend = AdminBackend(race_timer, stint_timer, bus,
+                                  fuel_provider=lambda: dashboard.fuelMain,
+                                  lap_times_provider=lambda: dashboard.gpsLapTimes)
     # Register context properties before loading any QML
     engine.rootContext().setContextProperty("dashboard", dashboard)
     engine.rootContext().setContextProperty("admin", admin_backend)
