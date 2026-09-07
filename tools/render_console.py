@@ -7,12 +7,29 @@ docs/design/renders/) and for design review, not for automated pixel tests.
 
 Usage:
     ./venv/bin/python tools/render_console.py QML_FILE SCENARIO_JSON OUT_PNG \\
-        [--size 1280x400] [--bg '#0A0E14'] [--set prop=value ...] [--strict]
+        [--size 1280x400] [--bg '#0A0E14'] [--set prop=value ...] \\
+        [--root-set prop=value ...] [--after-ms 400] [--strict]
 
 `--set name=value` overrides one dashboard/admin property after the scenario
 loads (before the QML is shown); `value` is parsed as JSON when possible
 (so `--set nightMode=true` or `--set verdictLevel='"watch"'` both work),
-otherwise used as a raw string.
+otherwise used as a raw string. Unlike `--root-set` below, `--set` only
+ever touches the FakeDashboard/FakeAdmin scenario objects — it does not
+reach into the loaded QML tree at all, so it cannot set a property that
+lives on the rendered component itself (e.g. Console.qml's `showSplash`).
+
+`--root-set prop=value` (repeatable) sets a property directly on the loaded
+QML file's *root item* after it loads, before the grab — for a property
+declared on the rendered component itself rather than on `dashboard`/
+`admin` (e.g. `--root-set showSplash=false` for Console.qml's splash
+screen, task-2/8 ruling: the splash otherwise still covers the screen at
+the default 400 ms grab). `value` is parsed as JSON the same way `--set`
+values are. Unknown property names are a hard error (root.setProperty()
+returning false), same as an unknown `--set` name.
+
+`--after-ms N` delays the grab by N ms instead of the default 400 — use it
+when a render needs more time to settle (an animation, a delayed splash
+dismissal) than the default window allows.
 
 `--bg` sets the QQuickView's window background colour (default `#0A0E14`, the
 dash's dark ground) — most car/*.qml roots are `color: "transparent"`, so
@@ -65,6 +82,12 @@ def build_arg_parser():
     parser.add_argument("--bg", default="#0A0E14", help="window background colour (#RRGGBB), default #0A0E14")
     parser.add_argument("--set", action="append", default=[], metavar="prop=value",
                          dest="overrides", help="override a dashboard/admin property after loading the scenario")
+    parser.add_argument("--root-set", action="append", default=[], metavar="prop=value",
+                         dest="root_overrides",
+                         help="set a property on the loaded QML file's root item after it loads "
+                              "(e.g. Console.qml's showSplash) — repeatable")
+    parser.add_argument("--after-ms", type=int, default=400, metavar="N",
+                         dest="after_ms", help="delay the grab by N ms instead of the default 400")
     parser.add_argument("--strict", action="store_true",
                          help="exit 2 if any QML warning was collected during the render "
                               "(the PNG is still written)")
@@ -160,6 +183,17 @@ def main(argv=None):
             print("[render_console] QML error:", error.toString(), file=sys.stderr)
         return 1
 
+    root = view.rootObject()
+    for override in args.root_overrides:
+        name, sep, raw_value = override.partition("=")
+        if not sep:
+            print(f"[render_console] invalid --root-set (expected prop=value): {override!r}", file=sys.stderr)
+            return 1
+        value = _parse_set_value(raw_value)
+        if root is None or not root.setProperty(name, value):
+            print(f"[render_console] unknown --root-set property on the loaded root item: {name!r}", file=sys.stderr)
+            return 1
+
     out_path = Path(args.out_png)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -178,7 +212,7 @@ def main(argv=None):
         app.quit()
 
     view.show()
-    QTimer.singleShot(400, _grab_and_quit)
+    QTimer.singleShot(args.after_ms, _grab_and_quit)
     app.exec()
 
     for error in warnings_log:

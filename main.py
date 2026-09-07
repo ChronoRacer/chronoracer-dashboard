@@ -910,10 +910,14 @@ class Dashboard(QObject):
                 break
             module_id = slot_cfg.get("module", 1)
             try:
-                module_file = module_by_id(module_id)["file"]
+                # legacyFile, not file: these loaders are DashContent.qml's
+                # (car/, legacy UI still live in production) — `file` now
+                # points at the new car/console/modules/*.qml the Console
+                # shell's own SlotHost resolves (Task 8 registry switch).
+                module_file = module_by_id(module_id)["legacyFile"]
             except KeyError:
                 module_id = 1
-                module_file = module_by_id(1)["file"]
+                module_file = module_by_id(1)["legacyFile"]
             self._sectionSensorSelection[i] = module_id
             # Update the named loader in every root window
             for root_obj in self._appEngine.rootObjects():

@@ -12,10 +12,15 @@ Item {
     width: 1280
     height: 400
 
-    // view id -> QML file under views/. Every view resolves to the shared
-    // placeholder until its dedicated view lands in a later task.
+    // Set false via the harness's `--root-set showSplash=false` for every
+    // Console-level render — the splash otherwise still covers the screen
+    // at the harness's 400 ms grab (Task 2 ruling, carried item 2).
+    property bool showSplash: true
+
+    // view id -> QML file under views/. Every view but Przegląd still
+    // resolves to the shared placeholder until its dedicated view lands.
     readonly property var viewSources: ({
-        "overview": "views/PlaceholderView.qml",
+        "overview": "views/OverviewView.qml",
         "pit":      "views/PlaceholderView.qml",
         "stint":    "views/PlaceholderView.qml",
         "stop":     "views/PlaceholderView.qml",
@@ -96,6 +101,17 @@ Item {
         id: rail
         x: 0; y: Theme.strip + Theme.slotH
         width: root.width
+        // Przegląd's hint depends on the nav level (R10/R11 — SlotHost's
+        // amber outline follows the same >=2 threshold, see SlotHost.qml);
+        // every other view keeps Rail's own default hint until its own
+        // view lands.
+        // "◀ ▶ widok · OK szczegóły · Menu" repeats Rail.qml's own default
+        // literally (not a self-reference through `rail.hint`, which would
+        // be a binding loop) for every view but Przegląd.
+        hint: dashboard.currentView !== "overview" ? "◀ ▶ widok · OK szczegóły · Menu"
+              : (dashboard.dashboardLevel === 1 ? "OK — zmień układ"
+                 : dashboard.dashboardLevel === 2 ? "◀ ▶ slot · ▲ ▼ moduł · OK ustawienia · Cancel zapisz"
+                 : "▲ ▼ kanał · OK zatwierdź · Cancel anuluj")
     }
 
     // Takeover overlay lands in Task 9 — empty placeholder for now.
@@ -106,5 +122,6 @@ Item {
     SplashScreen {
         anchors.fill: parent
         z: 100000
+        visible: root.showSplash
     }
 }

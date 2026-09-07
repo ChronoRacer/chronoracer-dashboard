@@ -26,6 +26,59 @@ Item {
         if (c.window) windowSecs = c.window
     }
     Component.onCompleted: applySlotConfig()
+    // SlotHost sets `sectionIndex` in the loaded item's onLoaded — AFTER
+    // this module's own Component.onCompleted already ran applySlotConfig()
+    // against slotConfigs[0] (sectionIndex's own literal default), which is
+    // the *wrong* slot's config whenever this module isn't in slot 0 (task-8
+    // report — SlotHost/menu cursor investigation). Re-apply once sectionIndex
+    // is corrected to the real value.
+    onSectionIndexChanged: applySlotConfig()
+
+    // ── Module menu (configKind single — Task 8) ──────────────────────────
+    // Set by SlotHost.onLoaded to *this* slot's ModuleMenu instance; driven
+    // entirely by plain property assignment + moveCursor()/picked (see
+    // ModuleMenu.qml). Style-2's own "okno" (chart window 5/20/60 min)
+    // selection is a separate, still-deferred control — not wired to this
+    // menu this task; windowSecs only changes via saved config/profile.
+    property var menu: null
+    readonly property string _moduleName: "nadzor"
+    function _menuEntries() {
+        var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
+        var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
+        var live = [], dead = []
+        for (var i = 0; i < entries.length; i++)
+            (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
+        return live.concat(dead)
+    }
+    function _reportMenu() {
+        if (!root.menuActive || !root.menu) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        var items = root.menu.keys.map(function (e) {
+            var v = SensorFeed.value(e.key)
+            return { name: e.name, value: v === undefined ? "brak czujnika" : (SensorFeed.fmt(v, e.unit) + e.unit) }
+        })
+        dashboard.report_ui("slot" + sectionIndex, { kind: "list", title: root.menu.title, items: items, index: root.menu.cursor, style: root.style })
+    }
+    function _openMenu() {
+        if (!root.menu) return
+        var entries = root._menuEntries()
+        root.menu.keys = entries
+        var idx = 0
+        for (var i = 0; i < entries.length; i++) if (entries[i].key === root.selectedSensorKey) { idx = i; break }
+        root.menu.cursor = idx
+        root.menu.title = "kanał dla modułu " + root._moduleName
+        root.menu.style = root.style
+        root.menu.styleCount = root.styleCount
+        root._reportMenu()
+    }
+    function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) dashboard.report_ui("slot" + sectionIndex, null) }
+    onMenuActiveChanged: root._syncMenu()
+    onMenuChanged: root._syncMenu()
+    onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
+    Connections {
+        target: root.menu
+        function onPicked(key) { root.selectedSensorKey = key; root._reportMenu() }
+    }
+
     Connections {
         target: dashboard
         function onSlotConfigsChanged() { applySlotConfig() }
@@ -33,8 +86,8 @@ Item {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
             if (btn === "Left") style = style > 1 ? style - 1 : styleCount
             if (btn === "Right") style = style < styleCount ? style + 1 : 1
-            /* Up/Down on the "okno" menu position: cycle windowSecs
-               300/1200/3600 (ModuleMenu, Task 8). */
+            if (btn === "Up" && root.menu) root.menu.moveCursor(-1)
+            if (btn === "Down" && root.menu) root.menu.moveCursor(1)
         }
     }
 
@@ -77,10 +130,17 @@ Item {
 
     readonly property int windowMin: Math.round(root.windowSecs / 60)
     readonly property var otherWindowMins: [5, 20, 60].filter(function (m) { return m !== root.windowMin })
-    readonly property real dataMin: (SensorFeed.tick, SensorFeed.stats(root.key, root.windowSecs))
-                                     ? SensorFeed.stats(root.key, root.windowSecs).min : root.numValue
-    readonly property real dataMax: (SensorFeed.tick, SensorFeed.stats(root.key, root.windowSecs))
-                                     ? SensorFeed.stats(root.key, root.windowSecs).max : root.numValue
+    // Guard on `.min`/`.max` themselves, not just object truthiness — a key
+    // with no stats history yet (e.g. right after Component.onCompleted's
+    // applySlotConfig() switches `selectedSensorKey` away from its literal
+    // QML default, whose *own* first binding pass ran a tick earlier still
+    // pointed at the default key) gets back `{}` from channelStats(), which
+    // is truthy but has no `.min`/`.max` — assigning that `undefined` to
+    // this `real` property is a hard QML warning (fails --strict), not a
+    // silent no-op (task-8-report.md, overview_picker.json).
+    readonly property var _statsNow: (SensorFeed.tick, SensorFeed.stats(root.key, root.windowSecs))
+    readonly property real dataMin: (root._statsNow && root._statsNow.min !== undefined) ? root._statsNow.min : root.numValue
+    readonly property real dataMax: (root._statsNow && root._statsNow.max !== undefined) ? root._statsNow.max : root.numValue
     readonly property real traceYMin: root.span > 0 ? root.thr.min : (isNaN(root.dataMin) ? 0 : root.dataMin)
     readonly property real traceYMax: root.span > 0 ? root.thr.max : (isNaN(root.dataMax) ? 100 : root.dataMax)
     readonly property var traceSeries: (SensorFeed.tick, (typeof dashboard !== "undefined" && dashboard

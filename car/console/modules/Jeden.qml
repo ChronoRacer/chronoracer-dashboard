@@ -24,6 +24,55 @@ Item {
         if (c.style) style = Math.max(1, Math.min(styleCount, c.style))
     }
     Component.onCompleted: applySlotConfig()
+    // SlotHost sets `sectionIndex` in the loaded item's onLoaded — AFTER
+    // this module's own Component.onCompleted already ran applySlotConfig()
+    // against slotConfigs[0] (sectionIndex's own literal default), which is
+    // the *wrong* slot's config whenever this module isn't in slot 0 (task-8
+    // report — SlotHost/menu cursor investigation). Re-apply once sectionIndex
+    // is corrected to the real value.
+    onSectionIndexChanged: applySlotConfig()
+
+    // ── Module menu (configKind single — Task 8) ──────────────────────────
+    // See Nadzor.qml for the identical (intentionally duplicated) pattern.
+    property var menu: null
+    readonly property string _moduleName: "jeden"
+    function _menuEntries() {
+        var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
+        var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
+        var live = [], dead = []
+        for (var i = 0; i < entries.length; i++)
+            (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
+        return live.concat(dead)
+    }
+    function _reportMenu() {
+        if (!root.menuActive || !root.menu) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        var items = root.menu.keys.map(function (e) {
+            var v = SensorFeed.value(e.key)
+            return { name: e.name, value: v === undefined ? "brak czujnika" : (SensorFeed.fmt(v, e.unit) + e.unit) }
+        })
+        dashboard.report_ui("slot" + sectionIndex, { kind: "list", title: root.menu.title, items: items, index: root.menu.cursor, style: root.style })
+    }
+    function _openMenu() {
+        if (!root.menu) return
+        var entries = root._menuEntries()
+        root.menu.keys = entries
+        var idx = 0
+        for (var i = 0; i < entries.length; i++) if (entries[i].key === root.selectedSensorKey) { idx = i; break }
+        root.menu.cursor = idx
+        root.menu.title = "kanał dla modułu " + root._moduleName
+        root.menu.style = root.style
+        root.menu.styleCount = root.styleCount
+        root._reportMenu()
+    }
+    function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) dashboard.report_ui("slot" + sectionIndex, null) }
+    onMenuActiveChanged: root._syncMenu()
+    onMenuChanged: root._syncMenu()
+    onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
+    Connections {
+        target: root.menu
+        function onPicked(key) { root.selectedSensorKey = key; root._reportMenu() }
+    }
+
     Connections {
         target: dashboard
         function onSlotConfigsChanged() { applySlotConfig() }
@@ -31,6 +80,8 @@ Item {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
             if (btn === "Left") style = style > 1 ? style - 1 : styleCount
             if (btn === "Right") style = style < styleCount ? style + 1 : 1
+            if (btn === "Up" && root.menu) root.menu.moveCursor(-1)
+            if (btn === "Down" && root.menu) root.menu.moveCursor(1)
         }
     }
 
