@@ -22,7 +22,7 @@ from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
                              module_id_for_file, registry_for_qml)
 from backend.verdict import CALM
 from backend.inbox import Inbox
-from backend.commands import VIEWS
+from backend.commands import VIEWS, next_view
 from backend.ui_settings import load_ui_settings, save_ui_settings
 from backend.display_state import build_display_state
 from backend.diag import diag_rows
@@ -1171,7 +1171,10 @@ class Dashboard(QObject):
                 self._warningAcknowledged = False
                 self.warningStatusChanged.emit()
                 return
-            if button == "OK":
+            if button in ("Left", "Right"):
+                self.set_view(next_view(self._currentView, button))
+                return
+            if button == "OK" and self._currentView == "overview":
                 self.selectedSection = 1
                 self.dashboardLevel = LEVEL_SECTION
             return
@@ -1202,6 +1205,7 @@ class Dashboard(QObject):
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_GAUGE_MENU
             elif button == "Cancel":
+                self.saveCurrentConfig()
                 self.selectedSection = -1
                 self.dashboardLevel = LEVEL_NORMAL
 

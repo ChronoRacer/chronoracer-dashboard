@@ -39,7 +39,7 @@ Item {
         readonly property real xa: band.drift ? band.pct(Math.min(band.drift.from, band.drift.to)) * band.width : 0
         readonly property real xb: band.drift ? band.pct(Math.max(band.drift.from, band.drift.to)) * band.width : 0
         readonly property bool rose: band.drift && band.drift.to > band.drift.from
-        readonly property color c: band.st === "alarm" ? Theme.redline : band.st === "warn" ? Theme.amber : Qt.rgba(232/255,237/255,242/255,.5)
+        readonly property color c: band.st === "alarm" ? Theme.redline : band.st === "warn" ? Theme.amber : Theme.driftCalm
         Rectangle { x: parent.xa; y: 5; width: parent.xb - parent.xa; height: 2; color: parent.c }
         Rectangle { x: parent.rose ? parent.xa : parent.xb - 2; y: 0; width: 2; height: 7; color: parent.c } }
 }
