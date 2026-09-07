@@ -1,0 +1,193 @@
+"""Fake `dashboard` / `admin` QML context objects, driven by a JSON scenario
+file (see docs/design/scenarios/*.json).
+
+Lets any car/**/*.qml be rendered offscreen (tools/render_console.py) without
+real hardware, OBD data or MQTT. `DASHBOARD_API` / `ADMIN_API` list every
+name QML is allowed to call on `dashboard` / `admin`; the contract test
+(tests/test_fake_backend_contract.py) keeps them honest against the real
+main.Dashboard / main.AdminBackend classes — a name only belongs here once it
+exists on the real class.
+"""
+import json
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+# name -> "prop" | "slot" | "signal" — full surface QML in car/ may call on
+# `dashboard`.
+DASHBOARD_API = {
+    "dashboardLevel": "prop", "selectedSection": "prop", "sectionModuleIds": "prop", "moduleRegistry": "prop", "cycleOrder": "prop",
+    "slotConfigs": "prop", "sensorList": "prop", "activeWarnings": "prop", "hasAlarms": "prop", "isWarningActive": "prop",
+    "hasFlagOverlay": "prop", "activeFlagOverlay": "prop", "serverConnected": "prop", "signalStrength": "prop", "networkName": "prop",
+    "activeProfileName": "prop", "gaugeMenuActive": "prop", "verdictLevel": "prop", "verdictText": "prop", "verdictKey": "prop",
+    "currentView": "prop", "nightMode": "prop", "inbox": "prop", "takeoverState": "prop", "diagRows": "prop", "fuelMain": "prop",
+    "lapCount": "prop", "lastLapTime": "prop", "bestLapTime": "prop", "gpsLapTimes": "prop", "sectionSensorSelection": "prop",
+    "getSensorValues": "slot", "getSensorAvailable": "slot", "sensorValuesByKey": "slot", "obdGaugeProfiles": "slot",
+    "thresholdFor": "slot", "channelStats": "slot", "getChartDataWindowed": "slot", "report_ui": "slot", "layout_changed": "slot",
+    "acknowledge_flag": "slot", "acknowledge_warning": "slot", "inbox_mark_done": "slot", "set_view": "slot", "set_night": "slot",
+    "open_settings_menu": "slot", "close_settings_menu": "slot", "send_driver_message": "slot",
+    "buttonPressed": "signal", "sensorValuesChanged": "signal", "selectionChanged": "signal", "slotConfigsChanged": "signal",
+    "warningStatusChanged": "signal", "flagOverlayChanged": "signal", "verdictChanged": "signal", "viewChanged": "signal",
+    "inboxChanged": "signal", "nightChanged": "signal", "diagChanged": "signal", "sensorListChanged": "signal", "lapTimingChanged": "signal",
+}
+
+# props only; the real class also has a signal "adminStateChanged" (not
+# name-checked here — QML never calls it directly, it only drives bindings).
+ADMIN_API = {"raceRemaining", "raceCountdownStarted", "targetLapTime", "bestLapTime", "positionInClass", "lastPositionUpdateTs", "now",
+             "positionDecayDuration", "gapAhead", "stintStarted", "stintElapsedWall", "tireTargets", "fuelPerLapPct", "pitTargetSecs",
+             "lapsToFlag", "fuelLapsLeft"}
+
+
+def _make_getter(name):
+    def getter(self):
+        return self._data.get(name)
+    return getter
+
+
+def _make_setter(name):
+    def setter(self, value):
+        self._data[name] = value
+        self.changed.emit()
+    return setter
+
+
+def _build_backend_class(class_name, api, section, slot_specs=None):
+    """Build a QObject subclass serving `api` (name -> "prop"/"slot"/"signal")
+    from a scenario dict's `scenario[section]` sub-tree.
+
+    `slot_specs`: name -> already-@Slot()-decorated function, one per "slot"
+    name in `api` — PySide6 needs each slot's exact arg/result Qt signature,
+    so these are built individually (see the module-level functions below)
+    rather than through a generic per-name closure like the props are.
+    """
+    slot_specs = slot_specs or {}
+    assert set(n for n, k in api.items() if k == "slot") == set(slot_specs), \
+        f"{class_name}: slot_specs must cover exactly the 'slot' names in api"
+
+    attrs = {"changed": Signal()}
+    for name, kind in api.items():
+        if kind == "prop":
+            attrs[name] = Property("QVariant", _make_getter(name), _make_setter(name), notify=attrs["changed"])
+        elif kind == "signal":
+            attrs[name] = Signal()
+    attrs.update(slot_specs)
+
+    def _init(self, scenario=None, parent=None):
+        QObject.__init__(self, parent)
+        self._scenario = scenario or {}
+        self._data = dict(self._scenario.get(section, {}))
+        self.calls = []
+    attrs["__init__"] = _init
+
+    return type(class_name, (QObject,), attrs)
+
+
+# ---------- FakeDashboard slots ----------
+
+def _get_sensor_values(self):
+    self.calls.append(("getSensorValues", ()))
+    return self._scenario.get("sensorValues", [])
+
+
+def _get_sensor_available(self):
+    self.calls.append(("getSensorAvailable", ()))
+    return self._scenario.get("sensorAvailable", [])
+
+
+def _sensor_values_by_key(self):
+    self.calls.append(("sensorValuesByKey", ()))
+    return self._scenario.get("values", {})
+
+
+def _obd_gauge_profiles(self):
+    self.calls.append(("obdGaugeProfiles", ()))
+    return self._scenario.get("obdGaugeProfiles", [])
+
+
+def _threshold_for(self, key):
+    self.calls.append(("thresholdFor", (key,)))
+    return self._scenario.get("thresholds", {}).get(key, {})
+
+
+def _channel_stats(self, key, window_secs):
+    self.calls.append(("channelStats", (key, window_secs)))
+    return self._scenario.get("stats", {}).get(key, {})
+
+
+def _chart_data_windowed(self, key, window_secs, n_points):
+    self.calls.append(("getChartDataWindowed", (key, window_secs, n_points)))
+    return self._scenario.get("series", {}).get(key, [])
+
+
+def _report_ui(self, name, state):
+    self.calls.append(("report_ui", (name, state)))
+
+
+def _layout_changed(self):
+    self.calls.append(("layout_changed", ()))
+
+
+def _acknowledge_flag(self, overlay_id):
+    self.calls.append(("acknowledge_flag", (overlay_id,)))
+
+
+def _acknowledge_warning(self):
+    self.calls.append(("acknowledge_warning", ()))
+
+
+def _inbox_mark_done(self, id_):
+    self.calls.append(("inbox_mark_done", (id_,)))
+
+
+def _set_view(self, view):
+    self.calls.append(("set_view", (view,)))
+
+
+def _set_night(self, night):
+    self.calls.append(("set_night", (night,)))
+
+
+def _open_settings_menu(self):
+    self.calls.append(("open_settings_menu", ()))
+
+
+def _close_settings_menu(self):
+    self.calls.append(("close_settings_menu", ()))
+
+
+def _send_driver_message(self, message):
+    self.calls.append(("send_driver_message", (message,)))
+
+
+_DASHBOARD_SLOT_SPECS = {
+    "getSensorValues": Slot(result="QVariantList")(_get_sensor_values),
+    "getSensorAvailable": Slot(result="QVariantList")(_get_sensor_available),
+    "sensorValuesByKey": Slot(result="QVariantMap")(_sensor_values_by_key),
+    "obdGaugeProfiles": Slot(result="QVariantList")(_obd_gauge_profiles),
+    "thresholdFor": Slot(str, result="QVariantMap")(_threshold_for),
+    "channelStats": Slot(str, float, result="QVariantMap")(_channel_stats),
+    "getChartDataWindowed": Slot(str, float, int, result="QVariantList")(_chart_data_windowed),
+    "report_ui": Slot(str, "QVariant")(_report_ui),
+    "layout_changed": Slot()(_layout_changed),
+    "acknowledge_flag": Slot(str)(_acknowledge_flag),
+    "acknowledge_warning": Slot()(_acknowledge_warning),
+    "inbox_mark_done": Slot(str)(_inbox_mark_done),
+    "set_view": Slot(str)(_set_view),
+    "set_night": Slot(bool)(_set_night),
+    "open_settings_menu": Slot()(_open_settings_menu),
+    "close_settings_menu": Slot()(_close_settings_menu),
+    "send_driver_message": Slot(str)(_send_driver_message),
+}
+
+
+FakeDashboard = _build_backend_class("FakeDashboard", DASHBOARD_API, "dashboard", _DASHBOARD_SLOT_SPECS)
+FakeAdmin = _build_backend_class("FakeAdmin", {n: "prop" for n in ADMIN_API}, "admin")
+
+
+def load_scenario(path):
+    """Load a scenario JSON file, returning (FakeDashboard, FakeAdmin) seeded
+    from it — `scenario["dashboard"]`/`scenario["admin"]` for property values,
+    `scenario["values"]`/`["thresholds"]`/`["stats"]`/`["series"]` for the
+    sensor-data slots."""
+    with open(path) as f:
+        scenario = json.load(f)
+    return FakeDashboard(scenario), FakeAdmin(scenario)
