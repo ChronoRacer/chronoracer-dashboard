@@ -17,14 +17,17 @@ Item {
     // at the harness's 400 ms grab (Task 2 ruling, carried item 2).
     property bool showSplash: true
 
-    // view id -> QML file under views/. Every view but Przegląd still
-    // resolves to the shared placeholder until its dedicated view lands.
+    // view id -> QML file under views/. Every view now has its own file
+    // (Task 10: PitView/StintView; Task 11's StopView/DiagView committed at
+    // 9f14d6f but left this mapping unwired for Task 10 to finish — see
+    // task-11-report.md "Console.qml wiring — deliberately left for a
+    // follow-up").
     readonly property var viewSources: ({
         "overview": "views/OverviewView.qml",
-        "pit":      "views/PlaceholderView.qml",
-        "stint":    "views/PlaceholderView.qml",
-        "stop":     "views/PlaceholderView.qml",
-        "diag":     "views/PlaceholderView.qml"
+        "pit":      "views/PitView.qml",
+        "stint":    "views/StintView.qml",
+        "stop":     "views/StopView.qml",
+        "diag":     "views/DiagView.qml"
     })
     readonly property var viewNames: ({
         "overview": "Przegląd",
@@ -103,15 +106,19 @@ Item {
         width: root.width
         // Przegląd's hint depends on the nav level (R10/R11 — SlotHost's
         // amber outline follows the same >=2 threshold, see SlotHost.qml);
-        // every other view keeps Rail's own default hint until its own
-        // view lands.
-        // "◀ ▶ widok · OK szczegóły · Menu" repeats Rail.qml's own default
-        // literally (not a self-reference through `rail.hint`, which would
-        // be a binding loop) for every view but Przegląd.
-        hint: dashboard.currentView !== "overview" ? "◀ ▶ widok · OK szczegóły · Menu"
-              : (dashboard.dashboardLevel === 1 ? "OK — zmień układ"
+        // every other view now sets its own per-screen hint (task-10-brief.md
+        // Interfaces for pit/stint; task-11-brief.md's ZJAZD/DIAGNOSTYKA
+        // rail hints, left unwired by Task 11 — see its report — landed
+        // here alongside Task 10's own two).
+        hint: dashboard.currentView === "overview"
+              ? (dashboard.dashboardLevel === 1 ? "OK — zmień układ"
                  : dashboard.dashboardLevel === 2 ? "◀ ▶ slot · ▲ ▼ moduł · OK ustawienia · Cancel zapisz"
                  : "▲ ▼ kanał · OK zatwierdź · Cancel anuluj")
+              : dashboard.currentView === "pit" ? "▲ ▼ historia · OK wykonane"
+              : dashboard.currentView === "stint" ? "OK — poprzedni stint"
+              : dashboard.currentView === "stop" ? "OK odhacza · Cancel kończy postój"
+              : dashboard.currentView === "diag" ? "OK — lista kanałów"
+              : "◀ ▶ widok · OK szczegóły · Menu"
     }
 
     // Screen takeover for a pit-wall message / race flag (Task 9, spec R31)
