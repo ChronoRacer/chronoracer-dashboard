@@ -35,7 +35,8 @@
       {"id": "m1", "ts": 400.0, "kind": "pit", "text": "Paliwo 20 l", "acked": true, "ackedTs": 405.0, "done": true, "outgoing": false},
       {"id": "m2", "ts": 420.0, "kind": "pit", "text": "Zmiana kierowcy", "acked": true, "ackedTs": 425.0, "done": true, "outgoing": false},
       {"id": "m3", "ts": 440.0, "kind": "pit", "text": "Dobić tył P do 2.10", "acked": true, "ackedTs": 445.0, "done": false, "outgoing": false},
-      {"id": "m4", "ts": 460.0, "kind": "info", "text": "Przetrzeć szybę", "acked": true, "ackedTs": 465.0, "done": false, "outgoing": false}
+      {"id": "m4", "ts": 460.0, "kind": "info", "text": "Przetrzeć szybę", "acked": true, "ackedTs": 465.0, "done": false, "outgoing": false},
+      {"id": "m5", "ts": 470.0, "kind": "pit", "text": "Sprawdzić mocowanie splittera z przodu, ktoś mówił że stukało na prostej za boksami", "acked": true, "ackedTs": 475.0, "done": false, "outgoing": false}
     ],
     "takeoverState": {"state": "none"},
     "diagRows": [],
@@ -50,7 +51,8 @@
       {"id": "m1", "text": "Paliwo 20 l", "done": true},
       {"id": "m2", "text": "Zmiana kierowcy", "done": true},
       {"id": "m3", "text": "Dobić tył P do 2.10", "done": false},
-      {"id": "m4", "text": "Przetrzeć szybę", "done": false}
+      {"id": "m4", "text": "Przetrzeć szybę", "done": false},
+      {"id": "m5", "text": "Sprawdzić mocowanie splittera z przodu, ktoś mówił że stukało na prostej za boksami", "done": false}
     ]
   },
   "admin": {

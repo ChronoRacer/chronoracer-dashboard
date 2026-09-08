@@ -1,4 +1,4 @@
-from backend.stopdetect import StopDetector
+from backend.stopdetect import StopDetector, fresh_speed
 
 
 def test_enters_after_5s_below_threshold_with_stint_started():
@@ -100,3 +100,49 @@ def test_missing_speed_reading_is_a_no_op():
 def test_stopped_since_none_before_any_stop():
     d = StopDetector()
     assert d.stopped_since is None
+
+
+def test_fresh_speed_returns_value_when_within_stale_window():
+    values = {"obd_vehicle_speed": 0.0}
+    stamps = {"obd_vehicle_speed": 100.0}
+    assert fresh_speed(values, stamps, now=110.0, stale_after=30.0) == 0.0
+
+
+def test_fresh_speed_returns_none_when_stale():
+    """A frozen reading from before an OBD hiccup must not read as a real
+    standstill — the whole point of this fix (a stuck non-zero speed would
+    otherwise block auto-enter forever; a stuck zero would fake one)."""
+    values = {"obd_vehicle_speed": 0.0}
+    stamps = {"obd_vehicle_speed": 100.0}
+    assert fresh_speed(values, stamps, now=131.0, stale_after=30.0) is None
+
+
+def test_fresh_speed_returns_none_when_key_absent():
+    assert fresh_speed({}, {}, now=100.0, stale_after=30.0) is None
+
+
+def test_fresh_speed_boundary_is_still_fresh():
+    values = {"obd_vehicle_speed": 5.0}
+    stamps = {"obd_vehicle_speed": 100.0}
+    assert fresh_speed(values, stamps, now=130.0, stale_after=30.0) == 5.0
+
+
+def test_stale_speed_does_not_fake_or_block_a_stop():
+    """A stuck non-zero speed after the sensor goes stale must not suppress
+    a real standstill: the detector should keep seeing `None` (a no-op) and
+    still be free to enter once a fresh, genuinely-low reading arrives."""
+    d = StopDetector()
+    now = 100.0
+    stamps = {"obd_vehicle_speed": now}
+    # Frozen at 80 km/h — sensor stopped updating right here.
+    assert d.update(fresh_speed({"obd_vehicle_speed": 80.0}, stamps, now, 30.0), True, now) is None
+    now += 31.0   # now stale — fresh_speed must yield None, not the frozen 80.0
+    assert fresh_speed({"obd_vehicle_speed": 80.0}, stamps, now, 30.0) is None
+    assert d.update(None, True, now) is None
+    # A fresh, low reading arrives and the detector proceeds normally.
+    stamps["obd_vehicle_speed"] = now
+    now += 0.1
+    assert d.update(fresh_speed({"obd_vehicle_speed": 0.0}, stamps, now, 30.0), True, now) is None
+    now += 5.0
+    stamps["obd_vehicle_speed"] = now
+    assert d.update(fresh_speed({"obd_vehicle_speed": 0.0}, stamps, now, 30.0), True, now) == "enter"
