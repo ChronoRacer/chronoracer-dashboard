@@ -27,7 +27,7 @@ from backend.commands import VIEWS, next_view
 from backend.ui_settings import load_ui_settings, save_ui_settings
 from backend.display_state import build_display_state
 from backend.diag import diag_rows
-from backend.stopdetect import StopDetector
+from backend.stopdetect import StopDetector, fresh_speed
 from backend.sensor_catalog import CATALOG as SENSOR_CATALOG
 
 from services.telemetry_bus import TelemetryBus
@@ -612,10 +612,12 @@ class Dashboard(QObject):
             self.sensorValuesChanged.emit()
 
             # ── Konsola Zjazd auto-enter (task-11, spec R38) ──────────────────
-            # One extra dict lookup on the `sensor_values` snapshot already
-            # fetched above this tick — StopDetector itself is a pure function,
-            # no Qt/timers of its own.
-            speed = sensor_values.get("obd_vehicle_speed")
+            # One extra timestamp lookup on the `stamps` snapshot already
+            # fetched above this tick (tick-budget ruling) — `fresh_speed`
+            # applies the same staleness rule `avail` above already uses per
+            # key, so a stuck/frozen OBD reading after a bus hiccup can't
+            # masquerade as a real standstill (fix round 1).
+            speed = fresh_speed(sensor_values, stamps, now, _sensor_stale_after("obd_vehicle_speed"))
             stint_started = bool(self._stint_started_provider()) if self._stint_started_provider else False
             transition = self._stop_detector.update(speed, stint_started, now)
             if transition == "enter":

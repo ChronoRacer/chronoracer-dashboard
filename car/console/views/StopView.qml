@@ -119,16 +119,20 @@ Item {
 
             Repeater {
                 model: root.checklist
-                delegate: Row {
+                // An Item (not Row) so the text can be width-bound to the
+                // column and elided — pit-wall message text is free-form,
+                // unlike the mockup's short fixed examples (fix round 1).
+                delegate: Item {
                     id: checkRow
                     required property var modelData
                     required property int index
-                    spacing: 14
+                    width: parent ? parent.width : 0
                     height: box.height
 
                     Rectangle {
                         id: box
                         width: 21; height: 21
+                        anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         color: checkRow.modelData.done ? Theme.fresh : "transparent"
                         border.width: 2
@@ -140,7 +144,10 @@ Item {
                         font.family: Theme.fontText
                         font.pixelSize: 23
                         color: checkRow.modelData.done ? Theme.slateHi : Theme.bone
+                        anchors.left: box.right; anchors.leftMargin: 14
+                        anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
                     }
                 }
             }
