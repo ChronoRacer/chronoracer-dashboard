@@ -34,6 +34,29 @@ def gauge_menu_should_close(button: str, config_kind, keep_open_requested: bool)
     return button in ("OK", "Cancel")
 
 
+def takeover_ok_consumes(level: int, has_flag_overlay: bool, takeover_pending: bool,
+                          blocking_levels) -> bool:
+    """Whether OK/Cancel should be consumed by main.Dashboard's
+    "ack a still-pending takeover whose OverlayManager entry already
+    auto-expired" fallback (task-9 fix round 2), pulled out of
+    main.handle_button so it's unit testable without Qt.
+
+    Only True when the takeover is actually the *visible top layer*: no
+    flag overlay already up (that's handled by a separate branch before
+    this one ever runs — belt-and-suspenders here), an inbox entry is
+    actually `pending`, and `level` isn't one of `blocking_levels` — the
+    caller passes every level where something else already owns the
+    driver's attention and would otherwise have its first OK/Cancel
+    silently swallowed: LEVEL_SECTION, LEVEL_GAUGE_MENU, and every legacy
+    overlay level (Settings/sensor list/driver profile/driver messages/GPS
+    map — those Loaders paint *above* Takeover as of fix round 1's z-order
+    fix, so a driver in one of them can't even see why their press did
+    nothing)."""
+    if has_flag_overlay or not takeover_pending:
+        return False
+    return level not in blocking_levels
+
+
 def next_view(current: str, button: str) -> str:
     """Console shell navigation: `Left`/`Right` step through `VIEWS` without
     wrapping at either end; every other button leaves `current` unchanged.
