@@ -8,6 +8,11 @@ QtObject {
     // Diagnostyka's "off" pip — a plan-mandated literal (task-11-brief.md /
     // carried item 3), not derived from any other token.
     readonly property color pipOff: "#3A434E"
+    // Boks history message text (mockup `.boks .item .m`, task-10-brief.md)
+    // — a plan-mandated literal, the one in-screen use of this exact hex
+    // (every other #B8C4CE/#C4CDD6 in console-mockup.html sits outside a
+    // `.screen`, in the design-doc's own prose styling, not the dash UI).
+    readonly property color textBody: "#B8C4CE"
     readonly property color rule:     Qt.rgba(232/255, 237/255, 242/255, 0.10)
     readonly property color ruleHi:   Qt.rgba(232/255, 237/255, 242/255, 0.16)
     readonly property color track:    Qt.rgba(232/255, 237/255, 242/255, 0.13)
