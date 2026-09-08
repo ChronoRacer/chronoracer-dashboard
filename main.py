@@ -23,7 +23,7 @@ from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
 from backend.verdict import CALM
 from backend.inbox import Inbox
 from backend.ackflash import AckFlash
-from backend.commands import VIEWS, next_view, gauge_menu_should_close
+from backend.commands import VIEWS, next_view, gauge_menu_should_close, takeover_ok_consumes
 from backend.ui_settings import load_ui_settings, save_ui_settings
 from backend.display_state import build_display_state
 from backend.diag import diag_rows
@@ -97,6 +97,14 @@ _OVERLAY_LEVELS = (
     LEVEL_SETTINGS, LEVEL_SENSOR_LIST, LEVEL_DRIVER_PROFILE,
     LEVEL_DRIVER_MESSAGES, LEVEL_GPS_MAP,
 )
+
+# Levels where a still-pending takeover is NOT the visible top layer (task-9
+# fix round 2) — every _OVERLAY_LEVELS (those Loaders paint above Takeover,
+# fix round 1's z-order fix) plus LEVEL_SECTION/LEVEL_GAUGE_MENU (the driver
+# is actively navigating a slot). Only outside all of these does
+# takeover_ok_consumes() let OK/Cancel fall to _ack_expired_takeover()
+# instead of whatever's actually focused.
+_TAKEOVER_BLOCKING_LEVELS = _OVERLAY_LEVELS + (LEVEL_SECTION, LEVEL_GAUGE_MENU)
 
 
 class Dashboard(QObject):
@@ -1311,8 +1319,17 @@ class Dashboard(QObject):
         # entry backing takeoverState doesn't expire on its own — so a
         # still-pending pit/info takeover must stay dismissable by OK/Cancel
         # even after the overlay's gone, or it becomes stuck on screen.
+        # Fix round 2 (Task 9 re-review): only when the takeover is actually
+        # the visible top layer — legacy overlay Loaders now paint above it
+        # (fix round 1's z-order fix), and a driver navigating LEVEL_SECTION/
+        # LEVEL_GAUGE_MENU has a real, visible thing under their cursor too.
+        # Pure decision in backend.commands.takeover_ok_consumes (unit
+        # tested without Qt, tests/test_navigation.py).
         takeover_state = self.takeoverState
-        if takeover_state.get("state") == "pending" and button in ("OK", "Cancel"):
+        if button in ("OK", "Cancel") and takeover_ok_consumes(
+            self._dashboardLevel, self.hasFlagOverlay,
+            takeover_state.get("state") == "pending", _TAKEOVER_BLOCKING_LEVELS,
+        ):
             self._ack_expired_takeover(takeover_state["id"])
             return
 
