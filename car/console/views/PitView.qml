@@ -38,7 +38,12 @@ Item {
     }
     property int historyScroll: 0
     readonly property int historyRows: 4
-    readonly property var visibleHistory: root.history.slice(root.historyScroll, root.historyScroll + root.historyRows)
+    // How many whole history rows actually fit below the "now" block — see
+    // `histArea.fitRows` below; never more than `historyRows` (4), but fewer
+    // when a tall (e.g. two-line) "now" message leaves less room (review
+    // fix round 1 — a fixed 4-row window used to overflow past the view's
+    // own bottom edge into Rail regardless of how much room was left).
+    readonly property var visibleHistory: root.history.slice(root.historyScroll, root.historyScroll + histArea.fitRows)
 
     function fmtHM(ts) {
         if (ts === null || ts === undefined) return ""
@@ -47,7 +52,10 @@ Item {
         var m = d.getUTCMinutes()
         return (h < 10 ? "0" + h : String(h)) + ":" + (m < 10 ? "0" + m : String(m))
     }
-    function metaText(entry) {
+    // Named distinctly from the `Text { id: metaLine }` it feeds (review fix
+    // round 1 — a same-named `metaText` function *and* id shadowed each
+    // other, an accident waiting to bite the first time either changed).
+    function formatMeta(entry) {
         var t = root.fmtHM(entry.ts)
         return entry.acked ? (t + " · potwierdzone o " + root.fmtHM(entry.ackedTs)) : (t + " · niepotwierdzone")
     }
@@ -62,7 +70,7 @@ Item {
             if (btn === "Up") {
                 root.historyScroll = Math.max(0, root.historyScroll - 1)
             } else if (btn === "Down") {
-                root.historyScroll = Math.min(Math.max(0, root.history.length - root.historyRows), root.historyScroll + 1)
+                root.historyScroll = Math.min(Math.max(0, root.history.length - histArea.fitRows), root.historyScroll + 1)
             } else if (btn === "OK") {
                 if (root.now) dashboard.inbox_mark_done(root.now.id)
             }
@@ -76,7 +84,7 @@ Item {
         Item {
             id: nowBlock
             width: parent.width
-            height: 20 + nowText.implicitHeight + 12 + metaText.implicitHeight + 16
+            height: 20 + nowText.implicitHeight + 12 + metaLine.implicitHeight + 16
             visible: root.now !== null
 
             Rectangle {
@@ -106,8 +114,8 @@ Item {
                     color: (root.now && root.now.done) ? Theme.slateHi : Theme.bone
                 }
                 Text {
-                    id: metaText
-                    text: root.now ? root.metaText(root.now) : ""
+                    id: metaLine
+                    text: root.now ? root.formatMeta(root.now) : ""
                     font.family: Theme.fontText
                     font.pixelSize: 14
                     color: Theme.slate
@@ -121,18 +129,54 @@ Item {
             color: Theme.ruleHi
         }
 
-        // ── history — mockup `.boks .hist` ──
+        // ── history — mockup `.boks .hist` (padding calc(13*u) vertical,
+        // calc(24*u) horizontal; content vertically centred in the
+        // remaining space, "justify-content:center") ──
         Item {
             id: histArea
             width: parent.width
-            height: parent.height - nowBlock.height - 1
+            height: Math.max(0, parent.height - nowBlock.height - 1)
+            // Defensive: even a correct `fitRows` computation shouldn't be
+            // the *only* thing standing between this list and Rail — clip
+            // so a future miscalculation (or a "now" block taller than any
+            // scenario here exercises) can never bleed past this area's own
+            // bottom edge (review fix round 1).
+            clip: true
+
+            // Mockup `.boks .hist` padding is calc(13*u) vertical — used
+            // here as the *minimum reserve* `fitRows` requires before it
+            // will show a given row count (the block's actual rendered
+            // margin, once N rows fit, is `(histArea.height - content) / 2`
+            // via `verticalCenter` below, not this value directly).
+            readonly property real padV: 14
+            // Fixed row height, not Math.max(timeText.implicitHeight,
+            // msgText.implicitHeight) — Saira's line-height metrics run far
+            // taller than the visible ink at these sizes (the same class of
+            // bug StintView.qml's ChanRange hit, see task-10-report.md "Fix
+            // round 1"), which is exactly why this fixed 4-row list used to
+            // land flush against Rail regardless of how tall the "now"
+            // block above actually was (review fix round 1 finding: 11px
+            // measured clearance at rowH 28/padV 13 — now 15px at rowH
+            // 24/padV 14, all four rows still shown for the base scenario).
+            // Text isn't clipped by a shorter box, it just centres.
+            readonly property real rowH: 24
+            readonly property real rowGap: 11
+            // How many whole rows actually fit in the padded area — never
+            // more than `historyRows` (4), but fewer when the "now" block
+            // is tall (e.g. a two-line message) and leaves less room.
+            readonly property int fitRows: {
+                var avail = histArea.height - 2 * histArea.padV
+                if (avail <= 0) return 0
+                var n = Math.floor((avail + histArea.rowGap) / (histArea.rowH + histArea.rowGap))
+                return Math.max(0, Math.min(root.historyRows, n))
+            }
 
             Column {
                 id: histCol
                 anchors.left: parent.left; anchors.leftMargin: 24
                 anchors.right: parent.right; anchors.rightMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 11
+                spacing: histArea.rowGap
 
                 Repeater {
                     model: root.visibleHistory
@@ -140,7 +184,7 @@ Item {
                         id: histRow
                         required property var modelData
                         width: histCol.width
-                        height: Math.max(timeText.implicitHeight, msgText.implicitHeight)
+                        height: histArea.rowH
 
                         Text {
                             id: timeText

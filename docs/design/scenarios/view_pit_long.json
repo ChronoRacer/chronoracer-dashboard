@@ -1,0 +1,188 @@
+{
+  "dashboard": {
+    "dashboardLevel": 1,
+    "selectedSection": -1,
+    "sectionModuleIds": [
+      5,
+      7,
+      6
+    ],
+    "moduleRegistry": [
+      {
+        "id": 1,
+        "name": "nadzor",
+        "styles": 2,
+        "file": "console/modules/Nadzor.qml"
+      },
+      {
+        "id": 2,
+        "name": "jeden",
+        "styles": 3,
+        "file": "console/modules/Jeden.qml"
+      },
+      {
+        "id": 3,
+        "name": "dwa",
+        "styles": 2,
+        "file": "console/modules/Dwa.qml"
+      },
+      {
+        "id": 4,
+        "name": "cztery",
+        "styles": 1,
+        "file": "console/modules/Cztery.qml"
+      },
+      {
+        "id": 5,
+        "name": "szesc",
+        "styles": 2,
+        "file": "console/modules/Szesc.qml"
+      },
+      {
+        "id": 6,
+        "name": "opony",
+        "styles": 1,
+        "file": "console/modules/Opony.qml"
+      },
+      {
+        "id": 7,
+        "name": "wyscig",
+        "styles": 1,
+        "file": "console/modules/Wyscig.qml"
+      }
+    ],
+    "cycleOrder": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "slotConfigs": [],
+    "sensorList": [],
+    "obdGaugeProfiles": [],
+    "activeWarnings": [],
+    "hasAlarms": false,
+    "isWarningActive": false,
+    "hasFlagOverlay": false,
+    "activeFlagOverlay": {},
+    "serverConnected": true,
+    "signalStrength": 4,
+    "networkName": "Delta",
+    "activeProfileName": "Miłosz",
+    "gaugeMenuActive": [
+      false,
+      false,
+      false
+    ],
+    "verdictLevel": "watch",
+    "verdictText": "Polecenie z boksu czeka na wykonanie",
+    "verdictKey": null,
+    "currentView": "pit",
+    "nightMode": false,
+    "inbox": [
+      {
+        "id": "m5",
+        "ts": 51720.0,
+        "kind": "pit",
+        "text": "Box za 2 okrążenia, zmiana na Michała — dotankuj też 5 litrów i sprawdź ciśnienie z tyłu",
+        "acked": true,
+        "ackedTs": 51720.0,
+        "done": false,
+        "outgoing": false
+      },
+      {
+        "id": "m4",
+        "ts": 50700.0,
+        "kind": "info",
+        "text": "Oszczędzaj paliwo, −0.3 l/okr",
+        "acked": true,
+        "ackedTs": 50701.0,
+        "done": true,
+        "outgoing": false
+      },
+      {
+        "id": "m3",
+        "ts": 50520.0,
+        "kind": "message",
+        "text": "przednie koła ślizgają",
+        "acked": false,
+        "ackedTs": null,
+        "done": false,
+        "outgoing": true
+      },
+      {
+        "id": "m2",
+        "ts": 50280.0,
+        "kind": "info",
+        "text": "Żółta w sektorze 2",
+        "acked": true,
+        "ackedTs": 50281.0,
+        "done": true,
+        "outgoing": false
+      },
+      {
+        "id": "m1",
+        "ts": 49260.0,
+        "kind": "info",
+        "text": "Dobre tempo, trzymaj 2:11",
+        "acked": true,
+        "ackedTs": 49261.0,
+        "done": true,
+        "outgoing": false
+      }
+    ],
+    "takeoverState": {
+      "state": "none"
+    },
+    "diagRows": [],
+    "fuelMain": 62.0,
+    "lapCount": 132,
+    "lastLapTime": 131.204,
+    "bestLapTime": 129.812,
+    "gpsLapTimes": [
+      131.5,
+      130.9,
+      129.812,
+      131.2
+    ],
+    "sectionSensorSelection": [
+      0,
+      0,
+      0
+    ],
+    "pitStopSecs": 0.0,
+    "stopChecklist": []
+  },
+  "admin": {
+    "raceRemaining": 6764,
+    "raceCountdownStarted": true,
+    "targetLapTime": 130.0,
+    "bestLapTime": 129.812,
+    "positionInClass": 4,
+    "lastPositionUpdateTs": 1000.0,
+    "now": 1005.0,
+    "positionDecayDuration": 60.0,
+    "gapAhead": 12,
+    "stintStarted": true,
+    "stintElapsedWall": 3124,
+    "tireTargets": {
+      "fl": 2.1,
+      "fr": 2.1,
+      "rl": 2.1,
+      "rr": 2.1
+    },
+    "fuelPerLapPct": 1.31,
+    "pitTargetSecs": 80.0,
+    "lapsToFlag": 31,
+    "fuelLapsLeft": 28
+  },
+  "values": {},
+  "thresholds": {},
+  "stats": {},
+  "series": {},
+  "sensorValues": [],
+  "sensorAvailable": []
+}
