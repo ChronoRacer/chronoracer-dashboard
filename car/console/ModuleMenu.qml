@@ -23,6 +23,11 @@ Item {
     property int cursor: 0
     property int style: 1
     property int styleCount: 1
+    // Which hint line to show (fix round 2) — set by the module:
+    // "channel" (single-config: browsing the one channel's candidates),
+    // "cells" (multi/pair top level: choosing which cell/channel), "pick"
+    // (multi/pair second level: browsing candidates for one cell/channel).
+    property string mode: "channel"
 
     signal picked(string key)
 
@@ -30,6 +35,12 @@ Item {
         if (keys.length === 0) return
         cursor = (cursor + d + keys.length) % keys.length
         picked(keys[cursor].key)
+    }
+
+    function _hintText() {
+        if (root.mode === "cells") return "▲ ▼ komórka · ◀ ▶ styl · OK wybierz kanał · Cancel zapisz"
+        if (root.mode === "pick") return "▲ ▼ kanał · OK zatwierdź · Cancel wróć"
+        return "▲ ▼ kanał · ◀ ▶ styl · OK zatwierdź"
     }
 
     Rectangle {
@@ -61,12 +72,15 @@ Item {
         color: Theme.rule
     }
 
-    // Footer (style line + hint) gets a *reserved*, fixed-height block
-    // anchored to the bottom first — `list` below anchors *up to* its top,
-    // so with 7 rows at 38px each (266px) the list simply clips instead of
-    // painting over "styl N/M" the way a plain `parent.bottom`-anchored
-    // footer over an independently-sized list did (fix round 1 — the
-    // overlap the controller found in the first overview_picker.png).
+    // Footer gets a *reserved*, fixed (34px, never grows — see fix round 2
+    // note below) height block anchored to the bottom first; `listArea`
+    // below anchors *up to* its top. Both the style line ("styl N/M") and
+    // the scroll indicator ("▼ więcej") sit on the *same* top row of this
+    // block (left/right, independently visible) rather than stacking a 3rd
+    // line — keeping the footer's height a constant is what lets
+    // `_visibleRows` below be computed without a circular binding (a
+    // "grow when there's more" footer would depend on `_hasMore`, which
+    // depends on `_visibleRows`, which depends on the footer's own height).
     Item {
         id: footer
         height: 34
@@ -74,6 +88,16 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
+        Text {
+            visible: root._hasMore
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.leftMargin: 8
+            text: "▼ więcej"
+            font.family: Theme.fontText
+            font.pixelSize: 10
+            color: Theme.slate
+        }
         Text {
             visible: root.styleCount > 1
             anchors.top: parent.top
@@ -88,60 +112,84 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 6
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "▲ ▼ kanał · ◀ ▶ styl · OK zatwierdź"
+            text: root._hintText()
             font.family: Theme.fontText
             font.pixelSize: 11
             color: Theme.slate
         }
     }
 
-    ListView {
-        id: list
+    // `listArea` claims exactly the space between the rule and the (fixed-
+    // height) footer via normal anchoring — a perfectly ordinary,
+    // non-circular binding, since footer.height above never depends on
+    // anything computed from this area. `list` itself is then sized to a
+    // *whole* multiple of `_rowH` (never `listArea.height` directly, which
+    // may leave a few leftover px) so it only ever shows complete rows —
+    // fix round 2: 7 rows × 38px didn't fit the ~257px available, clipping
+    // the 7th row's bottom; 36px rows fit exactly 7 in that same space, and
+    // for a longer candidate list `_visibleRows` naturally caps to however
+    // many whole rows *do* fit, with "▼ więcej" (above) and
+    // positionViewAtIndex (below) covering the rest.
+    Item {
+        id: listArea
         anchors.top: rule.bottom
         anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: footer.top
-        anchors.leftMargin: 2
-        anchors.rightMargin: 2
-        clip: true
-        interactive: false
-        boundsBehavior: Flickable.StopAtBounds
-        model: root.keys
-        currentIndex: root.cursor
-        highlightMoveDuration: 0
-        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-        delegate: Rectangle {
-            id: row
-            required property int index
-            required property var modelData
-            width: list.width
-            height: 38
-            color: index === root.cursor ? Theme.amber : "transparent"
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 8
-                anchors.right: valueText.left
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: row.modelData.name
-                font.family: Theme.fontText
-                font.pixelSize: 19
-                elide: Text.ElideRight
-                opacity: MenuGlue.entryDead(SensorFeed, row.modelData) ? 0.42 : 1
-                color: index === root.cursor ? Theme.asphalt : Theme.slateHi
-            }
-            Text {
-                id: valueText
-                anchors.right: parent.right
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                text: MenuGlue.entryValueText(SensorFeed, row.modelData)
-                font.family: Theme.fontDigits
-                font.pixelSize: 17
-                opacity: MenuGlue.entryDead(SensorFeed, row.modelData) ? 0.42 : 1
-                color: index === root.cursor ? Qt.rgba(10 / 255, 14 / 255, 20 / 255, .66) : Theme.slate
+
+        readonly property int _rowH: 36
+        readonly property int _visibleRows: Math.max(1, Math.floor(height / _rowH))
+
+        ListView {
+            id: list
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 2
+            anchors.rightMargin: 2
+            height: listArea._visibleRows * listArea._rowH
+            clip: true
+            interactive: false
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.keys
+            currentIndex: root.cursor
+            highlightMoveDuration: 0
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            delegate: Rectangle {
+                id: row
+                required property int index
+                required property var modelData
+                width: list.width
+                height: listArea._rowH
+                color: index === root.cursor ? Theme.amber : "transparent"
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 8
+                    anchors.right: valueText.left
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.modelData.name
+                    font.family: Theme.fontText
+                    font.pixelSize: 19
+                    elide: Text.ElideRight
+                    opacity: MenuGlue.entryDead(SensorFeed, row.modelData) ? 0.42 : 1
+                    color: index === root.cursor ? Theme.asphalt : Theme.slateHi
+                }
+                Text {
+                    id: valueText
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: MenuGlue.entryValueText(SensorFeed, row.modelData)
+                    font.family: Theme.fontDigits
+                    font.pixelSize: 17
+                    opacity: MenuGlue.entryDead(SensorFeed, row.modelData) ? 0.42 : 1
+                    color: index === root.cursor ? Qt.rgba(10 / 255, 14 / 255, 20 / 255, .66) : Theme.slate
+                }
             }
         }
     }
+
+    readonly property bool _hasMore: root.keys.length > listArea._visibleRows
 }

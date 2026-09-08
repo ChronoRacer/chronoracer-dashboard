@@ -26,6 +26,7 @@ DASHBOARD_API = {
     "thresholdFor": "slot", "channelStats": "slot", "getChartDataWindowed": "slot", "etaMinutes": "slot", "report_ui": "slot", "layout_changed": "slot",
     "acknowledge_flag": "slot", "acknowledge_warning": "slot", "inbox_mark_done": "slot", "set_view": "slot", "set_night": "slot",
     "open_settings_menu": "slot", "close_settings_menu": "slot", "send_driver_message": "slot", "close_gauge_menu": "slot", "open_sensor_list": "slot",
+    "keep_gauge_menu_open": "slot",
     "buttonPressed": "signal", "sensorValuesChanged": "signal", "selectionChanged": "signal", "slotConfigsChanged": "signal",
     "warningStatusChanged": "signal", "flagOverlayChanged": "signal", "verdictChanged": "signal", "viewChanged": "signal",
     "inboxChanged": "signal", "nightChanged": "signal", "diagChanged": "signal", "sensorListChanged": "signal", "lapTimingChanged": "signal",
@@ -173,6 +174,10 @@ def _close_gauge_menu(self):
     self.calls.append(("close_gauge_menu", ()))
 
 
+def _keep_gauge_menu_open(self):
+    self.calls.append(("keep_gauge_menu_open", ()))
+
+
 def _send_driver_message(self, message):
     self.calls.append(("send_driver_message", (message,)))
 
@@ -226,6 +231,7 @@ _DASHBOARD_SLOT_SPECS = {
     "open_sensor_list": Slot()(_named("open_sensor_list", _open_sensor_list)),
     "send_driver_message": Slot(str)(_named("send_driver_message", _send_driver_message)),
     "close_gauge_menu": Slot()(_named("close_gauge_menu", _close_gauge_menu)),
+    "keep_gauge_menu_open": Slot()(_named("keep_gauge_menu_open", _keep_gauge_menu_open)),
 }
 
 

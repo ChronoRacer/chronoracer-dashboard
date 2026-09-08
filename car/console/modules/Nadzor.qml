@@ -82,6 +82,7 @@ Item {
         root.menu.title = "kanał dla modułu " + root._moduleLabel()
         root.menu.style = root.style
         root.menu.styleCount = root.styleCount
+        root.menu.mode = "channel"
         root._reportMenu()
     }
     function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
@@ -112,6 +113,11 @@ Item {
             if (btn === "OK" && root.menu.keys.length && root.menu.keys[root.menu.cursor].key === root._windowKey) {
                 root.windowSecs = root.windowSecs === 300 ? 1200 : (root.windowSecs === 1200 ? 3600 : 300)
                 root._openMenu()
+                // Fix round 2: OK on the "okno" row must not also close
+                // LEVEL_GAUGE_MENU the way every other OK press in a
+                // single-configKind module does (main.py's
+                // gauge_menu_should_close() checks this per-press flag).
+                dashboard.keep_gauge_menu_open()
             }
         }
     }

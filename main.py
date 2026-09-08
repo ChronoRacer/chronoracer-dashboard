@@ -23,7 +23,7 @@ from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
 from backend.verdict import CALM
 from backend.inbox import Inbox
 from backend.ackflash import AckFlash
-from backend.commands import VIEWS, next_view
+from backend.commands import VIEWS, next_view, gauge_menu_should_close
 from backend.ui_settings import load_ui_settings, save_ui_settings
 from backend.display_state import build_display_state
 from backend.diag import diag_rows
@@ -185,6 +185,12 @@ class Dashboard(QObject):
 
         self._gaugeMenuActive = [False, False, False]
         self._gaugeAdjusting = [False, False, False]
+        # Set True (only for the duration of one buttonPressed.emit) by
+        # keep_gauge_menu_open() — Nadzor's "okno" row: OK cycles
+        # windowSecs and should NOT also close LEVEL_GAUGE_MENU the way
+        # every other OK press in a single/none-configKind module does
+        # (task-8 fix round 2). Reset before every emit in handle_button.
+        self._keep_menu_open_requested = False
 
         self._signalStrength = 0
         self._serverConnected = False
@@ -1177,6 +1183,17 @@ class Dashboard(QObject):
             self.gaugeMenuActiveChanged.emit()
         self.dashboardLevel = LEVEL_SECTION
 
+    @Slot()
+    def keep_gauge_menu_open(self) -> None:
+        """A single/none-configKind module applied something on OK without
+        wanting LEVEL_GAUGE_MENU to close (task-8 fix round 2 — currently
+        only Nadzor's "okno" row, which cycles windowSecs on OK instead of
+        picking a channel). Must be called synchronously from QML's
+        buttonPressed handler, during the same press handle_button is
+        dispatching — see gauge_menu_should_close()/LEVEL_GAUGE_MENU below,
+        and the reset right before buttonPressed.emit()."""
+        self._keep_menu_open_requested = True
+
     @Slot(str, "QVariant")
     def report_ui(self, name: str, state) -> None:
         """Called by QML overlays / module menus whenever their visible state
@@ -1306,6 +1323,7 @@ class Dashboard(QObject):
         # post-emit level would then handle the same press a second time at the
         # new level (Cancel → Settings → closed to live dash).
         level = self._dashboardLevel
+        self._keep_menu_open_requested = False   # see keep_gauge_menu_open()
         self.buttonPressed.emit(button)
 
         if button == "Menu":
@@ -1370,21 +1388,22 @@ class Dashboard(QObject):
                 self.dashboardLevel = LEVEL_NORMAL
 
         elif level == LEVEL_GAUGE_MENU:
-            # Up/Down are handled inside the module (via buttonPressed); Python
-            # only owns closing the menu on OK/Cancel — EXCEPT for the
-            # multi/pair configKinds' two-level cell/pick menu (Task 8 fix
-            # round 1 ruling): those modules own OK/Cancel entirely (cell
-            # mode's OK enters pick mode, pick mode's OK/Cancel apply/cancel
-            # and return to cell mode — none of that should close the whole
-            # menu) and call close_gauge_menu() themselves only when Cancel
-            # is pressed in cell (top) mode.
+            # Up/Down are handled inside the module (via buttonPressed);
+            # Python's own OK/Cancel policy is the pure gauge_menu_should_
+            # close() (backend/commands.py, unit tested without Qt) — False
+            # for the multi/pair configKinds' two-level cell/pick menu
+            # (those modules own OK/Cancel entirely: cell mode's OK enters
+            # pick mode, pick mode's OK/Cancel apply/cancel and return to
+            # cell mode, and only call close_gauge_menu() themselves when
+            # Cancel is pressed in cell/top mode — Task 8 fix round 1) and
+            # for a single/none-configKind module that called
+            # keep_gauge_menu_open() during this same press (Nadzor's
+            # "okno" row's OK — Task 8 fix round 2).
             try:
                 cur_config_kind = module_by_id(self._sectionSensorSelection[self._selectedSection])["configKind"]
             except KeyError:
                 cur_config_kind = None
-            if cur_config_kind in ("pair", "multi4", "multi6"):
-                return
-            if button in ("OK", "Cancel"):
+            if gauge_menu_should_close(button, cur_config_kind, self._keep_menu_open_requested):
                 self._gaugeMenuActive[self._selectedSection] = False
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_SECTION

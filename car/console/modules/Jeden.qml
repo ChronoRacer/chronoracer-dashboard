@@ -65,6 +65,7 @@ Item {
         root.menu.title = "kanał dla modułu " + root._moduleLabel()
         root.menu.style = root.style
         root.menu.styleCount = root.styleCount
+        root.menu.mode = "channel"
         root._reportMenu()
     }
     function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
