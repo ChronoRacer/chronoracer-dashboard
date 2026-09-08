@@ -14,6 +14,26 @@ VIEWS = ("overview", "pit", "stint", "stop", "diag")
 _TIRE_KEYS = ("fl", "fr", "rl", "rr")
 
 
+_TWO_LEVEL_MENU_KINDS = ("pair", "multi4", "multi6")
+
+
+def gauge_menu_should_close(button: str, config_kind, keep_open_requested: bool) -> bool:
+    """LEVEL_GAUGE_MENU's OK/Cancel policy (task-8 fix round 2), pulled out
+    of main.handle_button so it's unit testable without Qt. `config_kind` is
+    the active slot's module configKind (`backend.modules`); pair/multi4/
+    multi6 modules own their own two-level cell/pick menu's OK/Cancel
+    entirely (they call close_gauge_menu() themselves only when they
+    actually want to leave). `keep_open_requested` is whether the module
+    called keep_gauge_menu_open() during this same button press (Nadzor's
+    "okno" row: OK cycles windowSecs and stays open, one exception to the
+    otherwise-universal "OK/Cancel closes" rule for single/none configKinds)."""
+    if config_kind in _TWO_LEVEL_MENU_KINDS:
+        return False
+    if keep_open_requested:
+        return False
+    return button in ("OK", "Cancel")
+
+
 def next_view(current: str, button: str) -> str:
     """Console shell navigation: `Left`/`Right` step through `VIEWS` without
     wrapping at either end; every other button leaves `current` unchanged.

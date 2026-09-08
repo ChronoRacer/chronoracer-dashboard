@@ -74,6 +74,7 @@ Item {
         root.menu.title = root._cellTitle(root._menuCell)
         root.menu.style = root.style
         root.menu.styleCount = root.styleCount
+        root.menu.mode = "cells"
         root._reportMenu()
     }
     function _showPick() {
@@ -86,6 +87,7 @@ Item {
         for (var i = 0; i < entries.length; i++) if (entries[i].key === curKey) { idx = i; break }
         root.menu.cursor = idx
         root.menu.title = root._cellTitle(root._menuCell) + " — wybierz kanał"
+        root.menu.mode = "pick"
         root._reportMenu()
     }
     function _syncMenu() { if (root.menuActive) { root._menuCell = 0; root._showCells() } else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
@@ -95,15 +97,17 @@ Item {
     Connections {
         target: root.menu
         function onPicked(key) {
-            // Cell mode: cursor move just changes which cell is highlighted
-            // (tracked separately as `_menuCell` for the title/report). Pick
-            // mode: cursor move is browse-only — OK (onButtonPressed) is
-            // what actually applies it.
+            // Cell mode: cursor move also changes which cell is highlighted
+            // (tracked separately as `_menuCell` for the title/report).
+            // Pick mode: cursor move is browse-only — OK (onButtonPressed)
+            // is what actually applies it — but report_ui must still track
+            // the browsing cursor (fix round 2: it was going stale while
+            // picking, since only cell-mode moves used to re-report).
             if (!root._menuPicking) {
                 root._menuCell = root.menu.cursor
                 root.menu.title = root._cellTitle(root._menuCell)
-                root._reportMenu()
             }
+            root._reportMenu()
         }
     }
 
@@ -112,8 +116,12 @@ Item {
         function onSlotConfigsChanged() { applySlotConfig() }
         function onButtonPressed(btn) {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
-            if (btn === "Left") style = style > 1 ? style - 1 : styleCount
-            if (btn === "Right") style = style < styleCount ? style + 1 : 1
+            // Fix round 2: Left/Right (style) is ignored in pick mode —
+            // only cell mode's ◀▶ cycles style, per the two-level ruling.
+            if (!root._menuPicking) {
+                if (btn === "Left") style = style > 1 ? style - 1 : styleCount
+                if (btn === "Right") style = style < styleCount ? style + 1 : 1
+            }
             if (!root.menu) return
             if (btn === "Up") root.menu.moveCursor(-1)
             if (btn === "Down") root.menu.moveCursor(1)
