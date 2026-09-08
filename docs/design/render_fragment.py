@@ -59,14 +59,29 @@ def _extract_balanced_div(html, open_start):
     raise ValueError("unbalanced <div> while extracting fragment")
 
 
+# Wrapper div classes a comment marker's fragment may open with, checked in
+# this order (first match after the comment wins): a module tile
+# (`.slot-wrap`, e.g. `<!-- 6 four_gauges -->`) or a full 1280x400 screen
+# (`.screen-wrap`, e.g. `<!-- ══ ZJAZD -->`/`<!-- ══ DIAGNOSTYKA -->` — task-11,
+# carried item 7: "screen-level markers").
+_WRAPPER_CLASSES = ("slot-wrap", "screen-wrap")
+
+
 def _find_fragment(html, marker):
-    comment_re = re.compile(r"<!--\s*" + re.escape(marker.strip()) + r"\s*-->")
+    # Screen markers are decorated (`<!-- ══ ZJAZD ══...══ -->`), not the bare
+    # `<!-- marker -->` every module-tile marker uses — so this only requires
+    # `marker` to appear as a whole word inside the comment, not that it's
+    # the comment's entire (trimmed) content.
+    comment_re = re.compile(r"<!--[^>]*\b" + re.escape(marker.strip()) + r"\b[^>]*-->")
     m = comment_re.search(html)
     if m:
-        div_start = html.find('<div class="slot-wrap"', m.end())
-        if div_start == -1:
-            raise ValueError(f"marker {marker!r}: comment found but no following .slot-wrap div")
-        return _extract_balanced_div(html, div_start)
+        starts = [i for i in (html.find(f'<div class="{cls}"', m.end()) for cls in _WRAPPER_CLASSES) if i != -1]
+        if not starts:
+            raise ValueError(
+                f"marker {marker!r}: comment found but no following "
+                f"{'/'.join('.' + c for c in _WRAPPER_CLASSES)} div"
+            )
+        return _extract_balanced_div(html, min(starts))
 
     class_re = re.compile(r'<div\s+class="[^"]*\b' + re.escape(marker.strip()) + r'\b[^"]*"')
     m = class_re.search(html)
@@ -80,7 +95,18 @@ def _rewrite_font_urls(css_text):
     return re.sub(r"url\(\./([^)\"']+)\)", lambda mo: f"url({fonts_dir_uri}/{mo.group(1)})", css_text)
 
 
-def build_harness(fragment):
+def build_harness(fragment, hold_width=437):
+    """`hold_width`: the `.hold` wrapper's CSS width — everything in the
+    mockup is sized off `cqw` container-query units relative to it (or, for
+    a `.screen-wrap`, relative to its own content box, one padding step
+    further in), so this is what makes a render 1:1 with the QML's own
+    pixel grid. 437 (the historical default, unchanged) is exactly a
+    449x358 module-tile render's 449px window width minus `.hold`'s own
+    12px of padding. A screen-level marker (`.screen-wrap`, container width
+    1280 at 100cqw) instead wants `hold_width=1292` (1280 + `.screen-wrap`'s
+    own 12px padding) — see render_console.py's `--size 1280x...` renders
+    for the QML side of the same comparison.
+    """
     mockup_html = MOCKUP.read_text()
     style_m = re.search(r"<style>(.*?)</style>", mockup_html, re.S)
     if not style_m:
@@ -91,7 +117,7 @@ def build_harness(fragment):
         "<!doctype html><html><head><meta charset=\"utf-8\">\n"
         f"<style>\n{fonts_css}\n</style>\n"
         f"<style>\n{mockup_style}\n</style>\n"
-        "<style>.hold{width:437px;padding:6px}</style>\n"
+        f"<style>.hold{{width:{hold_width}px;padding:6px}}</style>\n"
         "</head><body>\n"
         f"<div class=\"hold\">\n{fragment}\n</div>\n"
         "</body></html>\n"
@@ -103,6 +129,11 @@ def build_arg_parser():
     parser.add_argument("marker")
     parser.add_argument("out_png")
     parser.add_argument("--size", default="449x358", help="WIDTHxHEIGHT, default 449x358")
+    parser.add_argument("--hold-width", type=int, default=437, dest="hold_width",
+                         help="`.hold` wrapper CSS width in px, default 437 (a module tile's "
+                              "449px default --size minus 12px of .hold padding) — pass 1292 "
+                              "for a screen-level (`.screen-wrap`) marker at --size 1280x420 "
+                              "or similar, see build_harness()'s docstring")
     return parser
 
 
@@ -121,7 +152,7 @@ def main(argv=None):
         print(f"[render_fragment] {e}", file=sys.stderr)
         return 1
 
-    harness = build_harness(fragment)
+    harness = build_harness(fragment, hold_width=args.hold_width)
 
     out_path = Path(args.out_png)
     out_path.parent.mkdir(parents=True, exist_ok=True)

@@ -21,10 +21,11 @@ DASHBOARD_API = {
     "activeProfileName": "prop", "gaugeMenuActive": "prop", "verdictLevel": "prop", "verdictText": "prop", "verdictKey": "prop",
     "currentView": "prop", "nightMode": "prop", "inbox": "prop", "takeoverState": "prop", "takeoverAckFlash": "prop", "diagRows": "prop", "fuelMain": "prop",
     "lapCount": "prop", "lastLapTime": "prop", "bestLapTime": "prop", "gpsLapTimes": "prop", "sectionSensorSelection": "prop",
+    "pitStopSecs": "prop", "stopChecklist": "prop",
     "getSensorValues": "slot", "getSensorAvailable": "slot", "sensorValuesByKey": "slot", "obdGaugeProfiles": "slot",
     "thresholdFor": "slot", "channelStats": "slot", "getChartDataWindowed": "slot", "etaMinutes": "slot", "report_ui": "slot", "layout_changed": "slot",
     "acknowledge_flag": "slot", "acknowledge_warning": "slot", "inbox_mark_done": "slot", "set_view": "slot", "set_night": "slot",
-    "open_settings_menu": "slot", "close_settings_menu": "slot", "send_driver_message": "slot",
+    "open_settings_menu": "slot", "close_settings_menu": "slot", "send_driver_message": "slot", "close_gauge_menu": "slot", "open_sensor_list": "slot",
     "buttonPressed": "signal", "sensorValuesChanged": "signal", "selectionChanged": "signal", "slotConfigsChanged": "signal",
     "warningStatusChanged": "signal", "flagOverlayChanged": "signal", "verdictChanged": "signal", "viewChanged": "signal",
     "inboxChanged": "signal", "nightChanged": "signal", "diagChanged": "signal", "sensorListChanged": "signal", "lapTimingChanged": "signal",
@@ -168,8 +169,16 @@ def _close_settings_menu(self):
     self.calls.append(("close_settings_menu", ()))
 
 
+def _close_gauge_menu(self):
+    self.calls.append(("close_gauge_menu", ()))
+
+
 def _send_driver_message(self, message):
     self.calls.append(("send_driver_message", (message,)))
+
+
+def _open_sensor_list(self):
+    self.calls.append(("open_sensor_list", ()))
 
 
 def _named(public_name, func):
@@ -214,7 +223,9 @@ _DASHBOARD_SLOT_SPECS = {
     "set_night": Slot(bool)(_named("set_night", _set_night)),
     "open_settings_menu": Slot()(_named("open_settings_menu", _open_settings_menu)),
     "close_settings_menu": Slot()(_named("close_settings_menu", _close_settings_menu)),
+    "open_sensor_list": Slot()(_named("open_sensor_list", _open_sensor_list)),
     "send_driver_message": Slot(str)(_named("send_driver_message", _send_driver_message)),
+    "close_gauge_menu": Slot()(_named("close_gauge_menu", _close_gauge_menu)),
 }
 
 
