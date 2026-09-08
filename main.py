@@ -27,6 +27,7 @@ from backend.commands import VIEWS, next_view
 from backend.ui_settings import load_ui_settings, save_ui_settings
 from backend.display_state import build_display_state
 from backend.diag import diag_rows
+from backend.stopdetect import StopDetector
 from backend.sensor_catalog import CATALOG as SENSOR_CATALOG
 
 from services.telemetry_bus import TelemetryBus
@@ -195,6 +196,15 @@ class Dashboard(QObject):
         # ── Konsola view / night mode (pit-wall-driven, see backend/commands.py) ──
         self._currentView = "overview"
         self._nightMode = bool(load_ui_settings().get("night", False))
+
+        # ── Konsola Zjazd auto-enter (task-11, spec R38) ──────────────────────
+        # `_stint_started_provider` is injected from main() once AdminBackend
+        # exists (AdminBackend is built after Dashboard — see the fuel_provider/
+        # lap_times_provider comment on AdminBackend.__init__ for the same
+        # cross-object-injection pattern, just in the other direction here).
+        self._stint_started_provider = None
+        self._stop_detector = StopDetector()
+        self._stop_entered_ts: float | None = None
 
         # ── Konsola diagnostics rows (backend/diag.py) ────────────────────────
         self._mqtt = None   # injected after construction, see set_mqtt_service()
@@ -600,6 +610,21 @@ class Dashboard(QObject):
             self._sensorValues = new_list
             self._sensorAvailable = avail
             self.sensorValuesChanged.emit()
+
+            # ── Konsola Zjazd auto-enter (task-11, spec R38) ──────────────────
+            # One extra dict lookup on the `sensor_values` snapshot already
+            # fetched above this tick — StopDetector itself is a pure function,
+            # no Qt/timers of its own.
+            speed = sensor_values.get("obd_vehicle_speed")
+            stint_started = bool(self._stint_started_provider()) if self._stint_started_provider else False
+            transition = self._stop_detector.update(speed, stint_started, now)
+            if transition == "enter":
+                self._stop_entered_ts = now
+                self.set_view("stop")
+                self.inboxChanged.emit()   # stopChecklist's window just moved
+            elif transition == "exit":
+                self.set_view("overview")
+
             self.check_warnings()
             # Update current lap time counter
             if self._lapStartTs is not None:
@@ -830,6 +855,32 @@ class Dashboard(QObject):
             return
         QMetaObject.invokeMethod(self, "set_view", Qt.QueuedConnection, Q_ARG(str, str(view)))
 
+    # ---------- KONSOLA ZJAZD (pit-stop clock + checklist, task-11) ----------
+    @Property(float, notify=viewChanged)
+    def pitStopSecs(self):
+        """Seconds since standstill — 0 outside the Zjazd view. Ticks live
+        while in "stop": the reader always sees a fresh `time.time()`, and
+        `_refresh_diag`'s existing 2 s timer re-emits `viewChanged` while
+        `currentView == "stop"` so QML's binding actually re-evaluates
+        without a dedicated timer of its own (see that method)."""
+        if self._currentView == "stop" and self._stop_detector.stopped_since is not None:
+            return max(0.0, time.time() - self._stop_detector.stopped_since)
+        return 0.0
+
+    @Property("QVariantList", notify=inboxChanged)
+    def stopChecklist(self):
+        """Inbox entries ("boks zamówił") from the 10 minutes before this
+        stop began — pit/info messages only (an outgoing driver message has
+        kind "message" and is excluded naturally)."""
+        if self._stop_entered_ts is None:
+            return []
+        cutoff = self._stop_entered_ts - 600.0
+        return [
+            {"id": e["id"], "text": e["text"], "done": e["done"]}
+            for e in self._inbox.items()
+            if e.get("kind") in ("pit", "info") and e.get("ts", 0.0) >= cutoff
+        ]
+
     @Property(bool, notify=nightChanged)
     def nightMode(self):
         return self._nightMode
@@ -877,6 +928,13 @@ class Dashboard(QObject):
         if rows != self._diagRows:
             self._diagRows = rows
             self.diagChanged.emit()
+        # Piggyback the Zjazd pit-stop clock's live tick on this existing 2 s
+        # timer rather than adding a dedicated one (task-11 tick-budget
+        # ruling): `pitStopSecs` reads `time.time()` fresh on every access but
+        # its declared NOTIFY is `viewChanged` (see that property), so nothing
+        # re-reads it in between unless something re-emits that signal.
+        if self._currentView == "stop":
+            self.viewChanged.emit()
 
     @Slot(str, str)
     def handle_remote_button(self, key: str, cid: str) -> None:
@@ -1081,6 +1139,20 @@ class Dashboard(QObject):
         press) — re-snapshot the layout for the pit-wall mirror."""
         self._schedule_display_publish()
 
+    @Slot()
+    def close_gauge_menu(self) -> None:
+        """A multi/pair-configKind module (Cztery/Szesc/Dwa) asking to leave
+        LEVEL_GAUGE_MENU entirely — used only for Cancel pressed in that
+        module's top-level "cells" mode (Task 8 fix round 1: those modules'
+        two-level cell/pick menu owns OK/Cancel itself; see handle_button's
+        LEVEL_GAUGE_MENU branch, which returns early for them instead of
+        closing on every OK/Cancel the way single/none-configKind modules
+        still do)."""
+        if 0 <= self._selectedSection < _N_SECTIONS:
+            self._gaugeMenuActive[self._selectedSection] = False
+            self.gaugeMenuActiveChanged.emit()
+        self.dashboardLevel = LEVEL_SECTION
+
     @Slot(str, "QVariant")
     def report_ui(self, name: str, state) -> None:
         """Called by QML overlays / module menus whenever their visible state
@@ -1222,6 +1294,12 @@ class Dashboard(QObject):
             if button in ("Left", "Right"):
                 self.set_view(next_view(self._currentView, button))
                 return
+            # Zjazd (task-11, spec R38): Cancel manually ends the stop —
+            # OK is handled entirely in StopView.qml (inbox_mark_done on the
+            # cursor row) via buttonPressed, same as every other module.
+            if button == "Cancel" and self._currentView == "stop":
+                self.set_view("overview")
+                return
             if button == "OK" and self._currentView == "overview":
                 self.selectedSection = 1
                 self.dashboardLevel = LEVEL_SECTION
@@ -1259,7 +1337,19 @@ class Dashboard(QObject):
 
         elif level == LEVEL_GAUGE_MENU:
             # Up/Down are handled inside the module (via buttonPressed); Python
-            # only owns closing the menu on OK/Cancel.
+            # only owns closing the menu on OK/Cancel — EXCEPT for the
+            # multi/pair configKinds' two-level cell/pick menu (Task 8 fix
+            # round 1 ruling): those modules own OK/Cancel entirely (cell
+            # mode's OK enters pick mode, pick mode's OK/Cancel apply/cancel
+            # and return to cell mode — none of that should close the whole
+            # menu) and call close_gauge_menu() themselves only when Cancel
+            # is pressed in cell (top) mode.
+            try:
+                cur_config_kind = module_by_id(self._sectionSensorSelection[self._selectedSection])["configKind"]
+            except KeyError:
+                cur_config_kind = None
+            if cur_config_kind in ("pair", "multi4", "multi6"):
+                return
             if button in ("OK", "Cancel"):
                 self._gaugeMenuActive[self._selectedSection] = False
                 self.gaugeMenuActiveChanged.emit()
@@ -2700,6 +2790,11 @@ def main():
     admin_backend = AdminBackend(race_timer, stint_timer, bus,
                                   fuel_provider=lambda: dashboard.fuelMain,
                                   lap_times_provider=lambda: dashboard.gpsLapTimes)
+    # Zjazd auto-enter (task-11) needs admin.stintStarted; AdminBackend is
+    # necessarily built after Dashboard (same reason Dashboard's own
+    # fuel/lap-times providers are injected into AdminBackend above, just the
+    # other direction), so wire it in now that both objects exist.
+    dashboard._stint_started_provider = lambda: admin_backend.stintStarted
     # Register context properties before loading any QML
     engine.rootContext().setContextProperty("dashboard", dashboard)
     engine.rootContext().setContextProperty("admin", admin_backend)
