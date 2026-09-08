@@ -1,5 +1,6 @@
 import QtQuick 6.8
 import console 1.0
+import "menuGlue.js" as MenuGlue
 
 // Generic module-menu overlay: covers the whole slot (SlotHost's own
 // 416×334 frame) while `dashboard.gaugeMenuActive[sectionIndex]` is true.
@@ -10,16 +11,15 @@ import console 1.0
 // double-handles it — task-8-brief.md carried item 4).
 //
 // `keys`: candidate channel entries in caller-chosen display order (dead/
-// stale entries last — R11), each `{key, name, unit}`; `key` must be a
-// valid SensorFeed key so this component can read its live value/state
-// without any extra data path. See docs/design/console-mockup.html
-// `<!-- ══ 5. CONFIG FLOW -->` second screen (`.pcard`/`.ttl`/`.plist`/
-// `.pitem`).
+// stale entries last — R11), each `{key, name, unit}` (a real SensorFeed
+// key) or `{key, name, value}` (a synthetic row — Nadzor's "okno" row).
+// See docs/design/console-mockup.html `<!-- ══ 5. CONFIG FLOW -->` second
+// screen (`.pcard`/`.ttl`/`.plist`/`.pitem`).
 Item {
     id: root
 
     property string title: ""
-    property var keys: []     // [{key, name, unit}, ...]
+    property var keys: []      // [{key, name, unit}] or [{key, name, value}]
     property int cursor: 0
     property int style: 1
     property int styleCount: 1
@@ -30,12 +30,6 @@ Item {
         if (keys.length === 0) return
         cursor = (cursor + d + keys.length) % keys.length
         picked(keys[cursor].key)
-    }
-
-    function _dead(entry) { return (SensorFeed.tick, SensorFeed.value(entry.key)) === undefined }
-    function _valueText(entry) {
-        var v = (SensorFeed.tick, SensorFeed.value(entry.key))
-        return v === undefined ? "brak czujnika" : (SensorFeed.fmt(v, entry.unit) + entry.unit)
     }
 
     Rectangle {
@@ -56,6 +50,7 @@ Item {
         elide: Text.ElideRight
     }
     Rectangle {
+        id: rule
         anchors.top: titleText.bottom
         anchors.topMargin: 4
         anchors.left: parent.left
@@ -66,15 +61,49 @@ Item {
         color: Theme.rule
     }
 
-    ListView {
-        id: list
-        anchors.top: titleText.bottom
-        anchors.topMargin: 10
+    // Footer (style line + hint) gets a *reserved*, fixed-height block
+    // anchored to the bottom first — `list` below anchors *up to* its top,
+    // so with 7 rows at 38px each (266px) the list simply clips instead of
+    // painting over "styl N/M" the way a plain `parent.bottom`-anchored
+    // footer over an independently-sized list did (fix round 1 — the
+    // overlap the controller found in the first overview_picker.png).
+    Item {
+        id: footer
+        height: 34
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.bottom: parent.bottom
+
+        Text {
+            visible: root.styleCount > 1
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            text: "styl " + root.style + " / " + root.styleCount
+            font.family: Theme.fontText
+            font.pixelSize: 11
+            color: Theme.slate
+        }
+        Text {
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 6
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "▲ ▼ kanał · ◀ ▶ styl · OK zatwierdź"
+            font.family: Theme.fontText
+            font.pixelSize: 11
+            color: Theme.slate
+        }
+    }
+
+    ListView {
+        id: list
+        anchors.top: rule.bottom
+        anchors.topMargin: 8
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: footer.top
         anchors.leftMargin: 2
         anchors.rightMargin: 2
-        height: Math.min(7, Math.max(1, root.keys.length)) * 38
         clip: true
         interactive: false
         boundsBehavior: Flickable.StopAtBounds
@@ -99,7 +128,7 @@ Item {
                 font.family: Theme.fontText
                 font.pixelSize: 19
                 elide: Text.ElideRight
-                opacity: root._dead(row.modelData) ? 0.42 : 1
+                opacity: MenuGlue.entryDead(SensorFeed, row.modelData) ? 0.42 : 1
                 color: index === root.cursor ? Theme.asphalt : Theme.slateHi
             }
             Text {
@@ -107,34 +136,12 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: root._valueText(row.modelData)
+                text: MenuGlue.entryValueText(SensorFeed, row.modelData)
                 font.family: Theme.fontDigits
                 font.pixelSize: 17
-                opacity: root._dead(row.modelData) ? 0.42 : 1
+                opacity: MenuGlue.entryDead(SensorFeed, row.modelData) ? 0.42 : 1
                 color: index === root.cursor ? Qt.rgba(10 / 255, 14 / 255, 20 / 255, .66) : Theme.slate
             }
         }
-    }
-
-    Text {
-        visible: root.styleCount > 1
-        anchors.bottom: hint.top
-        anchors.bottomMargin: 2
-        anchors.right: parent.right
-        anchors.rightMargin: 8
-        text: "styl " + root.style + " / " + root.styleCount
-        font.family: Theme.fontText
-        font.pixelSize: 11
-        color: Theme.slate
-    }
-    Text {
-        id: hint
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 6
-        anchors.horizontalCenter: parent.horizontalCenter
-        text: "▲ ▼ kanał · ◀ ▶ styl · OK zatwierdź"
-        font.family: Theme.fontText
-        font.pixelSize: 11
-        color: Theme.slate
     }
 }

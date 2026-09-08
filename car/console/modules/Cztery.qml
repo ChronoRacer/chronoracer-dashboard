@@ -1,5 +1,6 @@
 import QtQuick 6.8
 import console 1.0
+import "../menuGlue.js" as MenuGlue
 
 // Module 4 — Cztery kanały (configKind multi4). Four sensors in a 2x2 tile
 // grid, 3px gutters/margin, full-band tiles (digitPx 66). See
@@ -31,42 +32,79 @@ Item {
     // is corrected to the real value.
     onSectionIndexChanged: applySlotConfig()
 
-    // ── Module menu (configKind multi4 — Task 8) ───────────────────────────
-    // Review-only this task: Up/Down highlights which of the 4 cells is
-    // shown (title "komórka N"); it does not reassign the sensor for that
-    // cell — `selectedSensors` stays whatever the active slotConfig/profile
-    // set. A full per-cell picker needs a 3rd input axis that Left/Right
-    // (now style-only) no longer frees up; see task-8-report.md.
+    // ── Module menu (configKind multi4 — two-level cell/pick, fix round 1) ──
+    // Cell mode (default when the menu opens): Up/Down move the cell
+    // cursor, title "komórka N", list = each cell's current sensor+value;
+    // OK enters pick mode for the highlighted cell, Cancel closes the whole
+    // menu (dashboard.close_gauge_menu() — Python defers entirely to this
+    // module's OK/Cancel while its menu is open; see main.py's
+    // LEVEL_GAUGE_MENU branch). Pick mode: title "komórka N — wybierz
+    // kanał", Up/Down browse the full sensorList+obdGaugeProfiles()
+    // candidate list (current sensor preselected), OK applies to that cell
+    // and returns to cell mode, Cancel returns to cell mode unchanged.
+    // ◀▶ (style) is unaffected by mode — Cztery's styleCount is 1 today
+    // (no-op), kept for parity with every other module's contract block.
     property var menu: null
+    property bool _menuPicking: false
     property int _menuCell: 0
-    function _menuEntries() {
+    function _cellEntries() {
         return root.selectedSensors.map(function (k) { return { key: k, name: SensorFeed.label(k), unit: SensorFeed.unit(k) } })
     }
-    function _reportMenu() {
-        if (!root.menuActive || !root.menu) { dashboard.report_ui("slot" + sectionIndex, null); return }
-        var items = root.menu.keys.map(function (e) {
-            var v = SensorFeed.value(e.key)
-            return { name: e.name, value: v === undefined ? "brak czujnika" : (SensorFeed.fmt(v, e.unit) + e.unit) }
-        })
-        dashboard.report_ui("slot" + sectionIndex, { kind: "list", title: root.menu.title, items: items, index: root.menu.cursor, style: root.style })
+    function _pickEntries() {
+        var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
+        var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
+        var live = [], dead = []
+        for (var i = 0; i < entries.length; i++)
+            (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
+        return live.concat(dead)
     }
-    function _openMenu() {
+    function _cellTitle(i) { return "komórka " + (i + 1) }
+    function _reportMenu() {
+        if (!root.menuActive) { MenuGlue.closeReport(dashboard, sectionIndex); return }
+        MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style,
+                             { mode: root._menuPicking ? "pick" : "cells", cell: root._menuCell })
+    }
+    function _showCells() {
         if (!root.menu) return
-        var entries = root._menuEntries()
+        root._menuPicking = false
+        var entries = root._cellEntries()
         root.menu.keys = entries
         root.menu.cursor = Math.min(root._menuCell, Math.max(0, entries.length - 1))
-        root.menu.title = "komórka " + (root.menu.cursor + 1)
+        root._menuCell = root.menu.cursor
+        root.menu.title = root._cellTitle(root._menuCell)
         root.menu.style = root.style
         root.menu.styleCount = root.styleCount
         root._reportMenu()
     }
-    function _syncMenu() { if (root.menuActive) { root._menuCell = 0; root._openMenu() } else if (root.menu) dashboard.report_ui("slot" + sectionIndex, null) }
+    function _showPick() {
+        if (!root.menu) return
+        root._menuPicking = true
+        var entries = root._pickEntries()
+        root.menu.keys = entries
+        var curKey = root.selectedSensors[root._menuCell]
+        var idx = 0
+        for (var i = 0; i < entries.length; i++) if (entries[i].key === curKey) { idx = i; break }
+        root.menu.cursor = idx
+        root.menu.title = root._cellTitle(root._menuCell) + " — wybierz kanał"
+        root._reportMenu()
+    }
+    function _syncMenu() { if (root.menuActive) { root._menuCell = 0; root._showCells() } else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
     onMenuActiveChanged: root._syncMenu()
     onMenuChanged: root._syncMenu()
     onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
     Connections {
         target: root.menu
-        function onPicked(key) { root._menuCell = root.menu.cursor; root.menu.title = "komórka " + (root._menuCell + 1); root._reportMenu() }
+        function onPicked(key) {
+            // Cell mode: cursor move just changes which cell is highlighted
+            // (tracked separately as `_menuCell` for the title/report). Pick
+            // mode: cursor move is browse-only — OK (onButtonPressed) is
+            // what actually applies it.
+            if (!root._menuPicking) {
+                root._menuCell = root.menu.cursor
+                root.menu.title = root._cellTitle(root._menuCell)
+                root._reportMenu()
+            }
+        }
     }
 
     Connections {
@@ -76,8 +114,22 @@ Item {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
             if (btn === "Left") style = style > 1 ? style - 1 : styleCount
             if (btn === "Right") style = style < styleCount ? style + 1 : 1
-            if (btn === "Up" && root.menu) root.menu.moveCursor(-1)
-            if (btn === "Down" && root.menu) root.menu.moveCursor(1)
+            if (!root.menu) return
+            if (btn === "Up") root.menu.moveCursor(-1)
+            if (btn === "Down") root.menu.moveCursor(1)
+            if (!root._menuPicking) {
+                if (btn === "OK") root._showPick()
+                if (btn === "Cancel") dashboard.close_gauge_menu()
+            } else {
+                if (btn === "OK") {
+                    var picked = root.menu.keys[root.menu.cursor]
+                    var ns = root.selectedSensors.slice()
+                    ns[root._menuCell] = picked.key
+                    root.selectedSensors = ns
+                    root._showCells()
+                }
+                if (btn === "Cancel") root._showCells()
+            }
         }
     }
 

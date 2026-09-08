@@ -35,7 +35,16 @@ def test_module_id_for_file_accepts_legacy_names():
 
 def test_registry_for_qml_is_plain_dicts():
     r = M.registry_for_qml()
-    assert r[0] == {"id": 1, "name": "nadzor", "styles": 2, "file": "console/modules/Nadzor.qml"}
+    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "styles": 2, "file": "console/modules/Nadzor.qml"}
+
+
+def test_registry_labels_are_polish_display_names():
+    # ModuleMenu's title ("kanał dla modułu <label>", fix round 1) reads
+    # this — a fresh QML module list, not the bare `name` identifier.
+    assert [m["label"] for m in M.MODULES] == [
+        "Nadzór", "Jeden kanał", "Dwa kanały", "Cztery kanały",
+        "Sześć kanałów", "Opony", "Wyścig",
+    ]
 
 
 def test_registry_file_points_at_new_console_modules():

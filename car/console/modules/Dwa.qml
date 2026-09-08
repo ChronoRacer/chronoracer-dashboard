@@ -1,5 +1,6 @@
 import QtQuick 6.8
 import console 1.0
+import "../menuGlue.js" as MenuGlue
 
 // Module 3 — Dwa kanały (configKind pair). Two independent sensor channels,
 // styleCount 2. Style 1 ("8 two_slot"): two rows separated by a hairline —
@@ -35,6 +36,89 @@ Item {
         if (c.style) style = Math.max(1, Math.min(styleCount, c.style))
     }
     Component.onCompleted: applySlotConfig()
+    // SlotHost sets `sectionIndex` in the loaded item's onLoaded — AFTER
+    // this module's own Component.onCompleted already ran applySlotConfig()
+    // against slotConfigs[0] (sectionIndex's own literal default), which is
+    // the *wrong* slot's config whenever this module isn't in slot 0
+    // (task-8-report.md, "Fix round 1" — SlotHost/menu cursor investigation).
+    // Re-apply once sectionIndex is corrected to the real value.
+    onSectionIndexChanged: applySlotConfig()
+
+    // ── Module menu (configKind pair — two-level cell/pick, task-8 fix
+    // round 1) ── Cell mode (default when the menu opens): Up/Down move the
+    // channel cursor over A/B, title "czujnik A"/"czujnik B", list shows
+    // each channel's current sensor+value; OK enters pick mode for the
+    // highlighted channel, Cancel closes the whole menu
+    // (dashboard.close_gauge_menu() — Python defers entirely to this
+    // module's OK/Cancel while its menu is open; see main.py's
+    // LEVEL_GAUGE_MENU branch). Pick mode: title "czujnik A/B — wybierz
+    // kanał", Up/Down browse the full sensorList+obdGaugeProfiles()
+    // candidate list (current sensor preselected), OK applies to that
+    // channel and returns to cell mode, Cancel returns to cell mode
+    // unchanged. See Cztery.qml for the identical (intentionally
+    // duplicated) pattern — this is the same two-cell case, just A/B
+    // instead of 0..3.
+    property var menu: null
+    property bool _menuPicking: false
+    property int _menuCell: 0   // 0 = A, 1 = B
+    function _cellKey(i) { return i === 0 ? root._keyA : root._keyB }
+    function _cellEntries() {
+        return [0, 1].map(function (i) {
+            var k = root._cellKey(i)
+            return { key: k, name: SensorFeed.label(k), unit: SensorFeed.unit(k) }
+        })
+    }
+    function _pickEntries() {
+        var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
+        var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
+        var live = [], dead = []
+        for (var i = 0; i < entries.length; i++)
+            (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
+        return live.concat(dead)
+    }
+    function _cellTitle(i) { return i === 0 ? "czujnik A" : "czujnik B" }
+    function _reportMenu() {
+        if (!root.menuActive) { MenuGlue.closeReport(dashboard, sectionIndex); return }
+        MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style,
+                             { mode: root._menuPicking ? "pick" : "cells", cell: root._menuCell })
+    }
+    function _showCells() {
+        if (!root.menu) return
+        root._menuPicking = false
+        root.menu.keys = root._cellEntries()
+        root.menu.cursor = root._menuCell
+        root.menu.title = root._cellTitle(root._menuCell)
+        root.menu.style = root.style
+        root.menu.styleCount = root.styleCount
+        root._reportMenu()
+    }
+    function _showPick() {
+        if (!root.menu) return
+        root._menuPicking = true
+        var entries = root._pickEntries()
+        root.menu.keys = entries
+        var curKey = root._cellKey(root._menuCell)
+        var idx = 0
+        for (var i = 0; i < entries.length; i++) if (entries[i].key === curKey) { idx = i; break }
+        root.menu.cursor = idx
+        root.menu.title = root._cellTitle(root._menuCell) + " — wybierz kanał"
+        root._reportMenu()
+    }
+    function _syncMenu() { if (root.menuActive) { root._menuCell = 0; root._showCells() } else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
+    onMenuActiveChanged: root._syncMenu()
+    onMenuChanged: root._syncMenu()
+    onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
+    Connections {
+        target: root.menu
+        function onPicked(key) {
+            if (!root._menuPicking) {
+                root._menuCell = root.menu.cursor
+                root.menu.title = root._cellTitle(root._menuCell)
+                root._reportMenu()
+            }
+        }
+    }
+
     Connections {
         target: dashboard
         function onSlotConfigsChanged() { applySlotConfig() }
@@ -42,7 +126,21 @@ Item {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
             if (btn === "Left") style = style > 1 ? style - 1 : styleCount
             if (btn === "Right") style = style < styleCount ? style + 1 : 1
-            /* Up/Down on the "kanał A/B" menu cursor (ModuleMenu, Task 8). */
+            if (!root.menu) return
+            if (btn === "Up") root.menu.moveCursor(-1)
+            if (btn === "Down") root.menu.moveCursor(1)
+            if (!root._menuPicking) {
+                if (btn === "OK") root._showPick()
+                if (btn === "Cancel") dashboard.close_gauge_menu()
+            } else {
+                if (btn === "OK") {
+                    var picked = root.menu.keys[root.menu.cursor]
+                    if (root._menuCell === 0) root._keyA = picked.key
+                    else root._keyB = picked.key
+                    root._showCells()
+                }
+                if (btn === "Cancel") root._showCells()
+            }
         }
     }
 

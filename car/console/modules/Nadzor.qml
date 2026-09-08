@@ -1,5 +1,6 @@
 import QtQuick 6.8
 import console 1.0
+import "../menuGlue.js" as MenuGlue
 
 // Module 1 — Nadzór (configKind single). Style 1: hero digit + projection
 // stat column + compact 20-min trace with dotted projection to threshold.
@@ -34,29 +35,42 @@ Item {
     // is corrected to the real value.
     onSectionIndexChanged: applySlotConfig()
 
-    // ── Module menu (configKind single — Task 8) ──────────────────────────
+    // ── Module menu (configKind single — Task 8, "okno" row: fix round 1) ──
     // Set by SlotHost.onLoaded to *this* slot's ModuleMenu instance; driven
     // entirely by plain property assignment + moveCursor()/picked (see
-    // ModuleMenu.qml). Style-2's own "okno" (chart window 5/20/60 min)
-    // selection is a separate, still-deferred control — not wired to this
-    // menu this task; windowSecs only changes via saved config/profile.
+    // ModuleMenu.qml). Style 2 gets one extra synthetic row at the end of
+    // the candidate list, "okno" — not a real sensor key, so `onPicked`
+    // guards it out of `selectedSensorKey`; OK on it (handled in
+    // onButtonPressed below) cycles windowSecs 300→1200→3600 instead
+    // (product ruling, fix round 1 — supersedes the plan's earlier "Up/Down
+    // toggles the okno row" idea: Up/Down here is *only* ever cursor
+    // movement, exactly like any other row).
+    readonly property string _windowKey: "__nadzor_window__"
     property var menu: null
-    readonly property string _moduleName: "nadzor"
+    function _moduleLabel() {
+        var mid = (dashboard.sectionModuleIds && dashboard.sectionModuleIds.length > sectionIndex) ? dashboard.sectionModuleIds[sectionIndex] : 0
+        var reg = dashboard.moduleRegistry
+        for (var i = 0; i < reg.length; i++) if (reg[i].id === mid) return reg[i].label
+        return "nadzor"
+    }
+    function _windowRowText() {
+        var wm = Math.round(root.windowSecs / 60)
+        var opt = function (m) { return wm === m ? ("[" + m + "]") : String(m) }
+        return opt(5) + " · " + opt(20) + " · " + opt(60) + " min"
+    }
     function _menuEntries() {
         var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
         var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
         var live = [], dead = []
         for (var i = 0; i < entries.length; i++)
             (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
-        return live.concat(dead)
+        var out = live.concat(dead)
+        if (root.style === 2) out.push({ key: root._windowKey, name: "okno", value: root._windowRowText() })
+        return out
     }
     function _reportMenu() {
-        if (!root.menuActive || !root.menu) { dashboard.report_ui("slot" + sectionIndex, null); return }
-        var items = root.menu.keys.map(function (e) {
-            var v = SensorFeed.value(e.key)
-            return { name: e.name, value: v === undefined ? "brak czujnika" : (SensorFeed.fmt(v, e.unit) + e.unit) }
-        })
-        dashboard.report_ui("slot" + sectionIndex, { kind: "list", title: root.menu.title, items: items, index: root.menu.cursor, style: root.style })
+        if (!root.menuActive) { MenuGlue.closeReport(dashboard, sectionIndex); return }
+        MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style)
     }
     function _openMenu() {
         if (!root.menu) return
@@ -65,18 +79,24 @@ Item {
         var idx = 0
         for (var i = 0; i < entries.length; i++) if (entries[i].key === root.selectedSensorKey) { idx = i; break }
         root.menu.cursor = idx
-        root.menu.title = "kanał dla modułu " + root._moduleName
+        root.menu.title = "kanał dla modułu " + root._moduleLabel()
         root.menu.style = root.style
         root.menu.styleCount = root.styleCount
         root._reportMenu()
     }
-    function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) dashboard.report_ui("slot" + sectionIndex, null) }
+    function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
     onMenuActiveChanged: root._syncMenu()
     onMenuChanged: root._syncMenu()
-    onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
+    // Re-open (not just re-report) on a style change while the menu is open
+    // — the "okno" row itself only exists in style 2, so the candidate list
+    // must be rebuilt, not just its report_ui mirror.
+    onStyleChanged: if (root.menuActive && root.menu) root._openMenu()
     Connections {
         target: root.menu
-        function onPicked(key) { root.selectedSensorKey = key; root._reportMenu() }
+        function onPicked(key) {
+            if (key !== root._windowKey) root.selectedSensorKey = key
+            root._reportMenu()
+        }
     }
 
     Connections {
@@ -86,8 +106,13 @@ Item {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
             if (btn === "Left") style = style > 1 ? style - 1 : styleCount
             if (btn === "Right") style = style < styleCount ? style + 1 : 1
-            if (btn === "Up" && root.menu) root.menu.moveCursor(-1)
-            if (btn === "Down" && root.menu) root.menu.moveCursor(1)
+            if (!root.menu) return
+            if (btn === "Up") root.menu.moveCursor(-1)
+            if (btn === "Down") root.menu.moveCursor(1)
+            if (btn === "OK" && root.menu.keys.length && root.menu.keys[root.menu.cursor].key === root._windowKey) {
+                root.windowSecs = root.windowSecs === 300 ? 1200 : (root.windowSecs === 1200 ? 3600 : 300)
+                root._openMenu()
+            }
         }
     }
 
