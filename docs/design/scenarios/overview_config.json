@@ -11,42 +11,49 @@
       {
         "id": 1,
         "name": "nadzor",
+        "label": "Nadzór",
         "styles": 2,
         "file": "console/modules/Nadzor.qml"
       },
       {
         "id": 2,
         "name": "jeden",
+        "label": "Jeden kanał",
         "styles": 3,
         "file": "console/modules/Jeden.qml"
       },
       {
         "id": 3,
         "name": "dwa",
+        "label": "Dwa kanały",
         "styles": 2,
         "file": "console/modules/Dwa.qml"
       },
       {
         "id": 4,
         "name": "cztery",
+        "label": "Cztery kanały",
         "styles": 1,
         "file": "console/modules/Cztery.qml"
       },
       {
         "id": 5,
         "name": "szesc",
+        "label": "Sześć kanałów",
         "styles": 2,
         "file": "console/modules/Szesc.qml"
       },
       {
         "id": 6,
         "name": "opony",
+        "label": "Opony",
         "styles": 1,
         "file": "console/modules/Opony.qml"
       },
       {
         "id": 7,
         "name": "wyscig",
+        "label": "Wyścig",
         "styles": 1,
         "file": "console/modules/Wyscig.qml"
       }

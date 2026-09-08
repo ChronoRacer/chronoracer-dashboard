@@ -1,13 +1,13 @@
 """Rejestr modułów slotów: jedna tablica zamiast czterech zduplikowanych list."""
 
 MODULES = [
-    {"id": 1, "name": "nadzor", "file": "console/modules/Nadzor.qml", "legacyFile": "single_gauge.qml",    "styles": 2, "configKind": "single"},
-    {"id": 2, "name": "jeden",  "file": "console/modules/Jeden.qml",  "legacyFile": "single_gauge_v2.qml", "styles": 3, "configKind": "single"},
-    {"id": 3, "name": "dwa",    "file": "console/modules/Dwa.qml",    "legacyFile": "two_slot.qml",        "styles": 2, "configKind": "pair"},
-    {"id": 4, "name": "cztery", "file": "console/modules/Cztery.qml", "legacyFile": "four_gauges.qml",     "styles": 1, "configKind": "multi4"},
-    {"id": 5, "name": "szesc",  "file": "console/modules/Szesc.qml",  "legacyFile": "six_data.qml",        "styles": 2, "configKind": "multi6"},
-    {"id": 6, "name": "opony",  "file": "console/modules/Opony.qml",  "legacyFile": "tire_pressure.qml",   "styles": 1, "configKind": "none"},
-    {"id": 7, "name": "wyscig", "file": "console/modules/Wyscig.qml", "legacyFile": "race_info.qml",       "styles": 1, "configKind": "none"},
+    {"id": 1, "name": "nadzor", "label": "Nadzór",        "file": "console/modules/Nadzor.qml", "legacyFile": "single_gauge.qml",    "styles": 2, "configKind": "single"},
+    {"id": 2, "name": "jeden",  "label": "Jeden kanał",   "file": "console/modules/Jeden.qml",  "legacyFile": "single_gauge_v2.qml", "styles": 3, "configKind": "single"},
+    {"id": 3, "name": "dwa",    "label": "Dwa kanały",    "file": "console/modules/Dwa.qml",    "legacyFile": "two_slot.qml",        "styles": 2, "configKind": "pair"},
+    {"id": 4, "name": "cztery", "label": "Cztery kanały", "file": "console/modules/Cztery.qml", "legacyFile": "four_gauges.qml",     "styles": 1, "configKind": "multi4"},
+    {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "console/modules/Szesc.qml",  "legacyFile": "six_data.qml",        "styles": 2, "configKind": "multi6"},
+    {"id": 6, "name": "opony",  "label": "Opony",         "file": "console/modules/Opony.qml",  "legacyFile": "tire_pressure.qml",   "styles": 1, "configKind": "none"},
+    {"id": 7, "name": "wyscig", "label": "Wyścig",        "file": "console/modules/Wyscig.qml", "legacyFile": "race_info.qml",       "styles": 1, "configKind": "none"},
 ]
 CYCLE_ORDER = [m["id"] for m in MODULES]
 
@@ -46,4 +46,4 @@ def migrate_legacy_slot(old_module: int) -> tuple[int, int]:
 
 
 def registry_for_qml() -> list[dict]:
-    return [{"id": m["id"], "name": m["name"], "styles": m["styles"], "file": m["file"]} for m in MODULES]
+    return [{"id": m["id"], "name": m["name"], "label": m["label"], "styles": m["styles"], "file": m["file"]} for m in MODULES]

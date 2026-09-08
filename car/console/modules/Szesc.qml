@@ -1,5 +1,6 @@
 import QtQuick 6.8
 import console 1.0
+import "../menuGlue.js" as MenuGlue
 
 // Module 5 — Sześć kanałów (configKind multi6), two styles: 1 = 2x3 tile
 // grid (dense bands, digitPx 42), 2 = six full-width list rows (name left,
@@ -33,39 +34,66 @@ Item {
     // is corrected to the real value.
     onSectionIndexChanged: applySlotConfig()
 
-    // ── Module menu (configKind multi6 — Task 8) ───────────────────────────
-    // Review-only this task — see Cztery.qml for the identical
-    // (intentionally duplicated) pattern and rationale.
+    // ── Module menu (configKind multi6 — two-level cell/pick, fix round 1) ──
+    // See Cztery.qml for the identical (intentionally duplicated) pattern
+    // and rationale.
     property var menu: null
+    property bool _menuPicking: false
     property int _menuCell: 0
-    function _menuEntries() {
+    function _cellEntries() {
         return root.selectedSensors.map(function (k) { return { key: k, name: SensorFeed.label(k), unit: SensorFeed.unit(k) } })
     }
-    function _reportMenu() {
-        if (!root.menuActive || !root.menu) { dashboard.report_ui("slot" + sectionIndex, null); return }
-        var items = root.menu.keys.map(function (e) {
-            var v = SensorFeed.value(e.key)
-            return { name: e.name, value: v === undefined ? "brak czujnika" : (SensorFeed.fmt(v, e.unit) + e.unit) }
-        })
-        dashboard.report_ui("slot" + sectionIndex, { kind: "list", title: root.menu.title, items: items, index: root.menu.cursor, style: root.style })
+    function _pickEntries() {
+        var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
+        var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
+        var live = [], dead = []
+        for (var i = 0; i < entries.length; i++)
+            (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
+        return live.concat(dead)
     }
-    function _openMenu() {
+    function _cellTitle(i) { return "komórka " + (i + 1) }
+    function _reportMenu() {
+        if (!root.menuActive) { MenuGlue.closeReport(dashboard, sectionIndex); return }
+        MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style,
+                             { mode: root._menuPicking ? "pick" : "cells", cell: root._menuCell })
+    }
+    function _showCells() {
         if (!root.menu) return
-        var entries = root._menuEntries()
+        root._menuPicking = false
+        var entries = root._cellEntries()
         root.menu.keys = entries
         root.menu.cursor = Math.min(root._menuCell, Math.max(0, entries.length - 1))
-        root.menu.title = "komórka " + (root.menu.cursor + 1)
+        root._menuCell = root.menu.cursor
+        root.menu.title = root._cellTitle(root._menuCell)
         root.menu.style = root.style
         root.menu.styleCount = root.styleCount
         root._reportMenu()
     }
-    function _syncMenu() { if (root.menuActive) { root._menuCell = 0; root._openMenu() } else if (root.menu) dashboard.report_ui("slot" + sectionIndex, null) }
+    function _showPick() {
+        if (!root.menu) return
+        root._menuPicking = true
+        var entries = root._pickEntries()
+        root.menu.keys = entries
+        var curKey = root.selectedSensors[root._menuCell]
+        var idx = 0
+        for (var i = 0; i < entries.length; i++) if (entries[i].key === curKey) { idx = i; break }
+        root.menu.cursor = idx
+        root.menu.title = root._cellTitle(root._menuCell) + " — wybierz kanał"
+        root._reportMenu()
+    }
+    function _syncMenu() { if (root.menuActive) { root._menuCell = 0; root._showCells() } else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
     onMenuActiveChanged: root._syncMenu()
     onMenuChanged: root._syncMenu()
     onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
     Connections {
         target: root.menu
-        function onPicked(key) { root._menuCell = root.menu.cursor; root.menu.title = "komórka " + (root._menuCell + 1); root._reportMenu() }
+        function onPicked(key) {
+            if (!root._menuPicking) {
+                root._menuCell = root.menu.cursor
+                root.menu.title = root._cellTitle(root._menuCell)
+                root._reportMenu()
+            }
+        }
     }
 
     Connections {
@@ -75,8 +103,22 @@ Item {
             if (dashboard.selectedSection !== sectionIndex || !menuActive) return
             if (btn === "Left") style = style > 1 ? style - 1 : styleCount
             if (btn === "Right") style = style < styleCount ? style + 1 : 1
-            if (btn === "Up" && root.menu) root.menu.moveCursor(-1)
-            if (btn === "Down" && root.menu) root.menu.moveCursor(1)
+            if (!root.menu) return
+            if (btn === "Up") root.menu.moveCursor(-1)
+            if (btn === "Down") root.menu.moveCursor(1)
+            if (!root._menuPicking) {
+                if (btn === "OK") root._showPick()
+                if (btn === "Cancel") dashboard.close_gauge_menu()
+            } else {
+                if (btn === "OK") {
+                    var picked = root.menu.keys[root.menu.cursor]
+                    var ns = root.selectedSensors.slice()
+                    ns[root._menuCell] = picked.key
+                    root.selectedSensors = ns
+                    root._showCells()
+                }
+                if (btn === "Cancel") root._showCells()
+            }
         }
     }
 

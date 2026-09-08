@@ -1,5 +1,6 @@
 import QtQuick 6.8
 import console 1.0
+import "../menuGlue.js" as MenuGlue
 
 // Module 2 — Jeden kanał (configKind single). Three styles: segmented arc
 // (mockup "7C digital"), segmented vertical ladder ("7D ladder"), full-width
@@ -33,9 +34,15 @@ Item {
     onSectionIndexChanged: applySlotConfig()
 
     // ── Module menu (configKind single — Task 8) ──────────────────────────
-    // See Nadzor.qml for the identical (intentionally duplicated) pattern.
+    // See Nadzor.qml for the identical (intentionally duplicated) pattern
+    // (minus the "okno" row, which is style-2-Nadzor-specific).
     property var menu: null
-    readonly property string _moduleName: "jeden"
+    function _moduleLabel() {
+        var mid = (dashboard.sectionModuleIds && dashboard.sectionModuleIds.length > sectionIndex) ? dashboard.sectionModuleIds[sectionIndex] : 0
+        var reg = dashboard.moduleRegistry
+        for (var i = 0; i < reg.length; i++) if (reg[i].id === mid) return reg[i].label
+        return "jeden"
+    }
     function _menuEntries() {
         var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
         var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
@@ -45,12 +52,8 @@ Item {
         return live.concat(dead)
     }
     function _reportMenu() {
-        if (!root.menuActive || !root.menu) { dashboard.report_ui("slot" + sectionIndex, null); return }
-        var items = root.menu.keys.map(function (e) {
-            var v = SensorFeed.value(e.key)
-            return { name: e.name, value: v === undefined ? "brak czujnika" : (SensorFeed.fmt(v, e.unit) + e.unit) }
-        })
-        dashboard.report_ui("slot" + sectionIndex, { kind: "list", title: root.menu.title, items: items, index: root.menu.cursor, style: root.style })
+        if (!root.menuActive) { MenuGlue.closeReport(dashboard, sectionIndex); return }
+        MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style)
     }
     function _openMenu() {
         if (!root.menu) return
@@ -59,12 +62,12 @@ Item {
         var idx = 0
         for (var i = 0; i < entries.length; i++) if (entries[i].key === root.selectedSensorKey) { idx = i; break }
         root.menu.cursor = idx
-        root.menu.title = "kanał dla modułu " + root._moduleName
+        root.menu.title = "kanał dla modułu " + root._moduleLabel()
         root.menu.style = root.style
         root.menu.styleCount = root.styleCount
         root._reportMenu()
     }
-    function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) dashboard.report_ui("slot" + sectionIndex, null) }
+    function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
     onMenuActiveChanged: root._syncMenu()
     onMenuChanged: root._syncMenu()
     onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
