@@ -25,12 +25,20 @@ Item {
         "red": Theme.redline, "yellow": Theme.flagYellow, "safety": Theme.flagYellow,
         "green": Theme.flagGreen, "blue": Theme.flagBlue, "checkered": Theme.flagCheckered
     })
+    // Body-text fallback when the pit wall sends a colour code with no
+    // message of its own (fix round 1, Task 9 review — was English "RED
+    // FLAG" etc.; "safety" gets its own Polish term rather than sharing
+    // yellow's, and checkered's is "META" per spec, not "FINISH"). A
+    // pit-wall-provided `message` always wins over this — see _msgText().
+    readonly property var _raceFlagFallbackText: ({
+        "red": "Czerwona flaga", "yellow": "Żółta flaga", "safety": "Samochód bezpieczeństwa",
+        "green": "Zielona flaga", "blue": "Niebieska flaga", "checkered": "META"
+    })
 
     readonly property string flagType: (dashboard.activeFlagOverlay && dashboard.activeFlagOverlay.flag_type) || ""
     readonly property bool showFlag: root._raceFlagColors.hasOwnProperty(flagType)
     readonly property bool showMsg: !showFlag && dashboard.takeoverState && dashboard.takeoverState.state === "pending"
     readonly property bool showAck: dashboard.takeoverAckFlash === true
-    readonly property bool isCheckered: flagType === "checkered"
     readonly property bool isDimTextFlag: flagType === "yellow" || flagType === "safety"
 
     visible: showAck || showFlag || showMsg
@@ -103,11 +111,11 @@ Item {
     function _msgText() {
         if (showAck) return "Boks wie, że dotarło"
         if (showFlag) {
-            if (root.isCheckered) return "FINISH"
             var msg = (dashboard.activeFlagOverlay && dashboard.activeFlagOverlay.message) || ""
-            // Mirrors main.py's _flag_kind_and_text fallback: a bare colour
-            // code with no pit-wall message still needs body text.
-            return msg !== "" ? msg : (root.flagType.toUpperCase() + " FLAG")
+            // A pit-wall-provided message always wins; a bare colour code
+            // with none falls back to the Polish flag name (checkered's is
+            // "META", not the English "FINISH").
+            return msg !== "" ? msg : root._raceFlagFallbackText[flagType]
         }
         return (dashboard.takeoverState && dashboard.takeoverState.text) || ""
     }

@@ -71,33 +71,42 @@ Item {
             value: root.viewNames[dashboard.currentView] || dashboard.currentView
             when: viewLoader.item !== null
         }
+    }
 
-        // ── legacy overlay Loaders — same objectNames as DashContent.qml ──
-        Loader {
-            id: loaderSettings
-            objectName: "loaderSettings"
-            anchors.fill: parent; visible: false; z: 9999; source: ""
-        }
-        Loader {
-            id: loaderMap
-            objectName: "loaderMap"
-            anchors.fill: parent; visible: false; z: 10000
-        }
-        Loader {
-            id: loaderSensorList
-            objectName: "loaderSensorList"
-            anchors.fill: parent; visible: false; z: 10000; source: ""
-        }
-        Loader {
-            id: loaderDriverProfile
-            objectName: "loaderDriverProfile"
-            anchors.fill: parent; visible: false; z: 10001; source: ""
-        }
-        Loader {
-            id: loaderDriverMessages
-            objectName: "loaderDriverMessages"
-            anchors.fill: parent; visible: false; z: 10002; source: ""
-        }
+    // ── legacy overlay Loaders — same objectNames as DashContent.qml ──
+    // Root-level siblings (not nested inside `viewArea`, which is fix
+    // round 1: QML `z` is sibling-scoped, so a `viewArea`-nested z 9999+
+    // Loader painted *above* a root-level z:500 `Takeover` regardless of
+    // the numbers — z only orders siblings against each other, not
+    // descendants against an ancestor's other children). Living at root
+    // also means these now correctly span the full 1280×400 (previously
+    // only `viewArea`'s 334 px band, under the strip/above the rail) —
+    // matching a full-screen overlay's actual job, not a change any test
+    // pins.
+    Loader {
+        id: loaderSettings
+        objectName: "loaderSettings"
+        anchors.fill: parent; visible: false; z: 9999; source: ""
+    }
+    Loader {
+        id: loaderMap
+        objectName: "loaderMap"
+        anchors.fill: parent; visible: false; z: 10000
+    }
+    Loader {
+        id: loaderSensorList
+        objectName: "loaderSensorList"
+        anchors.fill: parent; visible: false; z: 10000; source: ""
+    }
+    Loader {
+        id: loaderDriverProfile
+        objectName: "loaderDriverProfile"
+        anchors.fill: parent; visible: false; z: 10001; source: ""
+    }
+    Loader {
+        id: loaderDriverMessages
+        objectName: "loaderDriverMessages"
+        anchors.fill: parent; visible: false; z: 10002; source: ""
     }
 
     Rail {
@@ -122,8 +131,10 @@ Item {
     }
 
     // Screen takeover for a pit-wall message / race flag (Task 9, spec R31)
-    // — below the legacy overlay Loaders (z 9999+) and SplashScreen
-    // (z 100000) above, above Strip/view/Rail below.
+    // — root-level sibling (fix round 1: z is sibling-scoped, so this MUST
+    // sit among the same-parent items it needs to out/under-rank) at
+    // z 500: above Strip/viewArea/Rail (z 0), below the legacy overlay
+    // Loaders (z 9999+, also root-level now) and SplashScreen (z 100000).
     Takeover {
         id: takeover
         anchors.fill: parent

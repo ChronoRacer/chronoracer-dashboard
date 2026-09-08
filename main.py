@@ -446,13 +446,35 @@ class Dashboard(QObject):
     def acknowledge_flag(self, overlay_id: str):
         self._overlay_manager.acknowledge_flag(overlay_id)
         self._inbox.ack(overlay_id)
+        self._trigger_ack_flash()
+        flag = self._overlay_manager.get_top_flag()
+        self._activeFlagOverlay = flag if flag else {}
+        self.flagOverlayChanged.emit()
+        self.inboxChanged.emit()
+        self._schedule_display_publish()
+
+    def _trigger_ack_flash(self) -> None:
+        """Common tail of acknowledge_flag() / _ack_expired_takeover(): starts
+        the 1.2 s "POTWIERDZONE" AckFlash window and tells QML to re-read
+        takeoverAckFlash right away (see there for the expiry side)."""
         self._last_ack_ts = time.time()
         self._ack_flash.trigger(self._last_ack_ts)
         self._ack_flash_active = True
         self.takeoverAckFlashChanged.emit()
-        flag = self._overlay_manager.get_top_flag()
-        self._activeFlagOverlay = flag if flag else {}
-        self.flagOverlayChanged.emit()
+
+    def _ack_expired_takeover(self, entry_id: str) -> None:
+        """OK/Cancel dismissing a still-pending pit/info takeover whose
+        OverlayManager entry already auto-expired (30 s) — fix round 1
+        (Task 9 review): without this, `hasFlagOverlay` goes False on
+        expiry but `takeoverState.state` (Inbox-derived, no timeout of its
+        own — see Inbox.takeover_state()) stays "pending" forever, and
+        handle_button's OK/Cancel only ever reached acknowledge_flag via
+        `hasFlagOverlay` — an un-dismissable takeover. Same inbox-ack +
+        AckFlash tail as acknowledge_flag, minus the OverlayManager /
+        activeFlagOverlay bookkeeping (there's no overlay entry left to
+        acknowledge)."""
+        self._inbox.ack(entry_id)
+        self._trigger_ack_flash()
         self.inboxChanged.emit()
         self._schedule_display_publish()
 
@@ -1265,6 +1287,16 @@ class Dashboard(QObject):
             flag_id = self._activeFlagOverlay.get("id", "")
             if flag_id:
                 self.acknowledge_flag(flag_id)
+            return
+
+        # Fix round 1 (Task 9 review): the OverlayManager flag/message entry
+        # auto-expires after 30 s (hasFlagOverlay -> False) but the Inbox
+        # entry backing takeoverState doesn't expire on its own — so a
+        # still-pending pit/info takeover must stay dismissable by OK/Cancel
+        # even after the overlay's gone, or it becomes stuck on screen.
+        takeover_state = self.takeoverState
+        if takeover_state.get("state") == "pending" and button in ("OK", "Cancel"):
+            self._ack_expired_takeover(takeover_state["id"])
             return
 
         # Not consumed by an overlay ACK → let the QML modules see it too.
