@@ -25,3 +25,16 @@ def test_fake_dashboard_serves_scenario(qapp):
     d, a = load_scenario("docs/design/scenarios/drift.json")
     assert d.property("verdictLevel") == "watch" and d.sensorValuesByKey()["obd_coolant_temp"] == 104
     assert a.property("raceRemaining") > 0 and d.thresholdFor("obd_coolant_temp")["alarm"] == 111
+
+
+def test_fake_button_pressed_signal_carries_the_button_name(qapp):
+    # task-8 fix round 3: dev harnesses (e.g. dev/NadzorOknoHarness.qml)
+    # drive a module's Connections{onButtonPressed} handler directly via
+    # `dashboard.buttonPressed("OK")` — a no-arg fake signal (the generic
+    # default every other "signal" DASHBOARD_API entry gets, correctly)
+    # would silently drop that argument instead of delivering it.
+    d, _ = load_scenario("docs/design/scenarios/drift.json")
+    received = []
+    d.buttonPressed.connect(lambda btn: received.append(btn))
+    d.buttonPressed.emit("OK")
+    assert received == ["OK"]

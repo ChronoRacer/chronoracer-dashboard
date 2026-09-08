@@ -73,6 +73,12 @@ Item {
         MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style)
     }
     function _openMenu() {
+        // Fresh open: seed the cursor from `selectedSensorKey` (the live
+        // channel), same as every other module's contract. Only ever
+        // called from `_syncMenu()` — anything that touches an *already
+        // open* menu (windowSecs cycling, a style change) must go through
+        // `_refreshMenu()` instead, or it clobbers wherever the cursor
+        // actually is (fix round 3, see there).
         if (!root.menu) return
         var entries = root._menuEntries()
         root.menu.keys = entries
@@ -85,13 +91,43 @@ Item {
         root.menu.mode = "channel"
         root._reportMenu()
     }
+    // Rebuilds `menu.keys` (value text — e.g. the "okno" row's 5/20/60
+    // display after windowSecs changes — and, on a style change, whether
+    // the row exists at all) while keeping the cursor on whatever *key* it
+    // was already on, found by key identity rather than re-deriving the
+    // index from `selectedSensorKey` the way `_openMenu()` does. Fix round
+    // 3: `_openMenu()` always jumps the cursor back to the real channel
+    // (selectedSensorKey never equals the synthetic "okno" key), so OK
+    // cycling windowSecs on the okno row used to bounce the cursor off it
+    // after one press — a second OK then landed on a different row (or
+    // main.py just closed the menu, since Nadzor's onButtonPressed no
+    // longer saw cursor-on-okno-row and skipped keep_gauge_menu_open()).
+    // If the previously-current key isn't in the rebuilt list at all (e.g.
+    // a style change just removed the okno row while it was selected),
+    // falls back to row 0 — there's no better answer.
+    function _refreshMenu() {
+        if (!root.menu) return
+        var curKey = (root.menu.keys.length && root.menu.cursor < root.menu.keys.length)
+                     ? root.menu.keys[root.menu.cursor].key : root.selectedSensorKey
+        var entries = root._menuEntries()
+        root.menu.keys = entries
+        var idx = 0
+        for (var i = 0; i < entries.length; i++) if (entries[i].key === curKey) { idx = i; break }
+        root.menu.cursor = idx
+        root.menu.title = "kanał dla modułu " + root._moduleLabel()
+        root.menu.style = root.style
+        root.menu.styleCount = root.styleCount
+        root.menu.mode = "channel"
+        root._reportMenu()
+    }
     function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
     onMenuActiveChanged: root._syncMenu()
     onMenuChanged: root._syncMenu()
-    // Re-open (not just re-report) on a style change while the menu is open
+    // Refresh (not just re-report) on a style change while the menu is open
     // — the "okno" row itself only exists in style 2, so the candidate list
-    // must be rebuilt, not just its report_ui mirror.
-    onStyleChanged: if (root.menuActive && root.menu) root._openMenu()
+    // must be rebuilt, not just its report_ui mirror — but keep the cursor
+    // in place (fix round 3: was `_openMenu()`, which reset it).
+    onStyleChanged: if (root.menuActive && root.menu) root._refreshMenu()
     Connections {
         target: root.menu
         function onPicked(key) {
@@ -112,7 +148,9 @@ Item {
             if (btn === "Down") root.menu.moveCursor(1)
             if (btn === "OK" && root.menu.keys.length && root.menu.keys[root.menu.cursor].key === root._windowKey) {
                 root.windowSecs = root.windowSecs === 300 ? 1200 : (root.windowSecs === 1200 ? 3600 : 300)
-                root._openMenu()
+                // _refreshMenu(), not _openMenu() (fix round 3) — keeps the
+                // cursor on the okno row so a second OK still lands here.
+                root._refreshMenu()
                 // Fix round 2: OK on the "okno" row must not also close
                 // LEVEL_GAUGE_MENU the way every other OK press in a
                 // single-configKind module does (main.py's
