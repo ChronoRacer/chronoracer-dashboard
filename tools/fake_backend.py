@@ -52,6 +52,19 @@ def _make_setter(name):
     return setter
 
 
+# Every declared "signal" gets a generic no-arg Signal() below, which is
+# correct for every property-changed notify signal (sensorValuesChanged,
+# selectionChanged, ...) — the real Dashboard's own equivalents take no
+# arguments either. `buttonPressed` is the one exception: the real
+# `buttonPressed = Signal(str)` (main.py) carries the button name, and QML
+# dev harnesses that drive a module's `Connections{onButtonPressed}` handler
+# directly (e.g. car/console/dev/NadzorOknoHarness.qml, task-8 fix round 3)
+# call `dashboard.buttonPressed("OK")` — a no-arg fake signal silently drops
+# that argument ("Too many arguments, ignoring 1"), delivering `btn ===
+# undefined` to every listener instead.
+_SIGNAL_ARG_TYPES = {"buttonPressed": str}
+
+
 def _build_backend_class(class_name, api, section, slot_specs=None):
     """Build a QObject subclass serving `api` (name -> "prop"/"slot"/"signal")
     from a scenario dict's `scenario[section]` sub-tree.
@@ -70,7 +83,8 @@ def _build_backend_class(class_name, api, section, slot_specs=None):
         if kind == "prop":
             attrs[name] = Property("QVariant", _make_getter(name), _make_setter(name), notify=attrs["changed"])
         elif kind == "signal":
-            attrs[name] = Signal()
+            arg_type = _SIGNAL_ARG_TYPES.get(name)
+            attrs[name] = Signal(arg_type) if arg_type else Signal()
     attrs.update(slot_specs)
 
     def _init(self, scenario=None, parent=None):
