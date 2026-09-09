@@ -40,6 +40,7 @@ from services.tpms_service import TPMSService
 from services.chart_service import ChartDataService
 from services.timers import RaceTimer, StintTimer
 from services.gps_service import ModemSerialWorker, GPSService, NmeaGPSService
+from services.racebox_service import RaceBoxService
 from services.track_profile_service import TrackProfileService
 from services.lap_timing_service import LapTimingService
 from services.replay_service import ReplayService
@@ -2776,6 +2777,24 @@ def main():
     else:
         print("[GPS] disabled (config.GPS_ENABLED=0) — skipping NmeaGPSService")
 
+    # RaceBox Mini over BLE: the car's actual GPS source (25 Hz), publishing the
+    # same gps_* topics as gps_service above. Both can be enabled at once (e.g.
+    # while validating the RaceBox against the modem's fix) — warn since they'd
+    # then race to publish the same topics, but don't block either.
+    racebox_service = None
+    if getattr(config, "RACEBOX_ENABLED", True):
+        if gps_service is not None:
+            print("[racebox] WARNING: RACEBOX_ENABLED and GPS_ENABLED are both on "
+                  "— two GPS sources publishing the same gps_* topics")
+        racebox_service = RaceBoxService(
+            bus,
+            address=getattr(config, "RACEBOX_ADDRESS", None) or None,
+            name_prefix=getattr(config, "RACEBOX_NAME_PREFIX", "RaceBox"),
+            log_every=getattr(config, "RACEBOX_LOG_EVERY", 5.0),
+        )
+    else:
+        print("[racebox] disabled (config.RACEBOX_ENABLED=0) — skipping RaceBoxService")
+
     lap_timing_svc = LapTimingService(
         bus, track_profile_svc,
         config.GPS_MIN_LAP_TIME,
@@ -2785,6 +2804,8 @@ def main():
     )
     if gps_service is not None:
         gps_service.start()
+    if racebox_service is not None:
+        racebox_service.start()
     lap_timing_svc.start()
 
     # ── External MQTT integration (Electra Racing) ─────────────────────────────
@@ -2921,7 +2942,8 @@ def main():
             return
         _cleaned["done"] = True
         for name, svc in (
-            ("mqtt", mqtt_service), ("gps", gps_service), ("obd", obd_service),
+            ("mqtt", mqtt_service), ("gps", gps_service), ("racebox", racebox_service),
+            ("obd", obd_service),
             ("can_obd", can_obd_service), ("can", can_service),
             ("tpms", tpms_service), ("lap_timing", lap_timing_svc),
             ("csv_logger", csv_logger), ("sim_sensor", sim_sensor),

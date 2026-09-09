@@ -76,6 +76,17 @@ GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossin
 GPS_MIN_LAP_TIME       = 10.0   # seconds — shorter crossings ignored
 GPS_CROSSING_COOLDOWN  = 15.0   # seconds between re-triggers of same line
 
+# ── RaceBox Mini GPS (BLE) ────────────────────────────────────────────────────
+# In-car position source: RaceBox Mini's own u-blox GNSS over Bluetooth LE
+# (25 Hz), replacing the SIM7600's NMEA path (which needs GPS_ENABLED=1 to
+# use). Publishes the same gps_* bus topics as NmeaGPSService — see
+# backend/services/racebox_service.py.
+RACEBOX_ENABLED        = os.environ.get("RACEBOX_ENABLED", "1") == "1"
+# Empty string ⇒ RaceBoxService scans by RACEBOX_NAME_PREFIX instead.
+RACEBOX_ADDRESS        = os.environ.get("RACEBOX_ADDRESS", "C4:31:08:6A:C9:B8")
+RACEBOX_NAME_PREFIX    = "RaceBox"
+RACEBOX_LOG_EVERY      = 5.0    # seconds between status log lines
+
 # ── Track profiles ────────────────────────────────────────────────────────────
 TRACK_PROFILES_DB      = "tracks/track_profiles.db"
 
