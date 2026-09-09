@@ -108,6 +108,7 @@ CATALOG = [
     {"key": "gps_altitude",        "label": "GPS Altitude",    "unit": "m",    "source": SRC_MAIN, "category": "gps",    "status": "live"},
     {"key": "gps_hdop",            "label": "GPS HDOP",        "unit": "",     "source": SRC_MAIN, "category": "gps",    "status": "live"},
     {"key": "gps_sats",            "label": "GPS Satellites",  "unit": "",     "source": SRC_MAIN, "category": "gps",    "status": "live"},
+    {"key": "gps_fix_quality",     "label": "GPS Fix",         "unit": "",     "source": SRC_MAIN, "category": "gps",    "status": "live"},
     {"key": "gps_lap_distance",    "label": "Lap Distance",    "unit": "m",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},
     {"key": "gps_session_distance","label": "Session Distance","unit": "m",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},
     {"key": "gps_delta_best",      "label": "Delta to Best",   "unit": "s",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},

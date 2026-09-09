@@ -231,3 +231,13 @@ def test_bus_updates_2d_fix_has_position_and_quality_one():
     assert "sensor/gps_latitude" in updates
     assert updates["event/gps_fix"]["fix"] is True
     assert updates["event/gps_fix"]["quality"] == 1
+
+def test_bus_updates_publishes_fix_quality_as_a_sensor():
+    """The pit wall only ever sees telemetry `extra`, so the 2D/3D distinction
+    has to travel as a sensor channel — event/gps_fix stays car-side."""
+    topics = dict(bus_updates(_msg(fix=3, sats=11)))
+    assert topics["sensor/gps_fix_quality"] == 3.0
+    topics = dict(bus_updates(_msg(fix=2, sats=5)))
+    assert topics["sensor/gps_fix_quality"] == 2.0
+    topics = dict(bus_updates(_msg(fix=0, sats=0)))
+    assert topics["sensor/gps_fix_quality"] == 0.0

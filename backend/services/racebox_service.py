@@ -32,6 +32,7 @@ Bus topics published (identical to GPSService/NmeaGPSService)
   sensor/gps_speed      float  km/h                         — only with fix
   sensor/gps_heading    float  degrees 0-360                — only with fix
   sensor/gps_altitude   float  metres (MSL)                 — only with fix
+  sensor/gps_fix_quality  float  0 = no fix, 2 = 2D, 3 = 3D
   sensor/gps_hdop       float  RaceBox does not report HDOP; this carries
                                 **PDOP** instead (lower = better, same as
                                 HDOP semantics — LapTimingService's quality
@@ -180,6 +181,10 @@ def bus_updates(msg: dict) -> list[tuple[str, object]]:
 
     updates.append(("sensor/gps_sats", float(sats)))
     updates.append(("sensor/gps_hdop", pdop))
+    # Fix quality as a *sensor* too (0 = none, 2 = 2D, 3 = 3D): event/gps_fix
+    # never leaves the car, so this is what the pit wall sees in telemetry
+    # `extra` when it wants to tell a 2D fix from a 3D one.
+    updates.append(("sensor/gps_fix_quality", float(fix if has_fix else 0)))
     updates.append(("event/gps_fix", {
         "fix": has_fix,
         "quality": max(0, fix - 1) if has_fix else 0,
