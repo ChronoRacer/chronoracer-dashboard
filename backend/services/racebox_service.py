@@ -338,15 +338,12 @@ class RaceBoxService:
         import asyncio
 
         device = await self._find_device()
-        if device is None and self._address:
-            # A device that is already connected — to us, via a link some earlier
-            # process left behind, or to anything else — stops advertising, so a
-            # scan can never find it and we would retry forever. With a known
-            # address we can skip discovery entirely and let BlueZ reuse or open
-            # the link; if the RaceBox is genuinely absent this just fails and we
-            # fall into the normal backoff.
-            print(f"[racebox] not advertising — connecting to {self._address} directly")
-            device = self._address
+        if device is None and await self._drop_stale_link():
+            # A connected device stops advertising, so the scan above can never
+            # see it and we would retry forever. This happens whenever a previous
+            # process died without disconnecting. Dropping BlueZ's leftover link
+            # makes the RaceBox advertise again, so one more scan is enough.
+            device = await self._find_device()
         if device is None:
             print(f"[racebox] device not found "
                   f"(address={self._address!r} prefix={self._name_prefix!r})")
@@ -388,6 +385,58 @@ class RaceBoxService:
         if connected_ok:
             print("[racebox] disconnected")
         return connected_ok
+
+    async def _drop_stale_link(self) -> bool:
+        """Disconnect a leftover BlueZ link to our device, if there is one.
+
+        Returns True iff a connected device object was found and disconnected,
+        i.e. iff it is worth scanning again. Talks to BlueZ over D-Bus through
+        dbus_fast (already a bleak dependency) rather than shelling out; any
+        failure is swallowed and reported as "nothing to drop", so a machine
+        without BlueZ just falls through to the normal retry.
+        """
+        try:
+            from dbus_fast.aio import MessageBus
+            from dbus_fast.constants import BusType
+        except Exception:
+            return False
+
+        wanted = (self._address or "").upper()
+        if not wanted:
+            return False
+
+        bus = None
+        try:
+            bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+            introspection = await bus.introspect("org.bluez", "/")
+            obj = bus.get_proxy_object("org.bluez", "/", introspection)
+            manager = obj.get_interface("org.freedesktop.DBus.ObjectManager")
+            objects = await manager.call_get_managed_objects()
+            for path, ifaces in objects.items():
+                dev = ifaces.get("org.bluez.Device1")
+                if not dev:
+                    continue
+                addr = dev.get("Address")
+                if addr is None or str(addr.value).upper() != wanted:
+                    continue
+                connected = dev.get("Connected")
+                if connected is None or not connected.value:
+                    return False
+                print(f"[racebox] {wanted} is held by a stale link — dropping it")
+                dev_introspection = await bus.introspect("org.bluez", path)
+                dev_obj = bus.get_proxy_object("org.bluez", path, dev_introspection)
+                await dev_obj.get_interface("org.bluez.Device1").call_disconnect()
+                return True
+            return False
+        except Exception as exc:
+            print(f"[racebox] could not inspect BlueZ: {type(exc).__name__}: {exc}")
+            return False
+        finally:
+            if bus is not None:
+                try:
+                    bus.disconnect()
+                except Exception:
+                    pass
 
     async def _find_device(self):
         from bleak import BleakScanner

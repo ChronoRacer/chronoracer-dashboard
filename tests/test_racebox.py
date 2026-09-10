@@ -241,3 +241,81 @@ def test_bus_updates_publishes_fix_quality_as_a_sensor():
     assert topics["sensor/gps_fix_quality"] == 2.0
     topics = dict(bus_updates(_msg(fix=0, sats=0)))
     assert topics["sensor/gps_fix_quality"] == 0.0
+
+
+def test_connect_rescans_after_dropping_a_stale_link():
+    """A connected RaceBox stops advertising, so a scan cannot find it. That is
+    exactly the state a process that died without disconnecting leaves behind —
+    the service has to drop BlueZ's leftover link and look again, or it retries
+    for ever with the receiver sitting there, connected."""
+    import asyncio
+    from services.racebox_service import RaceBoxService
+
+    svc = RaceBoxService(bus=None, address="C4:31:08:6A:C9:B8")
+    scans: list[str] = []
+    calls: list[str] = []
+
+    async def fake_find():
+        scans.append("scan")
+        return None if len(scans) == 1 else "device-after-drop"
+
+    async def fake_drop():
+        calls.append("drop")
+        return True
+
+    svc._find_device = fake_find          # type: ignore[assignment]
+    svc._drop_stale_link = fake_drop      # type: ignore[assignment]
+
+    class _Client:
+        """Records which device it was handed, then refuses to connect so the
+        test stops at the point it cares about: the scan / drop / scan dance."""
+
+        def __init__(self, device, timeout=None):
+            calls.append(f"connect:{device}")
+
+        async def connect(self):
+            raise RuntimeError("no hardware in a unit test")
+
+        async def disconnect(self):
+            return None
+
+        @property
+        def is_connected(self):
+            return False
+
+    import services.racebox_service as mod
+    real_client = getattr(mod, "BleakClient", None)
+    try:
+        import bleak
+        bleak.BleakClient = _Client       # type: ignore[assignment]
+        asyncio.run(svc._connect_and_stream())
+    finally:
+        if real_client is not None:
+            mod.BleakClient = real_client
+
+    assert len(scans) == 2, "it must look again once the stale link is gone"
+    assert "drop" in calls
+    assert "connect:device-after-drop" in calls
+
+
+def test_connect_gives_up_when_there_is_no_stale_link_to_drop():
+    """If nothing is holding the device it really is out of range — one scan,
+    no BlueZ poking, and back to the normal backoff."""
+    import asyncio
+    from services.racebox_service import RaceBoxService
+
+    svc = RaceBoxService(bus=None, address="C4:31:08:6A:C9:B8")
+    scans: list[str] = []
+
+    async def fake_find():
+        scans.append("scan")
+        return None
+
+    async def fake_drop():
+        return False
+
+    svc._find_device = fake_find          # type: ignore[assignment]
+    svc._drop_stale_link = fake_drop      # type: ignore[assignment]
+
+    assert asyncio.run(svc._connect_and_stream()) is False
+    assert len(scans) == 1
