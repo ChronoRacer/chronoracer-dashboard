@@ -338,6 +338,15 @@ class RaceBoxService:
         import asyncio
 
         device = await self._find_device()
+        if device is None and self._address:
+            # A device that is already connected — to us, via a link some earlier
+            # process left behind, or to anything else — stops advertising, so a
+            # scan can never find it and we would retry forever. With a known
+            # address we can skip discovery entirely and let BlueZ reuse or open
+            # the link; if the RaceBox is genuinely absent this just fails and we
+            # fall into the normal backoff.
+            print(f"[racebox] not advertising — connecting to {self._address} directly")
+            device = self._address
         if device is None:
             print(f"[racebox] device not found "
                   f"(address={self._address!r} prefix={self._name_prefix!r})")
