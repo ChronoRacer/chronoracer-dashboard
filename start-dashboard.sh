@@ -16,6 +16,9 @@ if pgrep -f "venv/bin/python main.py" > /dev/null 2>&1; then
 fi
 
 while [ -n "$(pidof labwc)" ]; do
-    ./venv/bin/python main.py < /dev/null >> app.log 2>&1
+    # -u: unbuffered stdout/stderr. Redirected to a file, Python block-buffers,
+    # so `tail -f app.log` lags minutes behind the car — useless exactly when
+    # something is going wrong trackside.
+    ./venv/bin/python -u main.py < /dev/null >> app.log 2>&1
     sleep 2
 done
