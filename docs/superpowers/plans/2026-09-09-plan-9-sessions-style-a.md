@@ -10,7 +10,7 @@
 
 ## Spec — język wizualny (projekt A)
 
-**Tokeny** (w `.sx`): `--panel #141922`, `--panel-2 #0E1219`, `--raised #1B222D`, `--bone #EDF1F5`, `--slate #7A8B99`, `--slate-hi #9BAAB7`, `--electra: rgb(var(--accent))` (#0084C6, z `index.css`), `--electra-hi #41A9E0`, `--amber #FFA51F`, `--rule rgba(237,241,245,.10)`, `--rule-hi rgba(237,241,245,.20)`.
+**Tokeny** (w `.sx`): `--panel #141922`, `--panel-2 #0E1219`, `--raised #1B222D`, `--bone #EDF1F5`, `--slate #7C8D9C`, `--slate-hi #9BAAB7`, `--electra: rgb(var(--accent))` (#0084C6, z `index.css`), `--electra-hi #41A9E0`, `--amber #FFA51F`, `--rule rgba(237,241,245,.10)`, `--rule-hi rgba(237,241,245,.20)`.
 **Kroje**: tekst `"Barlow Semi Condensed"`, dane/liczby `"Barlow Condensed"` (`--sx-txt`, `--sx-num`); cyfry zawsze `font-variant-numeric: tabular-nums`. **Nigdzie w tym oknie nie ma wersalików** (to zerwanie ze starym `uppercase tracking-wider`).
 
 - S1. **Ramka**: `background: var(--panel)`, `1px solid var(--rule-hi)`, `border-radius: 10px`, `overflow: hidden`, `box-shadow: inset 0 1px 0 rgba(237,241,245,.06)` (hairline światła na górnej krawędzi). Ramka zastępuje `Card` — własny pasek narzędzi jest jej nagłówkiem.
@@ -29,7 +29,7 @@
 - S14. **Puste stany**: gdy nie ma żadnej sesji — `padding: 46px 24px 50px`, wyśrodkowane: nagłówek `No sessions yet` (`--sx-num` 22px/600), zdanie `Record one in Race day, import a timing sheet, or plan one here.`, przycisk `New session`. Gdy filtr/szukajka nic nie zwraca — nagłówek `No sessions match`, zdanie z podpowiedzią i przycisk `Show all sessions` czyszczący filtr i szukajkę.
 - S15. **Zmiana nazwy w wierszu**: nazwa zamienia się w `input` (`--sx-txt` 16px/600) plus `Save`/`Cancel`; `Enter` zapisuje, `Escape` anuluje; slot plakietki zostaje pusty, żeby wiersz nie skakał.
 - S16. **Responsywność**: poniżej `1180px` znika kolumna `Samples`, poniżej `980px` także `Duration` i druga linia w kolumnie toru (siatka bez tych kolumn). Poziomy pasek przewijania nigdy nie pojawia się na stronie.
-- S17. **Dostępność**: kontrast tekstu ≥ 4.5:1 na `--panel` (dlatego `--slate` to `#7A8B99`, nie `#6B7C8B` — ta barwa niesie tylko myślniki `—` i placeholdery, ale i tak ma przechodzić próg); `:focus-visible` = `2px solid var(--electra-hi)` z `outline-offset: 2px` na każdym elemencie interaktywnym (`.sx` nadpisuje globalną regułę tylko kolorem); checkbox to `role="checkbox"` z `aria-checked`, obsługą `Enter`/`Space` i `aria-disabled` dla sesji nagrywanej; modal ma `role="dialog"`, `aria-modal`, `aria-labelledby` i pierwszy focus na `Cancel`.
+- S17. **Dostępność**: kontrast tekstu ≥ 4.5:1 na `--panel` (dlatego `--slate` to `#7C8D9C`, nie `#6B7C8B` — próg liczony na tle hoveru `--raised`, nie tylko na `--panel` — ta barwa niesie tylko myślniki `—` i placeholdery, ale i tak ma przechodzić próg); `:focus-visible` = `2px solid var(--electra-hi)` z `outline-offset: 2px` na każdym elemencie interaktywnym (`.sx` nadpisuje globalną regułę tylko kolorem); checkbox to `role="checkbox"` z `aria-checked`, obsługą `Enter`/`Space` i `aria-disabled` dla sesji nagrywanej; modal ma `role="dialog"`, `aria-modal`, `aria-labelledby` i pierwszy focus na `Cancel`.
 
 ## Global Constraints
 - Commity prosto na `production`; trailer dokładnie:
