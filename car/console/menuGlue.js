@@ -53,6 +53,11 @@ function _items(sensorFeed, rows) {
 //   candidateRows   — [{key, name, unit}] channel candidates, level 3
 //   cursor          — the row to park on at this level
 //   cell            — which position level 3 is picking a channel for
+//   cursorCycles    — whether the level-2 row under the cursor is a value
+//                     row OK cycles in place (Nadzór's "okno") rather than
+//                     a channel row OK opens level 3 for. Both hints follow
+//                     it, so it has to be re-sent on every cursor move too
+//                     (syncCursor below), not just on a level change.
 function showLevel(ctx) {
     var menu = ctx.menu
     if (!menu) return
@@ -82,6 +87,7 @@ function showLevel(ctx) {
     // which an unclamped cursor would break.
     var cursor = Math.max(0, Math.min(ctx.cursor, rows.length - 1))
     var cell = ctx.level === 1 ? -1 : (ctx.level === 2 ? cursor : ctx.cell)
+    var cycles = ctx.level === 2 && !!ctx.cursorCycles
     menu.level = ctx.level
     menu.firstLevel = ctx.firstLevel
     menu.hasPositions = ctx.positionRows.length > 0
@@ -90,25 +96,34 @@ function showLevel(ctx) {
     menu.title = title
     menu.style = ctx.style
     menu.styleCount = ctx.styleCount
+    menu.cursorCycles = cycles
 
-    // Python still owns the one decision that ends the flow and has no
-    // other way to know the module's shape — see
-    // backend.commands.gauge_menu_should_close.
-    ctx.dashboard.set_gauge_menu_level(ctx.level, ctx.firstLevel, ctx.positionRows.length > 0)
+    // Python still owns the one decision that ends the flow, and the rail
+    // hint outside the slot has to say exactly what the card's own footer
+    // says — neither has any other way to know the module's shape. See
+    // backend.commands.gauge_menu_should_close / Console.qml's rail hint.
+    ctx.dashboard.set_gauge_menu_level(ctx.level, ctx.firstLevel,
+                                       ctx.positionRows.length > 0, cycles)
     ctx.dashboard.report_menu(ctx.sectionIndex, mode, title, _items(ctx.sensorFeed, rows),
                               cursor, ctx.style, ctx.styleCount, cell)
 }
 
 // A ▲ ▼ move inside the level already on screen: the rows, the title and
-// the level are unchanged, only the cursor moved, so this re-sends the
-// mirror without rebuilding anything (level 3's cursor especially must
-// survive — it is a browse, and only OK assigns).
-// `ctx`: dashboard, sensorFeed, sectionIndex, menu, cell.
-function reportCursor(ctx) {
+// the level are unchanged, only the cursor moved, so this re-sends what
+// depends on the cursor without rebuilding anything (level 3's cursor
+// especially must survive — it is a browse, and only OK assigns).
+// What *does* depend on the cursor, besides the mirror's `index`/`cell`:
+// whether OK cycles a value row in place, which both hints show.
+// `ctx`: dashboard, sensorFeed, sectionIndex, menu, cell, firstLevel,
+// hasPositions, cursorCycles.
+function syncCursor(ctx) {
     var menu = ctx.menu
     if (!menu) return
     var mode = menu.level === 1 ? "style" : (menu.level === 2 ? "positions" : "pick")
     var cell = menu.level === 1 ? -1 : (menu.level === 2 ? menu.cursor : ctx.cell)
+    var cycles = menu.level === 2 && !!ctx.cursorCycles
+    menu.cursorCycles = cycles
+    ctx.dashboard.set_gauge_menu_level(menu.level, ctx.firstLevel, ctx.hasPositions, cycles)
     ctx.dashboard.report_menu(ctx.sectionIndex, mode, menu.title,
                               _items(ctx.sensorFeed, menu.keys), menu.cursor,
                               menu.style, menu.styleCount, cell)

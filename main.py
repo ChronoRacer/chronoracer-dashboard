@@ -18,13 +18,13 @@ from sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
 from zigbee import read_zigbee_buttons
 import config
 
-from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
+from backend.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
                              module_id_for_file, registry_for_qml)
 from backend.verdict import CALM
 from backend.inbox import Inbox
 from backend.ackflash import AckFlash
 from backend.commands import (VIEWS, next_view, gauge_menu_should_close, takeover_ok_consumes,
-                              menu_payload, MENU_LEVEL_POSITION)
+                              menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the Dashboard slot below is also called menu_action (QML calls it
 # by that name), and the alias keeps the two visibly distinct.
 from backend.commands import menu_action as menu_action_rule
@@ -213,6 +213,7 @@ class Dashboard(QObject):
         self._gaugeMenuLevel = MENU_LEVEL_POSITION
         self._gauge_menu_first_level = MENU_LEVEL_POSITION
         self._gauge_menu_has_positions = False
+        self._gauge_menu_cursor_cycles = False
 
         self._signalStrength = 0
         self._serverConnected = False
@@ -377,12 +378,38 @@ class Dashboard(QObject):
     def gaugeMenuActive(self):
         return self._gaugeMenuActive
 
+    @Property(int, notify=gaugeMenuLevelChanged)
+    def gaugeMenuFirstLevel(self):
+        """The level the open menu started on (1 unless the module has a
+        single style). The rail hint needs it for the same reason the
+        menu's own footer does: Cancel on the first level closes and saves,
+        anywhere above it steps back one level — and the rail is the hint
+        the driver actually reads, being at the edge of vision, so the two
+        must never say different things about the same press."""
+        return self._gauge_menu_first_level
+
     @Property(bool, notify=gaugeMenuLevelChanged)
-    def gaugeMenuHasPositions(self):
-        """Whether the module whose menu is open has any positions at all
-        (False for Opony/Wyścig) — read by Console.qml so the rail hint
-        doesn't offer a level the driver can't reach."""
-        return self._gauge_menu_has_positions
+    def gaugeMenuCursorCycles(self):
+        """Whether the level-2 row under the cursor is a value row that OK
+        cycles in place (Nadzór's "okno": 5/20/60 min) rather than a channel
+        row that OK opens level 3 for. Both hints have to follow the cursor
+        here, or the driver one row too far down changes the trace window
+        while trying to change the channel."""
+        return self._gauge_menu_cursor_cycles
+
+    @Property(bool, notify=selectionChanged)
+    def selectedModuleHasMenu(self):
+        """Whether OK on the currently selected slot opens a module menu at
+        all — False for a single-style module with no positions
+        (Opony/Wyścig). The rail says so instead of the press doing nothing
+        unexplained."""
+        if not 0 <= self._selectedSection < _N_SECTIONS:
+            return True
+        try:
+            mod = module_by_id(self._sectionSensorSelection[self._selectedSection])
+        except KeyError:
+            return True
+        return module_menu_available(mod["styles"], module_position_count(mod["id"]) > 0)
 
     @Property(int, notify=gaugeMenuLevelChanged)
     def gaugeMenuLevel(self):
@@ -1205,8 +1232,9 @@ class Dashboard(QObject):
         press) — re-snapshot the layout for the pit-wall mirror."""
         self._schedule_display_publish()
 
-    @Slot(int, int, bool)
-    def set_gauge_menu_level(self, level: int, first_level: int, has_positions: bool) -> None:
+    @Slot(int, int, bool, bool)
+    def set_gauge_menu_level(self, level: int, first_level: int, has_positions: bool,
+                             cursor_cycles: bool) -> None:
         """The open module's menu telling Python which of the three levels
         it is now showing, plus its own shape (`first_level` — level 1 is
         skipped for a single-style module; `has_positions` — False for
@@ -1215,13 +1243,17 @@ class Dashboard(QObject):
         handle_button's LEVEL_GAUGE_MENU branch can decide whether a press
         ends the flow (gauge_menu_should_close) without duplicating the
         module's list-building in Python."""
-        changed = (int(level) != self._gaugeMenuLevel
-                   or bool(has_positions) != self._gauge_menu_has_positions)
+        self._gaugeMenuLevel = int(level)
         self._gauge_menu_first_level = int(first_level)
         self._gauge_menu_has_positions = bool(has_positions)
-        self._gaugeMenuLevel = int(level)
-        if changed:
-            self.gaugeMenuLevelChanged.emit()
+        self._gauge_menu_cursor_cycles = bool(cursor_cycles)
+        # Unconditional: the "did anything change?" guard this used to have
+        # compared against fields handle_button's own open-the-menu branch
+        # had already overwritten *without* emitting, so it could swallow a
+        # real change. The menu reports a handful of times per press and the
+        # only binding downstream is the rail's hint ternary — cheap enough
+        # that being obviously correct beats being clever.
+        self.gaugeMenuLevelChanged.emit()
 
     @Slot(int, str, int, int, bool, result=str)
     def menu_action(self, level: int, button: str, style_count: int,
@@ -1449,6 +1481,13 @@ class Dashboard(QObject):
                 self.selectionChanged.emit()
                 self._schedule_display_publish()
             elif button == "OK":
+                # A module with a single style and no positions has nothing
+                # to configure: opening a card over it would cost the driver
+                # the live reading for a screen that only says so (ruling
+                # 2026-09-12). The rail already tells them why nothing
+                # happens — see selectedModuleHasMenu.
+                if not self.selectedModuleHasMenu:
+                    return
                 # Fresh open: reset to the safe fallback shape before the
                 # module reports its own (it does so synchronously, from
                 # the menuActive binding this emit triggers). Without the
@@ -1457,6 +1496,7 @@ class Dashboard(QObject):
                 self._gaugeMenuLevel = MENU_LEVEL_POSITION
                 self._gauge_menu_first_level = MENU_LEVEL_POSITION
                 self._gauge_menu_has_positions = False
+                self._gauge_menu_cursor_cycles = False
                 self._gaugeMenuActive[self._selectedSection] = True
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_GAUGE_MENU

@@ -26,11 +26,25 @@ LEGACY_FILE_TO_ID = {
     "tire_pressure.qml": 6,
     "race_info.qml": 7,
 }
+# How many positions a module's menu lists on level 2 (pozycja), by
+# configKind — "none" means the module's channels are fixed and there is
+# nothing to assign. Nadzór adds one more row on top of this in style 2
+# (the "okno" trace-window row), which only the module itself can know;
+# everything Python decides from this table (whether a menu exists at all)
+# depends on zero-vs-nonzero, which the style can never change.
+CONFIG_KIND_POSITIONS = {"single": 1, "pair": 2, "multi4": 4, "multi6": 6, "none": 0}
+
 _BY_ID = {m["id"]: m for m in MODULES}
 
 
 def module_by_id(mid: int) -> dict:
     return _BY_ID[int(mid)]
+
+
+def module_position_count(mid: int) -> int:
+    """Base number of level-2 positions for a module id (see
+    CONFIG_KIND_POSITIONS)."""
+    return CONFIG_KIND_POSITIONS[module_by_id(mid)["configKind"]]
 
 
 def module_id_for_file(basename: str) -> int:

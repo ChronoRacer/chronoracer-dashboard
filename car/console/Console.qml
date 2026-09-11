@@ -121,17 +121,26 @@ Item {
         // here alongside Task 10's own two).
         hint: dashboard.currentView === "overview"
               ? (dashboard.dashboardLevel === 1 ? "OK — zmień układ"
-                 : dashboard.dashboardLevel === 2 ? "◀ ▶ slot · ▲ ▼ moduł · OK ustawienia · Cancel zapisz"
+                 // LEVEL_SECTION — a single-style module with no positions
+                 // (Opony/Wyścig) has no menu to open, so say why OK does
+                 // nothing rather than letting the press vanish.
+                 : dashboard.dashboardLevel === 2
+                   ? (dashboard.selectedModuleHasMenu
+                      ? "◀ ▶ slot · ▲ ▼ moduł · OK ustawienia · Cancel zapisz"
+                      : "◀ ▶ slot · ▲ ▼ moduł · ten moduł nie ma ustawień · Cancel zapisz")
                  // LEVEL_GAUGE_MENU — the module menu's three levels
                  // (backend.commands MENU_LEVEL_*, mirrored to QML as
-                 // dashboard.gaugeMenuLevel). The rail can't know whether
-                 // level 2 is this module's *first* level (the menu's own
-                 // footer can, and says "zapisz"/"wróć" accordingly), so it
-                 // stays neutral about what Cancel does there.
+                 // dashboard.gaugeMenuLevel). This repeats ModuleMenu's own
+                 // _hintText() conditions from the same three facts, so the
+                 // rail and the card can never say different things about
+                 // the same press — and the rail is the one the driver
+                 // reads, sitting at the edge of vision.
                  : dashboard.gaugeMenuLevel === 1 ? "◀ ▶ styl · OK zatwierdź"
                  : dashboard.gaugeMenuLevel === 3 ? "▲ ▼ kanał · OK zatwierdź · Cancel wróć"
-                 : !dashboard.gaugeMenuHasPositions ? "OK · Cancel — zapisz"
-                 : "▲ ▼ pozycja · OK wybierz kanał · Cancel wstecz")
+                 : "▲ ▼ pozycja · OK "
+                   + (dashboard.gaugeMenuCursorCycles ? "zmień okno" : "wybierz kanał")
+                   + " · Cancel "
+                   + (dashboard.gaugeMenuLevel <= dashboard.gaugeMenuFirstLevel ? "zapisz" : "wróć"))
               : dashboard.currentView === "pit" ? "▲ ▼ historia · OK wykonane"
               : dashboard.currentView === "stint" ? "OK — poprzedni stint"
               : dashboard.currentView === "stop" ? "OK odhacza · Cancel kończy postój"

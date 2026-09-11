@@ -45,6 +45,13 @@ Item {
     property int level: 2
     property int firstLevel: 2
     property bool hasPositions: true
+    // Level 2 only: the row under the cursor is a value row OK cycles in
+    // place (Nadzór's "okno" — 5/20/60 min), not a channel row OK opens
+    // level 3 for. The hint has to follow the *row*, not just the level:
+    // "OK wybierz kanał" over the okno row would have a driver aiming at
+    // the channel change the trace window instead, with no undo short of
+    // two more presses.
+    property bool cursorCycles: false
 
     // How much of the slot the style band claims at level 1 — SlotHost
     // reads this to work out how far to shrink the live module above it.
@@ -63,9 +70,11 @@ Item {
         // only true when level 2 is the first level shown (styleCount 1).
         // With a style level above it Cancel steps back there instead, so
         // the hint says so rather than promising a save that isn't
-        // happening on this press.
-        return "▲ ▼ pozycja · OK wybierz kanał · Cancel "
-               + (root.level <= root.firstLevel ? "zapisz" : "wróć")
+        // happening on this press. Console.qml's rail repeats this exact
+        // condition from dashboard.gaugeMenuLevel/FirstLevel/CursorCycles —
+        // the two must never disagree about the same press.
+        return "▲ ▼ pozycja · OK " + (root.cursorCycles ? "zmień okno" : "wybierz kanał")
+               + " · Cancel " + (root.level <= root.firstLevel ? "zapisz" : "wróć")
     }
 
     // ── Level 1: style band ─────────────────────────────────────────────
