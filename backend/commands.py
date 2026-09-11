@@ -44,6 +44,17 @@ MENU_ACTIONS = (
 )
 
 
+def module_menu_available(style_count: int, has_positions: bool) -> bool:
+    """Whether a module has a menu at all. A single style and no positions
+    means there is nothing to configure, and opening a card that says so
+    costs the driver the live reading underneath it (Opony's four pressures,
+    Wyścig's race data) for no gain — so OK on such a slot opens nothing
+    and the module stays on screen (ruling 2026-09-12). Only zero-vs-nonzero
+    positions matters here, which no style change can alter (see
+    backend.modules.CONFIG_KIND_POSITIONS)."""
+    return style_count > 1 or has_positions
+
+
 def menu_first_level(style_count: int) -> int:
     """Which level the menu opens on. Level 1 (style) is skipped entirely
     for a module with a single style — there is nothing to choose — so such
@@ -154,16 +165,24 @@ def menu_payload(mode: str, title: str, items, index: int, style: int,
     """
     if mode not in ("style", "positions", "pick"):
         raise ValueError(f"unknown module-menu mode: {mode!r}")
+    rows = [{"name": str(it.get("name", "")), "value": str(it.get("value", ""))}
+            for it in (items or [])]
+    # Clamp here rather than trusting the caller: `index` addresses a row of
+    # `items`, the mirror marks the row at `cell ?? index`, and on
+    # "positions" `cell` is derived from `index` below — an out-of-range
+    # index would put the mirror's marker nowhere and (worse) hand a
+    # nonexistent position back as `cell`.
+    index = min(max(int(index), 0), max(len(rows) - 1, 0))
     payload = {
         "kind": "list",
         "mode": mode,
         "title": title,
-        "items": [{"name": str(it.get("name", "")), "value": str(it.get("value", ""))}
-                  for it in (items or [])],
-        "index": int(index),
+        "items": rows,
+        "index": index,
         "style": int(style),
         "styleCount": int(style_count),
     }
+    assert not rows or 0 <= payload["index"] < len(rows)
     if mode == "positions":
         payload["cell"] = payload["index"]
     elif mode == "pick":

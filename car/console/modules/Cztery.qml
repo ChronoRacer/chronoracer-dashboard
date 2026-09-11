@@ -84,7 +84,8 @@ Item {
             label: MenuGlue.moduleLabel(dashboard, root.sectionIndex, "cztery"),
             styleRows: root.styleRows, positionRows: root._positionRows(),
             candidateRows: root._candidateRows(),
-            cursor: root._defaultCursor(root.menuLevel), cell: root.menuCell
+            cursor: root._defaultCursor(root.menuLevel), cell: root.menuCell,
+            cursorCycles: root._cursorCycles()
         })
     }
     function _goLevel(lvl) { if (root.menuLevel === lvl) root._renderLevel(); else root.menuLevel = lvl }
@@ -116,16 +117,22 @@ Item {
             else if (act === "cursor_prev" || act === "cursor_next") {
                 root.menu.moveCursor(act === "cursor_prev" ? -1 : 1)
                 if (root.menuLevel === 2) root.menuCell = root.menu.cursor
-                MenuGlue.reportCursor({ dashboard: dashboard, sensorFeed: SensorFeed,
-                                        sectionIndex: root.sectionIndex, menu: root.menu,
-                                        cell: root.menuCell })
+                MenuGlue.syncCursor({ dashboard: dashboard, sensorFeed: SensorFeed,
+                                      sectionIndex: root.sectionIndex, menu: root.menu,
+                                      cell: root.menuCell, firstLevel: root._firstLevel(),
+                                      hasPositions: root._positionRows().length > 0,
+                                      cursorCycles: root._cursorCycles() })
             }
             else if (act === "enter_positions") root._goLevel(2)
             else if (act === "enter_channel") root._goLevel(3)
             else if (act === "back_style") root._goLevel(1)
             else if (act === "back_positions") root._goLevel(2)
             else if (act === "apply_channel") {
-                root._assign(root.menuCell, root.menu.keys[root.menu.cursor].key)
+                // An empty candidate list (no sensors configured yet) would
+                // otherwise throw here and strand the menu on level 3 with
+                // OK looking dead.
+                if (root.menu.keys.length)
+                    root._assign(root.menuCell, root.menu.keys[root.menu.cursor].key)
                 root._goLevel(2)
             }
             // "close_save" needs nothing here: Python takes the menu down

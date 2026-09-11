@@ -1,5 +1,6 @@
 from backend.commands import (next_view, VIEWS, gauge_menu_should_close, takeover_ok_consumes,
                               menu_action, menu_first_level, menu_payload, MENU_ACTIONS,
+                              module_menu_available,
                               MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)
 
 
@@ -44,12 +45,25 @@ def test_first_level_skips_style_for_a_single_style_module():
 
 
 def test_every_module_opens_on_the_level_its_style_count_implies():
-    from backend.modules import MODULES
+    from backend.modules import MODULES, module_position_count
     assert {m["name"] for m in MODULES} == set(MODULE_SHAPES)
     for m in MODULES:
-        styles, _positions = MODULE_SHAPES[m["name"]]
+        styles, positions = MODULE_SHAPES[m["name"]]
         assert m["styles"] == styles, m["name"]
+        # The position column is pinned to the registry, not decorative:
+        # it is what menu_action() is handed as `position_count`.
+        assert module_position_count(m["id"]) == positions, m["name"]
         assert menu_first_level(m["styles"]) == (STYLE if styles > 1 else POSITION), m["name"]
+
+
+def test_only_modules_with_something_to_configure_open_a_menu():
+    from backend.modules import MODULES, module_position_count
+    opens = {m["name"]: module_menu_available(m["styles"], module_position_count(m["id"]) > 0)
+             for m in MODULES}
+    # Opony/Wyścig: one style, fixed channels — OK on their slot must leave
+    # the live module on screen (ruling 2026-09-12).
+    assert opens == {"nadzor": True, "jeden": True, "dwa": True, "cztery": True,
+                     "szesc": True, "opony": False, "wyscig": False}
 
 
 def test_style_level_only_listens_to_left_right_and_ok():
@@ -266,3 +280,136 @@ def test_takeover_ok_consumes_false_when_flag_overlay_already_active():
     # but the pure function shouldn't independently claim NORMAL+pending as
     # consumable while a flag overlay is still up either.
     assert takeover_ok_consumes(_NORMAL, True, True, _BLOCKING_LEVELS) is False
+
+
+# ── Replaying a real sequence of presses ───────────────────────────────────
+# The module and Python read the same press from two sides: the module asks
+# menu_action() what it means and moves, Python asks gauge_menu_should_close()
+# whether the whole flow ends. They must agree, and Python must ask against
+# the level that was on screen when the button went down — main.handle_button
+# snapshots it before `buttonPressed.emit`, because the module has already
+# moved by the time control comes back. Moving that snapshot after the emit
+# breaks the car (Cancel on level 2 would close the whole menu instead of
+# stepping back to the style level) while leaving the per-transition tests
+# above green, so it needs a test that walks presses rather than one.
+
+def _level_after(level, action):
+    """Where the module ends up after executing `action` — the QML side's
+    half of the same press (car/console/modules/*.qml)."""
+    return {"enter_positions": POSITION, "enter_channel": CHANNEL,
+            "apply_channel": POSITION, "back_positions": POSITION,
+            "back_style": STYLE}.get(action, level)
+
+
+def _replay(presses, style_count, position_count, cycles_rows=()):
+    """Walk a press sequence the way the car does, from the module's opening
+    level. `cycles_rows` names the presses (by 0-based position in the list)
+    made while the cursor sits on a value row (Nadzór's "okno").
+    Returns [(button, level_before, action, python_closed, level_after)]."""
+    level = menu_first_level(style_count)
+    first = menu_first_level(style_count)
+    out = []
+    for i, button in enumerate(presses):
+        before = level
+        action = menu_action(before, button, style_count, position_count, i in cycles_rows)
+        closed = gauge_menu_should_close(button, before, first, position_count > 0)
+        level = _level_after(before, action)
+        out.append((button, before, action, closed, level))
+        if closed:
+            break
+    return out
+
+
+def test_python_and_the_module_agree_on_every_press():
+    # The invariant: Python ends the flow exactly when the module's own
+    # action says the flow ends. Nothing else may close the menu.
+    for style_count in (1, 2, 3):
+        for position_count in (0, 1, 2, 4, 6):
+            first = menu_first_level(style_count)
+            for level in (STYLE, POSITION, CHANNEL):
+                for button in ("Up", "Down", "Left", "Right", "OK", "Cancel", "Menu"):
+                    for cycles in (False, True):
+                        action = menu_action(level, button, style_count, position_count, cycles)
+                        closed = gauge_menu_should_close(button, level, first, position_count > 0)
+                        assert closed is (action == "close_save"), \
+                            (style_count, position_count, level, button, cycles, action, closed)
+
+
+def test_cancel_on_level_two_steps_back_and_does_not_close():
+    # Jeden: 3 styles, 1 channel. Style → position → channel and all the way
+    # back out, one Cancel at a time.
+    walk = _replay(["OK", "OK", "Cancel", "Cancel", "Cancel"], 3, 1)
+    assert [(b, lvl, a, closed) for b, lvl, a, closed, _ in walk] == [
+        ("OK",     STYLE,    "enter_positions", False),
+        ("OK",     POSITION, "enter_channel",   False),
+        ("Cancel", CHANNEL,  "back_positions",  False),
+        ("Cancel", POSITION, "back_style",      False),
+        ("Cancel", STYLE,    "close_save",      True),
+    ]
+
+
+def test_the_close_decision_must_use_the_level_from_before_the_press():
+    # The regression the per-transition tests cannot see: at the third press
+    # above the menu is on level 2 with a style level above it, so Cancel
+    # steps back. Judged against the level the module has *already* moved to
+    # (level 1 == the first level), the same press would close the whole
+    # menu and throw the driver out of the flow.
+    first = menu_first_level(3)
+    level_before, level_after = POSITION, STYLE
+    assert gauge_menu_should_close("Cancel", level_before, first, True) is False
+    assert gauge_menu_should_close("Cancel", level_after, first, True) is True
+
+
+def test_cztery_walk_opens_on_positions_and_saves_from_there():
+    walk = _replay(["Down", "OK", "Down", "OK", "Cancel"], 1, 4)
+    assert [(b, lvl, a, closed) for b, lvl, a, closed, _ in walk] == [
+        ("Down",   POSITION, "cursor_next",   False),
+        ("OK",     POSITION, "enter_channel", False),
+        ("Down",   CHANNEL,  "cursor_next",   False),
+        ("OK",     CHANNEL,  "apply_channel", False),  # back to level 2
+        ("Cancel", POSITION, "close_save",    True),   # level 2 is its first
+    ]
+
+
+def test_nadzor_walk_cycles_the_window_without_leaving_level_two():
+    # Style 2 has two positions: the channel and the "okno" row. The 3rd and
+    # 4th presses happen with the cursor on "okno".
+    walk = _replay(["OK", "Down", "OK", "OK", "Cancel", "Cancel"], 2, 2,
+                   cycles_rows={2, 3})
+    assert [(b, lvl, a, closed) for b, lvl, a, closed, _ in walk] == [
+        ("OK",     STYLE,    "enter_positions", False),
+        ("Down",   POSITION, "cursor_next",     False),
+        ("OK",     POSITION, "cycle_value",     False),  # 5 → 20
+        ("OK",     POSITION, "cycle_value",     False),  # 20 → 60, still here
+        ("Cancel", POSITION, "back_style",      False),
+        ("Cancel", STYLE,    "close_save",      True),
+    ]
+
+
+def test_payload_index_is_clamped_to_the_rows_it_addresses():
+    rows = [{"name": "komórka 1", "value": "Coolant"}, {"name": "komórka 2", "value": "Intake"}]
+    p = menu_payload("positions", "t", rows, 9, 1, 1, 0)
+    assert p["index"] == 1 and p["cell"] == 1
+    p = menu_payload("positions", "t", rows, -3, 1, 1, 0)
+    assert p["index"] == 0 and p["cell"] == 0
+    # An empty list still has to produce a sane payload (a module whose
+    # candidate list is empty because no sensors are configured yet).
+    p = menu_payload("pick", "t", [], 4, 1, 1, 0)
+    assert p["items"] == [] and p["index"] == 0
+
+
+def test_handle_button_snapshots_the_menu_level_before_dispatching_the_press():
+    """The ordering the replay tests above depend on, guarded at the source.
+
+    Everything else here is a pure function, so nothing in this file can
+    notice if `main.handle_button` starts reading `_gaugeMenuLevel` *after*
+    `buttonPressed.emit()` — by then the QML module has already moved, and
+    Cancel on level 2 would close the whole menu instead of stepping back
+    to the style level. This is a crude check for a real regression that no
+    behavioural test can reach without a full Qt/QML dashboard.
+    """
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "main.py").read_text()
+    snapshot = src.index("menu_level = self._gaugeMenuLevel")
+    emit = src.index("self.buttonPressed.emit(button)")
+    assert snapshot < emit, "the menu level must be snapshotted before buttonPressed.emit"
