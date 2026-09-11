@@ -1,0 +1,384 @@
+<title>Lap Compare</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+  /* ──────────────────────────────────────────────────────────────────────────
+     Electra Racing — Lap compare, redrawn. The question the tool exists to
+     answer is "where did the time go", so the delta is the hero and the x axis
+     is distance round the lap, not seconds since the line.
+     ────────────────────────────────────────────────────────────────────────── */
+  :root {
+    color-scheme: dark;
+    --asphalt:#0A0E14; --panel:#141922; --panel2:#0E1219; --raised:#1B222D;
+    --bone:#EDF1F5; --slate-hi:#9BAAB7; --slate:#7C8D9C;
+    --electra:#0084C6; --electra-hi:#41A9E0; --amber:#FFA51F; --purple:#B026FF;
+    --rule:rgba(237,241,245,.10); --rule-hi:rgba(237,241,245,.20);
+    --txt:"Barlow Semi Condensed", system-ui, sans-serif;
+    --num:"Barlow Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--asphalt); color:var(--bone); font-family:var(--txt); font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased }
+  .wrap { max-width:1320px; margin:0 auto; padding:32px 20px 90px }
+
+  .lede h1 { font-family:var(--num); font-weight:600; font-size:40px; margin:0 0 9px }
+  .lede p { margin:0; max-width:70ch; color:var(--slate-hi); font-size:15.5px }
+  .lede b { color:var(--bone); font-weight:500 }
+  h2.sec { font-family:var(--num); font-weight:600; font-size:19px; margin:42px 0 10px; display:flex; align-items:center; gap:14px }
+  h2.sec::after { content:""; flex:1; height:1px; background:var(--rule) }
+
+  .frame { background:var(--panel); border:1px solid var(--rule-hi); border-radius:10px; overflow:hidden; box-shadow:inset 0 1px 0 rgba(237,241,245,.06) }
+  .bench { display:flex; align-items:center; gap:12px; padding:13px 16px; border-bottom:1px solid var(--rule); flex-wrap:wrap }
+  .bench .who { font-family:var(--num); font-weight:600; font-size:19px }
+  .bench .who u { text-decoration:none; color:var(--slate-hi); font-weight:500; font-size:15px; margin-left:8px }
+  .bench .sp { flex:1 }
+  .chips { display:flex; gap:2px; padding:2px; background:var(--panel2); border:1px solid var(--rule-hi); border-radius:7px }
+  .chips button { font-family:var(--txt); font-size:14px; font-weight:500; color:var(--slate-hi); background:transparent; border:0; border-radius:5px; padding:6px 11px; cursor:pointer }
+  .chips button:hover { color:var(--bone) }
+  .chips button.on { background:var(--raised); color:var(--bone) }
+  .chips button:focus-visible, .lap:focus-visible, .btn:focus-visible { outline:2px solid var(--electra-hi); outline-offset:2px }
+  .btn { font-family:var(--num); font-weight:600; font-size:14.5px; color:#F2F9FF; background:#0074AE; border:1px solid #0074AE; border-radius:6px; padding:8px 14px; cursor:pointer }
+  .btn:hover { filter:brightness(.92) }
+  .btn.ghost { background:transparent; border-color:var(--rule-hi); color:var(--bone) }
+  .btn.ghost:hover { border-color:var(--electra) }
+
+  .split { display:grid; grid-template-columns:214px 1fr }
+  .laps { border-right:1px solid var(--rule); max-height:560px; overflow-y:auto }
+  .laps .hd { padding:10px 14px 8px; font-family:var(--num); font-size:12.5px; color:var(--slate-hi); position:sticky; top:0; background:var(--panel); border-bottom:1px solid var(--rule) }
+  .lap { display:grid; grid-template-columns:26px 1fr auto; align-items:center; gap:9px; width:100%; padding:7px 14px; background:transparent; border:0; border-left:2px solid transparent; cursor:pointer; text-align:left; position:relative }
+  .lap:hover { background:var(--raised) }
+  .lap .n { font-family:var(--num); font-weight:600; font-size:16px; color:var(--slate-hi); font-variant-numeric:tabular-nums }
+  .lap .t { font-family:var(--num); font-weight:600; font-size:17px; color:var(--bone); font-variant-numeric:tabular-nums; letter-spacing:.01em }
+  .lap .bar { position:absolute; left:0; bottom:0; height:2px; background:var(--rule-hi) }
+  .lap .role { font-family:var(--num); font-size:12px; padding:0 6px; border-radius:3px }
+  .lap.ref { border-left-color:var(--bone); background:rgba(237,241,245,.06) }
+  .lap.ref .role { color:var(--asphalt); background:var(--bone) }
+  .lap.cmp { border-left-color:var(--electra-hi); background:rgba(65,169,224,.10) }
+  .lap.cmp .role { color:#04202F; background:var(--electra-hi) }
+  .lap.best .t { color:var(--purple) }
+  .lap .pit { font-family:var(--num); font-size:12px; color:var(--slate) }
+
+  .charts { padding:0 0 10px }
+  .fid { display:flex; align-items:center; gap:10px; padding:9px 16px; border-bottom:1px solid var(--rule); font-family:var(--num); font-size:13.5px; color:var(--slate-hi); flex-wrap:wrap }
+  .fid b { color:var(--amber); font-weight:600; font-variant-numeric:tabular-nums }
+  .fid .sp { flex:1 }
+  .plot { position:relative }
+  .plot canvas { display:block; width:100%; }
+  .cursorline { position:absolute; top:0; bottom:0; width:1px; background:rgba(237,241,245,.45); pointer-events:none; display:none }
+  .readout {
+    position:absolute; top:8px; pointer-events:none; display:none; background:rgba(10,14,20,.92); border:1px solid var(--rule-hi);
+    border-radius:6px; padding:8px 11px; min-width:168px; backdrop-filter:blur(3px);
+  }
+  .readout .d { font-family:var(--num); font-weight:600; font-size:15px; color:var(--slate-hi); margin-bottom:5px; font-variant-numeric:tabular-nums }
+  .readout .r { display:flex; align-items:baseline; justify-content:space-between; gap:14px; font-size:13.5px }
+  .readout .r b { font-family:var(--num); font-weight:600; font-size:17px; font-variant-numeric:tabular-nums }
+  .readout .r.ref b { color:var(--bone) } .readout .r.cmp b { color:var(--electra-hi) }
+  .readout .delta { margin-top:5px; padding-top:5px; border-top:1px solid var(--rule); font-family:var(--num); font-weight:600; font-size:17px; font-variant-numeric:tabular-nums }
+
+  .lost { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:1px; background:var(--rule); border-top:1px solid var(--rule) }
+  .lost > div { background:var(--panel); padding:12px 16px 14px }
+  .lost .k { font-family:var(--num); font-size:12.5px; color:var(--slate-hi) }
+  .lost .v { font-family:var(--num); font-weight:600; font-size:26px; font-variant-numeric:tabular-nums; margin-top:1px }
+  .lost .v.slow { color:var(--amber) } .lost .v.fast { color:var(--electra-hi) }
+  .lost .s { font-size:13.5px; color:var(--slate) }
+
+  .points { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); border-radius:8px; overflow:hidden }
+  .points > div { background:var(--panel); padding:17px 18px 19px }
+  .points h4 { font-family:var(--num); font-weight:600; font-size:17px; margin:0 0 6px }
+  .points p { margin:0; font-size:14.5px; color:var(--slate-hi) }
+  .points i { font-style:normal; color:var(--bone); font-weight:500 }
+  .points .was { display:block; margin-top:9px; font-size:13.5px; color:var(--slate) }
+  @media (max-width:820px){ .split { grid-template-columns:1fr } .laps { border-right:0; border-bottom:1px solid var(--rule); max-height:220px } }
+</style>
+
+<div class="wrap">
+
+  <div class="lede">
+    <h1>Lap compare</h1>
+    <p>Wyścig na Moście, 3 września, 130 okrążeń. Narzędzie istnieje po to, żeby odpowiedzieć na jedno pytanie — <b>gdzie straciłem czas</b> — więc bohaterem jest różnica czasu, a oś pozioma to <b>dystans wokół toru</b>, nie sekundy od linii. Przesuń kursor nad wykresem.</p>
+  </div>
+
+  <div class="frame" style="margin-top:22px">
+    <div class="bench">
+      <span class="who">Okrążenie 47 <u>odniesienie</u> · Okrążenie 52 <u>porównanie</u></span>
+      <span class="sp"></span>
+      <div class="chips" role="group" aria-label="Kanał">
+        <button class="on" data-ch="speed">Prędkość</button>
+        <button data-ch="rpm">Obroty</button>
+        <button data-ch="throttle">Przepustnica</button>
+        <button data-ch="coolant">Woda</button>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="laps" id="lapList">
+        <div class="hd">130 okrążeń · najszybsze 2:06.41</div>
+      </div>
+
+      <div class="charts">
+        <div class="fid">
+          <span>Wykres: <b id="plotted">232</b> z 1 054 próbek tych dwóch okrążeń — co 18.</span>
+          <span class="sp"></span>
+          <button class="btn" id="fullres">Wczytaj te okrążenia w pełnej rozdzielczości</button>
+        </div>
+
+        <div class="plot" id="plot">
+          <canvas id="cv" height="470"></canvas>
+          <div class="cursorline" id="cline"></div>
+          <div class="readout" id="readout"></div>
+        </div>
+
+        <div class="lost" id="lost"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">Co się zmieniło</h2>
+  <div class="points">
+    <div>
+      <h4>Oś to dystans, nie czas</h4>
+      <p>Dwa okrążenia o różnych czasach rozjeżdżają się na osi czasu z każdą sekundą — w połowie okrążenia porównujesz zakręt z prostą. Dystans liczony z całki prędkości ustawia oba okrążenia <i>w tym samym miejscu toru</i>.</p>
+      <span class="was">Dziś: oś to sekundy od przecięcia linii.</span>
+    </div>
+    <div>
+      <h4>Różnica czasu jest bohaterem</h4>
+      <p>Górny pas pokazuje, ile sekund tracisz albo zyskujesz w każdym punkcie toru. Kierunek krzywej mówi więcej niż wartość: rośnie — tracisz właśnie tu.</p>
+      <span class="was">Dziś: nie ma delty, są dwie linie prędkości do porównania okiem.</span>
+    </div>
+    <div>
+      <h4>Zakręty są ponumerowane</h4>
+      <p>Minima prędkości to zakręty, więc wykres sam je znajduje i podpisuje <i>T1…T13</i>. To jedyne numerowanie na stronie, bo to jedyna rzecz, która naprawdę jest sekwencją.</p>
+      <span class="was">Dziś: wykres bez osi, bez siatki i bez punktów odniesienia.</span>
+    </div>
+    <div>
+      <h4>Kursor czyta obie linie naraz</h4>
+      <p>Jedna pionowa linia, wartości obu okrążeń i różnica między nimi w tym punkcie. Bez tego porównanie sprowadza się do mierzenia palcem po ekranie.</p>
+      <span class="was">Dziś: brak kursora i brak odczytu wartości.</span>
+    </div>
+    <div>
+      <h4>Widać, ile danych brakuje</h4>
+      <p>Serwer oddaje co osiemnastą próbkę sesji, więc na okrążenie zostaje ich kilkadziesiąt. Pasek mówi to wprost i daje przycisk, który dociąga <i>te dwa okrążenia</i> w pełnej rozdzielczości.</p>
+      <span class="was">Dziś: nic o tym nie mówi — wykres wygląda na kompletny.</span>
+    </div>
+    <div>
+      <h4>Podsumowanie zamiast wnioskowania</h4>
+      <p>Trzy kafle pod wykresem nazywają miejsca, w których różnica narosła najbardziej, i sumują stratę na całym okrążeniu. To odpowiedź, po którą przyszedłeś.</p>
+      <span class="was">Dziś: wnioski wyciągasz sam z dwóch nałożonych krzywych.</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── a lap of Most, 4212 m: control points (distance, speed km/h) ──────────
+  const CTRL = [
+    [0,198],[420,214],[560,96],[700,128],[860,88],[1050,150],[1180,104],[1400,176],
+    [1560,92],[1760,158],[1900,120],[2150,192],[2320,86],[2480,132],[2700,178],
+    [2860,108],[3020,146],[3250,196],[3420,94],[3600,138],[3820,182],[3960,112],[4212,196],
+  ];
+  const STEP = 8; // metres between samples
+
+  function profile(mods) {
+    const pts = [];
+    for (let d = 0; d <= 4212; d += STEP) {
+      let i = 0;
+      while (i < CTRL.length - 2 && CTRL[i + 1][0] < d) i++;
+      const [d0, v0] = CTRL[i], [d1, v1] = CTRL[i + 1];
+      const u = Math.min(1, Math.max(0, (d - d0) / (d1 - d0)));
+      const e = u * u * (3 - 2 * u);                   // smoothstep between control points
+      let v = v0 + (v1 - v0) * e;
+      for (const m of mods) v += m.amp * Math.exp(-((d - m.at) ** 2) / (2 * m.w ** 2));
+      pts.push({ d, v: Math.max(45, v) });
+    }
+    // time by integrating dd / v
+    let t = 0;
+    for (const p of pts) { p.t = t; t += (STEP / (p.v / 3.6)); }
+    return pts;
+  }
+
+  // lap 47 is the reference; 52 loses in T3 and T9, claws a little back on the long straight
+  const A = profile([]);
+  const B = profile([{ at: 860, amp: -11, w: 90 }, { at: 3420, amp: -8, w: 110 }, { at: 2150, amp: 4, w: 140 }]);
+  const lapTime = (p) => p[p.length - 1].t;
+  const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+
+  // corners = local minima of the reference profile
+  const CORNERS = [];
+  for (let i = 6; i < A.length - 6; i++) {
+    if (A[i].v < A[i - 6].v && A[i].v < A[i + 6].v && A[i].v < 150) {
+      if (!CORNERS.length || A[i].d - CORNERS[CORNERS.length - 1].d > 120) CORNERS.push({ d: A[i].d, v: A[i].v });
+    }
+  }
+
+  const CH = {
+    speed:    { label: 'Prędkość', unit: 'km/h', get: (p) => p.v, dec: 0 },
+    rpm:      { label: 'Obroty', unit: 'obr/min', get: (p) => 1400 + p.v * 33, dec: 0 },
+    throttle: { label: 'Przepustnica', unit: '%', get: (p, i, arr) => {
+                  const dv = i ? (p.v - arr[i - 1].v) : 0;
+                  return Math.max(0, Math.min(100, 50 + dv * 34));
+                }, dec: 0 },
+    coolant:  { label: 'Woda', unit: '°C', get: (p, i) => 88 + Math.sin(i / 90) * 3 + p.v / 120, dec: 1 },
+  };
+  let channel = 'speed';
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const PAD = { l: 54, r: 14, t: 12, b: 22 };
+  const H_DELTA = 128, H_GAP = 16;
+
+  function sizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(470 * dpr);
+    cv.style.height = '470px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return w;
+  }
+
+  function xOf(d, w) { return PAD.l + (d / 4212) * (w - PAD.l - PAD.r); }
+
+  function draw() {
+    const w = sizeCanvas();
+    ctx.clearRect(0, 0, w, 470);
+    const innerW = w - PAD.l - PAD.r;
+
+    // ── delta panel (top): B minus A, seconds ─────────────────────────────
+    const dmax = Math.max(...B.map((p, i) => Math.abs(p.t - A[i].t))) * 1.15 || 1;
+    const yD = (s) => PAD.t + H_DELTA / 2 - (s / dmax) * (H_DELTA / 2 - 8);
+    ctx.strokeStyle = 'rgba(237,241,245,.10)'; ctx.lineWidth = 1;
+    for (const s of [-dmax / 2, 0, dmax / 2]) {
+      ctx.beginPath(); ctx.moveTo(PAD.l, yD(s)); ctx.lineTo(w - PAD.r, yD(s)); ctx.stroke();
+    }
+    ctx.fillStyle = '#7C8D9C'; ctx.font = '12px "Barlow Condensed"'; ctx.textAlign = 'right';
+    ctx.fillText(`+${dmax.toFixed(1)}s`, PAD.l - 8, yD(dmax) + 11);
+    ctx.fillText('0', PAD.l - 8, yD(0) + 4);
+    ctx.fillText(`−${dmax.toFixed(1)}s`, PAD.l - 8, yD(-dmax) - 2);
+
+    for (const sign of [1, -1]) {                 // slower above zero (amber), faster below (blue)
+      ctx.beginPath(); ctx.moveTo(xOf(0, w), yD(0));
+      B.forEach((p, i) => {
+        const s = p.t - A[i].t;
+        ctx.lineTo(xOf(p.d, w), yD(sign > 0 ? Math.max(0, s) : Math.min(0, s)));
+      });
+      ctx.lineTo(xOf(4212, w), yD(0)); ctx.closePath();
+      ctx.fillStyle = sign > 0 ? 'rgba(255,165,31,.22)' : 'rgba(65,169,224,.22)';
+      ctx.fill();
+    }
+    ctx.beginPath();
+    B.forEach((p, i) => { const x = xOf(p.d, w), y = yD(p.t - A[i].t); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = '#FFA51F'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = '#9BAAB7'; ctx.textAlign = 'left'; ctx.font = '13px "Barlow Semi Condensed"';
+    ctx.fillText('strata okrążenia 52 względem 47', PAD.l + 6, PAD.t + 14);
+
+    // ── channel panel (below) ─────────────────────────────────────────────
+    const top = PAD.t + H_DELTA + H_GAP, h = 470 - top - PAD.b;
+    const ch = CH[channel];
+    const vals = [...A.map(ch.get), ...B.map(ch.get)];
+    const lo = Math.min(...vals), hi = Math.max(...vals), rng = (hi - lo) || 1;
+    const yV = (v) => top + h - ((v - lo) / rng) * (h - 10);
+
+    ctx.strokeStyle = 'rgba(237,241,245,.08)';
+    for (let g = 0; g <= 4; g++) {
+      const y = top + (h * g) / 4;
+      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w - PAD.r, y); ctx.stroke();
+      ctx.fillStyle = '#7C8D9C'; ctx.textAlign = 'right'; ctx.font = '12px "Barlow Condensed"';
+      ctx.fillText((hi - (rng * g) / 4).toFixed(ch.dec), PAD.l - 8, y + 4);
+    }
+    // corner markers — the one thing on this page that really is a sequence
+    CORNERS.forEach((c, i) => {
+      const x = xOf(c.d, w);
+      ctx.strokeStyle = 'rgba(237,241,245,.13)'; ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(x, PAD.t); ctx.lineTo(x, top + h); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#5A6B7A'; ctx.textAlign = 'center'; ctx.font = '11px "Barlow Condensed"';
+      ctx.fillText('T' + (i + 1), x, top + h + 14);
+    });
+    ctx.textAlign = 'left'; ctx.fillStyle = '#7C8D9C'; ctx.font = '12px "Barlow Condensed"';
+    ctx.fillText('0 m', PAD.l, top + h + 14);
+    ctx.textAlign = 'right'; ctx.fillText('4212 m', w - PAD.r, top + h + 14);
+
+    for (const [pts, color, wdt] of [[A, '#EDF1F5', 1.8], [B, '#41A9E0', 1.8]]) {
+      ctx.beginPath();
+      pts.forEach((p, i) => { const x = xOf(p.d, w), y = yV(ch.get(p, i, pts)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.strokeStyle = color; ctx.lineWidth = wdt; ctx.lineJoin = 'round'; ctx.stroke();
+    }
+    ctx.font = '13px "Barlow Semi Condensed"'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#9BAAB7'; ctx.fillText(`${ch.label} · ${ch.unit}`, PAD.l + 6, top + 14);
+  }
+
+  // ── lap list ──────────────────────────────────────────────────────────────
+  const LAPS = [];
+  for (let n = 40; n <= 58; n++) {
+    const base = 126.4 + (n % 7) * 0.42 + (n === 47 ? 0 : 0.6);
+    LAPS.push({ n, t: n === 47 ? 126.41 : n === 52 ? 127.94 : base + (n % 3) * 0.3, pit: n === 44 });
+  }
+  const list = document.getElementById('lapList');
+  const best = Math.min(...LAPS.filter((l) => !l.pit).map((l) => l.t));
+  const worst = Math.max(...LAPS.filter((l) => !l.pit).map((l) => l.t));
+  list.insertAdjacentHTML('beforeend', LAPS.map((l) => {
+    const role = l.n === 47 ? 'ref' : l.n === 52 ? 'cmp' : '';
+    const frac = l.pit ? 1 : (l.t - best) / ((worst - best) || 1);
+    return `<button class="lap ${role} ${l.t === best ? 'best' : ''}">
+      <span class="n">${l.n}</span>
+      <span class="t">${l.pit ? '—' : fmt(l.t)}</span>
+      ${role ? `<span class="role">${role === 'ref' ? 'odn.' : 'porów.'}</span>` : l.pit ? '<span class="pit">boks</span>' : '<span></span>'}
+      <span class="bar" style="width:${(12 + frac * 88).toFixed(0)}%"></span>
+    </button>`;
+  }).join(''));
+
+  // ── "where the time went" ────────────────────────────────────────────────
+  function summary() {
+    const segs = [];
+    for (let i = 0; i < CORNERS.length; i++) {
+      const from = i ? CORNERS[i - 1].d : 0, to = CORNERS[i].d;
+      const a = A.findIndex((p) => p.d >= to), f = A.findIndex((p) => p.d >= from);
+      segs.push({ name: 'T' + (i + 1), gain: (B[a].t - A[a].t) - (B[f].t - A[f].t) });
+    }
+    segs.sort((x, y) => Math.abs(y.gain) - Math.abs(x.gain));
+    const total = B[B.length - 1].t - A[A.length - 1].t;
+    const cells = segs.slice(0, 3).map((s) => `
+      <div><div class="k">${s.name}</div>
+        <div class="v ${s.gain > 0 ? 'slow' : 'fast'}">${s.gain > 0 ? '+' : '−'}${Math.abs(s.gain).toFixed(2)} s</div>
+        <div class="s">${s.gain > 0 ? 'tu narosła strata' : 'tu odrobione'}</div></div>`).join('');
+    document.getElementById('lost').innerHTML = cells + `
+      <div><div class="k">Całe okrążenie</div>
+        <div class="v ${total > 0 ? 'slow' : 'fast'}">${total > 0 ? '+' : '−'}${Math.abs(total).toFixed(2)} s</div>
+        <div class="s">${fmt(lapTime(B))} wobec ${fmt(lapTime(A))}</div></div>`;
+  }
+
+  // ── cursor ────────────────────────────────────────────────────────────────
+  const plot = document.getElementById('plot'), cline = document.getElementById('cline'), readout = document.getElementById('readout');
+  plot.addEventListener('mousemove', (e) => {
+    const r = plot.getBoundingClientRect(), w = cv.clientWidth;
+    const x = e.clientX - r.left;
+    if (x < PAD.l || x > w - PAD.r) { cline.style.display = readout.style.display = 'none'; return; }
+    const d = ((x - PAD.l) / (w - PAD.l - PAD.r)) * 4212;
+    const i = Math.min(A.length - 1, Math.max(0, Math.round(d / STEP)));
+    const ch = CH[channel];
+    const va = ch.get(A[i], i, A), vb = ch.get(B[i], i, B), dt = B[i].t - A[i].t;
+    cline.style.display = 'block'; cline.style.left = `${x}px`;
+    readout.style.display = 'block';
+    readout.style.left = `${Math.min(w - 190, Math.max(PAD.l, x + 12))}px`;
+    readout.innerHTML = `
+      <div class="d">${Math.round(A[i].d)} m${CORNERS.length ? ` · ${nearestCorner(A[i].d)}` : ''}</div>
+      <div class="r ref"><span>okr. 47</span><b>${va.toFixed(ch.dec)}</b></div>
+      <div class="r cmp"><span>okr. 52</span><b>${vb.toFixed(ch.dec)}</b></div>
+      <div class="delta" style="color:${dt > 0 ? '#FFA51F' : '#41A9E0'}">${dt > 0 ? '+' : '−'}${Math.abs(dt).toFixed(2)} s</div>`;
+  });
+  plot.addEventListener('mouseleave', () => { cline.style.display = readout.style.display = 'none'; });
+  function nearestCorner(d) {
+    let bi = 0, bd = 1e9;
+    CORNERS.forEach((c, i) => { const dd = Math.abs(c.d - d); if (dd < bd) { bd = dd; bi = i; } });
+    return bd < 160 ? 'T' + (bi + 1) : 'prosta';
+  }
+
+  document.querySelectorAll('.chips button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.chips button').forEach((o) => o.classList.toggle('on', o === b));
+    channel = b.dataset.ch; draw();
+  }));
+  document.getElementById('fullres').addEventListener('click', (e) => {
+    document.getElementById('plotted').textContent = '1 054';
+    document.querySelector('.fid').firstElementChild.innerHTML = 'Wykres: <b style="color:#41A9E0">1 054</b> z 1 054 próbek tych dwóch okrążeń — pełna rozdzielczość.';
+    e.target.remove();
+  });
+
+  new ResizeObserver(draw).observe(plot);
+  draw(); summary();
+</script>
