@@ -1,0 +1,309 @@
+<title>Driver Stints</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+  /* ──────────────────────────────────────────────────────────────────────────
+     Electra Racing — Analytics › Drivers, redrawn. An endurance team asks three
+     things of this screen: who drove when, who is quick, who is steady. Today it
+     answers the middle one twice and the other two not at all.
+     ────────────────────────────────────────────────────────────────────────── */
+  :root {
+    color-scheme: dark;
+    --asphalt:#0A0E14; --panel:#141922; --panel2:#0E1219; --raised:#1B222D;
+    --bone:#EDF1F5; --slate-hi:#9BAAB7; --slate:#7C8D9C;
+    --electra:#0084C6; --electra-hi:#41A9E0; --amber:#FFA51F; --purple:#B026FF; --fresh:#35D07F;
+    --rule:rgba(237,241,245,.10); --rule-hi:rgba(237,241,245,.20);
+    --txt:"Barlow Semi Condensed", system-ui, sans-serif;
+    --num:"Barlow Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--asphalt); color:var(--bone); font-family:var(--txt); font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased }
+  .wrap { max-width:1280px; margin:0 auto; padding:32px 20px 90px }
+  .lede h1 { font-family:var(--num); font-weight:600; font-size:40px; margin:0 0 9px }
+  .lede p { margin:0; max-width:70ch; color:var(--slate-hi); font-size:15.5px }
+  .lede b { color:var(--bone); font-weight:500 }
+  h2.sec { font-family:var(--num); font-weight:600; font-size:19px; margin:40px 0 10px; display:flex; align-items:center; gap:14px }
+  h2.sec::after { content:""; flex:1; height:1px; background:var(--rule) }
+
+  .frame { background:var(--panel); border:1px solid var(--rule-hi); border-radius:10px; overflow:hidden; box-shadow:inset 0 1px 0 rgba(237,241,245,.06) }
+  .bar { display:flex; align-items:baseline; gap:12px; padding:13px 16px; border-bottom:1px solid var(--rule); flex-wrap:wrap }
+  .bar .ttl { font-family:var(--num); font-weight:600; font-size:19px }
+  .bar .sub { font-size:14px; color:var(--slate-hi) }
+  .bar .sp { flex:1 }
+  .legend { display:flex; align-items:center; gap:14px; font-size:13px; color:var(--slate-hi) }
+  .legend span { display:flex; align-items:center; gap:6px }
+  .legend i { width:11px; height:11px; border-radius:2px; display:block }
+
+  /* ── stint timeline: the hero ─────────────────────────────────────────── */
+  .tl { padding:6px 16px 14px }
+  .lane { display:grid; grid-template-columns:112px 1fr 92px; align-items:center; gap:12px; padding:7px 0; border-bottom:1px solid var(--rule) }
+  .lane:last-child { border-bottom:0 }
+  .lane .who { min-width:0 }
+  .lane .who b { display:block; font-family:var(--num); font-weight:600; font-size:18px; letter-spacing:.01em }
+  .lane .who span { font-size:13px; color:var(--slate) }
+  .lane .strip { position:relative; height:36px }
+  .lane canvas { display:block; width:100%; height:36px }
+  .lane .fig { text-align:right; font-family:var(--num); font-variant-numeric:tabular-nums }
+  .lane .fig b { display:block; font-weight:600; font-size:19px }
+  .lane .fig span { font-size:12.5px; color:var(--slate) }
+  .axis { display:grid; grid-template-columns:112px 1fr 92px; gap:12px; padding:2px 16px 12px; font-family:var(--num); font-size:12px; color:var(--slate) }
+  .axis .marks { display:flex; justify-content:space-between }
+
+  /* ── distribution ─────────────────────────────────────────────────────── */
+  .dist { display:grid; grid-template-columns:112px 1fr; gap:12px; align-items:center; padding:9px 16px; border-bottom:1px solid var(--rule) }
+  .dist:last-child { border-bottom:0 }
+  .dist .who { font-family:var(--num); font-weight:600; font-size:17px }
+  .dist canvas { display:block; width:100%; height:44px }
+
+  /* ── table ────────────────────────────────────────────────────────────── */
+  table { width:100%; border-collapse:collapse }
+  thead th { font-family:var(--num); font-weight:500; font-size:12.5px; color:var(--slate-hi); text-align:right; padding:9px 16px 8px; background:var(--panel2); border-bottom:1px solid var(--rule-hi) }
+  thead th:first-child { text-align:left }
+  tbody td { padding:11px 16px; border-bottom:1px solid var(--rule); text-align:right; font-family:var(--num); font-weight:600; font-size:19px; font-variant-numeric:tabular-nums }
+  tbody td:first-child { text-align:left; font-family:var(--txt); font-size:16px; font-weight:600 }
+  tbody td .u { font-family:var(--txt); font-size:13px; font-weight:400; color:var(--slate); margin-left:4px }
+  tbody tr:last-child td { border-bottom:0 }
+  td.best { color:var(--purple) }
+  td.quiet { color:var(--slate-hi); font-weight:500 }
+  .swatch { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:9px; vertical-align:1px }
+
+  .tip { position:fixed; z-index:9; display:none; background:rgba(10,14,20,.95); border:1px solid var(--rule-hi); border-radius:6px; padding:7px 10px; font-size:13.5px; pointer-events:none; backdrop-filter:blur(3px) }
+  .tip b { font-family:var(--num); font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; display:block }
+
+  .points { display:grid; grid-template-columns:repeat(auto-fit,minmax(262px,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); border-radius:8px; overflow:hidden }
+  .points > div { background:var(--panel); padding:17px 18px 19px }
+  .points h4 { font-family:var(--num); font-weight:600; font-size:17px; margin:0 0 6px }
+  .points p { margin:0; font-size:14.5px; color:var(--slate-hi) }
+  .points i { font-style:normal; color:var(--bone); font-weight:500 }
+  .points .was { display:block; margin-top:9px; font-size:13.5px; color:var(--slate) }
+</style>
+
+<div class="wrap">
+
+  <div class="lede">
+    <h1>Kierowcy</h1>
+    <p>Wyścig na Moście, 3 września, 130 okrążeń, trzech kierowców, cztery zmiany. Zespół pyta o trzy rzeczy: <b>kto jechał kiedy</b>, <b>kto jest szybki</b> i <b>kto trzyma tempo</b>. Dziś ekran odpowiada na środkowe pytanie dwa razy — tabelą i słupkami — a na pozostałe wcale.</p>
+  </div>
+
+  <div class="frame" style="margin-top:22px">
+    <div class="bar">
+      <span class="ttl">Zmiany za kierownicą</span>
+      <span class="sub">każda kreska to okrążenie</span>
+      <span class="sp"></span>
+      <span class="legend">
+        <span><i style="background:#41A9E0"></i>w tempie</span>
+        <span><i style="background:#FFA51F"></i>wolniej o 1–3 s</span>
+        <span><i style="background:#D5261C"></i>ponad 3 s</span>
+        <span><i style="background:#B026FF"></i>najszybsze</span>
+        <span><i style="background:#2A3541"></i>boks</span>
+      </span>
+    </div>
+    <div class="tl" id="lanes"></div>
+    <div class="axis"><span></span><span class="marks" id="marks"></span><span></span></div>
+  </div>
+
+  <h2 class="sec">Rozrzut czasów</h2>
+  <div class="frame">
+    <div class="bar">
+      <span class="ttl">Jak układają się okrążenia</span>
+      <span class="sub">każda kropka to okrążenie · pasek to połowa środkowa · kreska to mediana</span>
+    </div>
+    <div id="dists"></div>
+  </div>
+
+  <h2 class="sec">Liczby</h2>
+  <div class="frame">
+    <table>
+      <thead>
+        <tr>
+          <th>Kierowca</th><th>Okrążenia</th><th>Najszybsze</th><th>Mediana</th>
+          <th>Strata do najszybszego</th><th>Rozrzut środkowy</th><th>Zmiany</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <h2 class="sec">Co się zmieniło</h2>
+  <div class="points">
+    <div>
+      <h4>Bohaterem są zmiany, nie tabela</h4>
+      <p>Pas na kierowcę, kreska na okrążenie, kolor od straty do najszybszego okrążenia sesji. Widać całą narrację wyścigu: kto wsiadł kiedy, jak długo jechał, gdzie tempo zaczęło spadać i gdzie wypadły boksy.</p>
+      <span class="was">Dziś: kto jechał kiedy nie jest pokazane w ogóle.</span>
+    </div>
+    <div>
+      <h4>Mediana zamiast średniej</h4>
+      <p>Jedno okrążenie w ruchu albo wyjazd z boksu potrafi przesunąć średnią o sekundę i skłamać o całym stincie. Mediana tego nie robi, a strata do najszybszego liczy się właśnie od niej.</p>
+      <span class="was">Dziś: średnia i <i>Δ avg→best</i>, obie czułe na jeden wyskok.</span>
+    </div>
+    <div>
+      <h4>Powtarzalność ma kształt</h4>
+      <p>Odchylenie standardowe ±2,34 s to liczba, która ukrywa różnicę między kimś, kto jedzie równo i raz się pomylił, a kimś, kto faluje przez cały stint. Rozrzut kropek pokazuje jedno i drugie.</p>
+      <span class="was">Dziś: jedna liczba i legenda tłumacząca jej kolor.</span>
+    </div>
+    <div>
+      <h4>Słupki wylatują</h4>
+      <p>Wykres „średnia i najlepsze na kierowcę" powtarzał dwie kolumny tabeli w drugim języku wizualnym, z własną legendą i własną biblioteką. Nic nie wnosił.</p>
+      <span class="was">Dziś: trzy panele, z których dwa mówią to samo.</span>
+    </div>
+    <div>
+      <h4>Okrążenia bez kierowcy są widoczne</h4>
+      <p>Nieprzypisane okrążenia dostają własny pas, a nie udają czwartego kierowcę w rankingu. To zadanie do zrobienia, nie wynik.</p>
+      <span class="was">Dziś: wiersz <i>unassigned</i> w tabeli, sortowany razem z ludźmi.</span>
+    </div>
+    <div>
+      <h4>Jedno kliknięcie do telemetrii</h4>
+      <p>Kliknięcie kreski wybiera to okrążenie do porównania telemetrii pod spodem — zamiast przepisywania numeru z pamięci do innego panelu.</p>
+      <span class="was">Dziś: dwa panele, żadnego połączenia między nimi.</span>
+    </div>
+  </div>
+
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+  // ── a plausible race: 130 laps, three drivers, four stints ────────────────
+  const DRIVERS = [
+    { id: 'mp', name: 'Miłosz Protyński', short: 'MP', base: 126.9, drift: 0.020, noise: 0.55 },
+    { id: 'kw', name: 'Kuba Wrona',       short: 'KW', base: 127.6, drift: 0.014, noise: 0.95 },
+    { id: 'tl', name: 'Tomek Lis',        short: 'TL', base: 128.2, drift: 0.028, noise: 0.42 },
+  ];
+  const STINTS = [
+    { d: 'mp', from: 1,  to: 34 },
+    { d: 'kw', from: 36, to: 67 },
+    { d: 'tl', from: 69, to: 99 },
+    { d: 'mp', from: 101, to: 130 },
+  ];
+  const PITS = [35, 68, 100];          // laps spent in the pits
+  const UNASSIGNED = [12, 13];         // laps the timing sheet left without a driver
+
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+
+  const LAPS = [];
+  for (let n = 1; n <= 130; n++) {
+    const st = STINTS.find((s) => n >= s.from && n <= s.to);
+    if (PITS.includes(n)) { LAPS.push({ n, pit: true, driver: st ? st.d : null, t: null }); continue; }
+    const d = DRIVERS.find((x) => x.id === st.d);
+    const into = n - st.from;
+    let t = d.base + into * d.drift + (rnd() - 0.35) * d.noise;
+    if (rnd() > 0.94) t += 1.2 + rnd() * 3.4;            // traffic
+    if (into < 2) t += 0.9;                               // out-lap warm-up
+    LAPS.push({ n, pit: false, driver: UNASSIGNED.includes(n) ? null : st.d, t });
+  }
+  const timed = LAPS.filter((l) => !l.pit && l.t != null);
+  const BEST = Math.min(...timed.map((l) => l.t));
+  const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+  const colorFor = (t) => t == null ? '#2A3541' : t === BEST ? '#B026FF' : (t - BEST) < 1 ? '#41A9E0' : (t - BEST) < 3 ? '#FFA51F' : '#D5261C';
+
+  const LANES = [...DRIVERS.map((d) => ({ ...d, kind: 'driver' })),
+                 { id: null, name: 'Bez kierowcy', short: '—', kind: 'none' }];
+
+  // ── stint timeline ────────────────────────────────────────────────────────
+  const lanesEl = document.getElementById('lanes');
+  lanesEl.innerHTML = LANES.map((l) => {
+    const mine = LAPS.filter((x) => x.driver === l.id && !x.pit);
+    if (!mine.length) return '';
+    const med = [...mine.map((x) => x.t)].sort((a, b) => a - b)[Math.floor(mine.length / 2)];
+    return `<div class="lane">
+      <div class="who"><b>${l.kind === 'none' ? l.name : l.name.split(' ')[0]}</b><span>${l.kind === 'none' ? 'do przypisania' : `${mine.length} okrążeń`}</span></div>
+      <div class="strip"><canvas data-lane="${l.id ?? 'none'}"></canvas></div>
+      <div class="fig"><b>${fmt(med)}</b><span>mediana</span></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('marks').innerHTML = [1, 26, 52, 78, 104, 130]
+    .map((n) => `<span>${n}</span>`).join('');
+
+  function paintLane(cv) {
+    const id = cv.dataset.lane === 'none' ? null : cv.dataset.lane;
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = 36;
+    cv.width = w * dpr; cv.height = h * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const bw = w / 130;
+    for (const l of LAPS) {
+      const x = (l.n - 1) * bw;
+      const mine = l.driver === id;
+      if (!mine && !(l.pit && l.driver === id)) {
+        g.fillStyle = 'rgba(237,241,245,.03)';           // other drivers' laps, as context
+        g.fillRect(x, 16, Math.max(1, bw - 0.6), 4);
+        continue;
+      }
+      g.fillStyle = colorFor(l.pit ? null : l.t);
+      const hh = l.pit ? 10 : Math.max(6, 30 - Math.min(24, ((l.t - BEST) / 6) * 24));
+      g.fillRect(x, (h - hh) / 2, Math.max(1, bw - 0.6), hh);
+    }
+  }
+
+  // ── distribution ──────────────────────────────────────────────────────────
+  const distsEl = document.getElementById('dists');
+  distsEl.innerHTML = DRIVERS.map((d) =>
+    `<div class="dist"><span class="who">${d.name.split(' ')[0]}</span><canvas data-dist="${d.id}"></canvas></div>`).join('');
+
+  const LO = BEST - 0.4, HI = Math.min(Math.max(...timed.map((l) => l.t)), BEST + 8);
+
+  function paintDist(cv) {
+    const id = cv.dataset.dist;
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = 44;
+    cv.width = w * dpr; cv.height = h * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const xs = (t) => ((Math.min(t, HI) - LO) / (HI - LO)) * (w - 8) + 4;
+    const mine = LAPS.filter((l) => l.driver === id && !l.pit).map((l) => l.t).sort((a, b) => a - b);
+    const q = (p) => mine[Math.floor((mine.length - 1) * p)];
+    // interquartile band, then median, then the laps themselves
+    g.fillStyle = 'rgba(65,169,224,.14)';
+    g.fillRect(xs(q(0.25)), 10, xs(q(0.75)) - xs(q(0.25)), h - 20);
+    g.strokeStyle = '#9BAAB7'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(xs(q(0.5)), 8); g.lineTo(xs(q(0.5)), h - 8); g.stroke();
+    for (const t of mine) {
+      g.beginPath();
+      g.arc(xs(t), h / 2 + (Math.sin(t * 97) * 7), 2.4, 0, Math.PI * 2);
+      g.fillStyle = t === BEST ? '#B026FF' : (t - BEST) < 1 ? 'rgba(237,241,245,.8)' : (t - BEST) < 3 ? 'rgba(255,165,31,.85)' : 'rgba(213,38,28,.85)';
+      g.fill();
+    }
+    g.fillStyle = '#5A6B7A'; g.font = '11px "Barlow Condensed"';
+    g.textAlign = 'left'; g.fillText(fmt(LO + 0.4), 4, h - 1);
+    g.textAlign = 'right'; g.fillText(`${fmt(HI)}+`, w - 4, h - 1);
+  }
+
+  // ── table ─────────────────────────────────────────────────────────────────
+  const stats = DRIVERS.map((d) => {
+    const mine = LAPS.filter((l) => l.driver === d.id && !l.pit).map((l) => l.t).sort((a, b) => a - b);
+    const q = (p) => mine[Math.floor((mine.length - 1) * p)];
+    return { d, n: mine.length, best: mine[0], med: q(0.5), iqr: q(0.75) - q(0.25),
+             stints: STINTS.filter((s) => s.d === d.id).length };
+  }).sort((a, b) => a.med - b.med);
+  const fastestMed = stats[0].med;
+  document.getElementById('tbody').innerHTML = stats.map((s) => `
+    <tr>
+      <td><span class="swatch" style="background:${s.d.id === 'mp' ? '#41A9E0' : s.d.id === 'kw' ? '#FFA51F' : '#35D07F'}"></span>${s.d.name}</td>
+      <td>${s.n}</td>
+      <td class="${s.best === BEST ? 'best' : ''}">${fmt(s.best)}</td>
+      <td>${fmt(s.med)}</td>
+      <td class="quiet">${s.med === fastestMed ? '—' : `+${(s.med - fastestMed).toFixed(2)}<span class="u">s</span>`}</td>
+      <td class="quiet">${s.iqr.toFixed(2)}<span class="u">s</span></td>
+      <td class="quiet">${s.stints}</td>
+    </tr>`).join('');
+
+  // ── hover ─────────────────────────────────────────────────────────────────
+  const tip = document.getElementById('tip');
+  lanesEl.addEventListener('mousemove', (e) => {
+    const cv = e.target.closest('canvas'); if (!cv) { tip.style.display = 'none'; return; }
+    const r = cv.getBoundingClientRect();
+    const n = Math.max(1, Math.min(130, Math.ceil(((e.clientX - r.left) / r.width) * 130)));
+    const l = LAPS[n - 1];
+    tip.style.display = 'block';
+    tip.style.left = `${Math.min(window.innerWidth - 150, e.clientX + 12)}px`;
+    tip.style.top = `${e.clientY - 50}px`;
+    tip.innerHTML = `<b>${l.pit ? 'boks' : fmt(l.t)}</b>okrążenie ${l.n}${l.pit ? '' : ` · +${(l.t - BEST).toFixed(2)} s`}`;
+  });
+  lanesEl.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+  function paintAll() {
+    document.querySelectorAll('canvas[data-lane]').forEach(paintLane);
+    document.querySelectorAll('canvas[data-dist]').forEach(paintDist);
+  }
+  new ResizeObserver(paintAll).observe(document.body);
+  paintAll();
+</script>
