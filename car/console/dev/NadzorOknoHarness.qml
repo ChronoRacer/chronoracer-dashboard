@@ -1,18 +1,23 @@
 import QtQuick 6.8
 import console 1.0
 
-// Dev-only render harness (task-8-brief.md fix round 3): drives two OK
-// presses at Nadzor's "okno" row through the *same signal path* a real
-// button press uses — `dashboard.buttonPressed("OK")` (a plain signal
-// invocation from QML is a real emit; every module's own
-// `Connections{target:dashboard; function onButtonPressed(btn)}` reacts to
-// it exactly the way it reacts to main.py's `self.buttonPressed.emit(...)`)
-// — proving the cursor stays on the okno row across repeated OK presses
-// (fix round 3: `_openMenu()` used to re-derive the cursor from
-// `selectedSensorKey`, which isn't the okno row, so a second OK no longer
-// found it there). Replicates SlotHost's own Loader wiring (see
-// SlotHost.qml / dev/CzteryPickHarness.qml — same objectName/scale/
-// transformOrigin). Not used by the running dashboard.
+// Dev-only render harness: drives two OK presses at Nadzór's "okno" row
+// through the *same signal path* a real button press uses —
+// `dashboard.buttonPressed("OK")` (a plain signal invocation from QML is a
+// real emit; every module's own `Connections{target:dashboard; function
+// onButtonPressed(btn)}` reacts to it exactly the way it reacts to
+// main.py's `self.buttonPressed.emit(...)`) — proving the cursor stays on
+// the okno row across repeated OK presses, so a second press cycles the
+// window again instead of landing somewhere else (task-8 fix round 3; the
+// three-level menu keeps the property by construction — level 2's cursor
+// *is* `menuCell` — and this harness is what keeps it that way).
+//
+// Every other level renders through the real Console.qml shell now
+// (tools/render_console.py --item-set moduleLeft:menuLevel=N); this harness
+// exists only because render_console.py cannot press a button, and a
+// press is the whole point here. Replicates SlotHost's own Loader wiring
+// (same objectName/scale/transformOrigin). Not used by the running
+// dashboard.
 Item {
     id: root
     width: Theme.slotW
@@ -43,11 +48,11 @@ Item {
                 item.sectionIndex = 0
                 item.menu = moduleMenu
                 dashboard.layout_changed()
-                // Style 2 always appends "okno" last — park the cursor
-                // there (a plain assignment, not moveCursor(), since this
-                // is setup, not the thing under test), then fire two real
-                // OK presses.
-                item.menu.cursor = item.menu.keys.length - 1
+                // Setup, not the thing under test: park the level-2 cursor
+                // on the "okno" row (style 2 always appends it last), then
+                // fire two real OK presses.
+                item.menuCell = item._positionRows().length - 1
+                item._goLevel(2)
                 dashboard.buttonPressed("OK")
                 dashboard.buttonPressed("OK")
             }

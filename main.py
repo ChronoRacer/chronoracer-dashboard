@@ -23,7 +23,11 @@ from backend.modules import (MODULES, CYCLE_ORDER, module_by_id,
 from backend.verdict import CALM
 from backend.inbox import Inbox
 from backend.ackflash import AckFlash
-from backend.commands import VIEWS, next_view, gauge_menu_should_close, takeover_ok_consumes
+from backend.commands import (VIEWS, next_view, gauge_menu_should_close, takeover_ok_consumes,
+                              menu_payload, MENU_LEVEL_POSITION)
+# Aliased: the Dashboard slot below is also called menu_action (QML calls it
+# by that name), and the alias keeps the two visibly distinct.
+from backend.commands import menu_action as menu_action_rule
 from backend.ui_settings import load_ui_settings, save_ui_settings
 from backend.display_state import build_display_state
 from backend.diag import diag_rows
@@ -126,6 +130,7 @@ class Dashboard(QObject):
     flagOverlayChanged = Signal()
     inboxChanged = Signal()
     gaugeMenuActiveChanged = Signal()
+    gaugeMenuLevelChanged = Signal()
     gaugeAdjustingChanged = Signal()
     levelChanged = Signal()
     buttonPressed = Signal(str)
@@ -194,12 +199,20 @@ class Dashboard(QObject):
 
         self._gaugeMenuActive = [False, False, False]
         self._gaugeAdjusting = [False, False, False]
-        # Set True (only for the duration of one buttonPressed.emit) by
-        # keep_gauge_menu_open() — Nadzor's "okno" row: OK cycles
-        # windowSecs and should NOT also close LEVEL_GAUGE_MENU the way
-        # every other OK press in a single/none-configKind module does
-        # (task-8 fix round 2). Reset before every emit in handle_button.
-        self._keep_menu_open_requested = False
+        # Where the open module menu currently is (backend.commands'
+        # MENU_LEVEL_*): 1 style, 2 position, 3 channel. The level lives in
+        # QML (the module owns its own cursor/lists) and is mirrored here by
+        # set_gauge_menu_level() on every level change, because Python still
+        # owns the one decision that ends the flow — see
+        # gauge_menu_should_close() and handle_button's LEVEL_GAUGE_MENU
+        # branch. `_gauge_menu_first_level`/`_gauge_menu_has_positions` come
+        # from the same call: they are the module's own shape (styleCount,
+        # how many positions it has), which Python has no other way to know.
+        # The defaults are the safe fallback for a module that never reports
+        # (then OK/Cancel simply closes, as it did before this menu existed).
+        self._gaugeMenuLevel = MENU_LEVEL_POSITION
+        self._gauge_menu_first_level = MENU_LEVEL_POSITION
+        self._gauge_menu_has_positions = False
 
         self._signalStrength = 0
         self._serverConnected = False
@@ -363,6 +376,20 @@ class Dashboard(QObject):
     @Property("QVariantList", notify=gaugeMenuActiveChanged)
     def gaugeMenuActive(self):
         return self._gaugeMenuActive
+
+    @Property(bool, notify=gaugeMenuLevelChanged)
+    def gaugeMenuHasPositions(self):
+        """Whether the module whose menu is open has any positions at all
+        (False for Opony/Wyścig) — read by Console.qml so the rail hint
+        doesn't offer a level the driver can't reach."""
+        return self._gauge_menu_has_positions
+
+    @Property(int, notify=gaugeMenuLevelChanged)
+    def gaugeMenuLevel(self):
+        """Level of the open module menu (backend.commands MENU_LEVEL_*) —
+        read by Console.qml for the rail hint, which is the one thing
+        outside the slot that has to follow the menu's level."""
+        return self._gaugeMenuLevel
 
     @Property("QVariantList", notify=gaugeAdjustingChanged)
     def gaugeAdjusting(self):
@@ -1178,30 +1205,48 @@ class Dashboard(QObject):
         press) — re-snapshot the layout for the pit-wall mirror."""
         self._schedule_display_publish()
 
-    @Slot()
-    def close_gauge_menu(self) -> None:
-        """A multi/pair-configKind module (Cztery/Szesc/Dwa) asking to leave
-        LEVEL_GAUGE_MENU entirely — used only for Cancel pressed in that
-        module's top-level "cells" mode (Task 8 fix round 1: those modules'
-        two-level cell/pick menu owns OK/Cancel itself; see handle_button's
-        LEVEL_GAUGE_MENU branch, which returns early for them instead of
-        closing on every OK/Cancel the way single/none-configKind modules
-        still do)."""
-        if 0 <= self._selectedSection < _N_SECTIONS:
-            self._gaugeMenuActive[self._selectedSection] = False
-            self.gaugeMenuActiveChanged.emit()
-        self.dashboardLevel = LEVEL_SECTION
+    @Slot(int, int, bool)
+    def set_gauge_menu_level(self, level: int, first_level: int, has_positions: bool) -> None:
+        """The open module's menu telling Python which of the three levels
+        it is now showing, plus its own shape (`first_level` — level 1 is
+        skipped for a single-style module; `has_positions` — False for
+        Opony/Wyścig, which have no channels). Called on every level change
+        and on every fresh open, from the module's own render step, so
+        handle_button's LEVEL_GAUGE_MENU branch can decide whether a press
+        ends the flow (gauge_menu_should_close) without duplicating the
+        module's list-building in Python."""
+        changed = (int(level) != self._gaugeMenuLevel
+                   or bool(has_positions) != self._gauge_menu_has_positions)
+        self._gauge_menu_first_level = int(first_level)
+        self._gauge_menu_has_positions = bool(has_positions)
+        self._gaugeMenuLevel = int(level)
+        if changed:
+            self.gaugeMenuLevelChanged.emit()
 
-    @Slot()
-    def keep_gauge_menu_open(self) -> None:
-        """A single/none-configKind module applied something on OK without
-        wanting LEVEL_GAUGE_MENU to close (task-8 fix round 2 — currently
-        only Nadzor's "okno" row, which cycles windowSecs on OK instead of
-        picking a channel). Must be called synchronously from QML's
-        buttonPressed handler, during the same press handle_button is
-        dispatching — see gauge_menu_should_close()/LEVEL_GAUGE_MENU below,
-        and the reset right before buttonPressed.emit()."""
-        self._keep_menu_open_requested = True
+    @Slot(int, str, int, int, bool, result=str)
+    def menu_action(self, level: int, button: str, style_count: int,
+                    position_count: int, cursor_cycles: bool) -> str:
+        """What one button press means inside the module menu — the pure
+        state machine in backend.commands.menu_action(), exposed to QML so
+        the seven modules share one copy of the rules and every transition
+        stays unit testable without Qt (tests/test_navigation.py). The
+        module passes its own counts and executes the returned action; it
+        never decides a transition itself."""
+        return menu_action_rule(int(level), button, int(style_count),
+                                int(position_count), bool(cursor_cycles))
+
+    @Slot(int, str, str, "QVariantList", int, int, int, int)
+    def report_menu(self, section_index: int, mode: str, title: str, items,
+                    index: int, style: int, style_count: int, cell: int) -> None:
+        """`report_ui("slot" + i, …)` for a module menu, with the payload
+        itself assembled by backend.commands.menu_payload() — the contract
+        the pit-wall mirror renders (mode ∈ style|positions|pick) lives in
+        Python, covered by pytest, rather than only inside QML/JS. QML still
+        supplies `items` ({name, value}), since only QML can resolve a
+        channel's live value/label."""
+        self.report_ui("slot%d" % int(section_index),
+                       menu_payload(mode, title, items, int(index), int(style),
+                                    int(style_count), int(cell)))
 
     @Slot(str, "QVariant")
     def report_ui(self, name: str, state) -> None:
@@ -1341,7 +1386,14 @@ class Dashboard(QObject):
         # post-emit level would then handle the same press a second time at the
         # new level (Cancel → Settings → closed to live dash).
         level = self._dashboardLevel
-        self._keep_menu_open_requested = False   # see keep_gauge_menu_open()
+        # Same reason, one layer down: the module handles the press inside
+        # this emit and will have already moved its menu to the *next*
+        # level by the time we get back here, so the close decision below
+        # has to be made against the level that was on screen when the
+        # button was actually pressed (see set_gauge_menu_level()).
+        menu_level = self._gaugeMenuLevel
+        menu_first = self._gauge_menu_first_level
+        menu_has_positions = self._gauge_menu_has_positions
         self.buttonPressed.emit(button)
 
         if button == "Menu":
@@ -1397,6 +1449,14 @@ class Dashboard(QObject):
                 self.selectionChanged.emit()
                 self._schedule_display_publish()
             elif button == "OK":
+                # Fresh open: reset to the safe fallback shape before the
+                # module reports its own (it does so synchronously, from
+                # the menuActive binding this emit triggers). Without the
+                # reset a module that never reports would inherit the last
+                # module's level/shape.
+                self._gaugeMenuLevel = MENU_LEVEL_POSITION
+                self._gauge_menu_first_level = MENU_LEVEL_POSITION
+                self._gauge_menu_has_positions = False
                 self._gaugeMenuActive[self._selectedSection] = True
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_GAUGE_MENU
@@ -1406,22 +1466,15 @@ class Dashboard(QObject):
                 self.dashboardLevel = LEVEL_NORMAL
 
         elif level == LEVEL_GAUGE_MENU:
-            # Up/Down are handled inside the module (via buttonPressed);
-            # Python's own OK/Cancel policy is the pure gauge_menu_should_
-            # close() (backend/commands.py, unit tested without Qt) — False
-            # for the multi/pair configKinds' two-level cell/pick menu
-            # (those modules own OK/Cancel entirely: cell mode's OK enters
-            # pick mode, pick mode's OK/Cancel apply/cancel and return to
-            # cell mode, and only call close_gauge_menu() themselves when
-            # Cancel is pressed in cell/top mode — Task 8 fix round 1) and
-            # for a single/none-configKind module that called
-            # keep_gauge_menu_open() during this same press (Nadzor's
-            # "okno" row's OK — Task 8 fix round 2).
-            try:
-                cur_config_kind = module_by_id(self._sectionSensorSelection[self._selectedSection])["configKind"]
-            except KeyError:
-                cur_config_kind = None
-            if gauge_menu_should_close(button, cur_config_kind, self._keep_menu_open_requested):
+            # Every navigation step inside the three-level module menu
+            # (style → pozycja → kanał) is handled by the module itself,
+            # which asks menu_action() what the press means. Python owns
+            # exactly one decision — whether this press ends the whole flow
+            # — and makes it from the level that was on screen when the
+            # button went down (snapshotted above, before the emit): Cancel
+            # on the first shown level, or OK on a module with nothing
+            # deeper than that level (Opony/Wyścig have no channels).
+            if gauge_menu_should_close(button, menu_level, menu_first, menu_has_positions):
                 self._gaugeMenuActive[self._selectedSection] = False
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_SECTION

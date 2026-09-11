@@ -8,7 +8,8 @@ docs/design/renders/) and for design review, not for automated pixel tests.
 Usage:
     ./venv/bin/python tools/render_console.py QML_FILE SCENARIO_JSON OUT_PNG \\
         [--size 1280x400] [--bg '#0A0E14'] [--set prop=value ...] \\
-        [--root-set prop=value ...] [--after-ms 400] [--strict]
+        [--root-set prop=value ...] [--item-set name:prop=value ...] \\
+        [--after-ms 400] [--strict]
 
 `--set name=value` overrides one dashboard/admin property after the scenario
 loads (before the QML is shown); `value` is parsed as JSON when possible
@@ -26,6 +27,16 @@ screen, task-2/8 ruling: the splash otherwise still covers the screen at
 the default 400 ms grab). `value` is parsed as JSON the same way `--set`
 values are. Unknown property names are a hard error (root.setProperty()
 returning false), same as an unknown `--set` name.
+
+`--item-set objectName:prop=value` (repeatable) is `--root-set` for an item
+*nested* inside the loaded tree, found by `objectName` (QObject.findChild) —
+the console's slots live behind `Console.qml` → `OverviewView.qml` →
+`SlotHost.qml` → a `Loader`, so `--root-set` can't reach a module's own
+properties. `SlotHost` names each loaded module `moduleLeft`/`moduleMiddle`/
+`moduleRight` for exactly this, which is how the three module-menu levels
+(`--item-set moduleLeft:menuLevel=3`) get rendered through the real shell
+instead of a per-level dev harness. An objectName that matches nothing, or a
+property the item doesn't have, is a hard error.
 
 `--after-ms N` delays the grab by N ms instead of the default 400 — use it
 when a render needs more time to settle (an animation, a delayed splash
@@ -86,6 +97,10 @@ def build_arg_parser():
                          dest="root_overrides",
                          help="set a property on the loaded QML file's root item after it loads "
                               "(e.g. Console.qml's showSplash) — repeatable")
+    parser.add_argument("--item-set", action="append", default=[], metavar="name:prop=value",
+                         dest="item_overrides",
+                         help="set a property on a nested item found by objectName "
+                              "(e.g. moduleLeft:menuLevel=3) — repeatable")
     parser.add_argument("--after-ms", type=int, default=400, metavar="N",
                          dest="after_ms", help="delay the grab by N ms instead of the default 400")
     parser.add_argument("--strict", action="store_true",
@@ -103,7 +118,7 @@ def main(argv=None):
         print(f"[render_console] invalid --size: {args.size!r} (expected WIDTHxHEIGHT)", file=sys.stderr)
         return 1
 
-    from PySide6.QtCore import QTimer, QUrl
+    from PySide6.QtCore import QObject, QTimer, QUrl
     from PySide6.QtGui import QColor, QGuiApplication
     from PySide6.QtQuick import QQuickView
 
@@ -192,6 +207,21 @@ def main(argv=None):
         value = _parse_set_value(raw_value)
         if root is None or not root.setProperty(name, value):
             print(f"[render_console] unknown --root-set property on the loaded root item: {name!r}", file=sys.stderr)
+            return 1
+
+    for override in args.item_overrides:
+        target, sep, rest = override.partition(":")
+        name, sep2, raw_value = rest.partition("=")
+        if not sep or not sep2:
+            print(f"[render_console] invalid --item-set (expected objectName:prop=value): {override!r}",
+                  file=sys.stderr)
+            return 1
+        item = root.findChild(QObject, target) if root is not None else None
+        if item is None:
+            print(f"[render_console] --item-set: no item named {target!r} in the loaded tree", file=sys.stderr)
+            return 1
+        if not item.setProperty(name, _parse_set_value(raw_value)):
+            print(f"[render_console] --item-set: {target!r} has no property {name!r}", file=sys.stderr)
             return 1
 
     out_path = Path(args.out_png)

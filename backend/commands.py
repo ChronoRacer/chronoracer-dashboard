@@ -14,24 +14,161 @@ VIEWS = ("overview", "pit", "stint", "stop", "diag")
 _TIRE_KEYS = ("fl", "fr", "rl", "rr")
 
 
-_TWO_LEVEL_MENU_KINDS = ("pair", "multi4", "multi6")
+# ── Module menu: the three-level state machine (style → pozycja → kanał) ──
+# USER RULING 2026-09-08 (progress.md), task-8-followup-brief.md. The whole
+# machine lives here, in plain Python, so every transition is unit testable
+# without Qt/QML: the QML modules never decide anything themselves, they ask
+# `Dashboard.menu_action()` (which is this `menu_action`) what one button
+# press means and then execute the answer. That also means there is exactly
+# one copy of the rules — no JS mirror to drift out of sync.
+MENU_LEVEL_STYLE = 1      # ◀ ▶ cycle style live, OK confirms
+MENU_LEVEL_POSITION = 2   # ▲ ▼ over the module's positions, OK enters level 3
+MENU_LEVEL_CHANNEL = 3    # ▲ ▼ over the sensor candidates, OK assigns
+
+# Every answer `menu_action()` can give. The QML side switches on these
+# strings; anything it doesn't recognise it must treat as "ignore".
+MENU_ACTIONS = (
+    "ignore",           # button does nothing at this level
+    "style_prev",       # ◀ at level 1
+    "style_next",       # ▶ at level 1
+    "cursor_prev",      # ▲ at level 2/3
+    "cursor_next",      # ▼ at level 2/3
+    "enter_positions",  # OK at level 1 → level 2
+    "enter_channel",    # OK at level 2 on a channel row → level 3
+    "cycle_value",      # OK at level 2 on a value row (Nadzór's "okno")
+    "apply_channel",    # OK at level 3 → assign + back to level 2
+    "back_style",       # Cancel at level 2 → level 1
+    "back_positions",   # Cancel at level 3 → level 2
+    "close_save",       # Cancel at the first shown level, or OK when the
+                        # module has nothing deeper (Opony/Wyścig)
+)
 
 
-def gauge_menu_should_close(button: str, config_kind, keep_open_requested: bool) -> bool:
-    """LEVEL_GAUGE_MENU's OK/Cancel policy (task-8 fix round 2), pulled out
-    of main.handle_button so it's unit testable without Qt. `config_kind` is
-    the active slot's module configKind (`backend.modules`); pair/multi4/
-    multi6 modules own their own two-level cell/pick menu's OK/Cancel
-    entirely (they call close_gauge_menu() themselves only when they
-    actually want to leave). `keep_open_requested` is whether the module
-    called keep_gauge_menu_open() during this same button press (Nadzor's
-    "okno" row: OK cycles windowSecs and stays open, one exception to the
-    otherwise-universal "OK/Cancel closes" rule for single/none configKinds)."""
-    if config_kind in _TWO_LEVEL_MENU_KINDS:
-        return False
-    if keep_open_requested:
-        return False
-    return button in ("OK", "Cancel")
+def menu_first_level(style_count: int) -> int:
+    """Which level the menu opens on. Level 1 (style) is skipped entirely
+    for a module with a single style — there is nothing to choose — so such
+    a module opens straight on level 2 (its positions)."""
+    return MENU_LEVEL_STYLE if style_count > 1 else MENU_LEVEL_POSITION
+
+
+def menu_action(level: int, button: str, style_count: int, position_count: int,
+                cursor_cycles: bool = False) -> str:
+    """What one button press means inside the module menu.
+
+    `level` is the level currently on screen, `style_count`/`position_count`
+    the active module's own counts (`position_count == 0` for Opony/Wyścig,
+    which have no channels at all), `cursor_cycles` whether the level-2 row
+    under the cursor is a value row that OK cycles in place instead of a
+    channel row that OK opens level 3 for (Nadzór's "okno": 5/20/60 min).
+
+    Cancel always steps back exactly one level, except on the first shown
+    level (`menu_first_level`), where it closes the menu and saves.
+    """
+    first = menu_first_level(style_count)
+
+    if level <= MENU_LEVEL_STYLE:
+        if button == "Left":
+            return "style_prev"
+        if button == "Right":
+            return "style_next"
+        if button == "OK":
+            # Style confirmed. A module with no positions has nothing
+            # deeper to show, so this is where its menu ends.
+            return "enter_positions" if position_count > 0 else "close_save"
+        if button == "Cancel":
+            return "close_save"
+        return "ignore"
+
+    if level == MENU_LEVEL_POSITION:
+        if button == "Up":
+            return "cursor_prev"
+        if button == "Down":
+            return "cursor_next"
+        if button == "OK":
+            if position_count == 0:
+                return "close_save"
+            return "cycle_value" if cursor_cycles else "enter_channel"
+        if button == "Cancel":
+            return "close_save" if level <= first else "back_style"
+        return "ignore"
+
+    if button == "Up":
+        return "cursor_prev"
+    if button == "Down":
+        return "cursor_next"
+    if button == "OK":
+        return "apply_channel"
+    if button == "Cancel":
+        return "back_positions"
+    return "ignore"
+
+
+def gauge_menu_should_close(button: str, level: int, first_level: int,
+                            has_positions: bool) -> bool:
+    """LEVEL_GAUGE_MENU's OK/Cancel policy — whether *Python* takes the menu
+    down on this press. Pulled out of main.handle_button so it is unit
+    testable without Qt; `level` is the menu level as it was *before* the
+    press was dispatched to QML (main.handle_button snapshots it, exactly
+    the way it snapshots `dashboardLevel` itself, because the module changes
+    its level synchronously inside the same `buttonPressed` emit).
+
+    The module owns every other transition; the only two presses that end
+    the whole flow are Cancel on the first shown level and OK on a module
+    with nothing deeper than that level (Opony/Wyścig). Kept consistent with
+    `menu_action()` above by construction — both derive "am I at the first
+    level" from `menu_first_level()`."""
+    if button == "Cancel":
+        return level <= first_level
+    if button == "OK":
+        return not has_positions and level <= MENU_LEVEL_POSITION
+    return False
+
+
+def menu_payload(mode: str, title: str, items, index: int, style: int,
+                 style_count: int, cell: int = -1) -> dict:
+    """Build one `report_ui("slot" + i, …)` module-menu payload — the fixed
+    contract the pit-wall mirror renders (task-8-followup-brief.md
+    "Kontrakt report_ui"). Kept in Python, and fed by
+    `Dashboard.report_menu()`, so the contract itself is covered by pytest
+    rather than living only inside QML/JS.
+
+    `mode` ∈ "style" | "positions" | "pick". `items` is a list of
+    `{name, value}` (the caller resolves live values/labels — only QML can).
+
+    Contract rulings the mirror is built against (2026-09-11), enforced here
+    rather than trusted to each caller:
+
+    * `index` always means "the cursor's row in `items`", at every level,
+      and it is 0-based — the mirror marks the row at `cell ?? index`, so a
+      1-based number would highlight the wrong row.
+    * `cell` is 0-based too, and on "positions" it is *the same value as*
+      `index` (the position the cursor is on) — derived below, not taken
+      from the caller, so the two can never disagree. On "pick" it is the
+      position the choice is for, which is a different thing from `index`
+      (the cursor in the candidate list), so there it is the caller's.
+      It is omitted entirely for "style".
+    * on "style", `index` is the 0-based cursor over the styles while
+      `style` stays the 1-based number of the style now live (it feeds the
+      "n / N" counter), so `style == index + 1` holds at every moment —
+      browsing with ◀ ▶ changes the style itself, live.
+    """
+    if mode not in ("style", "positions", "pick"):
+        raise ValueError(f"unknown module-menu mode: {mode!r}")
+    payload = {
+        "kind": "list",
+        "mode": mode,
+        "title": title,
+        "items": [{"name": str(it.get("name", "")), "value": str(it.get("value", ""))}
+                  for it in (items or [])],
+        "index": int(index),
+        "style": int(style),
+        "styleCount": int(style_count),
+    }
+    if mode == "positions":
+        payload["cell"] = payload["index"]
+    elif mode == "pick":
+        payload["cell"] = int(cell)
+    return payload
 
 
 def takeover_ok_consumes(level: int, has_flag_overlay: bool, takeover_pending: bool,

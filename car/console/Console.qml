@@ -122,7 +122,16 @@ Item {
         hint: dashboard.currentView === "overview"
               ? (dashboard.dashboardLevel === 1 ? "OK — zmień układ"
                  : dashboard.dashboardLevel === 2 ? "◀ ▶ slot · ▲ ▼ moduł · OK ustawienia · Cancel zapisz"
-                 : "▲ ▼ kanał · OK zatwierdź · Cancel anuluj")
+                 // LEVEL_GAUGE_MENU — the module menu's three levels
+                 // (backend.commands MENU_LEVEL_*, mirrored to QML as
+                 // dashboard.gaugeMenuLevel). The rail can't know whether
+                 // level 2 is this module's *first* level (the menu's own
+                 // footer can, and says "zapisz"/"wróć" accordingly), so it
+                 // stays neutral about what Cancel does there.
+                 : dashboard.gaugeMenuLevel === 1 ? "◀ ▶ styl · OK zatwierdź"
+                 : dashboard.gaugeMenuLevel === 3 ? "▲ ▼ kanał · OK zatwierdź · Cancel wróć"
+                 : !dashboard.gaugeMenuHasPositions ? "OK · Cancel — zapisz"
+                 : "▲ ▼ pozycja · OK wybierz kanał · Cancel wstecz")
               : dashboard.currentView === "pit" ? "▲ ▼ historia · OK wykonane"
               : dashboard.currentView === "stint" ? "OK — poprzedni stint"
               : dashboard.currentView === "stop" ? "OK odhacza · Cancel kończy postój"

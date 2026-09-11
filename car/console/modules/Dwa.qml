@@ -44,111 +44,100 @@ Item {
     // Re-apply once sectionIndex is corrected to the real value.
     onSectionIndexChanged: applySlotConfig()
 
-    // ── Module menu (configKind pair — two-level cell/pick, task-8 fix
-    // round 1) ── Cell mode (default when the menu opens): Up/Down move the
-    // channel cursor over A/B, title "czujnik A"/"czujnik B", list shows
-    // each channel's current sensor+value; OK enters pick mode for the
-    // highlighted channel, Cancel closes the whole menu
-    // (dashboard.close_gauge_menu() — Python defers entirely to this
-    // module's OK/Cancel while its menu is open; see main.py's
-    // LEVEL_GAUGE_MENU branch). Pick mode: title "czujnik A/B — wybierz
-    // kanał", Up/Down browse the full sensorList+obdGaugeProfiles()
-    // candidate list (current sensor preselected), OK applies to that
-    // channel and returns to cell mode, Cancel returns to cell mode
-    // unchanged. See Cztery.qml for the identical (intentionally
-    // duplicated) pattern — this is the same two-cell case, just A/B
-    // instead of 0..3.
+    // ── Module menu (three levels: styl → pozycja → kanał) ───────────────
+    // `menu` is set by SlotHost.onLoaded to *this* slot's ModuleMenu.
+    // Navigation is NOT decided here: every press is handed to
+    // dashboard.menu_action() (backend/commands.py — the single copy of the
+    // level rules, unit tested without Qt) and this module only executes
+    // the action that comes back, so no button is ever handled twice.
+    // Rendering a level is menuGlue.js's showLevel(); what belongs to this
+    // module alone is only its styles, its positions, and what assigning a
+    // channel to a position means for it.
     property var menu: null
-    property bool _menuPicking: false
-    property int _menuCell: 0   // 0 = A, 1 = B
-    function _cellKey(i) { return i === 0 ? root._keyA : root._keyB }
-    function _cellEntries() {
-        return [0, 1].map(function (i) {
-            var k = root._cellKey(i)
-            return { key: k, name: SensorFeed.label(k), unit: SensorFeed.unit(k) }
+    property int menuLevel: 2
+    property int menuCell: 0
+    readonly property var styleRows: [
+        { name: "rzędy", value: "dwa rzędy, cyfra i pasmo na całą szerokość" },
+        { name: "kolumny", value: "dwie kolumny, cyfra i pionowa drabina" }
+    ]
+    function _positionRows() {
+        return [
+            { key: root._keyA, name: "czujnik A", value: SensorFeed.label(root._keyA) },
+            { key: root._keyB, name: "czujnik B", value: SensorFeed.label(root._keyB) }
+        ]
+    }
+    function _assign(cell, key) { if (cell === 0) root._keyA = key; else root._keyB = key }
+    function _candidateRows() { return MenuGlue.candidates(dashboard, SensorFeed) }
+    function _firstLevel() { return root.styleCount > 1 ? 1 : 2 }
+    function _cursorCycles() { return false }
+    function _defaultCursor(lvl) {
+        if (lvl === 1) return root.style - 1
+        if (lvl === 2) return root.menuCell
+        var rows = root._positionRows()
+        return MenuGlue.indexOfKey(root._candidateRows(),
+                                   root.menuCell < rows.length ? rows[root.menuCell].key : "")
+    }
+    function _renderLevel() {
+        if (!root.menuActive || !root.menu) return
+        // A module whose position count can change under the cursor
+        // (Nadzór's "okno" row exists only in style 2) must not keep a
+        // stale cell index — it is what level 3 would assign to.
+        var _rows = root._positionRows()
+        if (root.menuCell > _rows.length - 1) root.menuCell = Math.max(0, _rows.length - 1)
+        MenuGlue.showLevel({
+            dashboard: dashboard, sensorFeed: SensorFeed, sectionIndex: root.sectionIndex,
+            menu: root.menu, level: root.menuLevel, firstLevel: root._firstLevel(),
+            style: root.style, styleCount: root.styleCount,
+            label: MenuGlue.moduleLabel(dashboard, root.sectionIndex, "dwa"),
+            styleRows: root.styleRows, positionRows: root._positionRows(),
+            candidateRows: root._candidateRows(),
+            cursor: root._defaultCursor(root.menuLevel), cell: root.menuCell
         })
     }
-    function _pickEntries() {
-        var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
-        var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
-        var live = [], dead = []
-        for (var i = 0; i < entries.length; i++)
-            (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
-        return live.concat(dead)
+    function _goLevel(lvl) { if (root.menuLevel === lvl) root._renderLevel(); else root.menuLevel = lvl }
+    // Rendering hangs off the level property, so the render harness can
+    // park the menu on any level (--item-set module<Slot>:menuLevel=3,
+    // tools/render_console.py) and get exactly what a real press produces.
+    onMenuLevelChanged: root._renderLevel()
+    function _syncMenu() {
+        if (!root.menuActive) { if (root.menu) MenuGlue.closeReport(dashboard, root.sectionIndex); return }
+        root.menuCell = 0
+        root._goLevel(root._firstLevel())
     }
-    function _cellTitle(i) { return i === 0 ? "czujnik A" : "czujnik B" }
-    function _reportMenu() {
-        if (!root.menuActive) { MenuGlue.closeReport(dashboard, sectionIndex); return }
-        MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style,
-                             { mode: root._menuPicking ? "pick" : "cells", cell: root._menuCell })
-    }
-    function _showCells() {
-        if (!root.menu) return
-        root._menuPicking = false
-        root.menu.keys = root._cellEntries()
-        root.menu.cursor = root._menuCell
-        root.menu.title = root._cellTitle(root._menuCell)
-        root.menu.style = root.style
-        root.menu.styleCount = root.styleCount
-        root.menu.mode = "cells"
-        root._reportMenu()
-    }
-    function _showPick() {
-        if (!root.menu) return
-        root._menuPicking = true
-        var entries = root._pickEntries()
-        root.menu.keys = entries
-        var curKey = root._cellKey(root._menuCell)
-        var idx = 0
-        for (var i = 0; i < entries.length; i++) if (entries[i].key === curKey) { idx = i; break }
-        root.menu.cursor = idx
-        root.menu.title = root._cellTitle(root._menuCell) + " — wybierz kanał"
-        root.menu.mode = "pick"
-        root._reportMenu()
-    }
-    function _syncMenu() { if (root.menuActive) { root._menuCell = 0; root._showCells() } else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
     onMenuActiveChanged: root._syncMenu()
     onMenuChanged: root._syncMenu()
-    onStyleChanged: if (root.menuActive && root.menu) { root.menu.style = root.style; root._reportMenu() }
-    Connections {
-        target: root.menu
-        function onPicked(key) {
-            // See Cztery.qml for the identical (intentionally duplicated)
-            // pattern — report_ui must track the pick-mode browsing cursor
-            // too (fix round 2), not just cell-mode moves.
-            if (!root._menuPicking) {
-                root._menuCell = root.menu.cursor
-                root.menu.title = root._cellTitle(root._menuCell)
-            }
-            root._reportMenu()
-        }
-    }
+    // A live style change is the whole point of level 1: the module under
+    // the band redraws itself in the candidate style, the band's chips and
+    // the pit-wall mirror follow.
+    onStyleChanged: if (root.menuActive) root._renderLevel()
 
     Connections {
         target: dashboard
         function onSlotConfigsChanged() { applySlotConfig() }
         function onButtonPressed(btn) {
-            if (dashboard.selectedSection !== sectionIndex || !menuActive) return
-            // Fix round 2: Left/Right (style) is ignored in pick mode.
-            if (!root._menuPicking) {
-                if (btn === "Left") style = style > 1 ? style - 1 : styleCount
-                if (btn === "Right") style = style < styleCount ? style + 1 : 1
+            if (dashboard.selectedSection !== root.sectionIndex || !root.menuActive || !root.menu) return
+            var act = dashboard.menu_action(root.menuLevel, btn, root.styleCount,
+                                             root._positionRows().length, root._cursorCycles())
+            if (act === "style_prev") root.style = root.style > 1 ? root.style - 1 : root.styleCount
+            else if (act === "style_next") root.style = root.style < root.styleCount ? root.style + 1 : 1
+            else if (act === "cursor_prev" || act === "cursor_next") {
+                root.menu.moveCursor(act === "cursor_prev" ? -1 : 1)
+                if (root.menuLevel === 2) root.menuCell = root.menu.cursor
+                MenuGlue.reportCursor({ dashboard: dashboard, sensorFeed: SensorFeed,
+                                        sectionIndex: root.sectionIndex, menu: root.menu,
+                                        cell: root.menuCell })
             }
-            if (!root.menu) return
-            if (btn === "Up") root.menu.moveCursor(-1)
-            if (btn === "Down") root.menu.moveCursor(1)
-            if (!root._menuPicking) {
-                if (btn === "OK") root._showPick()
-                if (btn === "Cancel") dashboard.close_gauge_menu()
-            } else {
-                if (btn === "OK") {
-                    var picked = root.menu.keys[root.menu.cursor]
-                    if (root._menuCell === 0) root._keyA = picked.key
-                    else root._keyB = picked.key
-                    root._showCells()
-                }
-                if (btn === "Cancel") root._showCells()
+            else if (act === "enter_positions") root._goLevel(2)
+            else if (act === "enter_channel") root._goLevel(3)
+            else if (act === "back_style") root._goLevel(1)
+            else if (act === "back_positions") root._goLevel(2)
+            else if (act === "apply_channel") {
+                root._assign(root.menuCell, root.menu.keys[root.menu.cursor].key)
+                root._goLevel(2)
             }
+            // "close_save" needs nothing here: Python takes the menu down
+            // (backend.commands.gauge_menu_should_close, from the level as
+            // it was when the button went down). "ignore" likewise.
         }
     }
 

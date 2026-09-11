@@ -1,10 +1,10 @@
 {
   "dashboard": {
     "dashboardLevel": 3,
-    "selectedSection": 1,
+    "selectedSection": 0,
     "sectionModuleIds": [
-      5,
-      1,
+      2,
+      7,
       6
     ],
     "moduleRegistry": [
@@ -69,26 +69,15 @@
     ],
     "slotConfigs": [
       {
-        "module": 5,
+        "module": 2,
         "config": {
-          "sensors": [
-            "obd_coolant_temp",
-            "obd_intake_temp",
-            "obd_map",
-            "obd_maf",
-            "obd_lambda_o2",
-            "obd_module_voltage"
-          ],
+          "sensorKey": "obd_coolant_temp",
           "style": 2
         }
       },
       {
-        "module": 1,
-        "config": {
-          "sensorKey": "obd_long_fuel_trim",
-          "style": 2,
-          "window": 1200
-        }
+        "module": 7,
+        "config": {}
       },
       {
         "module": 6,
@@ -97,46 +86,26 @@
     ],
     "sensorList": [
       {
-        "key": "obd_coolant_temp",
-        "displayName": "Temperatura cieczy",
+        "key": "oil_temperature",
+        "displayName": "Oil Temperature",
         "sensorIndex": 0,
-        "unit": "°C"
+        "unit": "°C",
+        "min": 50,
+        "warning": 115,
+        "alarm": 125,
+        "max": 140,
+        "alarmDirection": "high"
       },
       {
-        "key": "obd_long_fuel_trim",
-        "displayName": "Korekta długa",
+        "key": "water_temperature",
+        "displayName": "Water Temperature",
         "sensorIndex": 1,
-        "unit": "%"
-      },
-      {
-        "key": "obd_lambda_o2",
-        "displayName": "Lambda zmierzona",
-        "sensorIndex": 2,
-        "unit": "λ"
-      },
-      {
-        "key": "obd_map",
-        "displayName": "Ciśnienie doładowania",
-        "sensorIndex": 3,
-        "unit": "kPa"
-      },
-      {
-        "key": "obd_intake_temp",
-        "displayName": "Temperatura dolotu",
-        "sensorIndex": 4,
-        "unit": "°C"
-      },
-      {
-        "key": "obd_module_voltage",
-        "displayName": "Napięcie modułu",
-        "sensorIndex": 5,
-        "unit": "V"
-      },
-      {
-        "key": "oil_pressure",
-        "displayName": "Ciśnienie oleju",
-        "sensorIndex": 6,
-        "unit": "bar"
+        "unit": "°C",
+        "min": 50,
+        "warning": 108,
+        "alarm": 111,
+        "max": 120,
+        "alarmDirection": "high"
       }
     ],
     "obdGaugeProfiles": [],
@@ -150,12 +119,12 @@
     "networkName": "Delta",
     "activeProfileName": "Miłosz",
     "gaugeMenuActive": [
-      false,
       true,
+      false,
       false
     ],
-    "verdictLevel": "watch",
-    "verdictText": "Wykres — wybierz kanał",
+    "verdictLevel": "calm",
+    "verdictText": "Układ — slot lewy",
     "verdictKey": "tire_pressure_rr",
     "currentView": "overview",
     "nightMode": false,
@@ -213,8 +182,7 @@
     "tire_pressure_fl": 2.06,
     "tire_pressure_fr": 2.11,
     "tire_pressure_rl": 1.94,
-    "tire_pressure_rr": 1.71,
-    "obd_long_fuel_trim": 22
+    "tire_pressure_rr": 1.71
   },
   "thresholds": {
     "obd_coolant_temp": {
@@ -326,40 +294,8 @@
       "warningHi": 2.4,
       "alarmHi": 2.6,
       "direction": "low"
-    },
-    "obd_long_fuel_trim": {
-      "label": "Korekta długa",
-      "unit": "%",
-      "min": -25,
-      "max": 25,
-      "warning": null,
-      "alarm": null,
-      "warningHi": null,
-      "alarmHi": null,
-      "direction": "high"
     }
   },
-  "stats": {
-    "obd_long_fuel_trim": {
-      "first": 22,
-      "last": 22,
-      "min": 15,
-      "max": 25,
-      "n": 10,
-      "slope_per_min": 0.0
-    }
-  },
-  "series": {
-    "obd_long_fuel_trim": [
-      [
-        -1200.0,
-        22.0
-      ],
-      [
-        0.0,
-        22.0
-      ]
-    ]
-  },
-  "eta": {}
+  "stats": {},
+  "series": {}
 }

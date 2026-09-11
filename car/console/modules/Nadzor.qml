@@ -35,128 +35,126 @@ Item {
     // is corrected to the real value.
     onSectionIndexChanged: applySlotConfig()
 
-    // ── Module menu (configKind single — Task 8, "okno" row: fix round 1) ──
-    // Set by SlotHost.onLoaded to *this* slot's ModuleMenu instance; driven
-    // entirely by plain property assignment + moveCursor()/picked (see
-    // ModuleMenu.qml). Style 2 gets one extra synthetic row at the end of
-    // the candidate list, "okno" — not a real sensor key, so `onPicked`
-    // guards it out of `selectedSensorKey`; OK on it (handled in
-    // onButtonPressed below) cycles windowSecs 300→1200→3600 instead
-    // (product ruling, fix round 1 — supersedes the plan's earlier "Up/Down
-    // toggles the okno row" idea: Up/Down here is *only* ever cursor
-    // movement, exactly like any other row).
-    readonly property string _windowKey: "__nadzor_window__"
+    // ── Module menu (three levels: styl → pozycja → kanał) ───────────────
+    // `menu` is set by SlotHost.onLoaded to *this* slot's ModuleMenu.
+    // Navigation is NOT decided here: every press is handed to
+    // dashboard.menu_action() (backend/commands.py — the single copy of the
+    // level rules, unit tested without Qt) and this module only executes
+    // the action that comes back, so no button is ever handled twice.
+    // Rendering a level is menuGlue.js's showLevel(); what belongs to this
+    // module alone is only its styles, its positions, and what assigning a
+    // channel to a position means for it.
     property var menu: null
-    function _moduleLabel() {
-        var mid = (dashboard.sectionModuleIds && dashboard.sectionModuleIds.length > sectionIndex) ? dashboard.sectionModuleIds[sectionIndex] : 0
-        var reg = dashboard.moduleRegistry
-        for (var i = 0; i < reg.length; i++) if (reg[i].id === mid) return reg[i].label
-        return "nadzor"
-    }
+    property int menuLevel: 2
+    property int menuCell: 0
+    readonly property var styleRows: [
+        { name: "przegląd", value: "duża cyfra, prognoza i ślad 20 min" },
+        { name: "wykres", value: "ślad kanału na cały slot, okno 5/20/60 min" }
+    ]
+    // Style 2 adds one position that is not a channel at all: the trace
+    // window. It carries its own `value` (no SensorFeed key), and OK on it
+    // cycles 5/20/60 min in place instead of opening level 3 — the one
+    // exception in the whole menu, and the reason menu_action() takes a
+    // `cursor_cycles` argument at all.
+    readonly property string _windowKey: "__nadzor_window__"
     function _windowRowText() {
         var wm = Math.round(root.windowSecs / 60)
         var opt = function (m) { return wm === m ? ("[" + m + "]") : String(m) }
         return opt(5) + " · " + opt(20) + " · " + opt(60) + " min"
     }
-    function _menuEntries() {
-        var src = dashboard.sensorList.concat(dashboard.obdGaugeProfiles())
-        var entries = src.map(function (p) { return { key: p.key, name: p.displayName, unit: p.unit } })
-        var live = [], dead = []
-        for (var i = 0; i < entries.length; i++)
-            (SensorFeed.value(entries[i].key) === undefined ? dead : live).push(entries[i])
-        var out = live.concat(dead)
-        if (root.style === 2) out.push({ key: root._windowKey, name: "okno", value: root._windowRowText() })
-        return out
+    function _positionRows() {
+        var rows = [{ key: root.selectedSensorKey, name: "kanał",
+                      value: SensorFeed.label(root.selectedSensorKey) }]
+        if (root.style === 2)
+            rows.push({ key: root._windowKey, name: "okno", value: root._windowRowText() })
+        return rows
     }
-    function _reportMenu() {
-        if (!root.menuActive) { MenuGlue.closeReport(dashboard, sectionIndex); return }
-        MenuGlue.reportMenu(dashboard, SensorFeed, sectionIndex, root.menu, root.style)
+    function _assign(cell, key) { root.selectedSensorKey = key }
+    function _candidateRows() { return MenuGlue.candidates(dashboard, SensorFeed) }
+    function _firstLevel() { return root.styleCount > 1 ? 1 : 2 }
+    function _cursorCycles() {
+        var rows = root._positionRows()
+        return root.menuLevel === 2 && root.menuCell < rows.length
+               && rows[root.menuCell].key === root._windowKey
     }
-    function _openMenu() {
-        // Fresh open: seed the cursor from `selectedSensorKey` (the live
-        // channel), same as every other module's contract. Only ever
-        // called from `_syncMenu()` — anything that touches an *already
-        // open* menu (windowSecs cycling, a style change) must go through
-        // `_refreshMenu()` instead, or it clobbers wherever the cursor
-        // actually is (fix round 3, see there).
-        if (!root.menu) return
-        var entries = root._menuEntries()
-        root.menu.keys = entries
-        var idx = 0
-        for (var i = 0; i < entries.length; i++) if (entries[i].key === root.selectedSensorKey) { idx = i; break }
-        root.menu.cursor = idx
-        root.menu.title = "kanał dla modułu " + root._moduleLabel()
-        root.menu.style = root.style
-        root.menu.styleCount = root.styleCount
-        root.menu.mode = "channel"
-        root._reportMenu()
+    function _defaultCursor(lvl) {
+        if (lvl === 1) return root.style - 1
+        if (lvl === 2) return root.menuCell
+        var rows = root._positionRows()
+        return MenuGlue.indexOfKey(root._candidateRows(),
+                                   root.menuCell < rows.length ? rows[root.menuCell].key : "")
     }
-    // Rebuilds `menu.keys` (value text — e.g. the "okno" row's 5/20/60
-    // display after windowSecs changes — and, on a style change, whether
-    // the row exists at all) while keeping the cursor on whatever *key* it
-    // was already on, found by key identity rather than re-deriving the
-    // index from `selectedSensorKey` the way `_openMenu()` does. Fix round
-    // 3: `_openMenu()` always jumps the cursor back to the real channel
-    // (selectedSensorKey never equals the synthetic "okno" key), so OK
-    // cycling windowSecs on the okno row used to bounce the cursor off it
-    // after one press — a second OK then landed on a different row (or
-    // main.py just closed the menu, since Nadzor's onButtonPressed no
-    // longer saw cursor-on-okno-row and skipped keep_gauge_menu_open()).
-    // If the previously-current key isn't in the rebuilt list at all (e.g.
-    // a style change just removed the okno row while it was selected),
-    // falls back to row 0 — there's no better answer.
-    function _refreshMenu() {
-        if (!root.menu) return
-        var curKey = (root.menu.keys.length && root.menu.cursor < root.menu.keys.length)
-                     ? root.menu.keys[root.menu.cursor].key : root.selectedSensorKey
-        var entries = root._menuEntries()
-        root.menu.keys = entries
-        var idx = 0
-        for (var i = 0; i < entries.length; i++) if (entries[i].key === curKey) { idx = i; break }
-        root.menu.cursor = idx
-        root.menu.title = "kanał dla modułu " + root._moduleLabel()
-        root.menu.style = root.style
-        root.menu.styleCount = root.styleCount
-        root.menu.mode = "channel"
-        root._reportMenu()
+    function _renderLevel() {
+        if (!root.menuActive || !root.menu) return
+        // A module whose position count can change under the cursor
+        // (Nadzór's "okno" row exists only in style 2) must not keep a
+        // stale cell index — it is what level 3 would assign to.
+        var _rows = root._positionRows()
+        if (root.menuCell > _rows.length - 1) root.menuCell = Math.max(0, _rows.length - 1)
+        MenuGlue.showLevel({
+            dashboard: dashboard, sensorFeed: SensorFeed, sectionIndex: root.sectionIndex,
+            menu: root.menu, level: root.menuLevel, firstLevel: root._firstLevel(),
+            style: root.style, styleCount: root.styleCount,
+            label: MenuGlue.moduleLabel(dashboard, root.sectionIndex, "nadzor"),
+            styleRows: root.styleRows, positionRows: root._positionRows(),
+            candidateRows: root._candidateRows(),
+            cursor: root._defaultCursor(root.menuLevel), cell: root.menuCell
+        })
     }
-    function _syncMenu() { if (root.menuActive) root._openMenu(); else if (root.menu) MenuGlue.closeReport(dashboard, sectionIndex) }
+    function _goLevel(lvl) { if (root.menuLevel === lvl) root._renderLevel(); else root.menuLevel = lvl }
+    // Rendering hangs off the level property, so the render harness can
+    // park the menu on any level (--item-set module<Slot>:menuLevel=3,
+    // tools/render_console.py) and get exactly what a real press produces.
+    onMenuLevelChanged: root._renderLevel()
+    function _syncMenu() {
+        if (!root.menuActive) { if (root.menu) MenuGlue.closeReport(dashboard, root.sectionIndex); return }
+        root.menuCell = 0
+        root._goLevel(root._firstLevel())
+    }
     onMenuActiveChanged: root._syncMenu()
     onMenuChanged: root._syncMenu()
-    // Refresh (not just re-report) on a style change while the menu is open
-    // — the "okno" row itself only exists in style 2, so the candidate list
-    // must be rebuilt, not just its report_ui mirror — but keep the cursor
-    // in place (fix round 3: was `_openMenu()`, which reset it).
-    onStyleChanged: if (root.menuActive && root.menu) root._refreshMenu()
-    Connections {
-        target: root.menu
-        function onPicked(key) {
-            if (key !== root._windowKey) root.selectedSensorKey = key
-            root._reportMenu()
-        }
-    }
+    // A live style change is the whole point of level 1: the module under
+    // the band redraws itself in the candidate style, the band's chips and
+    // the pit-wall mirror follow.
+    onStyleChanged: if (root.menuActive) root._renderLevel()
 
     Connections {
         target: dashboard
         function onSlotConfigsChanged() { applySlotConfig() }
         function onButtonPressed(btn) {
-            if (dashboard.selectedSection !== sectionIndex || !menuActive) return
-            if (btn === "Left") style = style > 1 ? style - 1 : styleCount
-            if (btn === "Right") style = style < styleCount ? style + 1 : 1
-            if (!root.menu) return
-            if (btn === "Up") root.menu.moveCursor(-1)
-            if (btn === "Down") root.menu.moveCursor(1)
-            if (btn === "OK" && root.menu.keys.length && root.menu.keys[root.menu.cursor].key === root._windowKey) {
-                root.windowSecs = root.windowSecs === 300 ? 1200 : (root.windowSecs === 1200 ? 3600 : 300)
-                // _refreshMenu(), not _openMenu() (fix round 3) — keeps the
-                // cursor on the okno row so a second OK still lands here.
-                root._refreshMenu()
-                // Fix round 2: OK on the "okno" row must not also close
-                // LEVEL_GAUGE_MENU the way every other OK press in a
-                // single-configKind module does (main.py's
-                // gauge_menu_should_close() checks this per-press flag).
-                dashboard.keep_gauge_menu_open()
+            if (dashboard.selectedSection !== root.sectionIndex || !root.menuActive || !root.menu) return
+            var act = dashboard.menu_action(root.menuLevel, btn, root.styleCount,
+                                             root._positionRows().length, root._cursorCycles())
+            if (act === "style_prev") root.style = root.style > 1 ? root.style - 1 : root.styleCount
+            else if (act === "style_next") root.style = root.style < root.styleCount ? root.style + 1 : 1
+            else if (act === "cursor_prev" || act === "cursor_next") {
+                root.menu.moveCursor(act === "cursor_prev" ? -1 : 1)
+                if (root.menuLevel === 2) root.menuCell = root.menu.cursor
+                MenuGlue.reportCursor({ dashboard: dashboard, sensorFeed: SensorFeed,
+                                        sectionIndex: root.sectionIndex, menu: root.menu,
+                                        cell: root.menuCell })
             }
+            else if (act === "enter_positions") root._goLevel(2)
+            else if (act === "enter_channel") root._goLevel(3)
+            else if (act === "back_style") root._goLevel(1)
+            else if (act === "back_positions") root._goLevel(2)
+            else if (act === "apply_channel") {
+                root._assign(root.menuCell, root.menu.keys[root.menu.cursor].key)
+                root._goLevel(2)
+            }
+            else if (act === "cycle_value") {
+                root.windowSecs = root.windowSecs === 300 ? 1200 : (root.windowSecs === 1200 ? 3600 : 300)
+                // Re-render level 2 in place: the row's own 5/20/60 text
+                // changes, and the cursor must stay on it so a second OK
+                // cycles again (task-8 fix round 3 — the old code re-derived
+                // the cursor from selectedSensorKey and bounced off the row).
+                // _defaultCursor(2) returns menuCell, which is exactly where
+                // the cursor already is, so it survives by construction.
+                root._renderLevel()
+            }
+            // "close_save" needs nothing here: Python takes the menu down
+            // (backend.commands.gauge_menu_should_close, from the level as
+            // it was when the button went down). "ignore" likewise.
         }
     }
 
@@ -206,7 +204,7 @@ Item {
     // pointed at the default key) gets back `{}` from channelStats(), which
     // is truthy but has no `.min`/`.max` — assigning that `undefined` to
     // this `real` property is a hard QML warning (fails --strict), not a
-    // silent no-op (task-8-report.md, overview_picker.json).
+    // silent no-op (task-8-report.md, menu_nadzor.json).
     readonly property var _statsNow: (SensorFeed.tick, SensorFeed.stats(root.key, root.windowSecs))
     readonly property real dataMin: (root._statsNow && root._statsNow.min !== undefined) ? root._statsNow.min : root.numValue
     readonly property real dataMax: (root._statsNow && root._statsNow.max !== undefined) ? root._statsNow.max : root.numValue
