@@ -12,6 +12,8 @@ import json
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from backend.commands import menu_action, menu_payload
+
 # name -> "prop" | "slot" | "signal" — full surface QML in car/ may call on
 # `dashboard`.
 DASHBOARD_API = {
@@ -21,12 +23,13 @@ DASHBOARD_API = {
     "activeProfileName": "prop", "gaugeMenuActive": "prop", "verdictLevel": "prop", "verdictText": "prop", "verdictKey": "prop",
     "currentView": "prop", "nightMode": "prop", "inbox": "prop", "takeoverState": "prop", "takeoverAckFlash": "prop", "diagRows": "prop", "fuelMain": "prop",
     "lapCount": "prop", "lastLapTime": "prop", "bestLapTime": "prop", "gpsLapTimes": "prop", "sectionSensorSelection": "prop",
+    "gaugeMenuLevel": "prop", "gaugeMenuHasPositions": "prop",
     "pitStopSecs": "prop", "stopChecklist": "prop",
     "getSensorValues": "slot", "getSensorAvailable": "slot", "sensorValuesByKey": "slot", "obdGaugeProfiles": "slot",
     "thresholdFor": "slot", "channelStats": "slot", "getChartDataWindowed": "slot", "etaMinutes": "slot", "report_ui": "slot", "layout_changed": "slot",
     "acknowledge_flag": "slot", "acknowledge_warning": "slot", "inbox_mark_done": "slot", "set_view": "slot", "set_night": "slot",
-    "open_settings_menu": "slot", "close_settings_menu": "slot", "send_driver_message": "slot", "close_gauge_menu": "slot", "open_sensor_list": "slot",
-    "keep_gauge_menu_open": "slot",
+    "open_settings_menu": "slot", "close_settings_menu": "slot", "send_driver_message": "slot", "open_sensor_list": "slot",
+    "set_gauge_menu_level": "slot", "menu_action": "slot", "report_menu": "slot",
     "buttonPressed": "signal", "sensorValuesChanged": "signal", "selectionChanged": "signal", "slotConfigsChanged": "signal",
     "warningStatusChanged": "signal", "flagOverlayChanged": "signal", "verdictChanged": "signal", "viewChanged": "signal",
     "inboxChanged": "signal", "nightChanged": "signal", "diagChanged": "signal", "sensorListChanged": "signal", "lapTimingChanged": "signal",
@@ -184,12 +187,27 @@ def _close_settings_menu(self):
     self.calls.append(("close_settings_menu", ()))
 
 
-def _close_gauge_menu(self):
-    self.calls.append(("close_gauge_menu", ()))
+def _set_gauge_menu_level(self, level, first_level, has_positions):
+    self.calls.append(("set_gauge_menu_level", (level, first_level, has_positions)))
+    self._data["gaugeMenuLevel"] = level
+    self._data["gaugeMenuHasPositions"] = has_positions
+    self.changed.emit()
 
 
-def _keep_gauge_menu_open(self):
-    self.calls.append(("keep_gauge_menu_open", ()))
+def _menu_action(self, level, button, style_count, position_count, cursor_cycles):
+    # Not a fake at all — the real state machine (backend.commands is pure
+    # Python, no Qt), so a render exercises exactly the transitions the car
+    # does. Only the *plumbing* around it is faked here.
+    self.calls.append(("menu_action", (level, button, style_count, position_count, cursor_cycles)))
+    return menu_action(level, button, style_count, position_count, cursor_cycles)
+
+
+def _report_menu(self, section_index, mode, title, items, index, style, style_count, cell):
+    # Same: the payload contract itself (backend.commands.menu_payload) is
+    # the real one, so a scenario render also proves the payload builds.
+    payload = menu_payload(mode, title, items, index, style, style_count, cell)
+    self.calls.append(("report_menu", (section_index, payload)))
+    self.calls.append(("report_ui", ("slot%d" % section_index, payload)))
 
 
 def _send_driver_message(self, message):
@@ -244,8 +262,9 @@ _DASHBOARD_SLOT_SPECS = {
     "close_settings_menu": Slot()(_named("close_settings_menu", _close_settings_menu)),
     "open_sensor_list": Slot()(_named("open_sensor_list", _open_sensor_list)),
     "send_driver_message": Slot(str)(_named("send_driver_message", _send_driver_message)),
-    "close_gauge_menu": Slot()(_named("close_gauge_menu", _close_gauge_menu)),
-    "keep_gauge_menu_open": Slot()(_named("keep_gauge_menu_open", _keep_gauge_menu_open)),
+    "set_gauge_menu_level": Slot(int, int, bool)(_named("set_gauge_menu_level", _set_gauge_menu_level)),
+    "menu_action": Slot(int, str, int, int, bool, result=str)(_named("menu_action", _menu_action)),
+    "report_menu": Slot(int, str, str, "QVariantList", int, int, int, int)(_named("report_menu", _report_menu)),
 }
 
 

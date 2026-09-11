@@ -91,26 +91,46 @@
     ],
     "sensorList": [
       {
-        "key": "oil_temperature",
-        "displayName": "Oil Temperature",
+        "key": "obd_coolant_temp",
+        "displayName": "Temperatura cieczy",
         "sensorIndex": 0,
-        "unit": "°C",
-        "min": 50,
-        "warning": 115,
-        "alarm": 125,
-        "max": 140,
-        "alarmDirection": "high"
+        "unit": "°C"
       },
       {
-        "key": "water_temperature",
-        "displayName": "Water Temperature",
+        "key": "obd_long_fuel_trim",
+        "displayName": "Korekta długa",
         "sensorIndex": 1,
-        "unit": "°C",
-        "min": 50,
-        "warning": 108,
-        "alarm": 111,
-        "max": 120,
-        "alarmDirection": "high"
+        "unit": "%"
+      },
+      {
+        "key": "obd_lambda_o2",
+        "displayName": "Lambda zmierzona",
+        "sensorIndex": 2,
+        "unit": "λ"
+      },
+      {
+        "key": "obd_map",
+        "displayName": "Ciśnienie doładowania",
+        "sensorIndex": 3,
+        "unit": "kPa"
+      },
+      {
+        "key": "obd_intake_temp",
+        "displayName": "Temperatura dolotu",
+        "sensorIndex": 4,
+        "unit": "°C"
+      },
+      {
+        "key": "obd_module_voltage",
+        "displayName": "Napięcie modułu",
+        "sensorIndex": 5,
+        "unit": "V"
+      },
+      {
+        "key": "oil_pressure",
+        "displayName": "Ciśnienie oleju",
+        "sensorIndex": 6,
+        "unit": "bar"
       }
     ],
     "obdGaugeProfiles": [],
@@ -128,9 +148,9 @@
       false,
       false
     ],
-    "verdictLevel": "watch",
+    "verdictLevel": "calm",
     "verdictText": "Układ — slot lewy",
-    "verdictKey": "tire_pressure_rr",
+    "verdictKey": "",
     "currentView": "overview",
     "nightMode": false,
     "inbox": [],
@@ -187,7 +207,8 @@
     "tire_pressure_fl": 2.06,
     "tire_pressure_fr": 2.11,
     "tire_pressure_rl": 1.94,
-    "tire_pressure_rr": 1.71
+    "tire_pressure_rr": 1.71,
+    "obd_long_fuel_trim": 22
   },
   "thresholds": {
     "obd_coolant_temp": {
@@ -299,8 +320,20 @@
       "warningHi": 2.4,
       "alarmHi": 2.6,
       "direction": "low"
+    },
+    "obd_long_fuel_trim": {
+      "label": "Korekta długa",
+      "unit": "%",
+      "min": -25,
+      "max": 25,
+      "warning": null,
+      "alarm": null,
+      "warningHi": null,
+      "alarmHi": null,
+      "direction": "high"
     }
   },
+  "obdGaugeProfiles": [],
   "stats": {},
   "series": {}
 }
