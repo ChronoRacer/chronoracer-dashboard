@@ -1,0 +1,686 @@
+<title>Race Log Book</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+  /* ──────────────────────────────────────────────────────────────────────────
+     Electra Racing — Analytics › Lap history, redrawn as what it actually is:
+     the race log book. Every lap, who drove it, what it cost in fuel, and what
+     the team wrote down. Grouped by stint, because that is how a race happens.
+     ────────────────────────────────────────────────────────────────────────── */
+  :root {
+    color-scheme: dark;
+    --asphalt:#0A0E14; --panel:#141922; --panel2:#0E1219; --raised:#1B222D;
+    --bone:#EDF1F5; --slate-hi:#9BAAB7; --slate:#7C8D9C;
+    --electra:#0084C6; --electra-hi:#41A9E0; --amber:#FFA51F; --purple:#B026FF;
+    --fresh:#35D07F; --redline:#D5261C;
+    --rule:rgba(237,241,245,.10); --rule-hi:rgba(237,241,245,.20);
+    --txt:"Barlow Semi Condensed", system-ui, sans-serif;
+    --num:"Barlow Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--asphalt); color:var(--bone); font-family:var(--txt); font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased }
+  .wrap { max-width:1280px; margin:0 auto; padding:32px 20px 90px }
+  .lede h1 { font-family:var(--num); font-weight:600; font-size:40px; margin:0 0 9px }
+  .lede p { margin:0; max-width:70ch; color:var(--slate-hi); font-size:15.5px }
+  .lede b { color:var(--bone); font-weight:500 }
+  h2.sec { font-family:var(--num); font-weight:600; font-size:19px; margin:40px 0 10px; display:flex; align-items:center; gap:14px }
+  h2.sec::after { content:""; flex:1; height:1px; background:var(--rule) }
+
+  .frame { background:var(--panel); border:1px solid var(--rule-hi); border-radius:10px; overflow:hidden; box-shadow:inset 0 1px 0 rgba(237,241,245,.06) }
+  .mod { margin-top:16px }
+  .mod > .mh {
+    display:flex; align-items:baseline; gap:12px; padding:12px 16px; border-bottom:1px solid var(--rule);
+    background:var(--panel2); flex-wrap:wrap;
+  }
+  .mod > .mh h3 { font-family:var(--num); font-weight:600; font-size:19px; margin:0; letter-spacing:.01em; display:flex; align-items:center; gap:11px }
+  .mod > .mh h3::before { content:""; width:3px; height:17px; background:var(--electra); border-radius:1px; flex:none }
+  .badge {
+    font-family:var(--num); font-weight:600; font-size:14px; letter-spacing:.02em;
+    color:#D7EEFB; background:rgba(0,132,198,.22); border:1px solid rgba(65,169,224,.45);
+    border-radius:5px; padding:2px 10px;
+  }
+  .mod > .mh .sub { font-size:14px; color:var(--slate-hi) }
+  .mod > .mh .sp { flex:1 }
+  .toggle { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--slate-hi); cursor:pointer }
+  .toggle input { accent-color:var(--electra); width:15px; height:15px }
+
+  /* ── banner: the session's own element, not a table header ───────────── */
+  .banner { display:grid; grid-template-columns:minmax(260px,1.2fr) 2.4fr; gap:0 }
+  .banner .id { padding:16px 18px 17px 21px; border-right:1px solid var(--rule); position:relative }
+  .banner .id::before { content:""; position:absolute; left:0; top:16px; bottom:16px; width:3px; background:var(--electra); border-radius:0 2px 2px 0 }
+  .banner .id .badge { margin-bottom:9px; display:inline-block }
+  .banner .id .nm { font-family:var(--num); font-weight:600; font-size:26px; line-height:1.15 }
+  .banner .id .wh { font-size:14.5px; color:var(--slate-hi); margin-top:3px }
+  .banner .id .crew { display:flex; gap:7px; margin-top:11px; flex-wrap:wrap }
+  .banner .id .crew span { display:inline-flex; align-items:center; gap:6px; font-size:13.5px; color:var(--slate-hi); border:1px solid var(--rule-hi); border-radius:4px; padding:1px 8px }
+  .banner .id .crew i { width:9px; height:9px; border-radius:2px }
+
+  /* ── pace chart ──────────────────────────────────────────────────────── */
+  .pace { position:relative; padding:8px 8px 4px }
+  .pace canvas { display:block; width:100%; height:300px; cursor:crosshair }
+  .plegend { display:flex; gap:18px; flex-wrap:wrap; padding:2px 16px 12px; font-size:13.5px; color:var(--slate-hi) }
+  .plegend span { display:flex; align-items:center; gap:7px }
+  .plegend i { width:14px; height:3px; border-radius:2px; display:block }
+  .plegend b { font-family:var(--num); font-weight:600; font-size:15px; color:var(--bone); font-variant-numeric:tabular-nums }
+
+  /* ── stint cards ─────────────────────────────────────────────────────── */
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(248px,1fr)); gap:1px; background:var(--rule) }
+  .card { background:var(--panel); padding:14px 16px 16px }
+  .card .ch { display:flex; align-items:center; gap:9px }
+  .card .ch i { width:10px; height:10px; border-radius:2px; flex:none }
+  .card .ch b { font-family:var(--num); font-weight:600; font-size:19px }
+  .card .ch span { font-size:13px; color:var(--slate); margin-left:auto; white-space:nowrap }
+  .card .big { font-family:var(--num); font-weight:600; font-size:34px; font-variant-numeric:tabular-nums; line-height:1.1; margin:7px 0 1px }
+  .card .big u { text-decoration:none; font-size:14px; font-weight:500; color:var(--slate-hi); margin-left:5px }
+  .card .rows { margin-top:10px; border-top:1px solid var(--rule) }
+  .card .rows div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:5px 0; border-bottom:1px solid var(--rule) }
+  .card .rows div:last-child { border-bottom:0 }
+  .card .rows .k { font-size:13.5px; color:var(--slate) }
+  .card .rows .v { font-family:var(--num); font-weight:600; font-size:16px; font-variant-numeric:tabular-nums }
+  .card .rows .v.warn { color:var(--amber) }
+  .card .deg { margin-top:9px }
+  .card .deg .track { height:5px; background:rgba(237,241,245,.08); border-radius:3px; overflow:hidden }
+  .card .deg .fill { height:100%; background:var(--amber); border-radius:3px }
+  .card .deg .cap { display:flex; justify-content:space-between; font-size:12.5px; color:var(--slate); margin-top:4px }
+
+  /* ── fuel ─────────────────────────────────────────────────────────────── */
+  .fuelwrap { display:grid; grid-template-columns:1fr 268px }
+  .fuelchart { padding:8px 8px 2px; position:relative }
+  .fuelchart canvas { display:block; width:100%; height:216px }
+  .fuelside { border-left:1px solid var(--rule) }
+  .fuelside .r { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:9px 16px; border-bottom:1px solid var(--rule) }
+  .fuelside .r:last-child { border-bottom:0 }
+  .fuelside .k { font-size:13.5px; color:var(--slate) }
+  .fuelside .v { font-family:var(--num); font-weight:600; font-size:20px; font-variant-numeric:tabular-nums }
+  .fuelside .v u { text-decoration:none; font-size:13px; font-weight:500; color:var(--slate-hi); margin-left:3px }
+  .fuelside .v.warn { color:var(--amber) }
+  .flegend { display:flex; gap:16px; flex-wrap:wrap; padding:0 16px 12px; font-size:13px; color:var(--slate-hi) }
+  .flegend span { display:flex; align-items:center; gap:7px }
+  .flegend i { width:13px; height:3px; border-radius:2px; display:block }
+  .flegend i.dot { width:7px; height:7px; border-radius:50% }
+  .gap {
+    display:flex; align-items:flex-start; gap:10px; margin:0; padding:11px 16px 13px;
+    background:rgba(255,165,31,.07); border-top:1px solid rgba(255,165,31,.3); font-size:14.5px; color:var(--slate-hi);
+  }
+  .gap b { color:var(--amber); font-family:var(--num); font-weight:600; font-size:16px; white-space:nowrap }
+  .gap i { font-style:normal; color:var(--bone) }
+
+  /* ── session head: the figures you quote afterwards ────────────────────── */
+  .head { display:flex; align-items:baseline; gap:14px; padding:14px 16px 12px; flex-wrap:wrap; border-bottom:1px solid var(--rule) }
+  .head .name { font-family:var(--num); font-weight:600; font-size:23px }
+  .head .where { font-size:15px; color:var(--slate-hi) }
+  .head .sp { flex:1 }
+  .figs { display:grid; grid-template-columns:repeat(auto-fit,minmax(116px,1fr)); border-bottom:1px solid var(--rule) }
+  .fig { padding:11px 16px 13px; border-right:1px solid var(--rule) }
+  .fig:last-child { border-right:0 }
+  .fig .k { font-size:13px; color:var(--slate) }
+  .fig .v { font-family:var(--num); font-weight:600; font-size:26px; font-variant-numeric:tabular-nums; line-height:1.1; margin-top:1px }
+  .fig .v u { text-decoration:none; font-size:14px; font-weight:500; color:var(--slate-hi); margin-left:3px }
+  .fig .v.best { color:var(--purple) }
+
+  /* ── race shape ───────────────────────────────────────────────────────── */
+  .shape { position:relative; padding:10px 16px 4px }
+  .shape canvas { display:block; width:100%; height:92px; cursor:crosshair }
+  .shape .cap { display:flex; justify-content:space-between; font-family:var(--num); font-size:12px; color:var(--slate); padding:2px 0 8px }
+
+  /* ── the log ──────────────────────────────────────────────────────────── */
+  .stint { border-top:1px solid var(--rule-hi) }
+  .sthead { display:grid; grid-template-columns:minmax(200px,1.1fr) 104px 104px 110px 1fr; align-items:center; gap:14px; padding:11px 16px; background:var(--panel2); border-bottom:1px solid var(--rule) }
+  .sthead .who { display:flex; align-items:center; gap:9px; min-width:0 }
+  .sthead .dot { width:10px; height:10px; border-radius:2px; flex:none }
+  .sthead .nm { font-family:var(--num); font-weight:600; font-size:19px; white-space:nowrap }
+  .sthead .rng { font-size:13.5px; color:var(--slate); white-space:nowrap }
+  .sthead .m { text-align:right }
+  .sthead .m b { display:block; font-family:var(--num); font-weight:600; font-size:18px; font-variant-numeric:tabular-nums }
+  .sthead .m span { font-size:12.5px; color:var(--slate) }
+  .sthead canvas { display:block; width:100%; height:30px }
+  .chip { font-family:var(--num); font-size:12.5px; font-weight:600; padding:1px 7px; border-radius:3px; border:1px solid var(--rule-hi); color:var(--slate-hi); white-space:nowrap }
+  .chip.exact { border-color:rgba(53,208,127,.5); color:var(--fresh) }
+  .chip.est { border-color:rgba(255,165,31,.5); color:var(--amber) }
+
+  .logbox { max-height:620px; overflow-y:auto; scrollbar-width:thin }
+  .logbox::-webkit-scrollbar { width:8px }
+  .logbox::-webkit-scrollbar-thumb { background:#2a3038; border-radius:4px }
+  .lrow, .lhead {
+    display:grid; grid-template-columns:48px 92px 86px 74px 88px 76px 74px 1fr 44px;
+    align-items:center; gap:12px; padding:0 16px;
+  }
+  /* the stint header sticks: with 130 laps on screen you must never have to
+     scroll back up to find out whose lap you are looking at */
+  .sthead { position:sticky; top:0; z-index:2 }
+  .lhead { position:sticky; top:53px; z-index:1; background:var(--panel) }
+  .drv { display:flex; align-items:center; gap:7px; min-width:0 }
+  .drv i { width:8px; height:8px; border-radius:2px; flex:none }
+  .drv span { font-family:var(--num); font-size:16px; font-weight:600; color:var(--slate-hi); white-space:nowrap }
+  .lhead u { text-decoration:none; color:var(--slate); font-weight:400 }
+  .lhead { padding-top:8px; padding-bottom:8px; font-family:var(--num); font-size:12.5px; color:var(--slate-hi); border-bottom:1px solid var(--rule) }
+  .lhead .r, .lrow .r { text-align:right }
+  .lrow { height:36px; border-bottom:1px solid var(--rule) }
+  .lrow:hover { background:var(--raised) }
+  .lrow.sel { background:rgba(0,132,198,.12) }
+  .lrow .n { font-family:var(--num); font-weight:600; font-size:17px; color:var(--slate-hi); font-variant-numeric:tabular-nums }
+  .lrow .t { font-family:var(--num); font-weight:600; font-size:19px; font-variant-numeric:tabular-nums }
+  .lrow .d, .lrow .rt, .lrow .km, .lrow .fu { font-family:var(--num); font-size:16px; color:var(--slate-hi); font-variant-numeric:tabular-nums }
+  .lrow .km u, .lrow .fu u { text-decoration:none; font-size:12px; color:var(--slate); margin-left:2px }
+  /* where a fuel number comes from is part of the number: a measured reading is
+     bone, a value interpolated from refuels is dim, a missing one says so */
+  .lrow .fu.manual { color:var(--bone) }
+  .lrow .fu.manual::after { content:"●"; font-size:7px; color:var(--electra-hi); vertical-align:3px; margin-left:4px }
+  .lrow .fu.derived { color:var(--slate-hi) }
+  .lrow .fu.missing { color:var(--slate) }
+  .lrow .t.best { color:var(--purple) }
+  .lrow .d.slow { color:var(--amber) }
+  .lrow.out .t, .lrow.out .d { color:var(--slate); font-weight:500 }
+  .note { background:transparent; border:0; border-bottom:1px solid transparent; color:var(--bone); font-family:var(--txt); font-size:14.5px; width:100%; padding:3px 0; outline:none }
+  .note::placeholder { color:#4E5C69 }
+  .note:hover { border-bottom-color:var(--rule) }
+  .note:focus { border-bottom-color:var(--electra) }
+  .tick { width:17px; height:17px; border:1.5px solid var(--rule-hi); border-radius:3px; background:transparent; display:grid; place-items:center; cursor:pointer; margin:0 auto }
+  .tick[aria-checked="true"] { background:var(--electra); border-color:var(--electra) }
+  .tick[aria-checked="true"]::after { content:""; width:7px; height:4px; border:2px solid #F2F9FF; border-top:0; border-right:0; transform:rotate(-45deg) translateY(-1px) }
+  .tick:focus-visible, .note:focus-visible { outline:2px solid var(--electra-hi); outline-offset:2px }
+
+  .pitrow { display:flex; align-items:center; gap:12px; padding:11px 16px; background:rgba(255,165,31,.06); border-bottom:1px solid var(--rule); border-left:2px solid var(--amber) }
+  .pitrow .lab { font-family:var(--num); font-weight:600; font-size:17px; color:var(--amber) }
+  .pitrow .det { font-size:14.5px; color:var(--slate-hi) }
+  .pitrow .det b { color:var(--bone); font-weight:500 }
+  .pitrow .sp { flex:1 }
+  .pitrow .dur { font-family:var(--num); font-weight:600; font-size:19px; font-variant-numeric:tabular-nums }
+
+  .tip { position:fixed; z-index:9; display:none; background:rgba(10,14,20,.95); border:1px solid var(--rule-hi); border-radius:6px; padding:7px 10px; font-size:13.5px; pointer-events:none }
+  .tip b { display:block; font-family:var(--num); font-size:17px; font-weight:600; font-variant-numeric:tabular-nums }
+
+  .points { display:grid; grid-template-columns:repeat(auto-fit,minmax(262px,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); border-radius:8px; overflow:hidden }
+  .points > div { background:var(--panel); padding:17px 18px 19px }
+  .points h4 { font-family:var(--num); font-weight:600; font-size:17px; margin:0 0 6px }
+  .points p { margin:0; font-size:14.5px; color:var(--slate-hi) }
+  .points i { font-style:normal; color:var(--bone); font-weight:500 }
+  .points .was { display:block; margin-top:9px; font-size:13.5px; color:var(--slate) }
+</style>
+
+<div class="wrap">
+
+  <div class="lede">
+    <h1>Dziennik wyścigu</h1>
+    <p>Okno wraca do formy aplikacji: <b>osobny baner sesji</b>, <b>wykres tempa z prawdziwą skalą</b>, <b>paliwo</b>, <b>karty stintów</b> i dopiero pod nimi dziennik. Każdy blok jest własnym modułem, a nie kolejnym kawałkiem jednej tabeli. Dziennik zostaje pogrupowany po stintach — nagłówek stintu przykleja się przy przewijaniu, a każdy wiersz niesie kierowcę, więc przy 130 okrążeniach nigdy nie tracisz wątku.</p>
+  </div>
+
+  <div class="frame mod" style="margin-top:22px">
+    <div class="banner">
+      <div class="id">
+        <span class="badge">Historia sesji</span>
+        <div class="nm">Race Most nr 2 2026 wrzesień</div>
+        <div class="wh">MOST · Electra #95 · 3 września 2026, 10:06 → 15:31</div>
+        <div class="crew" id="crew"></div>
+      </div>
+      <div class="figs" id="figs"></div>
+    </div>
+  </div>
+
+  <div class="frame mod">
+    <div class="mh">
+      <h3>Tempo wyścigu</h3>
+      <span class="sub">czas każdego okrążenia, linia na kierowcę</span>
+      <span class="sp"></span>
+      <label class="toggle"><input type="checkbox" id="showAll"> pokaż okrążenia nieliczone</label>
+    </div>
+    <div class="pace">
+      <canvas id="pace"></canvas>
+    </div>
+    <div class="plegend" id="plegend"></div>
+  </div>
+
+  <div class="frame mod">
+    <div class="mh">
+      <h3>Paliwo</h3>
+      <span class="sub">bak 50 l · start do pełna · granice stintów to tankowania</span>
+    </div>
+    <div class="fuelwrap">
+      <div class="fuelchart"><canvas id="fuel"></canvas></div>
+      <div class="fuelside" id="fuelside"></div>
+    </div>
+    <div class="flegend">
+      <span><i style="background:#41A9E0"></i>poziom w baku</span>
+      <span><i class="dot" style="background:#41A9E0"></i>odczyt wpisany ręcznie</span>
+      <span><i style="background:#7C8D9C;height:2px"></i>wyliczone z tankowań</span>
+      <span><i style="background:#FFA51F"></i>dolewka</span>
+      <span><i style="background:rgba(213,38,28,.5)"></i>rezerwa 5 l</span>
+    </div>
+    <p class="gap" id="fuelgap"></p>
+  </div>
+
+  <div class="frame mod">
+    <div class="mh">
+      <h3>Stinty</h3>
+      <span class="sub">cztery zmiany za kierownicą</span>
+    </div>
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <div class="frame mod">
+    <div class="mh">
+      <h3>Dziennik okrążeń</h3>
+      <span class="sub">130 okrążeń · notatki i „liczy się do średnich" edytujesz w miejscu</span>
+      <span class="sp"></span>
+      <span class="sub" id="hover">najedź na wykres, żeby odczytać</span>
+    </div>
+    <div class="logbox"><div id="log"></div></div>
+  </div>
+
+  <h2 class="sec">Co się zmieniło</h2>
+  <div class="points">
+    <div>
+      <h4>Cztery moduły, nie jedna tabela</h4>
+      <p>Baner sesji, tempo, stinty i dziennik są osobnymi panelami z własnymi nagłówkami — tak jak w dzisiejszej aplikacji. Pierwsza wersja skleiła wszystko w jeden ciąg i okno straciło formę.</p>
+    </div>
+    <div>
+      <h4>Wykres tempa dostał skalę</h4>
+      <p>Oś czasu okrążenia z podziałką, oś numerów okrążeń, linia mediany zespołu i najszybszego okrążenia, zjazdy jako bursztynowe pasy z nazwiskiem wsiadającego. 300 px zamiast 92 — z tego da się coś odczytać.</p>
+      <span class="was">Pierwsza wersja: ładna krzywa bez osi, z której nic nie wynikało.</span>
+    </div>
+    <div>
+      <h4>Karty stintów wracają</h4>
+      <p>Jedna karta na zmianę: mediana i najszybsze, liczba okrążeń, czas za kierownicą, paliwo z plakietką metody i zużycie na okrążenie, czym stint się skończył, i pasek spadku tempa — pierwsze pięć okrążeń wobec ostatnich pięciu.</p>
+    </div>
+    <div>
+      <h4>Kierowca w każdym wierszu</h4>
+      <p>Kolumna z kolorem i imieniem, a nagłówek stintu przykleja się do góry przy przewijaniu. Przy 130 okrążeniach nigdy nie trzeba wracać wzrokiem, żeby sprawdzić, czyje to okrążenie.</p>
+    </div>
+    <div>
+      <h4>Jednostki w nagłówkach</h4>
+      <p>Dystans w kilometrach, paliwo w litrach, delta w sekundach — napisane raz, w nagłówku kolumny, żeby liczby w wierszach nie stały nagie, a jednocześnie nie powtarzały jednostki 130 razy.</p>
+    </div>
+    <div>
+      <h4>Paliwo dostaje własny moduł</h4>
+      <p>Poziom w baku przez cały wyścig: bak jako sufit, rezerwa 5 l jako czerwony pas, dolewki jako pionowe skoki z liczbą litrów, ręczne odczyty jako kropki. <i>Linia ciągła znaczy, że zużycie jest znane; przerywana i szara — że zgadujemy.</i></p>
+    </div>
+    <div>
+      <h4>Metoda liczenia jest widoczna</h4>
+      <p>Model ma trzy tryby: <i>do pełna</i> (startowaliśmy z pełnym i dobiliśmy do pełna, więc dolane litry są spalonymi — dokładne bez znania pojemności), <i>z odczytów</i> (dwa ręczne pomiary w stincie) i <i>brak danych</i>. Karta stintu mówi, który tryb zadziałał, a nie podaje liczby bez rodowodu.</p>
+    </div>
+    <div>
+      <h4>Brak danych mówi, co wpisać</h4>
+      <p>Stint 4 nie ma zużycia, bo ostatnia dolewka nie była do pełna i nikt nie zanotował poziomu. Zamiast pustej komórki okno mówi dokładnie, co uzupełnić, żeby liczba się policzyła.</p>
+    </div>
+    <div>
+      <h4>Pit stop to wydarzenie</h4>
+      <p>Zjazd dostaje własny wiersz w bursztynowym pasie: po którym okrążeniu, kto wsiada, ile litrów, ile trwał. Okrążenie wyjazdowe jest zgaszone i domyślnie nie liczy się do średnich.</p>
+      <span class="was">Dziś: plakietki wciśnięte w ostatnią kolumnę tabeli.</span>
+    </div>
+  </div>
+
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+  // ── the same race as the other proposals: 130 laps, three drivers, 3 stops ──
+  const DR = { mp:{ n:'Miłosz', c:'#41A9E0' }, kw:{ n:'Kuba', c:'#FFA51F' }, tl:{ n:'Tomek', c:'#35D07F' } };
+  const STINTS = [
+    { d:'mp', from:1,  to:34,  fuel:52.0, method:'exact' },
+    { d:'kw', from:36, to:67,  fuel:49.4, method:'measured' },
+    { d:'tl', from:69, to:99,  fuel:47.9, method:'measured' },
+    { d:'mp', from:101, to:130, fuel:46.2, method:'est' },
+  ];
+  const TANK = 50;                 // Electra #95 — car.tankLiters
+  const START_FUEL = 50;           // session.startFuelLiters: started on a full tank
+  const STOPS = [
+    { lap:35,  driverIn:'kw', litres:48, full:true,  secs:64 },
+    { lap:68,  driverIn:'tl', litres:46, full:true,  secs:58 },
+    { lap:100, driverIn:'mp', litres:44, full:false, secs:61 },
+  ];
+  // Laps where someone wrote a reading down — lap.fuelLevelL in the real model.
+  const READINGS = { 70:48.0, 98:5.5 };
+  const NOTES = { 7:'ruch w T3, stracone ~2 s', 41:'drgania na hamowaniu do T1', 88:'żółta flaga sektor 2', 118:'oszczędzanie paliwa' };
+
+  let seed = 7; const rnd = () => (seed = (seed*1103515245+12345) % 2147483648) / 2147483648;
+  const base = { mp:126.9, kw:127.6, tl:128.2 }, drift = { mp:.020, kw:.014, tl:.028 }, noise = { mp:.55, kw:.95, tl:.42 };
+
+  const LAPS = [];
+  for (let n = 1; n <= 130; n++) {
+    const st = STINTS.find((s) => n >= s.from && n <= s.to);
+    const stop = STOPS.find((s) => s.lap === n);
+    if (stop) { LAPS.push({ n, pit:stop, d:STINTS.find((s)=>s.to===n-1)?.d ?? null, t: base.mp + 60 }); continue; }
+    const into = n - st.from;
+    let t = base[st.d] + into*drift[st.d] + (rnd()-.35)*noise[st.d];
+    if (rnd() > .94) t += 1.2 + rnd()*3.4;
+    const out = into === 0 && n > 1;
+    if (out) t += 22;                       // out-lap carries the pit exit
+    LAPS.push({ n, d:st.d, t, out, note:NOTES[n] ?? '' });
+  }
+  const timed = LAPS.filter((l) => !l.pit && !l.out);
+  const BEST = Math.min(...timed.map((l) => l.t));
+  const med = (a) => [...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
+  const fmt = (s) => `${Math.floor(s/60)}:${(s%60).toFixed(2).padStart(5,'0')}`;
+  const clock = (s) => `${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+  let race = 0; for (const l of LAPS) { race += l.pit ? l.pit.secs + 120 : l.t; l.race = race; }
+  const TRACK_KM = 4.212;
+
+  // ── fuel: fuel stints are split by refuels, not by driver changes ─────────
+  //    Burn per stint, in the model's own priority order: two manual readings →
+  //    measured; started full and refuelled to full → litres added ARE litres
+  //    burned (exact, needs no tank size); otherwise unknown, and the window has
+  //    to say what to fill in rather than invent a number.
+  const FSTINTS = [];
+  {
+    let from = 1, startedFull = true, startL = START_FUEL, prevStop = null;
+    for (const stop of [...STOPS, null]) {
+      const to = stop ? stop.lap : 130;
+      const laps = [];
+      for (let n = from; n <= to; n++) laps.push(n);
+      const reads = laps.filter((n) => READINGS[n] != null);
+      let used = null, method = null;
+      if (reads.length >= 2) { used = READINGS[reads[0]] - READINGS[reads[reads.length-1]]; method = 'measured'; }
+      else if (startedFull && stop && stop.full) { used = stop.litres; method = 'fulltank'; }
+      const endL = reads.length ? READINGS[reads[reads.length-1]] : (startL != null && used != null ? startL - used : null);
+      FSTINTS.push({ from, to, laps, startL, endL, used, method, startedFull,
+                     perLap: used != null ? used/laps.length : null, endedBy: stop });
+      if (!stop) break;
+      startedFull = !!stop.full;
+      startL = stop.full ? TANK : (endL != null ? Math.min(endL + stop.litres, TANK) : null);
+      prevStop = stop; from = to + 1;
+    }
+  }
+  // per-lap level: manual reading wins, else interpolate between the stint's anchors
+  const FUEL = {};
+  for (const st of FSTINTS) {
+    const anchors = [];
+    if (st.startL != null) anchors.push([st.from, st.startL]);
+    for (const n of st.laps) if (READINGS[n] != null) anchors.push([n, READINGS[n]]);
+    if (st.endL != null) anchors.push([st.to, st.endL]);
+    anchors.sort((a,b) => a[0]-b[0]);
+    for (const n of st.laps) {
+      if (READINGS[n] != null) { FUEL[n] = { v:READINGS[n], src:'manual' }; continue; }
+      const before = [...anchors].reverse().find(([ln]) => ln <= n);
+      const after = anchors.find(([ln]) => ln > n);
+      if (before && after) {
+        const t = (n - before[0]) / (after[0] - before[0]);
+        FUEL[n] = { v: before[1] + (after[1]-before[1])*t, src:'derived' };
+      } else if (before && st.used != null) { FUEL[n] = { v: before[1], src:'derived' }; }
+      else { FUEL[n] = { v: null, src:'missing' }; }
+    }
+  }
+
+  // ── banner ────────────────────────────────────────────────────────────────
+  document.getElementById('crew').innerHTML = Object.entries(DR)
+    .map(([id, d]) => `<span><i style="background:${d.c}"></i>${d.n}</span>`).join('');
+  document.getElementById('figs').innerHTML = [
+    ['Czas wyścigu', clock(race), ''],
+    ['Okrążenia', '130', ''],
+    ['Dystans', (130*TRACK_KM).toFixed(0), 'km'],
+    ['Najszybsze', fmt(BEST), '', 'best'],
+    ['Mediana', fmt(med(timed.map((l)=>l.t))), ''],
+    ['Paliwo', FSTINTS.filter((f)=>f.used!=null).reduce((a,f)=>a+f.used,0).toFixed(0), FSTINTS.some((f)=>f.used==null) ? 'l z 3 stintów' : 'l'],
+    ['Zjazdy', String(STOPS.length), ''],
+  ].map(([k,v,u,cls]) => `<div class="fig"><div class="k">${k}</div><div class="v ${cls||''}">${v}${u?`<u>${u}</u>`:''}</div></div>`).join('');
+
+  // ── pace evolution: the chart the old window got right, given room ────────
+  const cv = document.getElementById('pace'), ctx = cv.getContext('2d');
+  const PAD = { l:62, r:14, t:14, b:26 };
+  let showAll = false;
+  const MEDIAN = med(timed.map((l) => l.t));
+
+  function paintPace() {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = 300;
+    cv.width = w*dpr; cv.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    const shown = LAPS.filter((l) => !l.pit && (showAll || !l.out));
+    const lo = BEST - 0.6;
+    const hi = showAll ? Math.min(Math.max(...shown.map((l)=>l.t)), BEST + 30) : Math.max(...shown.map((l)=>l.t)) + 0.4;
+    const X = (n) => PAD.l + ((n-1)/129) * (w - PAD.l - PAD.r);
+    const Y = (t) => PAD.t + (1 - (Math.min(Math.max(t,lo),hi) - lo)/(hi-lo)) * (h - PAD.t - PAD.b);
+
+    // y grid, labelled in lap time — the scale is what makes this readable
+    const stepS = (hi - lo) > 20 ? 5 : (hi - lo) > 8 ? 2 : 1;
+    ctx.font = '12px "Barlow Condensed"'; ctx.textAlign = 'right';
+    for (let t = Math.ceil(lo); t <= hi; t += stepS) {
+      const y = Y(t);
+      ctx.strokeStyle = 'rgba(237,241,245,.07)'; ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w-PAD.r, y); ctx.stroke();
+      ctx.fillStyle = '#5A6B7A'; ctx.fillText(fmt(t).replace(/\.\d+$/, ''), PAD.l - 8, y + 4);
+    }
+    // x grid every ten laps
+    ctx.textAlign = 'center';
+    for (let n = 10; n <= 130; n += 10) {
+      const x = X(n);
+      ctx.strokeStyle = 'rgba(237,241,245,.05)'; ctx.beginPath(); ctx.moveTo(x, PAD.t); ctx.lineTo(x, h-PAD.b); ctx.stroke();
+      ctx.fillStyle = '#5A6B7A'; ctx.fillText(String(n), x, h - PAD.b + 15);
+    }
+    // pit windows behind everything, labelled with who got in
+    for (const s of STOPS) {
+      const x = X(s.lap);
+      ctx.fillStyle = 'rgba(255,165,31,.13)'; ctx.fillRect(x-3, PAD.t, 6, h-PAD.t-PAD.b);
+      ctx.fillStyle = '#FFA51F'; ctx.font = '12px "Barlow Condensed"'; ctx.textAlign = 'center';
+      ctx.fillText('▼ ' + DR[s.driverIn].n, x, PAD.t - 2);
+    }
+    // team median and best as reference lines
+    for (const [t, col, lab] of [[MEDIAN, 'rgba(155,170,183,.55)', 'mediana zespołu'], [BEST, 'rgba(176,38,255,.65)', 'najszybsze']]) {
+      const y = Y(t);
+      ctx.setLineDash([5,5]); ctx.strokeStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(w-PAD.r, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.font = '12px "Barlow Condensed"';
+      ctx.fillText(lab, PAD.l + 6, y - 4);
+    }
+    // one line per stint, in the driver's colour, plus a dot per lap
+    for (const st of STINTS) {
+      const mine = shown.filter((l) => l.n >= st.from && l.n <= st.to);
+      ctx.beginPath();
+      mine.forEach((l, i) => { const x = X(l.n), y = Y(l.t); i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+      ctx.strokeStyle = DR[st.d].c; ctx.lineWidth = 1.7; ctx.lineJoin = 'round'; ctx.stroke();
+      for (const l of mine) {
+        ctx.beginPath(); ctx.arc(X(l.n), Y(l.t), l.out ? 3 : 2.2, 0, Math.PI*2);
+        if (l.out) { ctx.strokeStyle = DR[st.d].c; ctx.lineWidth = 1.2; ctx.stroke(); }
+        else { ctx.fillStyle = l.t === BEST ? '#B026FF' : DR[st.d].c; ctx.fill(); }
+      }
+    }
+  }
+
+  document.getElementById('plegend').innerHTML = Object.entries(DR).map(([id, d]) => {
+    const mine = LAPS.filter((l) => l.d === id && !l.pit && !l.out).map((l) => l.t);
+    return `<span><i style="background:${d.c}"></i>${d.n} <b>${fmt(med(mine))}</b> mediana</span>`;
+  }).join('') + `<span><i style="background:#B026FF"></i>najszybsze <b>${fmt(BEST)}</b></span>
+    <span><i style="background:rgba(255,165,31,.6)"></i>zjazd i zmiana kierowcy</span>`;
+
+  document.getElementById('showAll').addEventListener('change', (e) => { showAll = e.target.checked; paintPace(); });
+
+  // ── fuel chart ────────────────────────────────────────────────────────────
+  const fcv = document.getElementById('fuel'), fctx = fcv.getContext('2d');
+  const FPAD = { l:52, r:14, t:12, b:24 };
+  function paintFuel() {
+    const dpr = window.devicePixelRatio || 1, w = fcv.clientWidth, h = 216;
+    fcv.width = w*dpr; fcv.height = h*dpr; fctx.setTransform(dpr,0,0,dpr,0,0);
+    fctx.clearRect(0,0,w,h);
+    const X = (n) => FPAD.l + ((n-1)/129)*(w-FPAD.l-FPAD.r);
+    const Y = (l) => FPAD.t + (1 - l/TANK)*(h-FPAD.t-FPAD.b);
+    // reserve band first — the thing you must not reach
+    fctx.fillStyle = 'rgba(213,38,28,.10)'; fctx.fillRect(FPAD.l, Y(5), w-FPAD.l-FPAD.r, Y(0)-Y(5));
+    fctx.strokeStyle = 'rgba(213,38,28,.45)'; fctx.setLineDash([4,4]);
+    fctx.beginPath(); fctx.moveTo(FPAD.l, Y(5)); fctx.lineTo(w-FPAD.r, Y(5)); fctx.stroke(); fctx.setLineDash([]);
+    // litre grid, and the tank ceiling as a solid line
+    fctx.font = '12px "Barlow Condensed"'; fctx.textAlign = 'right';
+    for (let l = 0; l <= TANK; l += 10) {
+      const y = Y(l);
+      fctx.strokeStyle = l === TANK ? 'rgba(237,241,245,.22)' : 'rgba(237,241,245,.07)';
+      fctx.beginPath(); fctx.moveTo(FPAD.l, y); fctx.lineTo(w-FPAD.r, y); fctx.stroke();
+      fctx.fillStyle = l === TANK ? '#9BAAB7' : '#5A6B7A';
+      fctx.fillText(l === TANK ? `${l} l — bak` : String(l), FPAD.l-8, y+4);
+    }
+    fctx.textAlign = 'center'; fctx.fillStyle = '#5A6B7A';
+    for (let n = 20; n <= 130; n += 20) fctx.fillText(String(n), X(n), h-FPAD.b+15);
+    // per stint: the level line, then the refuel that ends it
+    for (const st of FSTINTS) {
+      const pts = st.laps.filter((n) => FUEL[n].v != null).map((n) => [X(n), Y(FUEL[n].v)]);
+      if (pts.length > 1) {
+        fctx.beginPath(); pts.forEach(([x,y],i) => i?fctx.lineTo(x,y):fctx.moveTo(x,y));
+        const known = st.method != null;
+        fctx.strokeStyle = known ? '#41A9E0' : '#7C8D9C';
+        fctx.lineWidth = known ? 2 : 1.4;
+        if (!known) fctx.setLineDash([5,4]);
+        fctx.stroke(); fctx.setLineDash([]);
+        if (known) {                                  // area under a known level
+          fctx.beginPath(); fctx.moveTo(pts[0][0], Y(0));
+          pts.forEach(([x,y]) => fctx.lineTo(x,y));
+          fctx.lineTo(pts[pts.length-1][0], Y(0)); fctx.closePath();
+          fctx.fillStyle = 'rgba(65,169,224,.10)'; fctx.fill();
+        }
+      }
+      if (st.endedBy) {                               // the vertical jump of a refuel
+        const x = X(st.endedBy.lap), from = st.endL, to = st.endedBy.full ? TANK : (st.endL != null ? Math.min(st.endL + st.endedBy.litres, TANK) : null);
+        if (from != null && to != null) {
+          fctx.strokeStyle = '#FFA51F'; fctx.lineWidth = 2;
+          fctx.beginPath(); fctx.moveTo(x, Y(from)); fctx.lineTo(x, Y(to)); fctx.stroke();
+          fctx.fillStyle = '#FFA51F'; fctx.font = '12px "Barlow Condensed"'; fctx.textAlign = 'center';
+          fctx.fillText(`+${st.endedBy.litres} l${st.endedBy.full ? ' do pełna' : ''}`, x, Y(to)-6);
+        }
+      }
+    }
+    // manual readings sit on top: they are facts, the rest is inference
+    for (const n of Object.keys(READINGS).map(Number)) {
+      fctx.beginPath(); fctx.arc(X(n), Y(READINGS[n]), 4, 0, Math.PI*2);
+      fctx.fillStyle = '#41A9E0'; fctx.fill();
+      fctx.strokeStyle = '#0A0E14'; fctx.lineWidth = 1.5; fctx.stroke();
+    }
+  }
+
+  // side figures + the gap notice
+  {
+    const known = FSTINTS.filter((st) => st.used != null);
+    const used = known.reduce((a,st) => a+st.used, 0);
+    const perLap = used / known.reduce((a,st) => a+st.laps.length, 0);
+    const bestSt = [...known].sort((a,b) => a.perLap-b.perLap)[0];
+    const unknown = FSTINTS.filter((st) => st.used == null);
+    document.getElementById('fuelside').innerHTML = [
+      ['Spalone razem', used.toFixed(1), 'l', known.length < FSTINTS.length ? 'warn' : ''],
+      ['Na okrążenie', perLap.toFixed(2), 'l', ''],
+      ['Zasięg baku', Math.floor(TANK/perLap) + '', 'okrążeń', ''],
+      ['Najoszczędniejszy stint', bestSt.perLap.toFixed(2), 'l/okr.', ''],
+      ['Stinty bez danych', String(unknown.length), '', unknown.length ? 'warn' : ''],
+    ].map(([k,v,u,cls]) => `<div class="r"><span class="k">${k}</span><span class="v ${cls}">${v}${u?`<u>${u}</u>`:''}</span></div>`).join('');
+
+    const g = document.getElementById('fuelgap');
+    if (unknown.length) {
+      const st = unknown[0];
+      g.innerHTML = `<b>Stint ${FSTINTS.indexOf(st)+1}</b><span>okrążenia <i>${st.from}–${st.to}</i> nie mają zużycia, bo ostatnia dolewka nie była do pełna i nikt nie zapisał odczytu. Wpisz <i>ilość litrów</i> przy tym zjeździe i zaznacz <i>do pełna</i>, albo zanotuj poziom paliwa przy dowolnym okrążeniu tego stintu — wtedy poziom policzy się sam.</span>`;
+    } else { g.style.display = 'none'; }
+  }
+
+  // ── stint cards: the summary the old window had, with the answers filled in ─
+  document.getElementById('cards').innerHTML = STINTS.map((st, i) => {
+    const mine = LAPS.filter((l) => l.n >= st.from && l.n <= st.to && !l.pit);
+    const clean = mine.filter((l) => !l.out).map((l) => l.t);
+    const dur = mine.reduce((a,l) => a+l.t, 0);
+    const first = clean.slice(0, 5), last = clean.slice(-5);
+    const deg = (last.reduce((a,b)=>a+b,0)/last.length) - (first.reduce((a,b)=>a+b,0)/first.length);
+    const fs = FSTINTS.find((f) => f.from <= st.from && f.to >= st.to) ?? FSTINTS[i];
+    const lPerLap = fs.perLap;
+    const stop = STOPS.find((x) => x.lap === st.to + 1);
+    const chip = fs.method === 'fulltank' ? '<span class="chip exact">dokładne · do pełna</span>'
+               : fs.method === 'measured' ? '<span class="chip">z odczytów</span>'
+               : '<span class="chip est">brak danych</span>';
+    return `<div class="card">
+      <div class="ch"><i style="background:${DR[st.d].c}"></i><b>${DR[st.d].n}</b><span>stint ${i+1} · okr. ${st.from}–${st.to}</span></div>
+      <div class="big">${fmt(med(clean))}<u>mediana</u></div>
+      <div class="rows">
+        <div><span class="k">Najszybsze</span><span class="v">${fmt(Math.min(...clean))}</span></div>
+        <div><span class="k">Okrążenia</span><span class="v">${mine.length}</span></div>
+        <div><span class="k">Za kierownicą</span><span class="v">${clock(dur)}</span></div>
+        <div><span class="k">Spalone ${chip}</span><span class="v ${fs.used==null?'warn':''}">${fs.used==null?'—':`${fs.used.toFixed(1)} l`}</span></div>
+        <div><span class="k">Na okrążenie</span><span class="v ${lPerLap==null?'warn':''}">${lPerLap==null?'—':`${lPerLap.toFixed(2)} l`}</span></div>
+        <div><span class="k">W baku na koniec</span><span class="v ${fs.endL!=null&&fs.endL<6?'warn':''}">${fs.endL==null?'—':`${fs.endL.toFixed(1)} l`}</span></div>
+        <div><span class="k">Zakończony</span><span class="v">${stop ? `boks ${stop.secs} s` : 'metą'}</span></div>
+      </div>
+      <div class="deg">
+        <div class="track"><div class="fill" style="width:${Math.min(100, Math.max(4, deg/2.5*100)).toFixed(0)}%"></div></div>
+        <div class="cap"><span>spadek tempa w stincie</span><span>+${deg.toFixed(2)} s</span></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // ── cursor on the pace chart ──────────────────────────────────────────────
+  const tip = document.getElementById('tip'), hoverEl = document.getElementById('hover');
+  function lapAt(e) {
+    const r = cv.getBoundingClientRect(), w = cv.clientWidth;
+    const frac = (e.clientX - r.left - PAD.l) / (w - PAD.l - PAD.r);
+    return Math.max(1, Math.min(130, Math.round(frac*129) + 1));
+  }
+  cv.addEventListener('mousemove', (e) => {
+    const l = LAPS[lapAt(e) - 1];
+    hoverEl.textContent = `okrążenie ${l.n} · ${l.pit ? 'boks' : fmt(l.t)}`;
+    tip.style.display='block'; tip.style.left = `${Math.min(innerWidth-170, e.clientX+12)}px`; tip.style.top = `${e.clientY-56}px`;
+    tip.innerHTML = `<b>${l.pit ? 'boks' : fmt(l.t)}</b>okrążenie ${l.n}${l.pit ? '' : ` · ${DR[l.d].n}${l.out ? ' · wyjazd z boksu' : ` · +${(l.t-BEST).toFixed(2)} s`}`}`;
+  });
+  cv.addEventListener('mouseleave', () => { tip.style.display='none'; hoverEl.textContent='najedź na wykres, żeby odczytać'; });
+  cv.addEventListener('click', (e) => {
+    const row = document.querySelector(`[data-lap="${lapAt(e)}"]`);
+    if (row) { document.querySelectorAll('.lrow.sel').forEach((x)=>x.classList.remove('sel')); row.classList.add('sel'); row.scrollIntoView({behavior:'smooth', block:'center'}); }
+  });
+
+  // ── the log, grouped by stint ─────────────────────────────────────────────
+  const log = document.getElementById('log');
+  let html = '';
+  STINTS.forEach((st, si) => {
+    const mine = LAPS.filter((l) => l.n >= st.from && l.n <= st.to && !l.pit);
+    const clean = mine.filter((l) => !l.out).map((l) => l.t);
+    const dur = mine.reduce((a,l)=>a+l.t,0);
+    html += `<div class="stint">
+      <div class="sthead">
+        <div class="who"><span class="dot" style="background:${DR[st.d].c}"></span>
+          <span class="nm">${DR[st.d].n}</span>
+          <span class="rng">okrążenia ${st.from}–${st.to}</span></div>
+        <div class="m"><b>${clock(dur)}</b><span>za kierownicą</span></div>
+        <div class="m"><b>${fmt(med(clean))}</b><span>mediana</span></div>
+        <div class="m"><b>${(FSTINTS.find((f)=>f.from<=st.from&&f.to>=st.to)?.used ?? null) == null ? '—' : FSTINTS.find((f)=>f.from<=st.from&&f.to>=st.to).used.toFixed(1)}</b><span>litrów</span></div>
+        <canvas data-spark="${si}"></canvas>
+      </div>
+      <div class="lhead">
+        <span>Okr.</span><span>Kierowca</span><span>Czas</span><span class="r">Delta <u>s</u></span>
+        <span class="r">Czas wyścigu</span><span class="r">Dystans</span><span class="r">Paliwo w baku</span>
+        <span>Notatka</span><span class="r">Liczy</span>
+      </div>`;
+    for (const l of mine) {
+      const dl = l.t - BEST;
+      html += `<div class="lrow ${l.out?'out':''}" data-lap="${l.n}">
+        <span class="n">${l.n}</span>
+        <span class="drv"><i style="background:${DR[st.d].c}"></i><span>${DR[st.d].n}</span></span>
+        <span class="t ${l.t===BEST?'best':''}">${fmt(l.t)}</span>
+        <span class="d r ${dl>3?'slow':''}">${l.out?'—':`+${dl.toFixed(2)}`}</span>
+        <span class="rt r">${clock(l.race)}</span>
+        <span class="km r">${(l.n*TRACK_KM).toFixed(1)}<u>km</u></span>
+        <span class="fu r ${FUEL[l.n].src}">${FUEL[l.n].v == null ? '—' : `${FUEL[l.n].v.toFixed(1)}<u>l</u>`}</span>
+        <input class="note" value="${l.note||''}" placeholder="${l.out?'wyjazd z boksu':'—'}" aria-label="Notatka do okrążenia ${l.n}">
+        <span class="tick" role="checkbox" aria-checked="${l.out?'false':'true'}" tabindex="0" aria-label="Liczy się do średnich"></span>
+      </div>`;
+    }
+    const stop = STOPS.find((s) => s.lap === st.to + 1);
+    if (stop) html += `<div class="pitrow">
+        <span class="lab">Boks</span>
+        <span class="det">po okrążeniu <b>${st.to}</b> · za kierownicę siada <b>${DR[stop.driverIn].n}</b> · <b>${stop.litres} l</b>${stop.full?' do pełna':''}</span>
+        <span class="sp"></span>
+        <span class="dur">${stop.secs} s</span>
+      </div>`;
+    html += `</div>`;
+  });
+  log.innerHTML = html;
+
+  document.querySelectorAll('[data-spark]').forEach((c) => {
+    const st = STINTS[Number(c.dataset.spark)];
+    const g = c.getContext('2d'), dpr = window.devicePixelRatio||1, w = c.clientWidth, h = 30;
+    c.width = w*dpr; c.height = h*dpr; g.setTransform(dpr,0,0,dpr,0,0);
+    const mine = LAPS.filter((l) => l.n>=st.from && l.n<=st.to && !l.pit && !l.out).map((l)=>l.t);
+    const lo = Math.min(...mine), hi = Math.max(...mine) || lo+1;
+    g.beginPath();
+    mine.forEach((t,i) => { const x = (i/(mine.length-1))*w, y = h-3 - ((t-lo)/((hi-lo)||1))*(h-8); i?g.lineTo(x,y):g.moveTo(x,y); });
+    g.strokeStyle = DR[st.d].c; g.lineWidth = 1.4; g.globalAlpha = .85; g.stroke();
+  });
+
+  document.querySelectorAll('.tick').forEach((t) => {
+    const flip = () => t.setAttribute('aria-checked', t.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    t.addEventListener('click', flip);
+    t.addEventListener('keydown', (e) => { if (e.key===' '||e.key==='Enter') { e.preventDefault(); flip(); } });
+  });
+  document.querySelectorAll('.lrow').forEach((r) => r.addEventListener('click', (e) => {
+    if (e.target.closest('.note') || e.target.closest('.tick')) return;
+    document.querySelectorAll('.lrow.sel').forEach((x)=>x.classList.remove('sel'));
+    r.classList.add('sel');
+  }));
+
+  new ResizeObserver(() => { paintPace(); paintFuel(); }).observe(document.querySelector('.pace'));
+  paintPace(); paintFuel();
+</script>
