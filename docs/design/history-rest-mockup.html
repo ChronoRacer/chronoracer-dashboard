@@ -1,0 +1,373 @@
+<title>Session History Rest</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=Barlow+Condensed:wght@400;500;600;700&display=swap">
+<style>
+  /* ──────────────────────────────────────────────────────────────────────────
+     Electra Racing — the rest of Sessions History: alarms, session settings,
+     export, import. Four small windows, one grammar: a module head with an
+     accent bar, figures in condensed numerals, colour only where it is state.
+     ────────────────────────────────────────────────────────────────────────── */
+  :root {
+    color-scheme: dark;
+    --asphalt:#0A0E14; --panel:#141922; --panel2:#0E1219; --raised:#1B222D;
+    --bone:#EDF1F5; --slate-hi:#9BAAB7; --slate:#7C8D9C;
+    --electra:#0084C6; --electra-hi:#41A9E0; --amber:#FFA51F; --purple:#B026FF;
+    --fresh:#35D07F; --redline:#D5261C;
+    --rule:rgba(237,241,245,.10); --rule-hi:rgba(237,241,245,.20);
+    --txt:"Barlow Semi Condensed", system-ui, sans-serif;
+    --num:"Barlow Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--asphalt); color:var(--bone); font-family:var(--txt); font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased }
+  .wrap { max-width:1240px; margin:0 auto; padding:32px 20px 90px }
+  .lede h1 { font-family:var(--num); font-weight:600; font-size:40px; margin:0 0 9px }
+  .lede p { margin:0; max-width:70ch; color:var(--slate-hi); font-size:15.5px }
+  .lede b { color:var(--bone); font-weight:500 }
+  h2.sec { font-family:var(--num); font-weight:600; font-size:22px; margin:46px 0 12px; display:flex; align-items:center; gap:14px }
+  h2.sec::after { content:""; flex:1; height:1px; background:var(--rule) }
+  .why { margin:12px 0 0; font-size:14.5px; color:var(--slate) }
+  .why b { color:var(--slate-hi); font-weight:500 }
+
+  .frame { background:var(--panel); border:1px solid var(--rule-hi); border-radius:10px; overflow:hidden; box-shadow:inset 0 1px 0 rgba(237,241,245,.06) }
+  .mh { display:flex; align-items:baseline; gap:12px; padding:12px 16px; border-bottom:1px solid var(--rule); background:var(--panel2); flex-wrap:wrap }
+  .mh h3 { font-family:var(--num); font-weight:600; font-size:19px; margin:0; display:flex; align-items:center; gap:11px }
+  .mh h3::before { content:""; width:3px; height:17px; background:var(--electra); border-radius:1px; flex:none }
+  .mh .sub { font-size:14px; color:var(--slate-hi) }
+  .mh .sp { flex:1 }
+  .badge { font-family:var(--num); font-weight:600; font-size:14px; color:#D7EEFB; background:rgba(0,132,198,.22); border:1px solid rgba(65,169,224,.45); border-radius:5px; padding:2px 10px }
+  .btn { font-family:var(--num); font-weight:600; font-size:14.5px; color:#F2F9FF; background:#0074AE; border:1px solid #0074AE; border-radius:6px; padding:8px 14px; cursor:pointer }
+  .btn:hover { filter:brightness(.92) }
+  .btn.ghost { background:transparent; border-color:var(--rule-hi); color:var(--bone) }
+  .btn.ghost:hover { border-color:var(--electra) }
+  .btn:disabled { opacity:.4; cursor:not-allowed }
+  .btn:focus-visible, .fld:focus-visible, .seg button:focus-visible, .act:focus-visible { outline:2px solid var(--electra-hi); outline-offset:2px }
+  .seg { display:flex; gap:2px; padding:2px; background:var(--panel2); border:1px solid var(--rule-hi); border-radius:7px }
+  .seg button { font-family:var(--txt); font-size:14px; font-weight:500; color:var(--slate-hi); background:transparent; border:0; border-radius:5px; padding:6px 11px; cursor:pointer }
+  .seg button.on { background:var(--raised); color:var(--bone) }
+  .seg button b { font-family:var(--num); font-weight:600; font-variant-numeric:tabular-nums; margin-left:6px }
+  .act { font-family:var(--num); font-size:13.5px; font-weight:600; color:var(--slate-hi); background:transparent; border:0; padding:5px 8px; border-radius:4px; cursor:pointer }
+  .act:hover { color:var(--electra-hi); background:rgba(0,132,198,.12) }
+
+  .figs { display:grid; grid-template-columns:repeat(auto-fit,minmax(116px,1fr)); border-bottom:1px solid var(--rule) }
+  .fig { padding:11px 16px 13px; border-right:1px solid var(--rule) }
+  .fig:last-child { border-right:0 }
+  .fig .k { font-size:13px; color:var(--slate) }
+  .fig .v { font-family:var(--num); font-weight:600; font-size:26px; font-variant-numeric:tabular-nums; line-height:1.1; margin-top:1px }
+  .fig .v u { text-decoration:none; font-size:13.5px; font-weight:500; color:var(--slate-hi); margin-left:3px }
+  .fig .v.alarm { color:var(--redline) } .fig .v.warn { color:var(--amber) } .fig .v.ok { color:var(--fresh) }
+
+  /* ── alarms ───────────────────────────────────────────────────────────── */
+  .tl { padding:12px 16px 6px }
+  .lane { display:grid; grid-template-columns:132px 1fr 58px; align-items:center; gap:12px; padding:5px 0 }
+  .lane .nm { font-size:14.5px; color:var(--slate-hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .lane .bar { position:relative; height:16px; background:rgba(237,241,245,.04); border-radius:3px; overflow:hidden }
+  .lane .ep { position:absolute; top:0; bottom:0; border-radius:2px; min-width:3px }
+  .lane .ep.warn { background:rgba(255,165,31,.75) } .lane .ep.alarm { background:rgba(213,38,28,.8) }
+  .lane .ct { text-align:right; font-family:var(--num); font-weight:600; font-size:16px; color:var(--slate-hi); font-variant-numeric:tabular-nums }
+  .tlaxis { display:flex; justify-content:space-between; margin:2px 16px 12px 144px; font-family:var(--num); font-size:12px; color:var(--slate) }
+
+  .ch { border-top:1px solid var(--rule) }
+  .chh { display:grid; grid-template-columns:minmax(180px,1fr) 92px 128px 112px 96px 84px; align-items:center; gap:12px; padding:11px 16px; cursor:pointer; background:transparent; border:0; width:100%; text-align:left }
+  .chh:hover { background:var(--raised) }
+  .chh .nm { display:flex; align-items:center; gap:9px; min-width:0 }
+  .chh .nm i { width:9px; height:9px; border-radius:2px; flex:none }
+  .chh .nm b { font-family:var(--num); font-weight:600; font-size:18px; white-space:nowrap }
+  .chh .nm span { font-size:13px; color:var(--slate); white-space:nowrap }
+  .chh .m { text-align:right }
+  .chh .m b { display:block; font-family:var(--num); font-weight:600; font-size:17px; font-variant-numeric:tabular-nums }
+  .chh .m b.over { color:var(--redline) } .chh .m b.warn { color:var(--amber) }
+  .chh .m span { font-size:12px; color:var(--slate) }
+  .eps { background:var(--panel2) }
+  .ep-row { display:grid; grid-template-columns:96px 82px 1fr 128px 104px 92px; align-items:center; gap:12px; padding:8px 16px 8px 34px; border-top:1px solid var(--rule) }
+  .ep-row .t { font-family:var(--num); font-size:15px; color:var(--slate-hi); font-variant-numeric:tabular-nums }
+  .ep-row .peak { font-family:var(--num); font-weight:600; font-size:17px; font-variant-numeric:tabular-nums; text-align:right }
+  .ep-row .bar2 { position:relative; height:6px; background:rgba(237,241,245,.06); border-radius:3px }
+  .ep-row .bar2 i { position:absolute; left:0; top:0; bottom:0; border-radius:3px; background:var(--redline) }
+  .ep-row .bar2 u { position:absolute; top:-4px; bottom:-4px; width:1px; background:var(--slate-hi) }
+  .ep-row .ackd { font-family:var(--num); font-size:13.5px; color:var(--fresh) }
+
+  /* ── forms ────────────────────────────────────────────────────────────── */
+  .fset { border-top:1px solid var(--rule) }
+  .fset:first-of-type { border-top:0 }
+  .fset .ft { display:flex; align-items:baseline; gap:10px; padding:12px 16px 4px }
+  .fset .ft b { font-family:var(--num); font-weight:600; font-size:16px }
+  .fset .ft span { font-size:13.5px; color:var(--slate) }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(226px,1fr)); gap:12px 16px; padding:8px 16px 16px }
+  .f { display:flex; flex-direction:column; gap:4px; min-width:0 }
+  .f label { font-size:13.5px; color:var(--slate-hi) }
+  .f .fld { font-family:var(--txt); font-size:15px; color:var(--bone); background:var(--panel2); border:1px solid var(--rule-hi); border-radius:6px; padding:8px 11px; outline:none; width:100% }
+  .f .fld:focus { border-color:var(--electra) }
+  .f .powers { font-size:12.5px; color:var(--slate) }
+  .f .powers b { color:var(--electra-hi); font-weight:500 }
+  .frow { display:flex; align-items:center; gap:9px; padding:0 16px 16px; flex-wrap:wrap }
+  .saved { font-family:var(--num); font-size:14px; color:var(--fresh) }
+
+  /* ── export / import ──────────────────────────────────────────────────── */
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1px; background:var(--rule) }
+  .card { background:var(--panel); padding:15px 16px 17px }
+  .card h4 { font-family:var(--num); font-weight:600; font-size:18px; margin:0 0 3px }
+  .card p { margin:0 0 11px; font-size:14px; color:var(--slate-hi) }
+  .card .rows { border-top:1px solid var(--rule); margin-bottom:13px }
+  .card .rows div { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--rule) }
+  .card .rows .k { font-size:13.5px; color:var(--slate) }
+  .card .rows .v { font-family:var(--num); font-weight:600; font-size:15.5px; font-variant-numeric:tabular-nums }
+  .card .cols { font-family:var(--num); font-size:13px; color:var(--slate-hi); line-height:1.7 }
+  .card .cols em { font-style:normal; border:1px solid var(--rule-hi); border-radius:3px; padding:1px 6px; margin:0 3px 3px 0; display:inline-block }
+
+  .drop { margin:14px 16px; border:1px dashed var(--rule-hi); border-radius:8px; padding:22px; text-align:center }
+  .drop b { font-family:var(--num); font-weight:600; font-size:18px; display:block }
+  .drop span { font-size:14px; color:var(--slate-hi) }
+  .map { padding:0 16px 6px }
+  .maprow { display:grid; grid-template-columns:1fr 28px 1fr 96px; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--rule) }
+  .maprow .src { font-family:var(--num); font-size:15.5px; color:var(--bone) }
+  .maprow .arrow { text-align:center; color:var(--slate) }
+  .maprow .dst { font-size:14.5px; color:var(--slate-hi) }
+  .maprow .st { text-align:right; font-family:var(--num); font-size:13.5px; font-weight:600 }
+  .maprow .st.ok { color:var(--fresh) } .maprow .st.skip { color:var(--slate) } .maprow .st.warn { color:var(--amber) }
+  .prev { padding:0 16px 14px; overflow-x:auto }
+  .prev table { border-collapse:collapse; width:100%; min-width:520px }
+  .prev th { font-family:var(--num); font-size:12.5px; font-weight:500; color:var(--slate-hi); text-align:right; padding:7px 10px; border-bottom:1px solid var(--rule-hi) }
+  .prev th:first-child, .prev td:first-child { text-align:left }
+  .prev td { font-family:var(--num); font-size:16px; font-variant-numeric:tabular-nums; text-align:right; padding:7px 10px; border-bottom:1px solid var(--rule) }
+  .prev tr.skip td { color:var(--slate) }
+  .note { display:flex; gap:10px; margin:0; padding:11px 16px 13px; background:rgba(0,132,198,.07); border-top:1px solid rgba(65,169,224,.28); font-size:14.5px; color:var(--slate-hi) }
+  .note b { color:var(--electra-hi); font-family:var(--num); font-weight:600; font-size:16px; white-space:nowrap }
+  .note i { font-style:normal; color:var(--bone) }
+</style>
+
+<div class="wrap">
+
+  <div class="lede">
+    <h1>Reszta historii sesji</h1>
+    <p>Cztery mniejsze okna w jednym języku: <b>alarmy</b>, <b>ustawienia sesji</b>, <b>eksport</b> i <b>import</b>. Wspólny wątek: każde z nich pokazuje teraz, <b>co robi z danymi</b> — zanim naciśniesz.</p>
+  </div>
+
+  <h2 class="sec">Alarmy</h2>
+  <div class="frame">
+    <div class="mh">
+      <h3>Historia alarmów</h3>
+      <span class="badge">Historia sesji</span>
+      <span class="sp"></span>
+      <div class="seg" role="group" aria-label="Zakres">
+        <button class="on">Wszystkie <b>34</b></button>
+        <button>Tylko alarmy <b>9</b></button>
+        <button>Niepotwierdzone <b>4</b></button>
+      </div>
+      <button class="btn ghost">Potwierdź wszystkie</button>
+    </div>
+    <div class="figs" id="afigs"></div>
+    <div class="tl" id="alanes"></div>
+    <div class="tlaxis"><span>10:06</span><span>11:30</span><span>13:00</span><span>14:30</span><span>15:31</span></div>
+    <div id="achans"></div>
+  </div>
+  <p class="why"><b>Dlaczego tak:</b> kanał, który wyszedł z zakresu dwanaście razy, to jedna historia, nie dwanaście wierszy — więc epizody zwijają się pod kanał, a pas u góry pokazuje, <b>kiedy</b> w sesji się zbierały. Liczbą, która mówi „jak bardzo", jest przekroczenie progu, nie sama wartość szczytowa.</p>
+
+  <h2 class="sec">Ustawienia sesji</h2>
+  <div class="frame">
+    <div class="mh">
+      <h3>Ustawienia sesji</h3>
+      <span class="badge">Historia sesji</span>
+      <span class="sub">te pola zasilają resztę modułu</span>
+    </div>
+    <div class="fset">
+      <div class="ft"><b>Tożsamość</b><span>jak sesja nazywa się na listach i w eksportach</span></div>
+      <div class="grid2">
+        <div class="f"><label for="i1">Nazwa</label><input class="fld" id="i1" value="Race Most nr 2 2026 wrzesień"></div>
+        <div class="f"><label for="i2">Data</label><input class="fld" id="i2" value="2026-09-03" type="date"></div>
+        <div class="f"><label for="i3">Stan</label><select class="fld" id="i3"><option>zakończona</option><option>zaplanowana</option><option>nagrywa</option></select></div>
+      </div>
+    </div>
+    <div class="fset">
+      <div class="ft"><b>Tor i pogoda</b><span>tor daje długość okrążenia i pozycję do pogody</span></div>
+      <div class="grid2">
+        <div class="f"><label for="i4">Tor</label><select class="fld" id="i4"><option>MOST — 4,212 km</option><option>Tor Poznań — 4,083 km</option><option>Slovakia Ring — 5,922 km</option></select>
+          <span class="powers">zasila <b>dystans</b> w dzienniku i <b>oś dystansu</b> w porównaniu okrążeń</span></div>
+        <div class="f"><label for="i5">Pogoda</label><input class="fld" id="i5" value="18 °C, zachmurzenie, bez opadów">
+          <span class="powers">pobrana z archiwum dla tej daty i pozycji toru</span></div>
+        <div class="f" style="justify-content:flex-end"><button class="btn ghost" id="wx">Pobierz pogodę z archiwum</button><span class="powers" id="wxnote">archiwalna · MOST</span></div>
+      </div>
+    </div>
+    <div class="fset">
+      <div class="ft"><b>Warunki startowe</b><span>bez nich nie policzymy paliwa ani stintów</span></div>
+      <div class="grid2">
+        <div class="f"><label for="i6">Kierowca startowy</label><select class="fld" id="i6"><option>Miłosz Protyński</option><option>Kuba Wrona</option><option>Tomek Lis</option></select>
+          <span class="powers">zasila <b>podział na stinty</b> do pierwszej zmiany</span></div>
+        <div class="f"><label for="i7">Paliwo na starcie</label><input class="fld" id="i7" value="50">
+          <span class="powers">zasila <b>bilans paliwa</b> — bez tego pierwszy stint nie ma punktu zerowego</span></div>
+        <div class="f"><label for="i8">Godzina startu</label><input class="fld" id="i8" value="10:06">
+          <span class="powers">zasila <b>czas wyścigu</b> i dopasowanie zaimportowanych okrążeń</span></div>
+      </div>
+    </div>
+    <div class="frow">
+      <button class="btn" id="save">Zapisz zmiany</button>
+      <span class="saved" id="savedLab" hidden>Zapisano</span>
+    </div>
+  </div>
+  <p class="why"><b>Dlaczego tak:</b> ten formularz jest wejściem do modelu paliwa i stintów, więc każde pole mówi, <b>co się bez niego nie policzy</b>. Trzy grupy zamiast jednej ściany pól, bo wypełnia się je w trzech różnych momentach: przy tworzeniu sesji, po wybraniu toru i przed startem.</p>
+
+  <h2 class="sec">Eksport</h2>
+  <div class="frame">
+    <div class="mh">
+      <h3>Eksport</h3>
+      <span class="badge">Historia sesji</span>
+      <span class="sub">CSV, przecinki, kropka dziesiętna, UTF-8</span>
+    </div>
+    <div class="two">
+      <div class="card">
+        <h4>Okrążenia</h4>
+        <p>Jeden wiersz na okrążenie, z notatkami i znacznikiem „liczy się do średnich".</p>
+        <div class="rows">
+          <div><span class="k">Wiersze</span><span class="v">130</span></div>
+          <div><span class="k">Plik</span><span class="v" style="font-size:13.5px">race-most-nr-2_laps.csv</span></div>
+          <div><span class="k">Rozmiar</span><span class="v">~14 kB</span></div>
+        </div>
+        <div class="cols"><em>lap</em><em>time</em><em>time_ms</em><em>driver</em><em>source</em><em>included</em><em>fuel_l</em><em>note</em><em>finished_at</em></div>
+        <button class="btn" style="margin-top:13px">Pobierz okrążenia</button>
+      </div>
+      <div class="card">
+        <h4>Telemetria</h4>
+        <p>Jeden wiersz na próbkę, wszystkie kanały w kolumnach. <b>Pełna rozdzielczość</b> — nie przerzedzona wersja z wykresów.</p>
+        <div class="rows">
+          <div><span class="k">Wiersze</span><span class="v">68 680</span></div>
+          <div><span class="k">Kanały</span><span class="v">38</span></div>
+          <div><span class="k">Rozmiar</span><span class="v">~24 MB</span></div>
+        </div>
+        <div class="cols"><em>time</em><em>lap</em><em>speed_kmh</em><em>rpm</em><em>coolant_c</em><em>oil_bar</em><em>+32 kanały</em></div>
+        <button class="btn" style="margin-top:13px">Pobierz telemetrię</button>
+      </div>
+    </div>
+    <p class="note"><b>Uwaga</b><span>wykresy w tym module rysują serię <i>przerzedzoną</i> przez serwer, a eksport bierze <i>każdą próbkę</i>. Dlatego plik telemetrii jest duży i dlatego liczby w nim mogą pokazywać piki, których na wykresie nie widać.</span></p>
+  </div>
+  <p class="why"><b>Dlaczego tak:</b> dziś są dwa przyciski i nic więcej. Teraz przed kliknięciem wiesz, ile wierszy, jakie kolumny, jaki plik i jak duży — a zdanie o rozdzielczości tłumaczy różnicę, która inaczej wygląda jak błąd.</p>
+
+  <h2 class="sec">Import okrążeń</h2>
+  <div class="frame">
+    <div class="mh">
+      <h3>Import okrążeń z arkusza</h3>
+      <span class="badge">Historia sesji</span>
+      <span class="sub">xlsx z systemu pomiaru czasu</span>
+    </div>
+    <div class="drop">
+      <b>Upuść plik xlsx albo wybierz z dysku</b>
+      <span>Rozpoznajemy nagłówki arkusza Orbits: <em>Okr.</em>, <em>Czas okr. (s)</em>, <em>Kierowca</em>, <em>Godzina</em></span>
+    </div>
+    <div class="map">
+      <div class="maprow"><span class="src">Okr.</span><span class="arrow">→</span><span class="dst">numer okrążenia</span><span class="st ok">rozpoznane</span></div>
+      <div class="maprow"><span class="src">Czas okr. (s)</span><span class="arrow">→</span><span class="dst">czas okrążenia</span><span class="st ok">rozpoznane</span></div>
+      <div class="maprow"><span class="src">Kierowca</span><span class="arrow">→</span><span class="dst">kierowca — dopasowany po skrócie</span><span class="st warn">2 nie dopasowane</span></div>
+      <div class="maprow"><span class="src">Godzina dnia</span><span class="arrow">→</span><span class="dst">nieużywane — zegar systemu pomiaru bywa przesunięty</span><span class="st skip">pomijane</span></div>
+    </div>
+    <div class="prev">
+      <table>
+        <thead><tr><th>Wiersz</th><th>Okr.</th><th>Czas</th><th>Kierowca</th><th>Stan</th></tr></thead>
+        <tbody>
+          <tr><td>2</td><td>1</td><td>2:14.62</td><td>MP</td><td style="color:var(--fresh)">dodane</td></tr>
+          <tr><td>3</td><td>2</td><td>2:08.41</td><td>MP</td><td style="color:var(--fresh)">dodane</td></tr>
+          <tr><td>4</td><td>3</td><td>2:07.93</td><td>MP</td><td style="color:var(--fresh)">dodane</td></tr>
+          <tr class="skip"><td>5</td><td>—</td><td>—</td><td>—</td><td>pusty wiersz — pomijany</td></tr>
+          <tr><td>6</td><td>4</td><td>2:08.05</td><td>KW</td><td style="color:var(--amber)">kierowca nieznany</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><b>Po imporcie</b><span>w sesji powstanie <i>162 okrążeń</i> oznaczonych jako <i>z arkusza</i>. Telemetrii to nie dotknie — żeby zestroić jedno z drugim, użyj <i>Dopasowania okrążeń</i>, bo zegar systemu pomiaru bywa przesunięty względem zegara auta.</span></p>
+    <div class="frow" style="padding-top:0">
+      <button class="btn">Importuj 162 okrążenia</button>
+      <button class="btn ghost">Anuluj</button>
+    </div>
+  </div>
+  <p class="why"><b>Dlaczego tak:</b> import to jedyne miejsce, gdzie dane wchodzą z zewnątrz, więc musi pokazać, <b>jak zrozumiał plik</b>: które kolumny rozpoznał, które pomija i dlaczego, oraz co dokładnie stanie się po kliknięciu. Dziś jest formularz i jeden komunikat błędu, gdy nic nie pasuje.</p>
+
+</div>
+
+<script>
+  // ── alarms: episodes from the Most race, grouped by channel ───────────────
+  const T0 = 10*3600+6*60, T1 = 15*3600+31*60;
+  const EPS = [
+    { ch:'coolant_temp_c', label:'Temperatura wody', unit:'°C', bound:104, lvl:'alarm', at:12*3600+41*60, dur:74,  peak:107.4, n:296, ack:true },
+    { ch:'coolant_temp_c', label:'Temperatura wody', unit:'°C', bound:104, lvl:'alarm', at:13*3600+12*60, dur:112, peak:108.9, n:448, ack:false },
+    { ch:'coolant_temp_c', label:'Temperatura wody', unit:'°C', bound:99,  lvl:'warn',  at:12*3600+30*60, dur:640, peak:103.2, n:2560, ack:true },
+    { ch:'oil_pressure_bar', label:'Ciśnienie oleju', unit:'bar', bound:2.2, lvl:'alarm', at:14*3600+3*60, dur:6, peak:1.84, n:24, ack:false, below:true },
+    { ch:'oil_temp_c', label:'Temperatura oleju', unit:'°C', bound:120, lvl:'warn', at:13*3600+20*60, dur:420, peak:124.1, n:1680, ack:true },
+    { ch:'battery_v', label:'Napięcie', unit:'V', bound:12.6, lvl:'warn', at:11*3600+2*60, dur:38, peak:12.1, n:152, ack:true, below:true },
+    { ch:'lambda_o2', label:'Lambda', unit:'λ', bound:1.08, lvl:'warn', at:14*3600+40*60, dur:210, peak:1.16, n:840, ack:false },
+  ];
+  const hhmm = (s) => `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor(s%3600/60)).padStart(2,'0')}`;
+  const dur = (s) => s >= 60 ? `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}` : `${s} s`;
+
+  const alarms = EPS.filter((e) => e.lvl === 'alarm'), unacked = EPS.filter((e) => !e.ack);
+  const worst = EPS.reduce((m,e) => {
+    const over = e.below ? (e.bound - e.peak)/e.bound : (e.peak - e.bound)/e.bound;
+    return over > m.over ? { e, over } : m;
+  }, { e:null, over:-1 });
+  document.getElementById('afigs').innerHTML = [
+    ['Epizody', String(EPS.length), '', ''],
+    ['Alarmy', String(alarms.length), '', alarms.length?'alarm':''],
+    ['Ostrzeżenia', String(EPS.length-alarms.length), '', 'warn'],
+    ['Niepotwierdzone', String(unacked.length), '', unacked.length?'warn':'ok'],
+    ['Łącznie poza zakresem', dur(EPS.reduce((a,e)=>a+e.dur,0)), '', ''],
+    ['Najgorsze przekroczenie', (worst.over*100).toFixed(0), '%', 'alarm'],
+  ].map(([k,v,u,cls]) => `<div class="fig"><div class="k">${k}</div><div class="v ${cls}">${v}${u?`<u>${u}</u>`:''}</div></div>`).join('');
+
+  const byCh = [...new Set(EPS.map((e) => e.ch))].map((ch) => {
+    const mine = EPS.filter((e) => e.ch === ch);
+    return { ch, label:mine[0].label, unit:mine[0].unit, below:!!mine[0].below, eps:mine,
+             worst:mine.reduce((m,e) => (e.below ? e.peak < m.peak : e.peak > m.peak) ? e : m, mine[0]),
+             out:mine.reduce((a,e)=>a+e.dur,0), lvl:mine.some((e)=>e.lvl==='alarm')?'alarm':'warn',
+             unacked:mine.filter((e)=>!e.ack).length };
+  }).sort((a,b) => (a.lvl===b.lvl ? b.out-a.out : a.lvl==='alarm'?-1:1));
+
+  document.getElementById('alanes').innerHTML = byCh.map((c) => `
+    <div class="lane">
+      <span class="nm">${c.label}</span>
+      <span class="bar">${c.eps.map((e) => {
+        const l = ((e.at-T0)/(T1-T0))*100, w = Math.max(0.35, (e.dur/(T1-T0))*100);
+        return `<span class="ep ${e.lvl}" style="left:${l}%;width:${w}%" title="${hhmm(e.at)} · ${dur(e.dur)}"></span>`;
+      }).join('')}</span>
+      <span class="ct">${c.eps.length}×</span>
+    </div>`).join('');
+
+  document.getElementById('achans').innerHTML = byCh.map((c, i) => {
+    const over = c.below ? c.bound - c.worst.peak : c.worst.peak - c.bound;
+    return `<div class="ch">
+      <button class="chh" aria-expanded="${i===0}" data-ch="${c.ch}">
+        <span class="nm"><i style="background:${c.lvl==='alarm'?'var(--redline)':'var(--amber)'}"></i>
+          <b>${c.label}</b><span>${c.eps.length} epizodów${c.unacked?` · ${c.unacked} niepotwierdzone`:''}</span></span>
+        <span class="m"><b>${c.bound}</b><span>próg ${c.below?'dolny':'górny'} ${c.unit}</span></span>
+        <span class="m"><b class="${c.lvl==='alarm'?'over':'warn'}">${c.below?'−':'+'}${Math.abs(over).toFixed(c.unit==='bar'||c.unit==='λ'?2:1)}</b><span>najgorsze przekroczenie</span></span>
+        <span class="m"><b>${c.worst.peak}</b><span>wartość szczytowa</span></span>
+        <span class="m"><b>${dur(c.out)}</b><span>poza zakresem</span></span>
+        <span class="m"><b>${i===0?'zwiń':'rozwiń'}</b><span>${c.eps.length} wpisów</span></span>
+      </button>
+      <div class="eps" ${i===0?'':'hidden'}>
+        ${c.eps.sort((a,b)=>a.at-b.at).map((e) => {
+          const o = c.below ? e.bound-e.peak : e.peak-e.bound;
+          const frac = Math.min(1, Math.abs(o)/Math.abs(c.below?e.bound*0.3:e.bound*0.08));
+          return `<div class="ep-row">
+            <span class="t">${hhmm(e.at)}</span>
+            <span class="t">${dur(e.dur)}</span>
+            <span class="bar2"><i style="width:${(frac*100).toFixed(0)}%;background:${e.lvl==='alarm'?'var(--redline)':'var(--amber)'}"></i><u style="left:100%"></u></span>
+            <span class="peak" style="color:${e.lvl==='alarm'?'var(--redline)':'var(--amber)'}">${e.peak} ${c.unit}</span>
+            <span class="t" style="text-align:right">${e.n} próbek</span>
+            <span style="text-align:right">${e.ack ? '<span class="ackd">potwierdzony</span>' : '<button class="act">Potwierdź</button>'}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('');
+
+  document.querySelectorAll('.chh').forEach((b) => b.addEventListener('click', () => {
+    const box = b.nextElementSibling, open = !box.hidden;
+    box.hidden = open; b.setAttribute('aria-expanded', String(!open));
+    b.querySelector('.m:last-child b').textContent = open ? 'rozwiń' : 'zwiń';
+  }));
+
+  // ── settings: save + weather feedback ─────────────────────────────────────
+  document.getElementById('save').addEventListener('click', () => {
+    const l = document.getElementById('savedLab');
+    l.hidden = false; setTimeout(() => { l.hidden = true; }, 1800);
+  });
+  document.getElementById('wx').addEventListener('click', () => {
+    const n = document.getElementById('wxnote');
+    n.textContent = 'pobieram…';
+    setTimeout(() => { n.innerHTML = 'archiwalna · MOST · <b>3 września 2026</b>'; }, 700);
+  });
+</script>
