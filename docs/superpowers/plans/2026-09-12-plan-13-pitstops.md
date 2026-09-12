@@ -10,7 +10,7 @@
 
 ## Spec
 - R1. **Czas postoju** = `exitedAt − enteredAt`, w sekundach. Gdy brak któregokolwiek — `null`, **nie zero**: wiersz pokazuje `—`, pasek rysuje się w ukośne pasy o stałej szerokości, a zjazd **nie wchodzi** do średniej ani do sumy. Pod rejestrem zdanie: czego brakuje i co wpisać.
-- R2. **Strata na zegarze** = czas postoju + nadwyżka czasu okrążenia wjazdowego i wyjazdowego nad medianą stintu. To realna cena zjazdu; sam postój ją zaniża.
+- R2. **Strata na zegarze** = nadwyżka okrążenia wjazdowego nad medianą stintu + nadwyżka okrążenia wyjazdowego nad medianą stintu (każda obcięta do zera). Czasu postoju **nie dodaje się osobno** — pętla pomiarowa mierzy okrążenia z postojem w środku, więc postój już jest w jednym z tych dwóch okrążeń i dodanie go liczyłoby go podwójnie (poprawka po review 2026-09-12; pierwotny zapis był błędny). Gdy brak liczonych okrążeń do mediany, koszt jest nieznany (`null`), nie równy postojowi.
 - R3. **Baner kosztu:** w boksach razem (mm:ss), średni zjazd, najkrótszy (zielony), udział w czasie wyścigu w %, zatankowane litry, liczba zjazdów bez czasu (bursztyn gdy > 0).
 - R4. **Porównanie zjazdów:** paski na wspólnej skali, najkrótszy zielony, brak danych w pasy; na pasku plakietki „kto wsiada" i „ile litrów"; po prawej czas. Skala podpisana pod paskami.
 - R5. **Rejestr:** okrążenie, godzina wjazdu, czas postoju (duży, zielony gdy najkrótszy), **„co się stało"** jako plakietki zamiast dwóch kolumn z myślnikami (kierowca wsiadający, litry + „do pełna", a gdy dolewka nie była do pełna — plakietka `bilans paliwa otwarty`, bo wtedy dziennik nie policzy spalania stintu), powód, strata na zegarze, edycja i usunięcie.
