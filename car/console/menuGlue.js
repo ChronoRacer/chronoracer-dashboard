@@ -103,9 +103,12 @@ function showLevel(ctx) {
     // says — neither has any other way to know the module's shape. See
     // backend.commands.gauge_menu_should_close / Console.qml's rail hint.
     ctx.dashboard.set_gauge_menu_level(ctx.level, ctx.firstLevel,
-                                       ctx.positionRows.length > 0, cycles)
+                                       ctx.positionRows.length > 0)
+    // `menu.hintText` is read *after* the assignments above, so it is the
+    // line the card is about to show — the rail and the mirror get that
+    // exact string rather than recomputing it (ModuleMenu.hintText).
     ctx.dashboard.report_menu(ctx.sectionIndex, mode, title, _items(ctx.sensorFeed, rows),
-                              cursor, ctx.style, ctx.styleCount, cell)
+                              cursor, ctx.style, ctx.styleCount, cell, menu.hintText)
 }
 
 // A ▲ ▼ move inside the level already on screen: the rows, the title and
@@ -113,7 +116,8 @@ function showLevel(ctx) {
 // depends on the cursor without rebuilding anything (level 3's cursor
 // especially must survive — it is a browse, and only OK assigns).
 // What *does* depend on the cursor, besides the mirror's `index`/`cell`:
-// whether OK cycles a value row in place, which both hints show.
+// whether OK cycles a value row in place, which changes the hint line every
+// consumer shows.
 // `ctx`: dashboard, sensorFeed, sectionIndex, menu, cell, firstLevel,
 // hasPositions, cursorCycles.
 function syncCursor(ctx) {
@@ -123,10 +127,10 @@ function syncCursor(ctx) {
     var cell = menu.level === 1 ? -1 : (menu.level === 2 ? menu.cursor : ctx.cell)
     var cycles = menu.level === 2 && !!ctx.cursorCycles
     menu.cursorCycles = cycles
-    ctx.dashboard.set_gauge_menu_level(menu.level, ctx.firstLevel, ctx.hasPositions, cycles)
+    ctx.dashboard.set_gauge_menu_level(menu.level, ctx.firstLevel, ctx.hasPositions)
     ctx.dashboard.report_menu(ctx.sectionIndex, mode, menu.title,
                               _items(ctx.sensorFeed, menu.keys), menu.cursor,
-                              menu.style, menu.styleCount, cell)
+                              menu.style, menu.styleCount, cell, menu.hintText)
 }
 
 function closeReport(dashboard, sectionIndex) {
