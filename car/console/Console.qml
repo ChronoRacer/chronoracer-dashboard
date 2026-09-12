@@ -128,19 +128,14 @@ Item {
                    ? (dashboard.selectedModuleHasMenu
                       ? "◀ ▶ slot · ▲ ▼ moduł · OK ustawienia · Cancel zapisz"
                       : "◀ ▶ slot · ▲ ▼ moduł · ten moduł nie ma ustawień · Cancel zapisz")
-                 // LEVEL_GAUGE_MENU — the module menu's three levels
-                 // (backend.commands MENU_LEVEL_*, mirrored to QML as
-                 // dashboard.gaugeMenuLevel). This repeats ModuleMenu's own
-                 // _hintText() conditions from the same three facts, so the
-                 // rail and the card can never say different things about
-                 // the same press — and the rail is the one the driver
-                 // reads, sitting at the edge of vision.
-                 : dashboard.gaugeMenuLevel === 1 ? "◀ ▶ styl · OK zatwierdź"
-                 : dashboard.gaugeMenuLevel === 3 ? "▲ ▼ kanał · OK zatwierdź · Cancel wróć"
-                 : "▲ ▼ pozycja · OK "
-                   + (dashboard.gaugeMenuCursorCycles ? "zmień okno" : "wybierz kanał")
-                   + " · Cancel "
-                   + (dashboard.gaugeMenuLevel <= dashboard.gaugeMenuFirstLevel ? "zapisz" : "wróć"))
+                 // LEVEL_GAUGE_MENU — the open menu's own line, generated
+                 // once by the card in the slot (ModuleMenu.hintText) and
+                 // relayed through dashboard.gaugeMenuHint. The rail used to
+                 // rebuild that line from the level number and the cursor
+                 // and disagreed with the card about Cancel; there is now
+                 // one string, and the rail renders it verbatim. The
+                 // fallback only shows if a module never reported at all.
+                 : (dashboard.gaugeMenuHint || "OK zatwierdź · Cancel wróć"))
               : dashboard.currentView === "pit" ? "▲ ▼ historia · OK wykonane"
               : dashboard.currentView === "stint" ? "OK — poprzedni stint"
               : dashboard.currentView === "stop" ? "OK odhacza · Cancel kończy postój"

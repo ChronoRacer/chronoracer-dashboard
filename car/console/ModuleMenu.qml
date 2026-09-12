@@ -62,19 +62,31 @@ Item {
         cursor = (cursor + d + keys.length) % keys.length
     }
 
-    function _hintText() {
-        if (root.level === 1) return "◀ ▶ styl · OK zatwierdź"
-        if (root.level === 3) return "▲ ▼ kanał · OK zatwierdź · Cancel wróć"
-        if (!root.hasPositions) return "OK · Cancel — zapisz"
+    // The one place the menu's keymap line is written. Everything that
+    // shows it reads *this string*: the card's own footer below, the rail at
+    // the edge of the screen (via dashboard.gaugeMenuHint) and the pit-wall
+    // mirror (via the report_ui payload's `hint` field, menuGlue.showLevel).
+    // It cannot be re-derived from the level alone — it depends on the row
+    // under the cursor (`cursorCycles`) and on whether this level is the
+    // first one shown (Cancel saves there, steps back anywhere above) — so
+    // anyone recomputing it from the numbers gets it wrong, which is
+    // exactly how the rail and the mirror have each drifted once already.
+    readonly property string hintText:
+        root._hintFor(root.level, root.firstLevel, root.hasPositions, root.cursorCycles)
+
+    // Arguments rather than direct property reads so the binding above
+    // declares every dependency in one visible place.
+    function _hintFor(level, firstLevel, hasPositions, cursorCycles) {
+        if (level === 1) return "◀ ▶ styl · OK zatwierdź"
+        if (level === 3) return "▲ ▼ kanał · OK zatwierdź · Cancel wróć"
+        if (!hasPositions) return "OK · Cancel — zapisz"
         // The brief's literal level-2 hint ends "Cancel zapisz", which is
         // only true when level 2 is the first level shown (styleCount 1).
         // With a style level above it Cancel steps back there instead, so
         // the hint says so rather than promising a save that isn't
-        // happening on this press. Console.qml's rail repeats this exact
-        // condition from dashboard.gaugeMenuLevel/FirstLevel/CursorCycles —
-        // the two must never disagree about the same press.
-        return "▲ ▼ pozycja · OK " + (root.cursorCycles ? "zmień okno" : "wybierz kanał")
-               + " · Cancel " + (root.level <= root.firstLevel ? "zapisz" : "wróć")
+        // happening on this press.
+        return "▲ ▼ pozycja · OK " + (cursorCycles ? "zmień okno" : "wybierz kanał")
+               + " · Cancel " + (level <= firstLevel ? "zapisz" : "wróć")
     }
 
     // ── Level 1: style band ─────────────────────────────────────────────
@@ -167,7 +179,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 6
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root._hintText()
+            text: root.hintText
             font.family: Theme.fontText
             font.pixelSize: 11
             color: Theme.slate
@@ -250,7 +262,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 6
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: root._hintText()
+                text: root.hintText
                 font.family: Theme.fontText
                 font.pixelSize: 11
                 color: Theme.slate
