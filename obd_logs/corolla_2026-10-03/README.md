@@ -23,7 +23,7 @@ Every request was read-only (Mode 01 / 09, Toyota service 0x21, UDS 0x22 F190).
 | brake pressure | 7B0 `2104` | bytes 2 and 3, raw (0 at rest, ~10-70 pressed) | rec2: pulses match brake pumping 42-57 s |
 | brake switch | 7B0 `211F` | byte 0 bit 7 | rec2: 0x40 ↔ 0xC0 with the pedal |
 | steering torque | 7A1 `210F` | s16 raw, 0 at rest | rec2: ±300 while steering |
-| accel pedal | 7E2 `0149` | standard Mode 01 | |
+| accel pedal | 7DF `0149` (functional; replies from 7EA) | standard Mode 01, 15.7 % at rest | |
 
 ## Test drive, 16:52-17:07 (`../drive/drive_2026-10-03_1652.csv`, `tools/drive_record.py`)
 
