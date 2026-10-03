@@ -1,0 +1,225 @@
+# Aplikacja pokładowa: jak działa od auta do ekranu
+
+Stan na 2026-10-04, branch `feature/corolla-obd`, auto: Toyota Corolla 2.0 hybrid (2023).
+Dokument opisuje tylko część pokładową (`dashboard_app`) i to, co wystawia na zewnątrz.
+
+## Mapa
+
+```
+auto (moduły ABS / silnik / hybryda)
+  │ CAN 500 kbps ↔ vLinker FS (ELM327 + chip USB FTDI) ↔ USB ↔ Raspberry Pi
+  ▼
+① ToyotaPollService   pyta po kolei, dekoduje bajty na liczby           ~6 Hz na kanał
+② TelemetryBus        ogłasza "sensor/<klucz>" = wartość wszystkim zainteresowanym
+③ StateStore          ostatnia wartość + czas jej przyjścia, w RAM
+  ├─ ④ ekran (QML)    czyta co 42-50 ms
+  ├─ ⑤ log CSV        co 5 s → obd_logs/obd_full_log.csv
+  └─ ⑥ MQTT           co 0,25 s → broker (w Corolli teraz wyłączone)
+```
+
+Każdy etap ma własne tempo. Każdy czytelnik widzi najwyżej tyle, ile przyszło z auta, i najwyżej
+tyle, ile sam czyta. Ekran odświeża się 24 razy na sekundę, ale nowa liczba pojawia się tylko tyle
+razy, ile razy zapytano auto. Serwer dostaje 4 migawki na sekundę niezależnie od tempa odpytywania.
+
+## ① Odczyt z auta: `backend/services/toyota_poll_service.py`
+
+### Gdzie są dane: moduły (sterowniki)
+
+Auto to kilkadziesiąt małych komputerów połączonych siecią CAN, każdy pod własnym adresem. Wartość
+zna tylko ten moduł, do którego podpięty jest czujnik.
+
+| adres | moduł | co od niego bierzemy |
+|---|---|---|
+| 7B0 | ABS/VSC | kąt kierownicy, ciśnienie hamulca, włącznik stopu, prędkości 4 kół, przeciążenia |
+| 7A1 | wspomaganie kierownicy | moment na kierownicy |
+| 7DF | „do wszystkich” (standard OBD) | odpowiadają silnik (7E8) i hybryda (7EA): pedał, obroty, prędkość, temperatury, bateria |
+
+Bramka (gateway) Toyoty blokuje na gnieździe OBD ruch między modułami, więc nie da się go
+podsłuchiwać jak w MX-5. **O każdą wartość trzeba zapytać.**
+
+### Dwa „języki” pytań
+
+- **OBD Mode 01**: standard ustawowy, taki sam w każdym aucie. Pytanie np. `0149` (pedał gazu),
+  zawsze na adres 7DF. Na Corolli pytania kierowane bezpośrednio pod 7E0/7E2 zostają bez odpowiedzi.
+- **Usługa Toyoty 21**: język testera serwisowego. Pytanie np. `2106` (blok 06) pod adres 7B0.
+  ABS nie odpowiada na standardowe OBD.
+
+### Jedno pytanie, bajt po bajcie
+
+```
+Pi → vLinker:   "21061\r"          usługa 21, blok 06, "spodziewaj się 1 ramki odpowiedzi"
+vLinker → auto: ramka CAN do 7B0
+auto → vLinker: ramka CAN z 7B8
+vLinker → Pi:   "6106808071C3\r>"
+```
+`61 06` = „odpowiedź na 21/06”; `71 C3` = 0x71C3 = 29123; (29123 − 32768) × 0,1 = **−364,5°**.
+Znak `>` oznacza, że vLinker jest gotowy na kolejne pytanie.
+
+### Tabele FAST i SLOW
+
+Każdy wiersz: adres, pytanie, liczba ramek odpowiedzi, przepis „bajty → wartość”.
+
+```python
+FAST = [   # pytane w KAŻDYM cyklu
+    (0x7B0, "2106", 1, lambda d: {"steering_angle": (_u16(d, 2) - 0x8000) * 0.1}),
+    (0x7B0, "2104", 2, ...brake_pressure_raw...),
+    (0x7B0, "2103", 1, ...wheel_speed_fr/fl/rr/rl...),
+    (0x7B0, "2105", 1, ...accel_long / accel_lat...),
+    (0x7DF, "0149", 1, ...obd_accel_pos (przeskalowane 0-100 %)...),
+    (0x7DF, "010D", 1, ...obd_vehicle_speed...),
+    (0x7DF, "010C", 1, ...obd_rpm...),
+]
+SLOW = [   # w każdym cyklu JEDNA pozycja, po kolei (17 pozycji: temperatury, bateria, ...)
+    ...
+]
+```
+
+„Szybkie” i „wolne” to tylko nasza decyzja, jak często pytać. Z autem nie ma to nic wspólnego.
+
+### Pętla i skąd „6 Hz”
+
+```python
+while self._running:
+    slow = self._next_slow()
+    for item in FAST + [slow]:
+        data = self._request(item)    # ATSH przy zmianie modułu, wyślij pytanie, czekaj na ">"
+        self._publish(item, data)     # bajty → liczba → bus
+```
+
+Pytania idą **jedno po drugim**, bo vLinker obsługuje jedno naraz. Cykl to ~10 wymian (8 pytań
+i 2 przełączenia adresu), każda trwała ~17 ms. Wychodzi ~170 ms na cykl, czyli **~6 cykli na sekundę**:
+każdy kanał z FAST odświeża się ~6 razy na sekundę, a pozycja z SLOW co ~3 s. Sam kąt
+kierownicy, bez niczego innego, dałby ~60 razy na sekundę.
+
+Dźwignie przyspieszenia:
+- **krótsza wymiana**: ~16 ms to domyślny bufor chipa FTDI w vLinkerze, a nie czas auta. Tryb niskich
+  opóźnień jest już włączony w kodzie, ale efektu jeszcze nie zmierzono na aucie (`tools/toyota_speed_bench.py`);
+- **mniej wymian**: kilka parametrów OBD w jednym pytaniu, mniej przełączeń adresu, część kanałów
+  co drugi cykl.
+
+## ② TelemetryBus: `backend/services/telemetry_bus.py`
+
+Odpytywanie działa w osobnym wątku, żeby ekran się nie zacinał, gdy czekamy na auto. Serwis tylko
+ogłasza nową wartość:
+```python
+bus.publish("sensor/steering_angle", -34.5)
+```
+Bus woła po kolei każdego, kto zapisał się na ten temat albo jego prefiks (`sensor/`). Serwis auta
+nie wie nic o ekranie ani o serwerze. **Tu przebiega granica wymiany auta:** inne auto = inny
+serwis, który publikuje te same nazwy `sensor/...`.
+
+## ③ StateStore: `backend/services/state_store.py`
+
+Słownik w RAM: klucz → **ostatnia** wartość + czas jej przyjścia. Historii nie ma, a po
+wyłączeniu zasilania wszystko znika. Na dysk trafia tylko to, co zapisze log.
+
+## ④ Ekran: QML
+
+QML to język interfejsu biblioteki Qt: HTML, CSS i JS w jednym pliku. Powiązania (bindingi)
+przerysowują element same, gdy zmieni się wartość, od której zależy.
+
+Python wystawia ekranowi obiekt `dashboard` (`main.py`, klasa `Dashboard`):
+```python
+engine.rootContext().setContextProperty("dashboard", dashboard)
+```
+QML woła np. `dashboard.sensorValuesByKey()` i dostaje słownik ze StateStore. Wartości starsze
+niż 30 s nie są zwracane, więc ekran pokazuje wtedy „—”.
+
+Budowa ekranu (stary interfejs, działający w aucie):
+```
+DashWindow.qml        okno na HDMI-A-1, 1280×400
+ └─ DashContent.qml   3 sekcje + nakładki (menu, alarmy, flagi)
+     ├─ loaderLeft    ──► np. single_gauge.qml  (okrągły zegar)
+     ├─ loaderMiddle  ──► np. four_gauges.qml   (4 kafle)
+     └─ loaderRight   ──► np. four_gauges.qml
+```
+`Loader` działa jak `<iframe>` z podmienianym `src`. Kafel co 50 ms pobiera słownik
+(`Timer` w `four_gauges.qml`), a napis jest z nim powiązany.
+
+W repo jest też **nowy interfejs „konsola”** (`car/console/`): 5 widoków (Przegląd, Boks, Stint,
+Zjazd, Diagnostyka), 7 modułów ze stylami, menu modułu w trzech krokach. Jest prawie skończony,
+ale okno nie jest na niego przełączone. Projektowano go pod MX-5 (moduł opon, progi).
+Stary moduł sześciu kanałów (`six_data.qml`) wybiera kanały po numerze z listy czujników
+analogowych, więc nie pokaże kanałów OBD. Nowy `Szesc.qml` czyta po nazwie.
+
+## Profile kierowców: `driver_profiles.json` + `backend/services/driver_manager.py`
+
+```
+profil kierowcy ("Corolla", ...)
+ └─ konfiguracje, max 5 ("Jazda", "Silnik", "Dynamika")    ← klawisze 7/9, 1-5
+     └─ 3 sloty: {"module": 1-7, "config": {kanały, styl}}
+```
+Numery modułów rozwiązuje `backend/modules.py` (np. 1 = Nadzór → `single_gauge.qml`,
+4 = Cztery kanały → `four_gauges.qml`). `Dashboard._apply_profile()` wstawia właściwy plik do
+każdego loadera, a moduł czyta swoją listę kanałów z `dashboard.slotConfigs[nr_slotu]`.
+Zmiany z menu zapisują się z powrotem do pliku.
+
+Pułapka: plik musi mieć `"version": 2`. Bez tego aplikacja uzna go za stary format i przemapuje
+numery modułów.
+
+Opis kanału (nazwa, jednostka, zakres, progi ostrzeżenia i alarmu) pochodzi z
+`backend/sensor_catalog.py` (`CATALOG` i `OBD_GAUGE_PROFILES`). Progi są dziś wspólne
+i częściowo ustawione pod MX-5. Powinny należeć do profilu auta.
+
+## Sterowanie: `backend/services/keyboard_input.py`
+
+Raspberry nie ma fizycznych przycisków. Klawiatura USB (blok numeryczny) jest czytana bezpośrednio
+z `/dev/input` i zamieniana na przyciski dashboardu:
+
+| klawisz | działanie |
+|---|---|
+| 8 / 2 / 4 / 6, strzałki | góra / dół / lewo / prawo |
+| Enter, 5 | OK |
+| 0, Esc, Backspace | Cancel |
+| +, Tab | Menu |
+| 7 / 9 | poprzedni / następny układ |
+| 1-5 (górny rząd) | konkretny układ |
+
+## ⑤ Log CSV: `backend/services/local_csv_logger.py`
+
+Co 5 s jeden wiersz ze wszystkimi kanałami z katalogu do `obd_logs/obd_full_log.csv`. To lokalna
+czarna skrzynka, która działa bez sieci i bez sesji. Wystarcza do trendów, nie do analizy jazdy.
+Plan: zastąpić go lokalną bazą SQLite z każdą odpowiedzią auta i surowymi bajtami (tabele `drives`,
+`channels`, `samples`, `raw_replies`) i eksportem do CSV na żądanie.
+
+## ⑥ Interfejs na zewnątrz: MQTT (`backend/services/mqtt_service.py`)
+
+Auto łączy się z brokerem MQTT, który działa jak poczta z tematami. Kontrakt ze wszystkimi polami:
+`SERVER_INSTRUCTIONS.md`.
+
+| temat | kierunek | co |
+|---|---|---|
+| `electra/racing/car-95/telemetry` | auto → | migawka kanałów co 0,25 s, tylko gdy jest `sessionId` |
+| `electra/racing/car-95/comm` | auto → | status co 10 s, definicje kanałów po połączeniu, wiadomości kierowcy, ack |
+| `electra/racing/car-95/command` | → auto | komendy `{"type", "body", "id"}` |
+
+Komendy: `flag`, `box_now`, `message`, `position`, `race_time`, `target_lap`, `best_lap`, `gap`,
+`stint_*`, `profile`, `button`, a dla konsoli `view`, `tire_targets`, `fuel_per_lap`, `pit_target`,
+`night`. Ack znaczy „dotarło”. Efekt potwierdza lustro ekranu w telemetrii (`display_*`).
+
+Bez połączenia telemetria trafia do `mqtt_outbox.db` (max 5000 wiadomości) i jest dosyłana później.
+Rozłączenie zgłasza broker (LWT `offline`).
+
+Słabe punkty: klucz auta `car-95` i adres brokera na sztywno; brak TLS; większość kanałów w worku
+`extra` bez schematu; serwer dostaje 4 migawki na sekundę zamiast pełnych danych; `backend/api.py`
+to martwy szkic. W Corolli MQTT jest wyłączone (`MQTT_ENABLED=0` w `start-dashboard.sh`).
+
+## Uruchamianie w aucie
+
+- Autostart: `~/.config/labwc/autostart` → `~/dashboard_app_corolla/start-dashboard.sh`.
+- Skrypt pilnuje jednej kopii aplikacji i restartuje ją po awarii. Restart = zabić proces aplikacji
+  (`python -u main.py`), a skrypt uruchomi go ponownie po ~2 s.
+- Log aplikacji: `app.log` w katalogu aplikacji.
+
+## Pliki, od których warto zacząć
+
+| plik | co |
+|---|---|
+| `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML), uruchomienie serwisów |
+| `backend/config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
+| `backend/services/toyota_poll_service.py` | odczyt Corolli |
+| `backend/sensor_catalog.py` | lista kanałów, opisy, progi |
+| `backend/modules.py` | numery modułów ekranu → pliki QML |
+| `driver_profiles.json` | profile kierowców i układy ekranu |
+| `car/DashContent.qml`, `car/four_gauges.qml`, `car/single_gauge.qml` | ekran |
+| `obd_logs/corolla_2026-10-03/README.md` | co i jak rozkodowaliśmy w Corolli |
