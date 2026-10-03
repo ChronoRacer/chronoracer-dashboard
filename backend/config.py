@@ -23,6 +23,12 @@ OBD_PORT = os.environ.get(
 #               engine_load (not broadcast).
 #   "poll"    — classic Mode-01 PID polling (RPM/throttle/load/coolant only).
 OBD_MODE = os.environ.get("OBD_MODE", "monitor")
+# Which car the dash is in. Picks the OBD acquisition service:
+#   "mx5_nc"      — 2007 Mazda MX-5 NC: OBD_MODE above (monitor / poll).
+#   "corolla_hev" — 2023 Toyota Corolla 2.0 hybrid: gateway blocks broadcast CAN,
+#                   so ToyotaPollService polls ABS/EPS/hybrid/engine modules.
+#                   Uses OBD_PORT if present, else any vLinker on USB.
+CAR_PROFILE = os.environ.get("CAR_PROFILE", "mx5_nc")
 # Passive CAN sniffing of the NC's OBD-port HS-CAN (CanObdService). Needs a CAN
 # interface wired to the OBD port + the NC CAN IDs verified on the car. Off until
 # then; the ELM327 OBDService remains the active/diagnostics path.
