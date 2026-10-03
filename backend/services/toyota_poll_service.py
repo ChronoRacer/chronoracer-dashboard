@@ -14,9 +14,10 @@ What we ask (all verified on the car 2026-10-03, see obd_logs/corolla_2026-10-03
                       units not calibrated yet)
       211F byte 0     bit 7 = brake light switch
   • EPS 7A1, service 0x21: 210F s16 = driver steering torque (raw, 0 at rest)
-  • Hybrid ECU 7E2 (replies 7EA), Mode 01: accel pedal 49, speed 0D, rpm 0C,
-    HV battery 5B
-  • Engine ECU 7E0 (replies 7E8), Mode 01: the slow engine-health PIDs
+  • Mode 01 (accel pedal 49, speed 0D, rpm 0C, HV battery 5B, engine health):
+    sent FUNCTIONALLY to 7DF. Physical requests to 7E0/7E2 get NO DATA on this
+    car (verified 2026-10-03); 7DF gets replies from 7E8 (engine) and 7EA
+    (hybrid). The "1" suffix returns on the first reply.
 
 Scheduling: every cycle runs the FAST list (steering, brake, pedal, speed, rpm)
 plus ONE item of the SLOW list, round-robin — so slow channels never stall the
@@ -50,38 +51,56 @@ def _s16(d, i):
 def _trim(d):    return (d[0] - 128) * 100.0 / 128.0
 
 
-# (module request id, service+id hex, multi_frame, decoder(data) -> {key: value})
+# (module request id, service+id hex, reply frames, decoder(data) -> {key: value})
 # data = reply bytes after the positive-response echo ("61 06" / "41 0C").
-Item = tuple[int, str, bool, Callable[[list], dict]]
+# "reply frames" is appended to the request as the ELM expected-responses digit
+# so the ELM returns as soon as the last frame lands (2104 is a 2-frame ISO-TP
+# reply: 125 ms without the digit, 22 ms with "2" — measured on the car).
+Item = tuple[int, str, int, Callable[[list], dict]]
+
+# Wheel-speed bytes read ~0.79 x OBD speed (drive 2026-10-03, 0-57 km/h); scaled
+# to match 010D until calibrated against GPS. Order FR, FL, RR, RL: byte0-byte1
+# and byte2-byte3 grow with left steering (outer = right wheels faster).
+_WHEEL_SCALE = 1.27
+# G sensors in 7B0 2105: 128 = 0. Longitudinal fits 0.105 m/s^2 per bit against
+# d(speed)/dt; lateral assumed the same (its fit against a steering-based proxy
+# is rough). m/s^2.
+_G_SCALE = 0.1
 
 FAST: list[Item] = [
-    (0x7B0, "2106", False, lambda d: {"steering_angle": (_u16(d, 2) - 0x8000) * 0.1}),
-    (0x7B0, "2104", True,  lambda d: {"brake_pressure_raw": float(d[3]),
-                                      "brake_pressure_raw_b": float(d[2])}),
-    (0x7B0, "211F", False, lambda d: {"brake_switch": 1.0 if d[0] & 0x80 else 0.0}),
-    (0x7E2, "0149", False, lambda d: {"obd_accel_pos": d[0] * 100.0 / 255.0}),
-    (0x7E2, "010D", False, lambda d: {"obd_vehicle_speed": float(d[0])}),
-    (0x7E2, "010C", False, lambda d: {"obd_rpm": _u16(d, 0) / 4.0}),
+    (0x7B0, "2106", 1, lambda d: {"steering_angle": (_u16(d, 2) - 0x8000) * 0.1}),
+    (0x7B0, "2104", 2, lambda d: {"brake_pressure_raw": float(d[3]),
+                                  "brake_pressure_raw_b": float(d[2])}),
+    (0x7B0, "2103", 1, lambda d: {"wheel_speed_fr": d[0] * _WHEEL_SCALE,
+                                  "wheel_speed_fl": d[1] * _WHEEL_SCALE,
+                                  "wheel_speed_rr": d[2] * _WHEEL_SCALE,
+                                  "wheel_speed_rl": d[3] * _WHEEL_SCALE}),
+    (0x7B0, "2105", 1, lambda d: {"accel_long": (d[0] - 128) * _G_SCALE,
+                                  "accel_lat":  (d[1] - 128) * _G_SCALE}),
+    (0x7DF, "0149", 1, lambda d: {"obd_accel_pos": d[0] * 100.0 / 255.0}),
+    (0x7DF, "010D", 1, lambda d: {"obd_vehicle_speed": float(d[0])}),
+    (0x7DF, "010C", 1, lambda d: {"obd_rpm": _u16(d, 0) / 4.0}),
 ]
 
 SLOW: list[Item] = [
-    (0x7A1, "210F", False, lambda d: {"steering_torque_raw": float(_s16(d, 0))}),
-    (0x7E2, "015B", False, lambda d: {"hv_battery_soc": d[0] * 100.0 / 255.0}),
-    (0x7E0, "0105", False, lambda d: {"obd_coolant_temp": d[0] - 40.0}),
-    (0x7E0, "015C", False, lambda d: {"obd_oil_temp": d[0] - 40.0}),
-    (0x7E0, "010F", False, lambda d: {"obd_intake_temp": d[0] - 40.0}),
-    (0x7E0, "0111", False, lambda d: {"obd_throttle_pos": d[0] * 100.0 / 255.0}),
-    (0x7E0, "0104", False, lambda d: {"obd_engine_load": d[0] * 100.0 / 255.0}),
-    (0x7E0, "0110", False, lambda d: {"obd_maf": _u16(d, 0) / 100.0}),
-    (0x7E0, "010E", False, lambda d: {"obd_timing_adv": d[0] / 2.0 - 64.0}),
-    (0x7E0, "0106", False, lambda d: {"obd_short_fuel_trim": _trim(d)}),
-    (0x7E0, "0107", False, lambda d: {"obd_long_fuel_trim": _trim(d)}),
-    (0x7E0, "0144", False, lambda d: {"obd_lambda_cmd": _u16(d, 0) / 32768.0}),
-    (0x7E0, "0134", False, lambda d: {"obd_lambda_o2": _u16(d, 0) / 32768.0,
-                                      "obd_o2_current": _u16(d, 2) / 256.0 - 128.0}),
-    (0x7E0, "0133", False, lambda d: {"obd_baro": float(d[0])}),
-    (0x7E0, "0142", False, lambda d: {"obd_module_voltage": _u16(d, 0) / 1000.0}),
-    (0x7E0, "0146", False, lambda d: {"obd_ambient_temp": d[0] - 40.0}),
+    (0x7B0, "211F", 1, lambda d: {"brake_switch": 1.0 if d[0] & 0x80 else 0.0}),
+    (0x7A1, "210F", 1, lambda d: {"steering_torque_raw": float(_s16(d, 0))}),
+    (0x7DF, "015B", 1, lambda d: {"hv_battery_soc": d[0] * 100.0 / 255.0}),
+    (0x7DF, "0105", 1, lambda d: {"obd_coolant_temp": d[0] - 40.0}),
+    (0x7DF, "015C", 1, lambda d: {"obd_oil_temp": d[0] - 40.0}),
+    (0x7DF, "010F", 1, lambda d: {"obd_intake_temp": d[0] - 40.0}),
+    (0x7DF, "0111", 1, lambda d: {"obd_throttle_pos": d[0] * 100.0 / 255.0}),
+    (0x7DF, "0104", 1, lambda d: {"obd_engine_load": d[0] * 100.0 / 255.0}),
+    (0x7DF, "0110", 1, lambda d: {"obd_maf": _u16(d, 0) / 100.0}),
+    (0x7DF, "010E", 1, lambda d: {"obd_timing_adv": d[0] / 2.0 - 64.0}),
+    (0x7DF, "0106", 1, lambda d: {"obd_short_fuel_trim": _trim(d)}),
+    (0x7DF, "0107", 1, lambda d: {"obd_long_fuel_trim": _trim(d)}),
+    (0x7DF, "0144", 1, lambda d: {"obd_lambda_cmd": _u16(d, 0) / 32768.0}),
+    (0x7DF, "0134", 1, lambda d: {"obd_lambda_o2": _u16(d, 0) / 32768.0,
+                                  "obd_o2_current": _u16(d, 2) / 256.0 - 128.0}),
+    (0x7DF, "0133", 1, lambda d: {"obd_baro": float(d[0])}),
+    (0x7DF, "0142", 1, lambda d: {"obd_module_voltage": _u16(d, 0) / 1000.0}),
+    (0x7DF, "0146", 1, lambda d: {"obd_ambient_temp": d[0] - 40.0}),
 ]
 
 
@@ -202,11 +221,11 @@ class ToyotaPollService:
         return True
 
     def _request(self, item: Item) -> Optional[list]:
-        mod, req, multi, _ = item
+        mod, req, frames, _ = item
         if mod != self._header:
             self._send(f"ATSH{mod:03X}")
             self._header = mod
-        return parse_reply(self._send(req if multi else req + "1"), req)
+        return parse_reply(self._send(f"{req}{frames}"), req)
 
     def _publish(self, item: Item, data: list) -> bool:
         try:
@@ -221,19 +240,19 @@ class ToyotaPollService:
         t_rate, n_rate = time.monotonic(), 0
         while self._running:
             got = False
-            for item in FAST:
+            slow = self._next_slow()
+            # A slow item for the first FAST module goes in front (its header is
+            # set anyway); anything else goes last, after the FAST tail module.
+            cycle = FAST + [slow] if slow is not None else list(FAST)
+            if slow is not None and slow[0] == FAST[0][0]:
+                cycle = [slow] + list(FAST)
+            for item in cycle:
                 data = self._request(item)
-                if data is not None and self._publish(item, data):
-                    got = True
-            item = self._next_slow()
-            if item is not None:
-                data = self._request(item)
-                if data is not None and self._publish(item, data):
-                    self._misses[item[1] + f"@{item[0]:03X}"] = 0
-                    got = True
-                else:
+                ok = data is not None and self._publish(item, data)
+                got = got or ok
+                if item is slow:
                     k = item[1] + f"@{item[0]:03X}"
-                    self._misses[k] = self._misses.get(k, 0) + 1
+                    self._misses[k] = 0 if ok else self._misses.get(k, 0) + 1
             self._cycle += 1
 
             now = time.monotonic()

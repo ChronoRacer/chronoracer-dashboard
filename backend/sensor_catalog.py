@@ -89,13 +89,16 @@ CATALOG = [
     # ── Toyota Corolla 2.0 hybrid only (CAR_PROFILE=corolla_hev, ToyotaPollService)
     # Polled from ABS 7B0 / EPS 7A1 / hybrid 7E2 / engine 7E0. The Corolla also
     # fills the shared keys above (steering_angle, brake_switch, obd_accel_pos,
-    # obd_rpm, …). Brake pressure / steering torque are raw until calibrated.
+    # obd_rpm, wheel_speed_*, …). Brake pressure / steering torque are raw and
+    # wheel speeds / lateral accel provisionally scaled until calibrated.
     {"key": "brake_pressure_raw",  "label": "Brake Pressure (raw)",  "unit": "",   "source": SRC_OBD, "category": "brakes",      "status": "live"},
     {"key": "brake_pressure_raw_b","label": "Brake Pressure B (raw)","unit": "",   "source": SRC_OBD, "category": "brakes",      "status": "live"},
     {"key": "steering_torque_raw", "label": "Steering Torque (raw)", "unit": "",   "source": SRC_OBD, "category": "chassis",     "status": "live"},
     {"key": "hv_battery_soc",      "label": "Hybrid Battery",        "unit": "%",  "source": SRC_OBD, "category": "hybrid",      "status": "live"},
     {"key": "obd_oil_temp",        "label": "Oil Temp (OBD)",        "unit": "°C", "source": SRC_OBD, "category": "temperature", "status": "live"},
     {"key": "obd_ambient_temp",    "label": "Ambient Temp (OBD)",    "unit": "°C", "source": SRC_OBD, "category": "temperature", "status": "live"},
+    {"key": "accel_long",          "label": "Longitudinal Accel",    "unit": "m/s²", "source": SRC_OBD, "category": "chassis",   "status": "live"},
+    {"key": "accel_lat",           "label": "Lateral Accel",         "unit": "m/s²", "source": SRC_OBD, "category": "chassis",   "status": "live"},
 
     # ── Front Pico (private CAN 0x100/0x101) ─────────────────────────────────
     {"key": "cabin_temp",     "label": "Cabin Temp",         "unit": "°C", "source": SRC_FRONT, "category": "temperature", "status": "planned"},
