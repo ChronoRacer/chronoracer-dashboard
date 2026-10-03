@@ -6,24 +6,28 @@
                     "name": "Default",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_rpm",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -37,24 +41,28 @@
                     "name": "Default",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_rpm",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -68,24 +76,28 @@
                     "name": "Default",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_rpm",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -94,24 +106,28 @@
                     "name": "test",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_rpm",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -120,24 +136,28 @@
                     "name": "yy",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_map",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -152,24 +172,28 @@
                     "name": "Default",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_rpm",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -184,24 +208,28 @@
                     "name": "Default",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_rpm",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -215,24 +243,144 @@
                     "name": "Default",
                     "slots": [
                         {
-                            "module": 0,
+                            "module": 1,
                             "config": {
-                                "sensorKey": "obd_coolant_temp"
+                                "sensorKey": "obd_coolant_temp",
+                                "style": 1
                             }
                         },
                         {
-                            "module": 5,
-                            "config": {}
+                            "module": 7,
+                            "config": {
+                                "style": 1
+                            }
                         },
                         {
-                            "module": 6,
+                            "module": 4,
                             "config": {
                                 "sensors": [
                                     "obd_rpm",
                                     "obd_throttle_pos",
                                     "obd_coolant_temp",
                                     "obd_intake_temp"
-                                ]
+                                ],
+                                "style": 1
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        "Corolla": {
+            "activeConfig": 0,
+            "configs": [
+                {
+                    "name": "Jazda",
+                    "slots": [
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensorKey": "steering_angle",
+                                "style": 2,
+                                "window": 60
+                            }
+                        },
+                        {
+                            "module": 7,
+                            "config": {
+                                "sensors": [
+                                    "obd_accel_pos",
+                                    "brake_pressure_raw",
+                                    "obd_rpm",
+                                    "obd_vehicle_speed",
+                                    "obd_coolant_temp",
+                                    "obd_oil_temp"
+                                ],
+                                "style": 1
+                            }
+                        },
+                        {
+                            "module": 1,
+                            "config": {
+                                "sensors": [
+                                    "wheel_speed_fl",
+                                    "wheel_speed_fr",
+                                    "wheel_speed_rl",
+                                    "wheel_speed_rr"
+                                ],
+                                "style": 1
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Silnik",
+                    "slots": [
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensorKey": "obd_rpm",
+                                "style": 2,
+                                "window": 60
+                            }
+                        },
+                        {
+                            "module": 7,
+                            "config": {
+                                "sensors": [
+                                    "obd_coolant_temp",
+                                    "obd_oil_temp",
+                                    "obd_intake_temp",
+                                    "obd_ambient_temp",
+                                    "hv_battery_soc",
+                                    "obd_module_voltage"
+                                ],
+                                "style": 1
+                            }
+                        },
+                        {
+                            "module": 1,
+                            "config": {
+                                "sensors": [
+                                    "obd_engine_load",
+                                    "obd_throttle_pos",
+                                    "obd_maf",
+                                    "obd_timing_adv"
+                                ],
+                                "style": 1
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Dynamika",
+                    "slots": [
+                        {
+                            "module": 6,
+                            "config": {
+                                "sensorKey": "brake_pressure_raw",
+                                "style": 2,
+                                "window": 60
+                            }
+                        },
+                        {
+                            "module": 5,
+                            "config": {
+                                "sensorKeyA": "accel_long",
+                                "sensorKeyB": "accel_lat",
+                                "style": 1
+                            }
+                        },
+                        {
+                            "module": 1,
+                            "config": {
+                                "sensors": [
+                                    "steering_angle",
+                                    "steering_torque_raw",
+                                    "obd_accel_pos",
+                                    "brake_pressure_raw"
+                                ],
+                                "style": 1
                             }
                         }
                     ]
@@ -240,5 +388,6 @@
             ]
         }
     },
-    "activeProfile": "AAA"
+    "activeProfile": "Corolla",
+    "version": 2
 }
