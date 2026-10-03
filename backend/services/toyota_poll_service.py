@@ -123,6 +123,20 @@ def resolve_port(preferred: str) -> Optional[str]:
     return found[0] if found else None
 
 
+def set_low_latency(ser) -> bool:
+    """Ask the USB-serial driver to hand bytes over at once. The vLinker's FTDI
+    chip otherwise buffers up to its 16 ms latency timer before passing a reply
+    to the host — ~16 ms per request was exactly what we measured, i.e. the
+    chip, not the car, set the poll rate. ftdi_sio maps ASYNC_LOW_LATENCY to a
+    1 ms timer."""
+    try:
+        ser.set_low_latency_mode(True)
+        return True
+    except Exception as e:                 # not FTDI / not permitted
+        print(f"[ToyotaPoll] low-latency mode unavailable: {e}")
+        return False
+
+
 def parse_reply(resp: str, req: str) -> Optional[list]:
     """ELM reply (ATS0/ATH0/CAF1) → data bytes after the positive echo, or None.
 
@@ -185,6 +199,7 @@ class ToyotaPollService:
                 if not self._port:
                     raise RuntimeError("no vLinker on USB")
                 self._ser = serial.Serial(self._port, self._baudrate, timeout=0)
+                set_low_latency(self._ser)
                 if not self._init_elm():
                     raise RuntimeError("ELM init failed")
                 self._poll_loop()
