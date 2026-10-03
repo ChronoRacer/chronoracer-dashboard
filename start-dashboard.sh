@@ -8,12 +8,20 @@
 # test "already running", and with `$1=sh` it always matches an existing shell
 # and bails without ever starting the app. This script is the replacement.
 
-cd /home/alpaca/dashboard_app || exit 1
+# Run from the checkout this script lives in (main repo or a worktree).
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
-# Single-instance guard: if a dashboard is already running, do nothing.
-if pgrep -f "venv/bin/python main.py" > /dev/null 2>&1; then
+# Single-instance guard: if a dashboard is already running, do nothing. The
+# app runs as "python -u main.py" — the old "python main.py" pattern never
+# matched, so a second launch started a second app fighting for the adapter.
+if pgrep -f "venv/bin/python -u main.py" > /dev/null 2>&1; then
     exit 0
 fi
+
+# Corolla build: keep the team server and the synthetic demo channel off
+# until decided otherwise (CAR_PROFILE already defaults to corolla_hev).
+export MQTT_ENABLED="${MQTT_ENABLED:-0}"
+export SIM_SENSOR_ENABLED="${SIM_SENSOR_ENABLED:-0}"
 
 while [ -n "$(pidof labwc)" ]; do
     # -u: unbuffered stdout/stderr. Redirected to a file, Python block-buffers,
