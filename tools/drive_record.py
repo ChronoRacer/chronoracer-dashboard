@@ -12,7 +12,8 @@ Survives the terminal going away when started with setsid/nohup:
 import argparse, csv, pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
-from services.toyota_poll_service import ToyotaPollService, parse_reply, resolve_port  # noqa: E402
+from services.toyota_poll_service import (ToyotaPollService, parse_reply, resolve_port,  # noqa: E402
+                                         set_low_latency)
 
 # (module, request, reply frames — sent as the ELM expected-responses digit)
 FAST = [
@@ -58,6 +59,7 @@ def main():
     # reuse the service's fast non-blocking ELM I/O
     elm = ToyotaPollService(_NullBus(), port)
     elm._ser = serial.Serial(port, 115200, timeout=0)
+    set_low_latency(elm._ser)
     if not elm._init_elm():
         sys.exit("ELM init failed")
 
