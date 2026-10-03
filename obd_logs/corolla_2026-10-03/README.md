@@ -25,5 +25,24 @@ Every request was read-only (Mode 01 / 09, Toyota service 0x21, UDS 0x22 F190).
 | steering torque | 7A1 `210F` | s16 raw, 0 at rest | rec2: ±300 while steering |
 | accel pedal | 7E2 `0149` | standard Mode 01 | |
 
-Still open: calibrating brake pressure to real units, measuring the real poll rate on the car
-(`tools/toyota_poll_probe.py`).
+## Test drive, 16:52-17:07 (`../drive/drive_2026-10-03_1652.csv`, `tools/drive_record.py`)
+
+15 min of town driving, 0-57 km/h, 3916 cycles at 4.4 Hz, 31 328 replies.
+
+- **Mode 01 must go to 7DF (functional).** Physical requests to 7E0/7E2 get NO DATA on this car.
+  Each request takes ~16 ms once the reply-frame count is appended (2104: 125 ms → 22 ms with "2").
+- **Wheel speeds, 7B0 `2103`**: bytes FR, FL, RR, RL. They differ in 17 % of samples, and
+  byte0−byte1 / byte2−byte3 correlate +0.8 with steering (outer wheels faster). Scale: ~0.79 × OBD
+  speed (5 km/h → 5, 55 km/h → 44). Provisionally ×1.27; calibrate against GPS.
+- **G sensors, 7B0 `2105`**: byte 0 longitudinal (corr +0.86 with d(speed)/dt, 0.105 m/s² per bit,
+  zero at 128.0), byte 1 lateral (corr +0.96 with a steering × speed² proxy, zero at 128.1). The same
+  signals are repeated in `2147`.
+- **Brake pressure**: byte 3 is the main channel (0-21 in this drive, mean 13 with the switch on and
+  0.03 with it off); byte 2 stayed 0-1. No hard stop, so the top of the range is still unknown.
+- **Accel pedal 0149**: 15.7 % at rest, max 36.1 % (no full throttle). 014A reads 2× pedal D.
+- **RPM**: 0 in EV mode, ~1 800-2 400 with the engine running. HV battery 44-54 %.
+- **Steering torque 7A1 `210F`** corr +0.72 with the lateral proxy, consistent with driver torque.
+- `ToyotaPollService` measured on the car afterwards: 5.4 Hz for the 7 fast channels.
+
+Still open: brake pressure units and top of range (hard stop), pedal at full throttle, wheel-speed and
+lateral-G scale against GPS (RaceBox), 7B3 (yaw rate?) and 019A.

@@ -65,6 +65,10 @@ def test_brake_pressure_rest_and_pressed():
     assert pressed == {"brake_pressure_raw": 0x47, "brake_pressure_raw_b": 0x25}
 
 
+def test_g_sensors_centre_at_128():
+    assert _decode("2105", "807F00") == {"accel_long": 0.0, "accel_lat": pytest.approx(-0.1)}
+
+
 def test_brake_switch_bit7():
     assert _decode("211F", "400000")["brake_switch"] == 0.0
     assert _decode("211F", "C00000")["brake_switch"] == 1.0
@@ -89,6 +93,7 @@ class FakeElm:
     REPLIES = {
         "2106": "6106808071C3", "2104": "00A\r0:610434CB2547B8\r1:6B6C6B000000",
         "211F": "611FC00000", "0149": "414928", "010D": "410D00", "010C": "410C0000",
+        "2103": "610323232324", "2105": "61058A7600",
     }
 
     def __init__(self):
@@ -150,11 +155,14 @@ def test_poll_cycle_publishes_fast_channels():
     m = bus.msgs
     assert m["sensor/steering_angle"] == pytest.approx(-364.5)
     assert m["sensor/brake_pressure_raw"] == 0x47
-    assert m["sensor/brake_switch"] == 1.0
+    assert m["sensor/wheel_speed_fr"] == pytest.approx(0x23 * tps._WHEEL_SCALE)
+    assert m["sensor/wheel_speed_rl"] == pytest.approx(0x24 * tps._WHEEL_SCALE)
+    assert m["sensor/accel_long"] == pytest.approx(1.0)
+    assert m["sensor/accel_lat"] == pytest.approx(-1.0)
     assert m["sensor/obd_accel_pos"] == pytest.approx(15.7, abs=0.1)
     assert m["event/obd_status"]["connected"] is True
-    # single-frame requests carry the "1" suffix, multi-frame ones don't
-    assert "21061" in svc._ser.sent and "2104" in svc._ser.sent
+    # every request carries its expected reply-frame count
+    assert "21061" in svc._ser.sent and "21042" in svc._ser.sent
     # header switched once per module, not per request
     assert svc._ser.sent.count("ATSH7B0") == 1
 
