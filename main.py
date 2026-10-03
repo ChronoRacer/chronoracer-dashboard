@@ -2954,9 +2954,11 @@ def main():
 
     # Synthetic "Symulowany" temperature channel — exercises the dash, the
     # uplink and the pit-wall mirror without hardware attached.
-    from services.sim_sensor_service import SimSensorService
-    sim_sensor = SimSensorService(bus)
-    sim_sensor.start()
+    sim_sensor = None
+    if getattr(config, "SIM_SENSOR_ENABLED", True):
+        from services.sim_sensor_service import SimSensorService
+        sim_sensor = SimSensorService(bus)
+        sim_sensor.start()
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()

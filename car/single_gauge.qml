@@ -195,8 +195,12 @@ Rectangle {
             var angleWarn = valToDeg(warnVal, minVal, maxVal, startDeg, endDeg)
             var angleAlarm = valToDeg(alarmVal, minVal, maxVal, startDeg, endDeg)
 
-            drawMarkerAndLabelAtAngle(ctx, cx, cy, rMid, angleWarn, 8, "#FFD60A", String(warnVal))
-            drawMarkerAndLabelAtAngle(ctx, cx, cy, rMid, angleAlarm, 8, "#FF3B30", String(alarmVal))
+            // Thresholds past the scale are the catalog's "no alarm" sentinel
+            // (10^9) — don't draw them as a marker labelled 1000000000.
+            if (warnVal <= maxVal)
+                drawMarkerAndLabelAtAngle(ctx, cx, cy, rMid, angleWarn, 8, "#FFD60A", String(warnVal))
+            if (alarmVal <= maxVal)
+                drawMarkerAndLabelAtAngle(ctx, cx, cy, rMid, angleAlarm, 8, "#FF3B30", String(alarmVal))
 
             var dataArcThickness = 24
             var finalAngleDeg = drawMultiColorArc(
