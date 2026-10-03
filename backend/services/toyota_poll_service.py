@@ -67,6 +67,16 @@ _WHEEL_SCALE = 1.27
 # is rough). m/s^2.
 _G_SCALE = 0.1
 
+# Accel pedal (Mode 01 PID 49, "pedal position D") doesn't span 0-100 %: raw 40
+# (15.7 %) at rest and ~171 (67 %) floored, seen on the car 2026-10-03. Rescale
+# so the dash shows 0 % released and 100 % flat out.
+_PEDAL_REST, _PEDAL_FULL = 40, 171
+
+
+def _pedal_pct(raw: int) -> float:
+    return max(0.0, min(100.0, (raw - _PEDAL_REST) * 100.0 / (_PEDAL_FULL - _PEDAL_REST)))
+
+
 FAST: list[Item] = [
     (0x7B0, "2106", 1, lambda d: {"steering_angle": (_u16(d, 2) - 0x8000) * 0.1}),
     (0x7B0, "2104", 2, lambda d: {"brake_pressure_raw": float(d[3]),
@@ -77,7 +87,7 @@ FAST: list[Item] = [
                                   "wheel_speed_rl": d[3] * _WHEEL_SCALE}),
     (0x7B0, "2105", 1, lambda d: {"accel_long": (d[0] - 128) * _G_SCALE,
                                   "accel_lat":  (d[1] - 128) * _G_SCALE}),
-    (0x7DF, "0149", 1, lambda d: {"obd_accel_pos": d[0] * 100.0 / 255.0}),
+    (0x7DF, "0149", 1, lambda d: {"obd_accel_pos": _pedal_pct(d[0])}),
     (0x7DF, "010D", 1, lambda d: {"obd_vehicle_speed": float(d[0])}),
     (0x7DF, "010C", 1, lambda d: {"obd_rpm": _u16(d, 0) / 4.0}),
 ]
