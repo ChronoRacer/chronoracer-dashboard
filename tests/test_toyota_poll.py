@@ -82,6 +82,11 @@ def test_mode01_hybrid_and_engine():
     assert _decode("010C", "0BB8")["obd_rpm"] == 750.0
 
 
+@pytest.mark.parametrize("raw, pct", [("28", 0.0), ("AB", 100.0), ("A7", 96.9), ("10", 0.0), ("FF", 100.0)])
+def test_accel_pedal_rescaled_to_0_100(raw, pct):
+    assert _decode("0149", raw)["obd_accel_pos"] == pytest.approx(pct, abs=0.1)
+
+
 def test_steering_torque_signed():
     assert _decode("210F", "FFD6")["steering_torque_raw"] == -42.0
 
@@ -159,7 +164,7 @@ def test_poll_cycle_publishes_fast_channels():
     assert m["sensor/wheel_speed_rl"] == pytest.approx(0x24 * tps._WHEEL_SCALE)
     assert m["sensor/accel_long"] == pytest.approx(1.0)
     assert m["sensor/accel_lat"] == pytest.approx(-1.0)
-    assert m["sensor/obd_accel_pos"] == pytest.approx(15.7, abs=0.1)
+    assert m["sensor/obd_accel_pos"] == 0.0          # raw 0x28 = pedal released
     assert m["event/obd_status"]["connected"] is True
     # every request carries its expected reply-frame count
     assert "21061" in svc._ser.sent and "21042" in svc._ser.sent
