@@ -106,6 +106,9 @@ GPS_SMOOTH_ALPHA       = 0.35   # EMA weight for new sample (0 = off, 1 = no smo
 GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 
 # ── Electra Racing MQTT integration ───────────────────────────────────────────
+# Synthetic "Symulowany" channel (SimSensorService). SIM_SENSOR_ENABLED=0 hides
+# it — on a real car its alarm banner covers the top row of tiles.
+SIM_SENSOR_ENABLED     = os.environ.get("SIM_SENSOR_ENABLED", "1") == "1"
 # MQTT_ENABLED=0 keeps a test run (e.g. the Corolla) off the team server.
 MQTT_ENABLED           = os.environ.get("MQTT_ENABLED", "1") == "1"
 MQTT_HOST              = os.environ.get("MQTT_HOST", "23.88.63.245")
