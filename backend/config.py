@@ -106,7 +106,8 @@ GPS_SMOOTH_ALPHA       = 0.35   # EMA weight for new sample (0 = off, 1 = no smo
 GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 
 # ── Electra Racing MQTT integration ───────────────────────────────────────────
-MQTT_ENABLED           = True
+# MQTT_ENABLED=0 keeps a test run (e.g. the Corolla) off the team server.
+MQTT_ENABLED           = os.environ.get("MQTT_ENABLED", "1") == "1"
 MQTT_HOST              = os.environ.get("MQTT_HOST", "23.88.63.245")
 MQTT_PORT              = int(os.environ.get("MQTT_PORT", "1883"))
 # Credentials: prefer environment variables so the secret isn't pinned in source

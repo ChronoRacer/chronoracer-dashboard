@@ -241,7 +241,15 @@ OBD_GAUGE_PROFILES = [
     {"key": "obd_oil_temp",       "name": "Oil",       "unit": "°C",
      "min": 40,   "warning": 120,  "alarm": 130,  "max": 140,  "alarmDirection": "high"},
     {"key": "brake_pressure_raw", "name": "Brake",     "unit": "",
-     "min": 0,    "warning": _NA,  "alarm": _NA,  "max": 255,  "alarmDirection": "high"},
+     "min": 0,    "warning": _NA,  "alarm": _NA,  "max": 100,  "alarmDirection": "high"},
+    {"key": "obd_ambient_temp",   "name": "Ambient",   "unit": "°C",
+     "min": -20,  "warning": _NA,  "alarm": _NA,  "max": 50,   "alarmDirection": "high"},
+    {"key": "accel_long",         "name": "G long",    "unit": "m/s²",
+     "min": -12,  "warning": _NA,  "alarm": _NA,  "max": 12,   "alarmDirection": "high"},
+    {"key": "accel_lat",          "name": "G lat",     "unit": "m/s²",
+     "min": -12,  "warning": _NA,  "alarm": _NA,  "max": 12,   "alarmDirection": "high"},
+    {"key": "steering_torque_raw","name": "Str torque","unit": "",
+     "min": -500, "warning": _NA,  "alarm": _NA,  "max": 500,  "alarmDirection": "high"},
 ]
 
 
