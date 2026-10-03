@@ -858,6 +858,22 @@ class Dashboard(QObject):
         return self._driver_manager.get_active_config_idx()
 
     @Slot(str)
+    def keyboard_action(self, action: str):
+        """USB keyboard press (services/keyboard_input.py). Layout actions switch
+        the active driver profile's config — only on the plain dash, so a key
+        can't swap the layout out from under an open menu; everything else is
+        a normal dash button."""
+        from services.keyboard_input import config_index
+        if action.startswith("config:"):
+            if self._dashboardLevel != LEVEL_NORMAL:
+                return
+            idx = config_index(action, self.activeConfigIndex, len(self.driverConfigs))
+            if idx is not None and idx != self.activeConfigIndex:
+                self.loadConfig(idx)
+            return
+        self.handle_button(action)
+
+    @Slot(str)
     def switch_profile(self, name):
         if self._driver_manager.switch_profile_immediate(name):
             self._slotConfigs = self._driver_manager.get_slot_configs()
@@ -3021,6 +3037,11 @@ def main():
     dashboard._apply_profile()
 
     threading.Thread(target=button_listener, args=(dashboard,), daemon=True).start()
+    # USB keyboard / numpad → dash buttons + layout switching.
+    from services.keyboard_input import KeyboardInput
+    keyboard = KeyboardInput(lambda a: QMetaObject.invokeMethod(
+        dashboard, "keyboard_action", Qt.QueuedConnection, Q_ARG(str, a)))
+    keyboard.start()
 
     # Single cleanup path for every service, used on normal quit AND on restartApp
     # (os.execv). Guarded so it runs once even if both fire. Each stop is isolated
