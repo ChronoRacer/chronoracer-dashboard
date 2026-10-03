@@ -2921,9 +2921,12 @@ def main():
 
     # OBD always runs on the real adapter (never simulated), even under --sim.
     # It reports its true status on the bus (connected / disconnected / unavailable).
-    # OBD_MODE selects how we read the vLinker: passive CAN monitor (rich, default)
-    # or classic PID polling.
-    if getattr(config, "OBD_MODE", "monitor") == "monitor":
+    # CAR_PROFILE picks the car; for the MX-5, OBD_MODE selects how we read the
+    # vLinker: passive CAN monitor (rich, default) or classic PID polling.
+    if getattr(config, "CAR_PROFILE", "mx5_nc") == "corolla_hev":
+        from services.toyota_poll_service import ToyotaPollService
+        obd_service = ToyotaPollService(bus, config.OBD_PORT)
+    elif getattr(config, "OBD_MODE", "monitor") == "monitor":
         from services.elm_can_sniffer import ElmCanSnifferService
         obd_service = ElmCanSnifferService(bus, config.OBD_PORT)
     else:

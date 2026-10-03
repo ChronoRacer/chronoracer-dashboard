@@ -86,6 +86,17 @@ CATALOG = [
     {"key": "obd_module_voltage", "label": "Module Voltage",    "unit": "V",    "source": SRC_OBD, "category": "diagnostics", "status": "live"},
     {"key": "obd_maf",            "label": "MAF Air Flow",      "unit": "g/s",  "source": SRC_OBD, "category": "engine",      "status": "live"},
 
+    # ── Toyota Corolla 2.0 hybrid only (CAR_PROFILE=corolla_hev, ToyotaPollService)
+    # Polled from ABS 7B0 / EPS 7A1 / hybrid 7E2 / engine 7E0. The Corolla also
+    # fills the shared keys above (steering_angle, brake_switch, obd_accel_pos,
+    # obd_rpm, …). Brake pressure / steering torque are raw until calibrated.
+    {"key": "brake_pressure_raw",  "label": "Brake Pressure (raw)",  "unit": "",   "source": SRC_OBD, "category": "brakes",      "status": "live"},
+    {"key": "brake_pressure_raw_b","label": "Brake Pressure B (raw)","unit": "",   "source": SRC_OBD, "category": "brakes",      "status": "live"},
+    {"key": "steering_torque_raw", "label": "Steering Torque (raw)", "unit": "",   "source": SRC_OBD, "category": "chassis",     "status": "live"},
+    {"key": "hv_battery_soc",      "label": "Hybrid Battery",        "unit": "%",  "source": SRC_OBD, "category": "hybrid",      "status": "live"},
+    {"key": "obd_oil_temp",        "label": "Oil Temp (OBD)",        "unit": "°C", "source": SRC_OBD, "category": "temperature", "status": "live"},
+    {"key": "obd_ambient_temp",    "label": "Ambient Temp (OBD)",    "unit": "°C", "source": SRC_OBD, "category": "temperature", "status": "live"},
+
     # ── Front Pico (private CAN 0x100/0x101) ─────────────────────────────────
     {"key": "cabin_temp",     "label": "Cabin Temp",         "unit": "°C", "source": SRC_FRONT, "category": "temperature", "status": "planned"},
     {"key": "cabin_humidity", "label": "Cabin Humidity",     "unit": "%",  "source": SRC_FRONT, "category": "humidity",    "status": "planned"},
@@ -220,6 +231,14 @@ OBD_GAUGE_PROFILES = [
      "min": -25,  "warning": _NA,  "alarm": _NA,  "max": 25,   "alarmDirection": "high"},
     {"key": "obd_lambda_o2",      "name": "Lambda",    "unit": "λ",
      "min": 0.7,  "warning": _NA,  "alarm": _NA,  "max": 1.3,  "alarmDirection": "high"},
+
+    # Toyota Corolla hybrid channels.
+    {"key": "hv_battery_soc",     "name": "HV Batt",   "unit": "%",
+     "min": 0,    "warning": _NA,  "alarm": _NA,  "max": 100,  "alarmDirection": "high"},
+    {"key": "obd_oil_temp",       "name": "Oil",       "unit": "°C",
+     "min": 40,   "warning": 120,  "alarm": 130,  "max": 140,  "alarmDirection": "high"},
+    {"key": "brake_pressure_raw", "name": "Brake",     "unit": "",
+     "min": 0,    "warning": _NA,  "alarm": _NA,  "max": 255,  "alarmDirection": "high"},
 ]
 
 

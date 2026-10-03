@@ -1,0 +1,272 @@
+"""
+ToyotaPollService — request/response OBD acquisition for the 2023 Toyota Corolla
+2.0 hybrid (TNGA) through the vLinker FS (ELM327 v2.3).
+
+Why polling: the Corolla's central gateway blocks the broadcast CAN on the OBD
+port (ATMA shows a single ID, 0x45A), so the MX-5's passive monitor mode gets
+nothing. Every value is a request to one module and its reply.
+
+What we ask (all verified on the car 2026-10-03, see obd_logs/corolla_2026-10-03/):
+  • ABS/VSC 7B0, Toyota service 0x21 (KWP local IDs — this module answers 0x22
+    with NRC 0x11):
+      2106 bytes 2-3  steering angle, u16, (v - 0x8000) * 0.1 deg, left = +
+      2104 bytes 2,3  brake pressure, two raw channels (0 at rest, ~10-70 pressed;
+                      units not calibrated yet)
+      211F byte 0     bit 7 = brake light switch
+  • EPS 7A1, service 0x21: 210F s16 = driver steering torque (raw, 0 at rest)
+  • Hybrid ECU 7E2 (replies 7EA), Mode 01: accel pedal 49, speed 0D, rpm 0C,
+    HV battery 5B
+  • Engine ECU 7E0 (replies 7E8), Mode 01: the slow engine-health PIDs
+
+Scheduling: every cycle runs the FAST list (steering, brake, pedal, speed, rpm)
+plus ONE item of the SLOW list, round-robin — so slow channels never stall the
+driver inputs. Requests are grouped by module so the header (ATSH) changes as
+rarely as possible.
+
+Speed: replies are read non-blocking (in_waiting + short sleep) and single-frame
+requests carry the ELM "expected responses" suffix ("…1"), so the ELM returns as
+soon as the reply lands instead of waiting out its timeout.
+"""
+
+import glob
+import os
+import threading
+import time
+from typing import Callable, Optional
+
+from services.telemetry_bus import TelemetryBus
+
+_INIT_CMDS = ["ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP6", "ATCAF1", "ATAT2", "ATST19"]
+
+_NODATA_MAX = 5           # skip a slow item after this many misses in a row …
+_REPROBE_EVERY = 200      # … but retry it every N cycles
+_STALE_SECS = 4.0         # no reply at all for this long → reconnect
+
+
+def _u16(d, i):  return d[i] * 256 + d[i + 1]
+def _s16(d, i):
+    v = _u16(d, i)
+    return v - 0x10000 if v & 0x8000 else v
+def _trim(d):    return (d[0] - 128) * 100.0 / 128.0
+
+
+# (module request id, service+id hex, multi_frame, decoder(data) -> {key: value})
+# data = reply bytes after the positive-response echo ("61 06" / "41 0C").
+Item = tuple[int, str, bool, Callable[[list], dict]]
+
+FAST: list[Item] = [
+    (0x7B0, "2106", False, lambda d: {"steering_angle": (_u16(d, 2) - 0x8000) * 0.1}),
+    (0x7B0, "2104", True,  lambda d: {"brake_pressure_raw": float(d[3]),
+                                      "brake_pressure_raw_b": float(d[2])}),
+    (0x7B0, "211F", False, lambda d: {"brake_switch": 1.0 if d[0] & 0x80 else 0.0}),
+    (0x7E2, "0149", False, lambda d: {"obd_accel_pos": d[0] * 100.0 / 255.0}),
+    (0x7E2, "010D", False, lambda d: {"obd_vehicle_speed": float(d[0])}),
+    (0x7E2, "010C", False, lambda d: {"obd_rpm": _u16(d, 0) / 4.0}),
+]
+
+SLOW: list[Item] = [
+    (0x7A1, "210F", False, lambda d: {"steering_torque_raw": float(_s16(d, 0))}),
+    (0x7E2, "015B", False, lambda d: {"hv_battery_soc": d[0] * 100.0 / 255.0}),
+    (0x7E0, "0105", False, lambda d: {"obd_coolant_temp": d[0] - 40.0}),
+    (0x7E0, "015C", False, lambda d: {"obd_oil_temp": d[0] - 40.0}),
+    (0x7E0, "010F", False, lambda d: {"obd_intake_temp": d[0] - 40.0}),
+    (0x7E0, "0111", False, lambda d: {"obd_throttle_pos": d[0] * 100.0 / 255.0}),
+    (0x7E0, "0104", False, lambda d: {"obd_engine_load": d[0] * 100.0 / 255.0}),
+    (0x7E0, "0110", False, lambda d: {"obd_maf": _u16(d, 0) / 100.0}),
+    (0x7E0, "010E", False, lambda d: {"obd_timing_adv": d[0] / 2.0 - 64.0}),
+    (0x7E0, "0106", False, lambda d: {"obd_short_fuel_trim": _trim(d)}),
+    (0x7E0, "0107", False, lambda d: {"obd_long_fuel_trim": _trim(d)}),
+    (0x7E0, "0144", False, lambda d: {"obd_lambda_cmd": _u16(d, 0) / 32768.0}),
+    (0x7E0, "0134", False, lambda d: {"obd_lambda_o2": _u16(d, 0) / 32768.0,
+                                      "obd_o2_current": _u16(d, 2) / 256.0 - 128.0}),
+    (0x7E0, "0133", False, lambda d: {"obd_baro": float(d[0])}),
+    (0x7E0, "0142", False, lambda d: {"obd_module_voltage": _u16(d, 0) / 1000.0}),
+    (0x7E0, "0146", False, lambda d: {"obd_ambient_temp": d[0] - 40.0}),
+]
+
+
+def resolve_port(preferred: str) -> Optional[str]:
+    """The configured adapter if present, else any vLinker on USB (the Corolla's
+    adapter has a different serial than the MX-5's)."""
+    if preferred and os.path.exists(preferred):
+        return preferred
+    found = sorted(glob.glob("/dev/serial/by-id/*vLinker*"))
+    return found[0] if found else None
+
+
+def parse_reply(resp: str, req: str) -> Optional[list]:
+    """ELM reply (ATS0/ATH0/CAF1) → data bytes after the positive echo, or None.
+
+    Single frame: "6106808071C3".  Multi-frame: "00A\\r0:61043\\r1:…" — line
+    indices "N:" are stripped and the lines joined before searching.
+    """
+    hexchars = set("0123456789ABCDEF")
+    body = ""
+    for ln in resp.upper().replace("\n", "\r").split("\r"):
+        ln = ln.strip().replace(" ", "")
+        if len(ln) > 2 and ln[1] == ":":
+            ln = ln[2:]
+        if ln and set(ln) <= hexchars and len(ln) > 3:
+            body += ln
+    echo = f"{int(req[0:2], 16) + 0x40:02X}{req[2:4].upper()}"
+    i = body.find(echo)
+    while i >= 0 and i % 2:            # must sit on a byte boundary
+        i = body.find(echo, i + 1)
+    if i < 0:
+        return None
+    payload = body[i + 4:]
+    return [int(payload[j:j + 2], 16) for j in range(0, len(payload) - 1, 2)]
+
+
+class ToyotaPollService:
+    def __init__(self, bus: TelemetryBus, port: str, baudrate: int = 115200):
+        self._bus = bus
+        self._port_pref = port
+        self._port: Optional[str] = None
+        self._baudrate = baudrate
+        self._running = False
+        self._connected = None
+        self._ser = None
+        self._thread: Optional[threading.Thread] = None
+        self._header: Optional[int] = None
+        self._misses: dict[str, int] = {}
+        self._cycle = 0
+        self._slow_i = 0
+        self.rate_hz = 0.0              # fast-cycle rate, for diagnostics
+
+    def start(self) -> None:
+        self._running = True
+        self._thread = threading.Thread(target=self._run, name="ToyotaPoll", daemon=True)
+        self._thread.start()
+        print(f"[ToyotaPoll] started (prefer {self._port_pref})")
+
+    def stop(self) -> None:
+        self._running = False
+        t = self._thread
+        if t is not None and t.is_alive():
+            t.join(timeout=2.0)
+        self._set_connected(False)
+
+    # ── main loop ────────────────────────────────────────────────────────────
+    def _run(self) -> None:
+        import serial
+        while self._running:
+            try:
+                self._port = resolve_port(self._port_pref)
+                if not self._port:
+                    raise RuntimeError("no vLinker on USB")
+                self._ser = serial.Serial(self._port, self._baudrate, timeout=0)
+                if not self._init_elm():
+                    raise RuntimeError("ELM init failed")
+                self._poll_loop()
+            except Exception as e:
+                if self._running:
+                    print(f"[ToyotaPoll] {e} — retry in 5s")
+            finally:
+                self._set_connected(False)
+                try:
+                    if self._ser:
+                        self._ser.close()
+                except Exception:
+                    pass
+                self._ser = None
+            if self._running:
+                time.sleep(5.0)
+
+    def _send(self, cmd: str, timeout: float = 0.5) -> str:
+        ser = self._ser
+        ser.reset_input_buffer()
+        ser.write((cmd + "\r").encode())
+        deadline = time.monotonic() + timeout
+        buf = b""
+        while time.monotonic() < deadline:
+            n = ser.in_waiting
+            if n:
+                buf += ser.read(n)
+                if buf.endswith(b">"):
+                    break
+            else:
+                time.sleep(0.001)
+        return buf.decode(errors="replace").replace(">", "")
+
+    def _init_elm(self) -> bool:
+        self._ser.write(b"\r")          # break any monitor mode left running
+        time.sleep(0.3)
+        self._ser.reset_input_buffer()
+        for cmd in _INIT_CMDS:
+            resp = self._send(cmd, 2.5 if cmd == "ATZ" else 1.0).upper()
+            if cmd == "ATZ" and "ELM327" not in resp:
+                print(f"[ToyotaPoll] ATZ unexpected: {resp!r}")
+                return False
+        self._header = None
+        return True
+
+    def _request(self, item: Item) -> Optional[list]:
+        mod, req, multi, _ = item
+        if mod != self._header:
+            self._send(f"ATSH{mod:03X}")
+            self._header = mod
+        return parse_reply(self._send(req if multi else req + "1"), req)
+
+    def _publish(self, item: Item, data: list) -> bool:
+        try:
+            for key, val in item[3](data).items():
+                self._bus.publish(f"sensor/{key}", float(val))
+            return True
+        except (IndexError, ValueError, TypeError):
+            return False
+
+    def _poll_loop(self) -> None:
+        last_ok = time.monotonic()
+        t_rate, n_rate = time.monotonic(), 0
+        while self._running:
+            got = False
+            for item in FAST:
+                data = self._request(item)
+                if data is not None and self._publish(item, data):
+                    got = True
+            item = self._next_slow()
+            if item is not None:
+                data = self._request(item)
+                if data is not None and self._publish(item, data):
+                    self._misses[item[1] + f"@{item[0]:03X}"] = 0
+                    got = True
+                else:
+                    k = item[1] + f"@{item[0]:03X}"
+                    self._misses[k] = self._misses.get(k, 0) + 1
+            self._cycle += 1
+
+            now = time.monotonic()
+            if got:
+                last_ok = now
+                self._set_connected(True)
+            elif now - last_ok > _STALE_SECS:
+                print("[ToyotaPoll] no replies — re-initialising link")
+                return
+            n_rate += 1
+            if now - t_rate >= 10.0:
+                self.rate_hz = n_rate / (now - t_rate)
+                print(f"[ToyotaPoll] fast cycle {self.rate_hz:.1f} Hz")
+                t_rate, n_rate = now, 0
+
+    def _next_slow(self) -> Optional[Item]:
+        reprobe = self._cycle % _REPROBE_EVERY == 0
+        for _ in range(len(SLOW)):
+            item = SLOW[self._slow_i]
+            self._slow_i = (self._slow_i + 1) % len(SLOW)
+            if reprobe or self._misses.get(item[1] + f"@{item[0]:03X}", 0) < _NODATA_MAX:
+                return item
+        return None
+
+    def _set_connected(self, ok: bool) -> None:
+        if ok == self._connected:
+            return
+        self._connected = ok
+        self._bus.publish("event/obd_status", {
+            "connected": ok,
+            "state":     "connected" if ok else "disconnected",
+            "via":       "elm-poll-toyota",
+            "port":      self._port,
+            "ts":        time.time(),
+        })
+        print(f"[ToyotaPoll] {'connected' if ok else 'disconnected'}")
