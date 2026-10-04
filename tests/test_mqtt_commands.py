@@ -68,7 +68,7 @@ def test_status_heartbeat_is_a_no_op(svc):
 
 
 @pytest.mark.parametrize("cmd, topic, payload", [
-    ({"type": "set", "key": "layout", "value": 2}, "event/set_layout", {"index": 2}),
+    ({"type": "set", "key": "layout", "value": 2}, "event/set_layout", {"index": 2, "source": "pitwall"}),
     ({"type": "set", "body": {"key": "night", "value": True}}, "event/night", {"night": True}),
     ({"type": "do", "action": "stint_start"}, "event/stint_cmd", {"action": "start"}),
     ({"type": "do", "action": "stint_set", "args": "1:30"}, "event/stint_cmd", {"action": "set", "body": "1:30"}),
@@ -92,17 +92,29 @@ def test_policy_refusal_reaches_the_ack(svc):
     assert svc.comm == [{"type": "ack", "ackId": "p1", "ok": False, "reason": "not_allowed"}]
 
 
-def test_applied_controls_are_reported_except_buttons(svc):
+def test_applied_controls_are_reported(svc):
     svc._on_control_applied("control/applied", {"name": "view", "kind": "setting", "source": "local",
                                                  "value": {"view": "pit"}, "ts": 1})
-    svc._on_control_applied("control/applied", {"name": "button", "kind": "action", "source": "remote",
-                                                 "value": {"key": "OK"}, "ts": 2})
     svc._on_control_applied("control/applied", "garbage")
     assert svc.comm == [{"type": "control", "name": "view", "kind": "setting", "source": "local",
                          "value": {"view": "pit"}}]
+
+
+def test_delayed_button_ack_carries_ok(svc):
+    svc._on_button_done("event/button_done", {"id": "b1", "key": "OK", "seqBefore": 3, "seq": 4})
+    svc._on_button_done("event/button_done", {"key": "OK"})              # no id → no ack
+    assert svc.comm == [{"type": "ack", "ackId": "b1", "ok": True, "key": "OK", "seqBefore": 3, "seq": 4}]
+
+
+def test_non_string_type_is_acked_unknown(svc):
+    svc._handle_command({"type": 5, "id": "n1"})
+    assert svc.comm == [{"type": "ack", "ackId": "n1", "ok": False, "reason": "unknown"}]
 
 
 def test_generic_target_shapes():
     assert _generic_target({"key": "view", "value": "pit"}) == ("view", "pit")
     assert _generic_target({"action": "race_clear"}) == ("race_clear", None)
     assert _generic_target({"body": {"name": "layout", "args": "+1"}}) == ("layout", "+1")
+    assert _generic_target({"key": "race_set", "body": {"remaining_s": 3600}}) == ("race_set", {"remaining_s": 3600})
+    assert _generic_target({"key": "view", "body": "pit"}) == ("view", "pit")
+    assert _generic_target({"key": "view", "body": ""}) == ("view", None)

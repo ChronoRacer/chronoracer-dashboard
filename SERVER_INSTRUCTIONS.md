@@ -49,13 +49,17 @@ reach any control by name, including ones added later without a new command type
 
 The fields may also sit inside `body`. Example: `{ "type": "set", "key": "layout", "value": 2 }`
 switches the active driver profile to its third layout. `layout` takes a 0-based index
-(number) or a step as text: `"+1"`, `"-1"`, `"next"`, `"prev"`; it is ignored while a menu is
-open on the dash.
+(number) or a step as text: `"+1"`, `"-1"`, `"next"`, `"prev"`. It is refused with
+`"reason": "busy"` while a menu is open on the dash, and with `"invalid"` for a layout the
+profile doesn't have; the layout actually shown is then reported (§4.5).
 
 Which controls the pit wall may use is set on the car in `controls_policy.json`
 (`"remote": false` refuses a control). The list of controls, with their value schema and
 policy, is sent in the definitions message (§4.3, `controls`). Remote commands are
-rate-limited to 20/s (burst 40); excess commands are dropped with `"reason": "rate_limited"`.
+rate-limited to 20/s (burst 40) — except `flag`, `box_now` and `message`, which are never
+limited — and screen-heavy ones need a gap between two commands (`layout` 0.5 s,
+`driver_profile` 1 s, `save_layout` 1 s, `night` 0.5 s, `view` 0.2 s). Excess commands are
+dropped with `"reason": "rate_limited"`.
 
 ### 2.1 `flag` — race flag (full-screen)
 
@@ -244,7 +248,9 @@ Any command that includes `"id"` triggers a reply on `…/comm`:
 ```
 
 `reason` is one of `unknown` (no such control), `invalid` (bad value), `not_allowed`
-(refused by the car's policy), `rate_limited`, `error` (the car failed to apply it).
+(refused by the car's policy), `busy` (the dash can't take it right now, e.g. a menu is open),
+`rate_limited`, `error` (the car failed to apply it). The delayed ack of a `button` press
+(sent once the screen has handled it) also carries `"ok": true`.
 
 Ack = **received and accepted or rejected** (fired even for unknown/invalid bodies). It is **not** a
 guarantee of effect. The reliable confirmation of effect is the **display
@@ -390,12 +396,14 @@ When the driver sends a predefined message it arrives as:
 ### 4.5 Applied controls (`…/comm`)
 
 Every setting or action the car applies — from the pit wall or from the car itself
-(driver keyboard, menu) — is reported, so the pit wall always knows the car's current
-choices (button presses excepted; the display mirror covers them):
+(driver keyboard, menu) — is reported, so the pit wall knows the car's current choices.
+Not reported: `button` presses (the display mirror covers them) and the pit wall's own
+periodic information (`race_time`, `position`, `target_lap`, `best_lap`, `gap_ahead`).
+`layout` is reported once the screen has switched, with the layout actually shown:
 
 ```json
 { "type": "control", "name": "layout", "kind": "setting", "source": "local",
-  "value": { "step": 1 } }
+  "value": { "index": 1, "name": "Silnik" } }
 ```
 
 `source` is `local` (changed in the car) or `remote` (pit wall). `kind` is `setting`

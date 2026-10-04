@@ -872,7 +872,7 @@ class Dashboard(QObject):
             if self._controls is not None:
                 self._controls.apply("layout", action, source="local")
             else:
-                self.apply_layout_action(action)
+                self.apply_layout_action(action, "local")
             return
         self.handle_button(action)
 
@@ -1004,34 +1004,62 @@ class Dashboard(QObject):
         QMetaObject.invokeMethod(self, "set_night", Qt.QueuedConnection, Q_ARG(bool, bool(night)))
 
     def _on_set_layout(self, topic, data):
-        """Bus callback for the "layout" control (any thread): {index: n} or
-        {step: ±1}. Marshalled to the GUI thread."""
+        """Bus callback for the "layout" control: {index: n} or {step: ±1},
+        plus source. AutoConnection: runs at once when the car's own input
+        applied it on the GUI thread (so it keeps its place before the next
+        key), queued when it came from the MQTT thread."""
         if not isinstance(data, dict):
             return
-        if data.get("step") in (1, -1):
+        if data.get("step") in (1, -1) and not isinstance(data.get("step"), bool):
             action = "config:%+d" % data["step"]
-        elif isinstance(data.get("index"), int):
+        elif isinstance(data.get("index"), int) and not isinstance(data.get("index"), bool):
             action = "config:%d" % data["index"]
         else:
             return
-        QMetaObject.invokeMethod(self, "apply_layout_action", Qt.QueuedConnection, Q_ARG(str, action))
+        origin = "remote" if data.get("source") == "pitwall" else "local"
+        QMetaObject.invokeMethod(self, "apply_layout_action", Qt.AutoConnection,
+                                 Q_ARG(str, action), Q_ARG(str, origin))
 
-    @Slot(str)
-    def apply_layout_action(self, action: str):
-        """Switch the active driver profile's config. Only on the plain dash:
-        swapping the layout under an open menu or overlay would leave that menu
-        pointing at modules that are no longer there."""
+    @Slot(str, str)
+    def apply_layout_action(self, action: str, origin: str = "local"):
+        """Switch the active driver profile's config, then report the layout
+        that is actually shown. Only on the plain dash: swapping the layout
+        under an open menu or overlay would leave that menu pointing at
+        modules that are no longer there."""
         from services.keyboard_input import config_index
         if self._dashboardLevel != LEVEL_NORMAL:
             print(f"[controls] layout change {action} ignored — a menu is open")
             return
-        idx = config_index(action, self.activeConfigIndex, len(self.driverConfigs))
-        if idx is not None and idx != self.activeConfigIndex:
+        configs = self.driverConfigs
+        idx = config_index(action, self.activeConfigIndex, len(configs))
+        if idx is None:
+            print(f"[controls] layout change {action} ignored — no such layout")
+            return
+        if idx != self.activeConfigIndex:
             self.loadConfig(idx)
+        if self._controls is not None:
+            name = configs[idx].get("name", "") if idx < len(configs) else ""
+            self._controls.report("layout", {"index": self.activeConfigIndex, "name": name},
+                                  "remote" if origin == "remote" else "local")
+
+    def _guard_layout(self, payload, source):
+        """Refuse a layout change the screen can't take right now (runs on the
+        caller's thread — reads only)."""
+        if self._dashboardLevel != LEVEL_NORMAL:
+            return "busy"
+        count = len(self._driver_manager.get_configs())
+        if count == 0 or ("index" in payload and payload["index"] >= count):
+            return "invalid"
+        return None
+
+    def _guard_profile(self, payload, source):
+        return None if payload.get("profile") in self._driver_manager.get_profiles() else "invalid"
 
     def set_controls(self, controls) -> None:
         """Injected from main(): the shared ControlCenter (backend/controls.py)."""
         self._controls = controls
+        controls.register_guard("layout", self._guard_layout)
+        controls.register_guard("driver_profile", self._guard_profile)
 
     # ---------- KONSOLA DIAGNOSTICS ----------
     def set_mqtt_service(self, svc) -> None:
@@ -2862,11 +2890,9 @@ def main():
 
     # Every setting/action the car accepts, from its own inputs or the pit wall
     # (backend/controls.py). Who may change what: controls_policy.json.
-    from backend.controls import ControlCenter, load_policy
-    controls = ControlCenter(bus, policy=load_policy(os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), getattr(config, "CONTROLS_POLICY_PATH", "controls_policy.json"))))
-    controls.register_handler("overlay", lambda name, p: overlay_manager.push_flag(
-        p["type"], message=p.get("message", ""), source=p.get("source", "car")))
+    from backend.controls import build_control_center
+    controls = build_control_center(bus, overlay_manager.push_flag, os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), getattr(config, "CONTROLS_POLICY_PATH", "controls_policy.json")))
     driver_manager = DriverManager(bus)
     chart_service = ChartDataService(bus)
     race_timer = RaceTimer(bus)

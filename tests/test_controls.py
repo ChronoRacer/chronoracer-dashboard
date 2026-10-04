@@ -35,10 +35,10 @@ class Clock:
         return self.t
 
 
-def center(policy=None, clock=None, **kw):
+def center(policy=None, clock=None, mono=None, **kw):
     bus = Bus()
     overlay = []
-    cc = ControlCenter(bus, policy=policy, clock=clock or Clock(), **kw)
+    cc = ControlCenter(bus, policy=policy, clock=clock or Clock(), mono=mono or Clock(0.0), **kw)
     cc.register_handler("overlay", lambda name, p: overlay.append(p))
     return cc, bus, overlay
 
@@ -49,6 +49,7 @@ TOPIC_CASES = [
     ("position", "3", "event/race_position", {"position": 3, "source": "pitwall"}),
     ("position", {"positionInClass": 4}, "event/race_position", {"position": 4, "source": "pitwall"}),
     ("position", {"position": 3.7}, "event/race_position", {"position": 3, "source": "pitwall"}),
+    ("position", " 5 ", "event/race_position", {"position": 5, "source": "pitwall"}),
     ("race_time", 125, "event/race_time", {"elapsed_secs": 125.0, "running": True}),
     ("racetime", {"elapsedMs": 5000, "running": False}, "event/race_time", {"elapsed_secs": 5.0, "running": False}),
     ("race_clock", {"reset": True}, "event/race_time", {"elapsed_secs": 0.0, "running": True}),
@@ -111,8 +112,8 @@ def test_button_carries_the_ack_id():
 
 
 @pytest.mark.parametrize("name, value", [
-    ("flag", "purple"), ("position", "x"), ("position", True), ("race_time", "abc"),
-    ("race_time", "nan"), ("profile", ""), ("button", "jump"), ("view", "garage"),
+    ("flag", "purple"), ("position", "x"), ("position", True), ("position", 3.7), ("position", 3.0),
+    ("race_time", "abc"), ("profile", ""), ("button", "jump"), ("view", "garage"),
     ("night", "maybe"), ("tire_targets", {"xx": 1}), ("fuel_per_lap", None), ("target_lap", None),
 ])
 def test_invalid_values_deliver_nothing(name, value):
@@ -131,10 +132,11 @@ def test_invalid_values_deliver_nothing(name, value):
 def test_layout_forms(value, payload):
     cc, bus, _ = center()
     assert cc.apply("layout", value, source="local").ok
-    assert bus.delivered() == [("event/set_layout", payload)]
+    assert bus.delivered() == [("event/set_layout", dict(payload, source="car"))]
 
 
-@pytest.mark.parametrize("value", [5, -1, "+2", True, {"step": 2}, {"step": True}, {}, "config:", 2.0])
+@pytest.mark.parametrize("value", [5, -1, "+2", True, {"step": 2}, {"step": True}, {}, "config:", 2.0, "²",
+                                   pytest.param("9" * 5000, id="5000-digits")])
 def test_layout_rejects(value):
     cc, bus, _ = center()
     assert cc.apply("layout", value, source="local").reason == "invalid"
@@ -159,24 +161,96 @@ def test_parser_and_delivery_errors_never_escape():
     boom = Control("boom", "action", lambda v, ctx: 1 / 0, topic="event/x")
     bad = Control("bad", "action", lambda v, ctx: {"a": 1}, handler="missing")
     cc = ControlCenter(Bus(), controls=[boom, bad])
-    assert cc.apply("boom", 1).reason == "error"
-    assert cc.apply("bad", 1).reason == "error"
+    assert cc.apply("boom", 1, source="local").reason == "error"
+    assert cc.apply("bad", 1, source="local").reason == "error"
 
     class ExplodingBus(Bus):
         def publish(self, topic, data=None):
             raise RuntimeError("subscriber crashed")
     cc2 = ControlCenter(ExplodingBus())
-    assert cc2.apply("view", "pit").reason == "error"
+    assert cc2.apply("view", "pit", source="local").reason == "error"
 
 
 def test_remote_rate_limit_and_refill():
-    clock = Clock()
-    cc, bus, _ = center(clock=clock, remote_rate=2.0, remote_burst=3.0)
-    results = [cc.apply("view", "pit", source="remote").reason for _ in range(5)]
+    mono = Clock(0.0)
+    cc, bus, _ = center(mono=mono, remote_rate=2.0, remote_burst=3.0)
+    results = [cc.apply("tire_targets", {"fl": 2.0}, source="remote").reason for _ in range(5)]
     assert results == ["ok", "ok", "ok", "rate_limited", "rate_limited"]
-    assert cc.apply("view", "pit", source="local").ok          # local never limited
-    clock.t += 1.0                                              # 2 tokens back
-    assert cc.apply("view", "pit", source="remote").ok
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="local").ok     # local never limited
+    mono.t += 1.0                                                       # 2 tokens back
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="remote").ok
+
+
+def test_wall_clock_jumps_never_block_commands():
+    wall, mono = Clock(10_000.0), Clock(0.0)
+    cc, _, _ = center(clock=wall, mono=mono, remote_rate=2.0, remote_burst=2.0)
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="remote").ok
+    wall.t -= 3600                                  # NTP steps the wall clock back an hour
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="remote").ok
+    mono.t -= 5                                     # even a misbehaving monotonic source
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="remote").reason == "rate_limited"
+    mono.t += 10
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="remote").ok
+
+
+def test_driver_safety_messages_bypass_the_rate_limit():
+    cc, _, overlay = center(remote_rate=0.0, remote_burst=1.0)
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="remote").ok
+    assert cc.apply("tire_targets", {"fl": 2.0}, source="remote").reason == "rate_limited"
+    for name, body in [("flag", "red"), ("box_now", ""), ("message", "x")] * 10:
+        assert cc.apply(name, body, source="remote").ok
+    assert len(overlay) == 30
+
+
+def test_gui_heavy_controls_have_a_minimum_interval():
+    mono = Clock(0.0)
+    cc, bus, _ = center(mono=mono)
+    assert cc.apply("layout", 1, source="remote").ok
+    assert cc.apply("layout", 2, source="remote").reason == "rate_limited"
+    assert cc.apply("layout", 2, source="local").ok                   # the car itself is never throttled
+    mono.t += 0.6
+    assert cc.apply("layout", 2, source="remote").ok
+
+
+def test_guard_refuses_before_delivery():
+    cc, bus, _ = center()
+    seen = []
+    cc.register_guard("layout", lambda p, src: seen.append((p, src)) or "busy")
+    r = cc.apply("layout", 1, source="remote")
+    assert (r.ok, r.reason) == (False, "busy")
+    assert bus.events == [] and seen == [({"index": 1, "source": "pitwall"}, "remote")]
+    cc.register_guard("layout", lambda p, src: 1 / 0)
+    assert cc.apply("layout", 1, source="local").reason == "error"
+    with pytest.raises(ValueError):
+        cc.register_guard("warp_drive", lambda p, s: None)
+
+
+def test_deferred_control_is_reported_by_its_consumer():
+    cc, bus, _ = center()
+    assert cc.apply("layout", "+1", source="local").ok
+    assert [t for t, _ in bus.events] == ["event/set_layout"]           # no premature "applied"
+    assert "layout" not in cc.state()
+    cc.report("layout", {"index": 1, "name": "Silnik"}, "local")
+    assert bus.events[-1] == ("control/applied", {"name": "layout", "kind": "setting", "source": "local",
+                                                  "value": {"index": 1, "name": "Silnik"}, "ts": 1000.0})
+    assert cc.state()["layout"]["value"] == {"index": 1, "name": "Silnik"}
+    cc.report("warp_drive", 1, "local")                                 # ignored, never raises
+    cc.report("layout", 1, "satellite")
+
+
+def test_quiet_controls_are_neither_logged_nor_echoed(capsys):
+    cc, bus, _ = center()
+    for name, body in [("race_time", 12), ("position", 3), ("gap", "1.2"), ("button", "ok")]:
+        assert cc.apply(name, body, source="remote").ok
+    assert not [e for e in bus.events if e[0] == "control/applied"]
+    assert "[controls]" not in capsys.readouterr().out
+    assert cc.state()["race_time"]["value"] == {"elapsed_secs": 12.0, "running": True}
+
+
+def test_source_is_required():
+    cc, _, _ = center()
+    with pytest.raises(TypeError):
+        cc.apply("view", "pit")
 
 
 def test_applied_is_announced_and_settings_remembered():
@@ -248,3 +322,41 @@ def test_load_policy_fallbacks(tmp_path, capsys):
     assert pol["flag"] == {"local": True, "remote": True}      # non-object → default kept
     out = capsys.readouterr().out
     assert "warp_drive" in out and "night.local" in out
+
+
+# ── deliberate differences from the old chain (hardening) ─────────────────────
+def test_hardening_rejects_values_the_old_chain_misapplied():
+    cc, bus, _ = center()
+    # old: "nan" published elapsed 0.0 (reset the race clock), "inf" published Infinity,
+    # a bool elapsed became 1 s
+    for body in ("nan", "inf", {"elapsed": True}, {"elapsedMs": True}):
+        assert cc.apply("race_time", body, source="remote").reason == "invalid"
+    # old: {"position": true} set position 1
+    assert cc.apply("position", {"position": True}, source="remote").reason == "invalid"
+    # old: a non-string type raised inside the handler
+    assert cc.apply(5, "x", source="remote").reason == "unknown"
+    assert cc.apply(["flag"], "x", source="remote").reason == "unknown"
+    assert bus.events == []
+
+
+def test_hardening_reads_fields_the_old_chain_printed_raw():
+    cc, _, overlay = center()
+    cc.apply("box_now", {"message": "BOX 1 LAP"}, source="remote")     # old: showed the dict's repr
+    cc.apply("message", {"text": "Tempo OK"}, source="remote")
+    cc.apply("flag", {"flag": "yellow"}, source="remote")              # old: ignored a dict body
+    assert [o["message"] for o in overlay[:2]] == ["BOX 1 LAP", "Tempo OK"]
+    assert overlay[2]["type"] == "yellow"
+    assert cc.apply(" Flag ", "red", source="remote").ok               # stray spaces in type
+
+
+def test_build_control_center_wires_policy_and_overlay(tmp_path):
+    from backend.controls import build_control_center
+    pol = tmp_path / "p.json"
+    pol.write_text(json.dumps({"message": {"remote": False}}))
+    shown = []
+    cc = build_control_center(Bus(), lambda t, message="", source="": shown.append((t, message, source)), str(pol))
+    assert cc.apply("flag", "red", source="remote").ok
+    assert cc.apply("message", "hi", source="remote").reason == "not_allowed"
+    assert cc.apply("message", "hi", source="local").ok
+    assert shown == [("red", "", "pitwall"), ("info", "hi", "car")]
+
