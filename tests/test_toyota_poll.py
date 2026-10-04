@@ -166,6 +166,8 @@ def test_poll_cycle_publishes_fast_channels():
     assert m["sensor/accel_lat"] == pytest.approx(-1.0)
     assert m["sensor/obd_accel_pos"] == 0.0          # raw 0x28 = pedal released
     assert m["event/obd_status"]["connected"] is True
+    # the last raw reply is published for the drive store
+    assert m["obd/raw"]["module"] in ("7B0", "7DF") and m["obd/raw"]["hex"]
     # every request carries its expected reply-frame count
     assert "21061" in svc._ser.sent and "21042" in svc._ser.sent
     # header switched once per module, not per request

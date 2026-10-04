@@ -10,10 +10,10 @@ auto (moduły ABS / silnik / hybryda)
   │ CAN 500 kbps ↔ vLinker FS (ELM327 + chip USB FTDI) ↔ USB ↔ Raspberry Pi
   ▼
 ① ToyotaPollService   pyta po kolei, dekoduje bajty na liczby           ~6 Hz na kanał
-② TelemetryBus        ogłasza "sensor/<klucz>" = wartość wszystkim zainteresowanym
+② TelemetryBus        ogłasza "sensor/<klucz>" = wartość (i "obd/raw" = surowe bajty)
 ③ StateStore          ostatnia wartość + czas jej przyjścia, w RAM
   ├─ ④ ekran (QML)    czyta co 42-50 ms
-  ├─ ⑤ log CSV        co 5 s → obd_logs/obd_full_log.csv
+  ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s)
   └─ ⑥ MQTT           co 0,25 s → broker (w Corolli teraz wyłączone)
 ```
 
@@ -175,12 +175,30 @@ z `/dev/input` i zamieniana na przyciski dashboardu:
 | 7 / 9 | poprzedni / następny układ |
 | 1-5 (górny rząd) | konkretny układ |
 
-## ⑤ Log CSV: `backend/services/local_csv_logger.py`
+## ⑤ Zapis lokalny
 
-Co 5 s jeden wiersz ze wszystkimi kanałami z katalogu do `obd_logs/obd_full_log.csv`. To lokalna
-czarna skrzynka, która działa bez sieci i bez sesji. Wystarcza do trendów, nie do analizy jazdy.
-Plan: zastąpić go lokalną bazą SQLite z każdą odpowiedzią auta i surowymi bajtami (tabele `drives`,
-`channels`, `samples`, `raw_replies`) i eksportem do CSV na żądanie.
+**Baza jazd** (`backend/services/drive_store.py` → `obd_logs/drives.db`, SQLite): każda wartość
+z busa (`sensor/...`) i każda surowa odpowiedź auta (`obd/raw`), z czasem. Jazda zaczyna się
+z pierwszą wartością i kończy po 120 s ciszy (auto zgaszone, adapter wypięty).
+
+| tabela | co |
+|---|---|
+| `drives` | jedna jazda: auto, start, koniec |
+| `channels` | słownik kanałów z `sensor_catalog.py` |
+| `samples` | `drive_id, ts, key, value`: każda zdekodowana wartość |
+| `raw_replies` | `drive_id, ts, module, request, hex`: surowe bajty, żeby nowe skalowanie przeliczyć wstecz |
+
+Zapis grupowany co sekundę w jedną transakcję (tryb WAL). Po zaniku zasilania ginie najwyżej
+ostatnia sekunda, a plik zostaje cały. Eksport:
+```
+./venv/bin/python tools/drive_export.py                 # lista jazd
+./venv/bin/python tools/drive_export.py 7               # jazda 7: kolumna na kanał, 10 wierszy/s
+./venv/bin/python tools/drive_export.py 7 --long        # każda wartość tak, jak przyszła
+./venv/bin/python tools/drive_export.py 7 --raw         # surowe odpowiedzi auta
+```
+
+**Log CSV** (`backend/services/local_csv_logger.py`): nadal co 5 s jeden wiersz do
+`obd_logs/obd_full_log.csv`. Zostaje jako prosty podgląd trendów.
 
 ## ⑥ Interfejs na zewnątrz: MQTT (`backend/services/mqtt_service.py`)
 

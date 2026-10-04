@@ -110,6 +110,10 @@ GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 # Synthetic "Symulowany" channel (SimSensorService). SIM_SENSOR_ENABLED=0 hides
 # it — on a real car its alarm banner covers the top row of tiles.
 SIM_SENSOR_ENABLED     = os.environ.get("SIM_SENSOR_ENABLED", "1") == "1"
+# Full-rate local record of every value + raw car reply, one row set per drive
+# (services/drive_store.py). Export with tools/drive_export.py.
+DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "1") == "1"
+DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
 # MQTT_ENABLED=0 keeps a test run (e.g. the Corolla) off the team server.
 MQTT_ENABLED           = os.environ.get("MQTT_ENABLED", "1") == "1"
 MQTT_HOST              = os.environ.get("MQTT_HOST", "23.88.63.245")

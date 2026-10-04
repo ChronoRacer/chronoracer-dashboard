@@ -2968,6 +2968,17 @@ def main():
     )
     csv_logger.start()
 
+    # Full-rate drive record (SQLite): every sensor value + raw car reply.
+    drive_store = None
+    if getattr(config, "DRIVE_STORE_ENABLED", True):
+        from services.drive_store import DriveStore
+        from sensor_catalog import CATALOG
+        drive_store = DriveStore(
+            bus,
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), config.DRIVE_DB_PATH),
+            car=getattr(config, "CAR_PROFILE", "unknown"), channels=CATALOG)
+        drive_store.start()
+
     # Synthetic "Symulowany" temperature channel — exercises the dash, the
     # uplink and the pit-wall mirror without hardware attached.
     sim_sensor = None
@@ -3057,7 +3068,7 @@ def main():
             ("obd", obd_service),
             ("can_obd", can_obd_service), ("can", can_service),
             ("tpms", tpms_service), ("lap_timing", lap_timing_svc),
-            ("csv_logger", csv_logger), ("sim_sensor", sim_sensor),
+            ("csv_logger", csv_logger), ("drive_store", drive_store), ("sim_sensor", sim_sensor),
         ):
             if svc is None:
                 continue
