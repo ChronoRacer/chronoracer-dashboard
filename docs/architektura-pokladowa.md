@@ -181,6 +181,29 @@ Klawiatura czyta klawisze bezpośrednio z `/dev/input` (blok numeryczny):
 | 7 / 9 | poprzedni / następny układ |
 | 1-5 (górny rząd) | konkretny układ |
 
+## Ustawienia i akcje: `backend/controls.py`
+
+Każde ustawienie i każda akcja, którą auto przyjmuje (widok, tryb nocny, układ ekranu, profil
+kierowcy, flagi i wiadomości, czasy wyścigu i stintu, cele dla kierowcy…), jest zadeklarowana raz,
+w tabeli `CONTROLS`: nazwa, aliasy, sprawdzenie wartości, dokąd ją dostarczyć, opis dla menu.
+
+Wszystko wchodzi jednym punktem, bez względu na źródło:
+```python
+controls.apply("layout", "+1", source="local")    # klawiatura w aucie
+controls.apply("layout", "+1", source="remote")   # komenda MQTT z pit-wallu
+```
+`apply` rozpoznaje nazwę, sprawdza politykę dla źródła (`controls_policy.json`), sprawdza wartość,
+dostarcza ją (zdarzenie na busie albo komunikat na ekranie) i ogłasza zmianę (`control/applied`,
+które serwis MQTT odsyła na zewnątrz). Nigdy nie rzuca wyjątku: zwraca wynik z powodem
+(`ok`, `unknown`, `invalid`, `not_allowed`, `rate_limited`, `error`), który trafia do potwierdzenia.
+Komendy zdalne są ograniczone do 20 na sekundę.
+
+**Polityka** (`controls_policy.json`) mówi, kto może zmieniać co: `local` (auto) i `remote`
+(pit-wall), `true`/`false`. Brak pliku albo wpisu oznacza „wolno z obu stron”. Zmiana polityki nie
+wymaga programowania.
+
+**Nowe ustawienie** = jeden wpis w `CONTROLS` (i jego obsługa u odbiorcy zdarzenia).
+
 ## ⑤ Zapis lokalny
 
 **Baza jazd** (`backend/services/drive_store.py` → `obd_logs/drives.db`, SQLite): każda wartość

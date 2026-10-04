@@ -34,8 +34,28 @@ Publish to `electra/racing/car-95/command`, QoS 1. Envelope:
 
 - `type` is case-insensitive.
 - `id` (optional): if present, the car echoes an **ack** back on `…/comm`
-  (`{ "type": "ack", "ackId": "<id>" }`) — see §3.
-- Unknown `type` is logged and ignored.
+  (`{ "type": "ack", "ackId": "<id>", "ok": true }`) — see §3.
+- Unknown `type` is logged and ignored (acked with `"ok": false, "reason": "unknown"`).
+
+Every `type` below is a **control** in the car's registry (`backend/controls.py`).
+The car applies a pit-wall command through exactly the same path as the same
+change made on the car itself (validation, policy, delivery). Two generic forms
+reach any control by name, including ones added later without a new command type:
+
+```json
+{ "type": "set", "key": "<control>", "value": <value>, "id": "<optional>" }
+{ "type": "do",  "action": "<control>", "args": <value>, "id": "<optional>" }
+```
+
+The fields may also sit inside `body`. Example: `{ "type": "set", "key": "layout", "value": 2 }`
+switches the active driver profile to its third layout. `layout` takes a 0-based index
+(number) or a step as text: `"+1"`, `"-1"`, `"next"`, `"prev"`; it is ignored while a menu is
+open on the dash.
+
+Which controls the pit wall may use is set on the car in `controls_policy.json`
+(`"remote": false` refuses a control). The list of controls, with their value schema and
+policy, is sent in the definitions message (§4.3, `controls`). Remote commands are
+rate-limited to 20/s (burst 40); excess commands are dropped with `"reason": "rate_limited"`.
 
 ### 2.1 `flag` — race flag (full-screen)
 
@@ -219,10 +239,14 @@ Notes:
 Any command that includes `"id"` triggers a reply on `…/comm`:
 
 ```json
-{ "type": "ack", "ackId": "<the id you sent>" }
+{ "type": "ack", "ackId": "<the id you sent>", "ok": true }
+{ "type": "ack", "ackId": "<the id you sent>", "ok": false, "reason": "invalid" }
 ```
 
-Ack = **received** (fired even for unknown/invalid bodies). It is **not** a
+`reason` is one of `unknown` (no such control), `invalid` (bad value), `not_allowed`
+(refused by the car's policy), `rate_limited`, `error` (the car failed to apply it).
+
+Ack = **received and accepted or rejected** (fired even for unknown/invalid bodies). It is **not** a
 guarantee of effect. The reliable confirmation of effect is the **display
 mirror** in telemetry (§4.1, `display_flag` / `display_message` /
 `display_position`).
@@ -362,6 +386,23 @@ When the driver sends a predefined message it arrives as:
 ```json
 { "type": "text", "body": "<message>", "driver": "<name>" }
 ```
+
+### 4.5 Applied controls (`…/comm`)
+
+Every setting or action the car applies — from the pit wall or from the car itself
+(driver keyboard, menu) — is reported, so the pit wall always knows the car's current
+choices (button presses excepted; the display mirror covers them):
+
+```json
+{ "type": "control", "name": "layout", "kind": "setting", "source": "local",
+  "value": { "step": 1 } }
+```
+
+`source` is `local` (changed in the car) or `remote` (pit wall). `kind` is `setting`
+(has a current value) or `action` (one-off).
+
+The definitions message (§4.3) also carries `"controls": [...]`, one entry per control:
+`{ "name", "kind", "label", "aliases", "schema", "allowed": { "local", "remote" } }`.
 
 ---
 
