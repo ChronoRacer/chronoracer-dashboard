@@ -342,6 +342,10 @@ class Dashboard(QObject):
         # Pit-wall Konsola commands (see backend/commands.py: view, night).
         bus.subscribe("event/set_view",           self._on_set_view)
         bus.subscribe("event/night",              self._on_night)
+        # Layout (active driver-profile config) — from the car's own inputs or
+        # the pit wall, both via backend/controls.py ("layout").
+        bus.subscribe("event/set_layout",         self._on_set_layout)
+        self._controls = None   # ControlCenter, injected from main()
 
     # ---------- PROPERTIES ----------
     @Property("QVariantList", notify=sensorValuesChanged)
@@ -862,13 +866,13 @@ class Dashboard(QObject):
         actions switch the active driver profile's config — only on the plain
         dash, so a press can't swap the layout out from under an open menu;
         everything else is a normal dash button."""
-        from services.keyboard_input import config_index
         if action.startswith("config:"):
             if self._dashboardLevel != LEVEL_NORMAL:
                 return
-            idx = config_index(action, self.activeConfigIndex, len(self.driverConfigs))
-            if idx is not None and idx != self.activeConfigIndex:
-                self.loadConfig(idx)
+            if self._controls is not None:
+                self._controls.apply("layout", action, source="local")
+            else:
+                self.apply_layout_action(action)
             return
         self.handle_button(action)
 
@@ -998,6 +1002,36 @@ class Dashboard(QObject):
         the GUI thread. data: {night: bool}."""
         night = data.get("night") if isinstance(data, dict) else data
         QMetaObject.invokeMethod(self, "set_night", Qt.QueuedConnection, Q_ARG(bool, bool(night)))
+
+    def _on_set_layout(self, topic, data):
+        """Bus callback for the "layout" control (any thread): {index: n} or
+        {step: ±1}. Marshalled to the GUI thread."""
+        if not isinstance(data, dict):
+            return
+        if data.get("step") in (1, -1):
+            action = "config:%+d" % data["step"]
+        elif isinstance(data.get("index"), int):
+            action = "config:%d" % data["index"]
+        else:
+            return
+        QMetaObject.invokeMethod(self, "apply_layout_action", Qt.QueuedConnection, Q_ARG(str, action))
+
+    @Slot(str)
+    def apply_layout_action(self, action: str):
+        """Switch the active driver profile's config. Only on the plain dash:
+        swapping the layout under an open menu or overlay would leave that menu
+        pointing at modules that are no longer there."""
+        from services.keyboard_input import config_index
+        if self._dashboardLevel != LEVEL_NORMAL:
+            print(f"[controls] layout change {action} ignored — a menu is open")
+            return
+        idx = config_index(action, self.activeConfigIndex, len(self.driverConfigs))
+        if idx is not None and idx != self.activeConfigIndex:
+            self.loadConfig(idx)
+
+    def set_controls(self, controls) -> None:
+        """Injected from main(): the shared ControlCenter (backend/controls.py)."""
+        self._controls = controls
 
     # ---------- KONSOLA DIAGNOSTICS ----------
     def set_mqtt_service(self, svc) -> None:
@@ -2825,6 +2859,14 @@ def main():
 
     sensor_profiles = load_sensor_profiles()
     overlay_manager = OverlayManager(bus, sensor_profiles)
+
+    # Every setting/action the car accepts, from its own inputs or the pit wall
+    # (backend/controls.py). Who may change what: controls_policy.json.
+    from backend.controls import ControlCenter, load_policy
+    controls = ControlCenter(bus, policy=load_policy(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), getattr(config, "CONTROLS_POLICY_PATH", "controls_policy.json"))))
+    controls.register_handler("overlay", lambda name, p: overlay_manager.push_flag(
+        p["type"], message=p.get("message", ""), source=p.get("source", "car")))
     driver_manager = DriverManager(bus)
     chart_service = ChartDataService(bus)
     race_timer = RaceTimer(bus)
@@ -2899,6 +2941,7 @@ def main():
             fallback_session_id=config.MQTT_SESSION_ID,
             buffer_max=config.MQTT_BUFFER_MAX,
             outbox_path=config.MQTT_OUTBOX_DB,
+            controls=controls,
         )
         mqtt_service.start()
 
@@ -2963,6 +3006,7 @@ def main():
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
     dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service)
+    dashboard.set_controls(controls)
     dashboard.set_mqtt_service(mqtt_service)   # None when MQTT_ENABLED=False; diagRows falls back to 0
     dashboard._appEngine = engine
     dashboard._track_profile_service = track_profile_svc
