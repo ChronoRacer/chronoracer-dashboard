@@ -68,7 +68,7 @@ _FLAG_MAP = {
 }
 
 # Remote control: pit-wall button vocabulary → the canonical button names the
-# driver dash understands (same names zigbee.py emits: handle_button() expects
+# driver dash understands (same names the input sources emit: handle_button() expects
 # exactly Left/Right/Up/Down/OK/Cancel/Menu). Accepts common aliases so the
 # server can send "enter"/"back"/"arrow_up" etc.
 _BUTTON_MAP = {
