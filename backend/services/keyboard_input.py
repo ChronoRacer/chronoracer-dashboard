@@ -1,14 +1,13 @@
 """
-KeyboardInput — drive the dash from a USB keyboard / numpad.
+KeyboardInput — drive the dash from a USB keyboard / numpad (an InputSource,
+see services/input_source.py for the contract and the action vocabulary).
 
 Reads key presses straight from the kernel (/dev/input/by-id/*-event-kbd), so it
 works whatever window has focus and needs no extra library — only membership of
 the `input` group. Plugging the keyboard in after start, or pulling it out, is
 handled: the reader rescans every couple of seconds while none is open.
 
-Each press becomes either a dash button name — the same names handle_button()
-gets from the pit-wall remote ("Up", "Down", "Left", "Right", "OK", "Cancel",
-"Menu") — or a layout action ("config:+1", "config:-1", "config:<index>").
+Each press becomes one action from the input_source vocabulary.
 
 Key map (numpad first, the same action on the main block for a full keyboard):
     8 / ↑        Up           2 / ↓      Down

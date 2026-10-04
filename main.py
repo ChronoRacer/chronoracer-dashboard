@@ -15,7 +15,6 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 from sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
                              get_sensor_list_for_qml)
-from zigbee import read_zigbee_buttons
 import config
 
 from backend.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
@@ -858,11 +857,11 @@ class Dashboard(QObject):
         return self._driver_manager.get_active_config_idx()
 
     @Slot(str)
-    def keyboard_action(self, action: str):
-        """USB keyboard press (services/keyboard_input.py). Layout actions switch
-        the active driver profile's config — only on the plain dash, so a key
-        can't swap the layout out from under an open menu; everything else is
-        a normal dash button."""
+    def input_action(self, action: str):
+        """One action from a driver input (services/input_source.py). Layout
+        actions switch the active driver profile's config — only on the plain
+        dash, so a press can't swap the layout out from under an open menu;
+        everything else is a normal dash button."""
         from services.keyboard_input import config_index
         if action.startswith("config:"):
             if self._dashboardLevel != LEVEL_NORMAL:
@@ -2789,32 +2788,6 @@ class AdminBackend(QObject):
             self, "setPositionInClass", Qt.QueuedConnection, Q_ARG(int, pos)
         )
 
-def button_listener(dashboard):
-    while True:
-        try:
-            btn = read_zigbee_buttons()
-        except (EOFError, OSError):
-            # stdin closed (e.g. launched without a terminal) — back off instead
-            # of spinning or letting the thread die on an uncaught exception.
-            time.sleep(0.5)
-            continue
-        except Exception as e:
-            # Any other decode/parse error must not kill the listener — that would
-            # silently drop ALL physical button input for the rest of the session.
-            print(f"[buttons] read error: {e}")
-            time.sleep(0.2)
-            continue
-        if btn:
-            QMetaObject.invokeMethod(
-                dashboard,
-                "handle_button",
-                Qt.QueuedConnection,
-                Q_ARG(str, btn)
-            )
-        else:
-            time.sleep(0.05)
-
-
 def _clear_qt_location_cache():
     """Remove any stale Qt Location providers cache that could override plugin settings."""
     import shutil
@@ -3047,12 +3020,13 @@ def main():
 
     dashboard._apply_profile()
 
-    threading.Thread(target=button_listener, args=(dashboard,), daemon=True).start()
-    # USB keyboard / numpad → dash buttons + layout switching.
-    from services.keyboard_input import KeyboardInput
-    keyboard = KeyboardInput(lambda a: QMetaObject.invokeMethod(
-        dashboard, "keyboard_action", Qt.QueuedConnection, Q_ARG(str, a)))
-    keyboard.start()
+    # Driver controls (services/input_source.py): each configured input emits
+    # actions; they're marshalled to the GUI thread and handled there.
+    from services.input_source import make_inputs
+    inputs = make_inputs(getattr(config, "INPUTS", ["keyboard"]), lambda a: QMetaObject.invokeMethod(
+        dashboard, "input_action", Qt.QueuedConnection, Q_ARG(str, a)))
+    for inp in inputs:
+        inp.start()
 
     # Single cleanup path for every service, used on normal quit AND on restartApp
     # (os.execv). Guarded so it runs once even if both fire. Each stop is isolated

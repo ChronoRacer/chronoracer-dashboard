@@ -161,10 +161,16 @@ Opis kanału (nazwa, jednostka, zakres, progi ostrzeżenia i alarmu) pochodzi z
 `backend/sensor_catalog.py` (`CATALOG` i `OBD_GAUGE_PROFILES`). Progi są dziś wspólne
 i częściowo ustawione pod MX-5. Powinny należeć do profilu auta.
 
-## Sterowanie: `backend/services/keyboard_input.py`
+## Sterowanie: `backend/services/input_source.py` + `keyboard_input.py`
 
-Raspberry nie ma fizycznych przycisków. Klawiatura USB (blok numeryczny) jest czytana bezpośrednio
-z `/dev/input` i zamieniana na przyciski dashboardu:
+Każde źródło sterowania (dziś klawiatura USB, w przyszłości np. przyciski Zigbee albo na kierownicy)
+implementuje ten sam kontrakt `InputSource`: `start()`, `stop()` i wysyła akcje z jednego słownika:
+`Up`, `Down`, `Left`, `Right`, `OK`, `Cancel`, `Menu`, `config:+1`, `config:-1`, `config:<n>`.
+Dashboard dostaje tylko akcje (`Dashboard.input_action`) i nie wie, skąd przyszły. Akcje spoza słownika
+są odrzucane. Które źródła działają, ustala `INPUTS` w `config.py` (np. `INPUTS=keyboard`).
+Nowe źródło = klasa z `start/stop` + wpis w `SOURCES`.
+
+Klawiatura czyta klawisze bezpośrednio z `/dev/input` (blok numeryczny):
 
 | klawisz | działanie |
 |---|---|
