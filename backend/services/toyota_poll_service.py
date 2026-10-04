@@ -250,7 +250,12 @@ class ToyotaPollService:
         if mod != self._header:
             self._send(f"ATSH{mod:03X}")
             self._header = mod
-        return parse_reply(self._send(f"{req}{frames}"), req)
+        data = parse_reply(self._send(f"{req}{frames}"), req)
+        if data is not None:
+            # raw bytes for the drive store, so calibrations can be re-applied later
+            self._bus.publish("obd/raw", {"module": f"{mod:03X}", "request": req,
+                                          "hex": bytes(data).hex().upper()})
+        return data
 
     def _publish(self, item: Item, data: list) -> bool:
         try:
