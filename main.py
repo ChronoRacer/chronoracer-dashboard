@@ -3125,6 +3125,13 @@ def main():
     _service_cleanup = _cleanup_services
     app.aboutToQuit.connect(_cleanup_services)
 
+    # SIGTERM (the launcher, `kill`, systemd) quits the event loop cleanly, so
+    # services stop in order: the drive store flushes and closes its drive, the
+    # MQTT link says offline. Python runs the handler at the next Python call,
+    # and the dash's own timers call into Python many times a second.
+    import signal
+    signal.signal(signal.SIGTERM, lambda signum, frame: app.quit())
+
     ret = app.exec()
     _cleanup_services()
     sys.exit(ret)
