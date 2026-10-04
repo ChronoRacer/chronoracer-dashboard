@@ -37,7 +37,6 @@ from services.telemetry_bus import TelemetryBus
 from services.state_store import StateStore
 from services.overlay_manager import OverlayManager
 from services.mqtt_outbox import PersistentOutbox
-from commands import route_extra_command
 
 # Internal bus sensor-key → telemetry schema field. Anything not listed here is
 # emitted inside the free-form `extra` object so no data is lost.
@@ -55,39 +54,6 @@ _SCHEMA_MAP = {
 # schema fields above (avoid duplicating them).
 _SCHEMA_KEYS = set(_SCHEMA_MAP.keys())
 
-# Valid flag bodies the pit wall may send → car-side flag_type vocabulary
-# (DashContent.qml styles these; unknown types still render with a default look).
-_FLAG_MAP = {
-    "green":      "green",
-    "yellow":     "yellow",
-    "red":        "red",
-    "blue":       "blue",
-    "white":      "white",
-    "fcy":        "safety",   # full-course yellow → safety styling
-    "safety_car": "safety",
-}
-
-# Remote control: pit-wall button vocabulary → the canonical button names the
-# driver dash understands (same names the input sources emit: handle_button() expects
-# exactly Left/Right/Up/Down/OK/Cancel/Menu). Accepts common aliases so the
-# server can send "enter"/"back"/"arrow_up" etc.
-_BUTTON_MAP = {
-    "left":      "Left",
-    "right":     "Right",
-    "up":        "Up",
-    "arrow_up":  "Up",
-    "down":      "Down",
-    "arrow_down": "Down",
-    "ok":        "OK",
-    "enter":     "OK",
-    "select":    "OK",
-    "cancel":    "Cancel",
-    "back":      "Cancel",
-    "esc":       "Cancel",
-    "escape":    "Cancel",
-    "menu":      "Menu",
-}
-
 # Reverse direction: car-side flag_type → pit-wall flag vocabulary, used to
 # mirror what the driver dash is actually showing (display_flag). Only true race
 # flags map; pit/info overlays are not race flags → display_flag="" and their
@@ -101,6 +67,16 @@ _DISPLAY_FLAG_MAP = {
     "safety":    "safety_car",
     "checkered": "chequered",
 }
+
+
+def _generic_target(cmd: dict):
+    """{type:"set", key, value} / {type:"do", action, args} — also accepted with
+    the fields inside body. Returns (control name, value)."""
+    src = cmd.get("body") if isinstance(cmd.get("body"), dict) else cmd
+    name = src.get("key") or src.get("action") or src.get("name")
+    if "value" in src:
+        return name, src["value"]
+    return name, src.get("args")
 
 
 class MqttTelemetryService:
@@ -121,8 +97,18 @@ class MqttTelemetryService:
         fallback_session_id: str = "",
         buffer_max: int = 5000,
         outbox_path: str = "mqtt_outbox.db",
+        controls=None,
     ):
         self._bus      = bus
+        # Every incoming command goes through the shared ControlCenter
+        # (backend/controls.py): same validation, policy and delivery as a
+        # change made on the car itself. A private one is built if none given.
+        if controls is None:
+            from backend.controls import ControlCenter
+            controls = ControlCenter(bus)
+            controls.register_handler("overlay", lambda name, p: overlay_manager.push_flag(
+                p["type"], message=p.get("message", ""), source=p.get("source", "pitwall")))
+        self._controls = controls
         self._store    = state_store
         self._overlay  = overlay_manager
         self._qos      = qos
@@ -210,6 +196,9 @@ class MqttTelemetryService:
         bus.subscribe("event/display_position", self._on_display_position)
         # Re-send sensor definitions when the crew edits thresholds in-car.
         bus.subscribe("event/sensor_defs_changed", self._on_defs_changed)
+        # Report every applied setting/action (from the car or the pit wall) so
+        # the outside always knows the car's current choices.
+        bus.subscribe("control/applied", self._on_control_applied)
 
     # ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -318,166 +307,39 @@ class MqttTelemetryService:
     # ── Incoming command routing ──────────────────────────────────────────────
 
     def _handle_command(self, cmd: dict) -> None:
-        ctype = (cmd.get("type") or "").lower()
+        """One command envelope {type, body, id} from the pit wall. Every type
+        is a control name or alias (backend/controls.py); the generic forms
+        {type: "set", key, value} and {type: "do", action, args} reach any
+        control by name. The ack reports ok/reason; a button press is acked
+        only after the GUI thread applied it (see _on_button_done)."""
+        ctype = str(cmd.get("type") or "").lower().strip()
         body  = cmd.get("body") or ""
         cid   = cmd.get("id")
-        # Button presses are acked only AFTER the GUI thread has applied them
-        # (see _on_button_done) so the ack carries the resulting screen state.
-        ack_now = True
 
-        if ctype == "flag":
-            flag = str(body).lower().strip()
-            mapped = _FLAG_MAP.get(flag)
-            if mapped:
-                self._overlay.push_flag(mapped, source="pitwall")
-            else:
-                print("[mqtt] unknown flag body:", body)
-        elif ctype == "box_now":
-            self._overlay.push_flag(
-                "pit", message=str(body) or "BOX NOW", source="pitwall"
-            )
-        elif ctype in ("text", "message", "msg"):
-            # Free-text message from the pit wall (e.g. "BOX IN 3 LAPS"). Renders
-            # full-screen on the dash with the body as the headline — NOT styled
-            # or labelled as a flag. body = the text to display.
-            self._overlay.push_flag(
-                "info", message=str(body), source="pitwall"
-            )
-        elif ctype == "position":
-            # Race position from the pit wall. body is an int, a numeric string,
-            # or an object {positionInClass|position: N}. Routed onto the bus so
-            # AdminBackend applies it (same inbound-command pattern as flags).
-            pos = None
-            if isinstance(body, dict):
-                pos = body.get("positionInClass", body.get("position"))
-            else:
-                try:
-                    pos = int(str(body).strip())
-                except (TypeError, ValueError):
-                    pos = None
-            if pos is not None:
-                try:
-                    self._bus.publish("event/race_position",
-                                      {"position": int(pos), "source": "pitwall"})
-                except (TypeError, ValueError):
-                    print("[mqtt] bad position body:", body)
-            else:
-                print("[mqtt] bad position body:", body)
-        elif ctype in ("race_time", "racetime", "race_clock"):
-            # Server-authoritative race clock. The dash shows THIS instead of its
-            # local timer once received, extrapolating between updates. body:
-            #   {elapsedMs|elapsed|seconds: N, running: bool, reset: bool}
-            # or a bare number (= elapsed seconds, running). Routed onto the bus
-            # → AdminBackend.applyServerRaceTime (same pattern as position).
-            elapsed = None
-            running = True
-            if isinstance(body, dict):
-                if body.get("reset"):
-                    elapsed = 0.0
-                elif body.get("elapsedMs") is not None:
-                    try:
-                        elapsed = float(body["elapsedMs"]) / 1000.0
-                    except (TypeError, ValueError):
-                        elapsed = None
-                else:
-                    raw = body.get("elapsed", body.get("seconds"))
-                    try:
-                        elapsed = float(raw)
-                    except (TypeError, ValueError):
-                        elapsed = None
-                running = bool(body.get("running", True))
-            else:
-                try:
-                    elapsed = float(str(body).strip())
-                except (TypeError, ValueError):
-                    elapsed = None
-            if elapsed is not None:
-                self._bus.publish("event/race_time",
-                                  {"elapsed_secs": max(0.0, elapsed),
-                                   "running": running})
-            else:
-                print("[mqtt] bad race_time body:", body)
-        elif ctype == "profile":
-            # Server-driven driver-profile switch. body = profile name (str) or
-            # {profile|name: str, config: int}. Routed onto the bus → Dashboard.
-            prof = None
-            cfg = None
-            if isinstance(body, dict):
-                prof = body.get("profile") or body.get("name")
-                cfg = body.get("config")
-            else:
-                prof = str(body).strip() or None
-            if prof:
-                evt = {"profile": str(prof), "source": "pitwall"}
-                if cfg is not None:
-                    evt["config"] = cfg
-                self._bus.publish("event/set_profile", evt)
-            else:
-                print("[mqtt] bad profile body:", body)
-        elif ctype == "button":
-            # Remote control: pit wall injects a physical-button press on the
-            # driver dash (navigate menus / ACK overlays / open settings, etc.).
-            # body = button name (str) or {key|button|name: str}. Routed onto
-            # the bus → Dashboard marshals it to handle_button on the GUI thread
-            # (same inbound-command pattern as flags/position/profile).
-            key = body.get("key") or body.get("button") or body.get("name") \
-                if isinstance(body, dict) else body
-            mapped = _BUTTON_MAP.get(str(key).lower().strip()) if key else None
-            if mapped:
-                self._bus.publish("event/remote_button",
-                                  {"key": mapped, "source": "pitwall", "id": cid})
-                ack_now = cid is None
-            else:
-                print("[mqtt] unknown button body:", body)
-        elif ctype in ("target_lap", "targetlap", "target"):
-            # Target lap time for the driver dash (shown where current-lap used to
-            # be). body = number of seconds, a "M:SS.t" string, or
-            # {seconds|ms|time: ...}. Routed onto the bus → AdminBackend parses it.
-            self._bus.publish("event/target_lap", body)
-        elif ctype in ("best_lap", "bestlap", "best"):
-            # Best (fastest achieved) lap time for the driver dash. Same body
-            # formats as target_lap. Routed onto the bus → AdminBackend.
-            self._bus.publish("event/best_lap", body)
-        elif ctype in ("gap_ahead", "gap", "gapahead"):
-            # Time gap (seconds) to the car in the position ahead of us in class.
-            # Same body formats as target_lap ("SS.mmm", "M:SS.t", number, or
-            # {seconds|ms|time}). Routed onto the bus → AdminBackend.
-            self._bus.publish("event/gap_ahead", body)
-        elif ctype in ("stint_start", "stintstart"):
-            # Start the stint clock now (counts up from this moment).
-            self._bus.publish("event/stint_cmd", {"action": "start"})
-        elif ctype in ("stint_reset", "stintreset"):
-            # Clear the stint (back to 0:00:00, correction wiped).
-            self._bus.publish("event/stint_cmd", {"action": "reset"})
-        elif ctype in ("stint_set", "stintset"):
-            # Set the stint clock to an exact value now. body = "M:SS" or seconds.
-            self._bus.publish("event/stint_cmd", {"action": "set", "body": body})
-        elif ctype in ("stint_correction", "stint_correct", "stintcorrection"):
-            # Adjust the stint clock. body = signed seconds or "±M:SS" (absolute
-            # correction), or {"adjust": <signed>} for a relative nudge.
-            self._bus.publish("event/stint_cmd", {"action": "correction", "body": body})
-        elif ctype in ("race_set", "raceset"):
-            # Server-authoritative race countdown: start counting down with this much
-            # time remaining. body = {remaining_ms} | {remaining_s} | seconds | "H:MM:SS".
-            self._bus.publish("event/race_cmd", {"action": "set", "body": body})
-        elif ctype in ("race_clear", "raceclear"):
-            # Clear the race countdown (no active race).
-            self._bus.publish("event/race_cmd", {"action": "clear"})
-        elif ctype in ("save_layout", "savelayout", "save_config"):
-            # Pit wall asks the car to persist what the driver dash is showing
-            # right now as the active profile's active layout config.
-            self._bus.publish("event/save_layout", {"source": "pitwall"})
-        elif ctype == "status":
-            pass  # heartbeat — no driver-facing action
+        if ctype == "status":
+            result = None                     # heartbeat — no driver-facing action
         else:
-            routed = route_extra_command(ctype, body)
-            if routed:
-                self._bus.publish(*routed)
+            if ctype in ("set", "do"):
+                name, value = _generic_target(cmd)
             else:
-                print("[mqtt] unhandled command type:", ctype)
+                name, value = ctype, body
+            result = self._controls.apply(name, value, source="remote", meta={"id": cid})
+            if result.reason == "unknown":
+                print("[mqtt] unhandled command type:", name)
 
+        ack_now = not (result is not None and result.ok and result.name == "button" and cid is not None)
         if cid is not None and ack_now:
-            self._publish_comm({"type": "ack", "ackId": cid})
+            ack = {"type": "ack", "ackId": cid, "ok": result is None or result.ok}
+            if result is not None and not result.ok:
+                ack["reason"] = result.reason
+            self._publish_comm(ack)
+
+    def _on_control_applied(self, topic: str, data: Any) -> None:
+        if not isinstance(data, dict) or data.get("name") == "button":
+            return                            # button presses: the display mirror covers them
+        self._publish_comm({"type": "control", "name": data.get("name"),
+                            "kind": data.get("kind"), "source": data.get("source"),
+                            "value": data.get("value")})
 
     def _on_button_done(self, topic: str, data: Any) -> None:
         """GUI thread finished handling a pit-wall button press: ack it now, with
@@ -706,6 +568,7 @@ class MqttTelemetryService:
                 "ts":      int(time.time() * 1000),
                 "sources": SOURCE_LABELS,
                 "sensors": sensors,
+                "controls": self._controls.describe(),
             }
             self._client.publish(self._topic_comm, json.dumps(msg), qos=self._qos)
             with self._lock:
