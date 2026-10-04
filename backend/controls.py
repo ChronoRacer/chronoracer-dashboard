@@ -62,12 +62,16 @@ class Control:
     aliases: tuple = ()
     label: str = ""
     schema: dict = field(default_factory=dict)   # for menus / the outside: type, enum, range, unit
+    limited: bool = True       # counts against the remote rate limit (False: driver safety messages)
+    min_interval: float = 0.0  # remote: min seconds between two applies of THIS control (GUI-heavy ones)
+    quiet: bool = False        # periodic info: no log line, not echoed on control/applied
+    deferred: bool = False     # the consumer reports the effective value itself (ControlCenter.report)
 
 
 @dataclass(frozen=True)
 class Result:
     ok: bool
-    reason: str                        # ok | unknown | bad_source | not_allowed | invalid | rate_limited | error
+    reason: str  # ok | unknown | bad_source | not_allowed | invalid | busy | rate_limited | error
     name: str = ""
     payload: Any = None
 
@@ -107,11 +111,14 @@ def _p_message(v, ctx):
 
 
 def _p_position(v, ctx):
-    raw = v.get("positionInClass", v.get("position")) if isinstance(v, dict) else v
-    if isinstance(raw, bool):
-        return None
     try:
-        pos = int(raw) if isinstance(raw, (int, float)) else int(str(raw).strip())
+        if isinstance(v, dict):                   # as before: int(value) — 3.7 → 3, "3" → 3
+            raw = v.get("positionInClass", v.get("position"))
+            if raw is None or isinstance(raw, bool):
+                return None
+            pos = int(raw)
+        else:                                     # as before: a bare value must read as an integer
+            pos = int(str(v).strip())
     except (TypeError, ValueError, OverflowError):
         return None
     return {"position": pos, "source": ctx["label"]}
@@ -165,16 +172,16 @@ def _p_layout(v, ctx):
     if isinstance(v, bool):
         return None
     if isinstance(v, int):                         # a number is always an index
-        return {"index": v} if 0 <= v < MAX_LAYOUTS else None
+        return {"index": v, "source": ctx["label"]} if 0 <= v < MAX_LAYOUTS else None
     s = str(v).strip().lower()
     if s.startswith("config:"):
         s = s[len("config:"):]
     if s in ("+1", "next"):
-        return {"step": 1}
+        return {"step": 1, "source": ctx["label"]}
     if s in ("-1", "prev", "previous"):
-        return {"step": -1}
-    if s.isdigit() and int(s) < MAX_LAYOUTS:
-        return {"index": int(s)}
+        return {"step": -1, "source": ctx["label"]}
+    if s.isascii() and s.isdigit() and len(s) <= 2 and int(s) < MAX_LAYOUTS:
+        return {"index": int(s), "source": ctx["label"]}
     return None
 
 
@@ -215,36 +222,37 @@ def _p_extra(name):
 # ── the registry ────────────────────────────────────────────────────────────
 CONTROLS = [
     # driver-facing messages (full-screen takeover)
-    Control("flag", "action", _p_flag, handler="overlay", label="Flaga",
+    Control("flag", "action", _p_flag, handler="overlay", label="Flaga", limited=False,
             schema={"type": "enum", "values": sorted(FLAG_MAP)}),
-    Control("box_now", "action", _p_box_now, handler="overlay", label="Zjazd do boksu",
+    Control("box_now", "action", _p_box_now, handler="overlay", label="Zjazd do boksu", limited=False,
             schema={"type": "text", "optional": True}),
-    Control("message", "action", _p_message, handler="overlay", aliases=("text", "msg"),
+    Control("message", "action", _p_message, handler="overlay", aliases=("text", "msg"), limited=False,
             label="Wiadomość do kierowcy", schema={"type": "text"}),
     # screen
-    Control("view", "setting", _p_extra("view"), topic="event/set_view", label="Widok",
+    Control("view", "setting", _p_extra("view"), topic="event/set_view", label="Widok", min_interval=0.2,
             schema={"type": "enum", "values": list(VIEWS)}),
-    Control("night", "setting", _p_extra("night"), topic="event/night", label="Tryb nocny",
+    Control("night", "setting", _p_extra("night"), topic="event/night", label="Tryb nocny", min_interval=0.5,
             schema={"type": "bool"}),
     Control("layout", "setting", _p_layout, topic="event/set_layout", label="Układ ekranu",
+            min_interval=0.5, deferred=True,
             schema={"type": "int", "min": 0, "max": MAX_LAYOUTS - 1, "step": [-1, 1]}),
-    Control("driver_profile", "setting", _p_driver_profile, topic="event/set_profile",
+    Control("driver_profile", "setting", _p_driver_profile, topic="event/set_profile", min_interval=1.0,
             aliases=("profile",), label="Profil kierowcy", schema={"type": "text"}),
-    Control("button", "action", _p_button, topic="event/remote_button", label="Przycisk",
+    Control("button", "action", _p_button, topic="event/remote_button", label="Przycisk", quiet=True,
             schema={"type": "enum", "values": sorted(set(BUTTON_MAP.values()))}),
-    Control("save_layout", "action", _p_save_layout, topic="event/save_layout",
+    Control("save_layout", "action", _p_save_layout, topic="event/save_layout", min_interval=1.0,
             aliases=("savelayout", "save_config"), label="Zapisz układ"),
     # race information
-    Control("position", "setting", _p_position, topic="event/race_position",
+    Control("position", "setting", _p_position, topic="event/race_position", quiet=True,
             label="Pozycja w klasie", schema={"type": "int", "min": 1}),
-    Control("race_time", "setting", _p_race_time, topic="event/race_time",
+    Control("race_time", "setting", _p_race_time, topic="event/race_time", quiet=True,
             aliases=("racetime", "race_clock"), label="Czas wyścigu",
             schema={"type": "seconds"}),
-    Control("target_lap", "setting", _p_passthrough, topic="event/target_lap",
+    Control("target_lap", "setting", _p_passthrough, topic="event/target_lap", quiet=True,
             aliases=("targetlap", "target"), label="Docelowe okrążenie", schema={"type": "laptime"}),
-    Control("best_lap", "setting", _p_passthrough, topic="event/best_lap",
+    Control("best_lap", "setting", _p_passthrough, topic="event/best_lap", quiet=True,
             aliases=("bestlap", "best"), label="Najlepsze okrążenie", schema={"type": "laptime"}),
-    Control("gap_ahead", "setting", _p_passthrough, topic="event/gap_ahead",
+    Control("gap_ahead", "setting", _p_passthrough, topic="event/gap_ahead", quiet=True,
             aliases=("gap", "gapahead"), label="Strata do auta przed", schema={"type": "seconds"}),
     Control("race_set", "action", _p_stint_body("set"), topic="event/race_cmd",
             aliases=("raceset",), label="Ustaw odliczanie wyścigu", schema={"type": "seconds"}),
@@ -313,7 +321,8 @@ class _TokenBucket:
 
     def take(self) -> bool:
         now = self.clock()
-        self.tokens = min(self.burst, self.tokens + (now - self.t) * self.rate)
+        elapsed = max(0.0, now - self.t)            # a clock that steps back refills nothing
+        self.tokens = min(self.burst, self.tokens + elapsed * self.rate)
         self.t = now
         if self.tokens >= 1:
             self.tokens -= 1
@@ -323,7 +332,7 @@ class _TokenBucket:
 
 class ControlCenter:
     def __init__(self, bus, controls=CONTROLS, policy: Optional[dict] = None,
-                 handlers: Optional[dict] = None, clock=time.time,
+                 handlers: Optional[dict] = None, clock=time.time, mono=time.monotonic,
                  remote_rate: float = 20.0, remote_burst: float = 40.0):
         self._bus = bus
         self._controls = {c.name: c for c in controls}
@@ -338,19 +347,33 @@ class ControlCenter:
                 raise ValueError(f"control {c.name!r} needs exactly one of topic/handler")
         self._policy = policy or load_policy(None, controls)
         self._handlers = dict(handlers or {})
-        self._clock = clock
+        self._guards: dict = {}
+        self._clock = clock                 # wall clock: timestamps in reports only
+        self._mono = mono                   # monotonic: every rate decision
         self._lock = threading.Lock()
-        self._state: dict = {}            # setting name → last applied {value, source, ts}
-        self._bucket = _TokenBucket(remote_rate, remote_burst, clock)
-        self._last_limit_log = 0.0
+        self._state: dict = {}              # setting name → last applied {value, source, ts}
+        self._bucket = _TokenBucket(remote_rate, remote_burst, mono)
+        self._last_remote: dict = {}        # control name → mono time of its last remote apply
+        self._last_limit_log = -1e9
 
-    def register_handler(self, name: str, fn: Callable[[str, dict], None]) -> None:
+    def register_handler(self, name: str, fn: Callable[[str, Any], None]) -> None:
         self._handlers[name] = fn
 
-    def resolve(self, name) -> Optional[str]:
-        return self._names.get(str(name or "").strip().lower())
+    def register_guard(self, name: str, fn: Callable[[Any, str], Optional[str]]) -> None:
+        """fn(payload, source) -> None to allow, or a reason ("busy", "invalid")
+        to refuse — for checks only the consumer can make (menu open, profile
+        exists). Runs on the caller's thread, so it must only read."""
+        canon = self.resolve(name)
+        if canon is None:
+            raise ValueError(f"guard for unknown control {name!r}")
+        self._guards[canon] = fn
 
-    def apply(self, name, value=None, source: str = "local", meta: Optional[dict] = None) -> Result:
+    def resolve(self, name) -> Optional[str]:
+        if not isinstance(name, str):
+            return None
+        return self._names.get(name.strip().lower())
+
+    def apply(self, name, value=None, *, source: str, meta: Optional[dict] = None) -> Result:
         canon = self.resolve(name)
         if canon is None:
             return Result(False, "unknown", str(name))
@@ -359,16 +382,16 @@ class ControlCenter:
         if not self._policy.get(canon, {}).get(source, True):
             print(f"[controls] {source} {canon} refused by policy")
             return Result(False, "not_allowed", canon)
-        if source == "remote":
+        ctl = self._controls[canon]
+        if source == "remote" and ctl.limited:
             with self._lock:
                 allowed = self._bucket.take()
             if not allowed:
-                now = self._clock()
+                now = self._mono()
                 if now - self._last_limit_log > 1.0:
                     print("[controls] remote commands arriving too fast — dropping")
                     self._last_limit_log = now
                 return Result(False, "rate_limited", canon)
-        ctl = self._controls[canon]
         ctx = {"source": source, "label": _SOURCE_LABEL[source], "meta": dict(meta or {})}
         try:
             payload = ctl.parse(value, ctx)
@@ -376,8 +399,27 @@ class ControlCenter:
             print(f"[controls] {canon}: parser error {e!r}")
             return Result(False, "error", canon)
         if payload is None:
-            print(f"[controls] {source} {canon}: invalid value {value!r}")
+            print(f"[controls] {source} {canon}: invalid value {value!r}"[:200])
             return Result(False, "invalid", canon)
+        guard = self._guards.get(canon)
+        if guard is not None:
+            try:
+                refused = guard(payload, source)
+            except Exception as e:
+                print(f"[controls] {canon}: guard error {e!r}")
+                return Result(False, "error", canon, payload)
+            if refused:
+                print(f"[controls] {source} {canon} refused: {refused}")
+                return Result(False, str(refused), canon, payload)
+        if source == "remote" and ctl.min_interval > 0:
+            with self._lock:
+                now = self._mono()
+                last = self._last_remote.get(canon)
+                too_soon = last is not None and 0 <= now - last < ctl.min_interval
+                if not too_soon:
+                    self._last_remote[canon] = now
+            if too_soon:
+                return Result(False, "rate_limited", canon, payload)
         try:
             if ctl.handler:
                 fn = self._handlers.get(ctl.handler)
@@ -390,19 +432,34 @@ class ControlCenter:
         except Exception as e:
             print(f"[controls] {canon}: delivery failed {e!r}")
             return Result(False, "error", canon, payload)
+        if not ctl.quiet:
+            print(f"[controls] {source} {canon} {payload!r}"[:200])
+        if not ctl.deferred:
+            self._record(ctl, payload, source)
+        return Result(True, "ok", canon, payload)
+
+    def report(self, name, value, source: str) -> None:
+        """For deferred controls: the consumer reports the value that actually
+        took effect (e.g. the layout index after the screen switched)."""
+        canon = self.resolve(name)
+        if canon is None or source not in SOURCES:
+            print(f"[controls] report for unknown control/source {name!r}/{source!r} ignored")
+            return
+        self._record(self._controls[canon], value, source)
+
+    def _record(self, ctl: Control, payload, source: str) -> None:
         ts = self._clock()
-        if canon != "button":                      # button presses would flood the log
-            print(f"[controls] {source} {canon} {payload!r}")
         if ctl.kind == "setting":
             with self._lock:
-                self._state[canon] = {"value": payload, "source": source, "ts": ts}
+                self._state[ctl.name] = {"value": payload, "source": source, "ts": ts}
+        if ctl.quiet:
+            return
         try:
             self._bus.publish("control/applied",
-                              {"name": canon, "kind": ctl.kind, "source": source,
+                              {"name": ctl.name, "kind": ctl.kind, "source": source,
                                "value": payload, "ts": ts})
         except Exception as e:
-            print(f"[controls] {canon}: announce failed {e!r}")
-        return Result(True, "ok", canon, payload)
+            print(f"[controls] {ctl.name}: announce failed {e!r}")
 
     def state(self) -> dict:
         """Last applied value of every setting (for the outside / diagnostics)."""
@@ -414,3 +471,14 @@ class ControlCenter:
         return [{"name": c.name, "kind": c.kind, "label": c.label, "aliases": list(c.aliases),
                  "schema": dict(c.schema), "allowed": dict(self._policy.get(c.name, {}))}
                 for c in self._controls.values()]
+
+
+def build_control_center(bus, push_flag: Callable, policy_path: Optional[str] = None) -> ControlCenter:
+    """The ControlCenter the app runs with: policy from policy_path and the
+    driver messages (flag / box_now / message) shown through push_flag
+    (OverlayManager.push_flag)."""
+    cc = ControlCenter(bus, policy=load_policy(policy_path))
+    cc.register_handler("overlay", lambda name, p: push_flag(
+        p["type"], message=p.get("message", ""), source=p.get("source", "car")))
+    return cc
+

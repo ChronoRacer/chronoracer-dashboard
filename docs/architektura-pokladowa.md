@@ -195,8 +195,19 @@ controls.apply("layout", "+1", source="remote")   # komenda MQTT z pit-wallu
 `apply` rozpoznaje nazwę, sprawdza politykę dla źródła (`controls_policy.json`), sprawdza wartość,
 dostarcza ją (zdarzenie na busie albo komunikat na ekranie) i ogłasza zmianę (`control/applied`,
 które serwis MQTT odsyła na zewnątrz). Nigdy nie rzuca wyjątku: zwraca wynik z powodem
-(`ok`, `unknown`, `invalid`, `not_allowed`, `rate_limited`, `error`), który trafia do potwierdzenia.
-Komendy zdalne są ograniczone do 20 na sekundę.
+(`ok`, `unknown`, `invalid`, `not_allowed`, `busy`, `rate_limited`, `error`), który trafia do
+potwierdzenia.
+
+Zabezpieczenia:
+- komendy zdalne: najwyżej 20 na sekundę, liczone zegarem monotonicznym (cofnięcie zegara systemowego
+  niczego nie blokuje); flagi, zjazd i wiadomości nigdy nie są ograniczane;
+- zmiany ciężkie dla ekranu (układ, profil, zapis układu, tryb nocny, widok) wymagają odstępu między
+  komendami zdalnymi; zmiany z samego auta nie są ograniczane;
+- **strażnicy** u odbiorcy odrzucają od razu to, czego ekran nie przyjmie (np. zmiana układu przy
+  otwartym menu → `busy`, nieistniejący układ albo profil → `invalid`);
+- układ jest zgłaszany na zewnątrz dopiero po faktycznej zmianie, z numerem pokazanego układu;
+- informacje okresowe z pit-wallu (czas wyścigu, pozycja, czasy okrążeń) nie trafiają do logu ani
+  z powrotem na zewnątrz.
 
 **Polityka** (`controls_policy.json`) mówi, kto może zmieniać co: `local` (auto) i `remote`
 (pit-wall), `true`/`false`. Brak pliku albo wpisu oznacza „wolno z obu stron”. Zmiana polityki nie

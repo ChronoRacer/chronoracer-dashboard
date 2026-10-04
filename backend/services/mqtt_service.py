@@ -70,13 +70,20 @@ _DISPLAY_FLAG_MAP = {
 
 
 def _generic_target(cmd: dict):
-    """{type:"set", key, value} / {type:"do", action, args} — also accepted with
-    the fields inside body. Returns (control name, value)."""
-    src = cmd.get("body") if isinstance(cmd.get("body"), dict) else cmd
-    name = src.get("key") or src.get("action") or src.get("name")
-    if "value" in src:
-        return name, src["value"]
-    return name, src.get("args")
+    """{type:"set", key, value} / {type:"do", action, args}. The name and the
+    value may each sit on the envelope or inside body; a name on the envelope
+    with a plain body takes the body as the value. Returns (name, value)."""
+    body = cmd.get("body")
+    bd = body if isinstance(body, dict) else {}
+    top = cmd.get("key") or cmd.get("action") or cmd.get("name")
+    name = top or bd.get("key") or bd.get("action") or bd.get("name")
+    for src in (cmd, bd):
+        for f in ("value", "args"):
+            if f in src:
+                return name, src[f]
+    if top and body not in (None, ""):
+        return name, body
+    return name, None
 
 
 class MqttTelemetryService:
@@ -104,10 +111,8 @@ class MqttTelemetryService:
         # (backend/controls.py): same validation, policy and delivery as a
         # change made on the car itself. A private one is built if none given.
         if controls is None:
-            from backend.controls import ControlCenter
-            controls = ControlCenter(bus)
-            controls.register_handler("overlay", lambda name, p: overlay_manager.push_flag(
-                p["type"], message=p.get("message", ""), source=p.get("source", "pitwall")))
+            from backend.controls import build_control_center
+            controls = build_control_center(bus, overlay_manager.push_flag)
         self._controls = controls
         self._store    = state_store
         self._overlay  = overlay_manager
@@ -335,8 +340,8 @@ class MqttTelemetryService:
             self._publish_comm(ack)
 
     def _on_control_applied(self, topic: str, data: Any) -> None:
-        if not isinstance(data, dict) or data.get("name") == "button":
-            return                            # button presses: the display mirror covers them
+        if not isinstance(data, dict):
+            return
         self._publish_comm({"type": "control", "name": data.get("name"),
                             "kind": data.get("kind"), "source": data.get("source"),
                             "value": data.get("value")})
@@ -350,6 +355,7 @@ class MqttTelemetryService:
         self._publish_comm({
             "type":      "ack",
             "ackId":     data["id"],
+            "ok":        True,
             "key":       data.get("key"),
             "seqBefore": data.get("seqBefore"),
             "seq":       data.get("seq"),
