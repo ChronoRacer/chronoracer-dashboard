@@ -7,6 +7,7 @@ drive_export.py — list recorded drives and export one to CSV.
     ./venv/bin/python tools/drive_export.py 7 --hz 20 --keys steering_angle,brake_pressure_raw
     ./venv/bin/python tools/drive_export.py 7 --long             # every sample as recorded
     ./venv/bin/python tools/drive_export.py 7 --raw              # raw car replies
+    ./venv/bin/python tools/drive_export.py --prune-empty [--yes] # drives with no car data
 
 Wide = one column per channel on a fixed time grid, each cell holding the last
 value received at or before that instant (what the dash showed then) — the
@@ -24,6 +25,26 @@ def list_drives(con) -> list:
         SELECT d.id, d.car, d.started_at, d.ended_at,
                (SELECT COUNT(*) FROM samples s WHERE s.drive_id = d.id)
         FROM drives d ORDER BY d.id""").fetchall()
+
+
+def empty_drives(con) -> list:
+    """Drives with no car data at all: no raw OBD reply and no value other than
+    GPS status — what a GPS logger reporting "no fix" left behind before drives
+    followed the OBD link."""
+    return [did for (did,) in con.execute("""
+        SELECT d.id FROM drives d
+        WHERE NOT EXISTS (SELECT 1 FROM raw_replies r WHERE r.drive_id = d.id)
+          AND NOT EXISTS (SELECT 1 FROM samples s WHERE s.drive_id = d.id AND s.key NOT LIKE 'gps\\_%' ESCAPE '\\')
+        ORDER BY d.id""")]
+
+
+def prune(con, ids: list) -> None:
+    with con:
+        for did in ids:
+            con.execute("DELETE FROM samples WHERE drive_id=?", (did,))
+            con.execute("DELETE FROM raw_replies WHERE drive_id=?", (did,))
+            con.execute("DELETE FROM drives WHERE id=?", (did,))
+    con.execute("VACUUM")
 
 
 def wide_rows(con, drive_id: int, hz: float, keys: list | None):
@@ -62,9 +83,21 @@ def main():
     kind.add_argument("--long", action="store_true")
     kind.add_argument("--raw", action="store_true")
     ap.add_argument("--out")
+    ap.add_argument("--prune-empty", action="store_true",
+                    help="list drives with no car data (GPS status only); delete them with --yes")
+    ap.add_argument("--yes", action="store_true")
     a = ap.parse_args()
 
     con = sqlite3.connect(a.db)
+    if a.prune_empty:
+        ids = empty_drives(con)
+        print(f"drives without car data: {ids or 'none'}")
+        if ids and a.yes:
+            prune(con, ids)
+            print(f"deleted {len(ids)} drive(s) and compacted the database")
+        elif ids:
+            print("re-run with --yes to delete them")
+        return
     if a.drive is None:
         for did, car, start, end, n in list_drives(con):
             s = datetime.datetime.fromtimestamp(start)
