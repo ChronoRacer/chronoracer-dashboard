@@ -204,8 +204,10 @@ class ToyotaPollService:
                     raise RuntimeError("ELM init failed")
                 self._poll_loop()
             except Exception as e:
-                if self._running:
-                    print(f"[ToyotaPoll] {e} — retry in 5s")
+                msg = str(e)
+                if self._running and msg != getattr(self, "_last_err", None):   # once per new problem
+                    print(f"[ToyotaPoll] {msg} — retrying every 5 s")
+                    self._last_err = msg
             finally:
                 self._set_connected(False)
                 try:
@@ -288,12 +290,13 @@ class ToyotaPollService:
             now = time.monotonic()
             if got:
                 last_ok = now
+                self._last_err = None
                 self._set_connected(True)
             elif now - last_ok > _STALE_SECS:
                 print("[ToyotaPoll] no replies — re-initialising link")
                 return
             n_rate += 1
-            if now - t_rate >= 10.0:
+            if now - t_rate >= 60.0:
                 self.rate_hz = n_rate / (now - t_rate)
                 print(f"[ToyotaPoll] fast cycle {self.rate_hz:.1f} Hz")
                 t_rate, n_rate = now, 0

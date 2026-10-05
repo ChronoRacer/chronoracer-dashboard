@@ -23,7 +23,17 @@ fi
 export MQTT_ENABLED="${MQTT_ENABLED:-0}"
 export SIM_SENSOR_ENABLED="${SIM_SENSOR_ENABLED:-0}"
 
+# Keep app.log bounded: at each (re)start, a log over 5 MB moves to app.log.1
+# (the previous app.log.1 to app.log.2; older ones are dropped).
+rotate_log() {
+    if [ -f app.log ] && [ "$(stat -c %s app.log)" -gt 5242880 ]; then
+        mv -f app.log.1 app.log.2 2>/dev/null
+        mv -f app.log app.log.1
+    fi
+}
+
 while [ -n "$(pidof labwc)" ]; do
+    rotate_log
     # -u: unbuffered stdout/stderr. Redirected to a file, Python block-buffers,
     # so `tail -f app.log` lags minutes behind the car — useless exactly when
     # something is going wrong trackside.

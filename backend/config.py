@@ -55,7 +55,7 @@ RACEBOX_ENABLED        = os.environ.get("RACEBOX_ENABLED", "1") == "1"
 # Empty string ⇒ RaceBoxService scans by RACEBOX_NAME_PREFIX instead.
 RACEBOX_ADDRESS        = os.environ.get("RACEBOX_ADDRESS", "C4:31:08:6A:C9:B8")
 RACEBOX_NAME_PREFIX    = "RaceBox"
-RACEBOX_LOG_EVERY      = 5.0    # seconds between status log lines
+RACEBOX_LOG_EVERY      = 300.0  # seconds between status lines (fix gained/lost is logged at once)
 
 # ── Track profiles ────────────────────────────────────────────────────────────
 TRACK_PROFILES_DB      = "tracks/track_profiles.db"
@@ -73,8 +73,8 @@ INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # (services/drive_store.py). Export with tools/drive_export.py.
 DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "1") == "1"
 DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
-# MQTT_ENABLED=0 keeps a test run (e.g. the Corolla) off the team server.
-MQTT_ENABLED           = os.environ.get("MQTT_ENABLED", "1") == "1"
+# MQTT to the team server is OFF by default; MQTT_ENABLED=1 turns it on.
+MQTT_ENABLED           = os.environ.get("MQTT_ENABLED", "0") == "1"   # off unless explicitly enabled
 MQTT_HOST              = os.environ.get("MQTT_HOST", "23.88.63.245")
 MQTT_PORT              = int(os.environ.get("MQTT_PORT", "1883"))
 # Credentials: prefer environment variables so the secret isn't pinned in source
