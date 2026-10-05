@@ -47,3 +47,6 @@ core.*
 
 # ── Offscreen QML render harness output (tools/render_console.py) ─────────
 docs/design/renders/
+
+# ── Personal Claude Code settings (per machine) ──────────────────────────
+.claude/settings.local.json
