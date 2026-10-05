@@ -10,32 +10,13 @@ CAN_INTERFACE = "can0"
 CAN_BITRATE = 500_000
 
 # ── OBD-II (Vgate vLinker FS) ────────────────────────────────────────────────
-# Stable by-id path (unique to the adapter's serial) — avoids ttyUSBn shuffling
-# with the SIM7600 modem which also claims ttyUSB0-4. Falls back to ttyUSB5.
-OBD_PORT = os.environ.get(
-    "OBD_PORT",
-    "/dev/serial/by-id/usb-www.vgatemall.com_vLinker_FS_D3C3D9C5-if00-port0",
-)
-# OBD acquisition mode on the vLinker (same serial port — only one runs):
-#   "monitor" — ELM327 ATMA passive CAN sniff: engine + chassis broadcast frames
-#               (RPM/coolant/throttle/intake/speed/accel + brake pressure/steering/
-#               wheel speeds/clutch). The "plug in and it works" rich path. No
-#               engine_load (not broadcast).
-#   "poll"    — classic Mode-01 PID polling (RPM/throttle/load/coolant only).
-OBD_MODE = os.environ.get("OBD_MODE", "monitor")
-# Which car the dash is in. Picks the OBD acquisition service:
-#   "corolla_hev" — 2023 Toyota Corolla 2.0 hybrid, the team's car (default):
-#                   gateway blocks broadcast CAN, so ToyotaPollService polls
-#                   ABS/EPS/hybrid/engine modules. Uses OBD_PORT if present,
-#                   else any vLinker on USB.
-#   "mx5_nc"      — 2007 Mazda MX-5 NC (retired): OBD_MODE above.
+# Adapter path. Empty = use any vLinker found under /dev/serial/by-id (stable
+# names, unaffected by the SIM7600 modem also claiming ttyUSB ports).
+OBD_PORT = os.environ.get("OBD_PORT", "")
+# Which car the dash is in — picks the data source. Only "corolla_hev" (2023
+# Toyota Corolla 2.0 hybrid, the team's car) today: its gateway blocks broadcast
+# CAN, so ToyotaPollService polls the ABS/EPS/hybrid/engine modules.
 CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")
-# Passive CAN sniffing of the NC's OBD-port HS-CAN (CanObdService). Needs a CAN
-# interface wired to the OBD port + the NC CAN IDs verified on the car. Off until
-# then; the ELM327 OBDService remains the active/diagnostics path.
-OBD_CAN_ENABLED   = os.environ.get("OBD_CAN_ENABLED", "0") == "1"
-OBD_CAN_INTERFACE = os.environ.get("OBD_CAN_INTERFACE", "can1")
-OBD_CAN_BITRATE   = int(os.environ.get("OBD_CAN_BITRATE", "500000"))
 
 # ── TPMS (rtl_433) ───────────────────────────────────────────────────────────
 RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]

@@ -9,8 +9,8 @@ Used by:
   • documentation / the server-agent contract.
 
 SOURCES (the physical/logical origin of the data):
-  obd    — OBD-II / engine CAN of the Mazda MX-5 NC (ELM327 OBDService now,
-           CanObdService passive-sniff later). Bus keys: sensor/obd_* + a few
+  obd    — the car's own data over OBD (Corolla: ToyotaPollService polling
+           the engine, hybrid, ABS and EPS modules). Bus keys: sensor/obd_* + a few
            chassis signals (brake_pressure, steering_angle, wheel_speed_*).
   front  — Front Pico node over our private CAN (0x100/0x101).
   rear   — Rear Pico node over our private CAN (0x110/0x111/0x112).
@@ -50,11 +50,8 @@ SOURCE_ORDER = [SRC_OBD, SRC_FRONT, SRC_REAR, SRC_MAIN, SRC_TPMS, SRC_ANALOG]
 # ── The catalog ──────────────────────────────────────────────────────────────
 # Each entry: key, label, unit, source, category, status.
 CATALOG = [
-    # ── OBD / engine CAN (Mazda MX-5 NC) ─────────────────────────────────────
-    # Engine PIDs via ELM327 today; richer chassis signals via passive CAN later.
-    # status reflects the default OBD_MODE="monitor" (ELM327 CAN sniff): every
-    # signal on the NC broadcast frames (0x201/0x240/0x085/0x081/0x231/0x4B0) is
-    # live. engine_load is NOT broadcast → only available in poll mode.
+    # ── OBD (the car's own data) ─────────────────────────────────────────────
+    # Shared keys every car fills the same way; Corolla-only channels further down.
     {"key": "obd_rpm",           "label": "Engine RPM",         "unit": "rpm",  "source": SRC_OBD, "category": "engine",      "status": "live"},
     {"key": "obd_throttle_pos",  "label": "Throttle Position",  "unit": "%",    "source": SRC_OBD, "category": "engine",      "status": "live"},
     {"key": "obd_engine_load",   "label": "Engine Load",        "unit": "%",    "source": SRC_OBD, "category": "engine",      "status": "live"},
