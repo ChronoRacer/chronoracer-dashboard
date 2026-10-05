@@ -2,7 +2,7 @@
 # Saves HDMI-A-1 (car-dash panel) EDID the moment it is detected.
 # Used once to capture a known-good EDID so it can be pinned in firmware,
 # making boot deterministic despite the panel's flaky hotplug/DDC line.
-SAVE=/home/alpaca/dashboard_app/cardash-edid.bin
+SAVE="$(dirname "$(readlink -f "$0")")/cardash-edid.bin"
 SRC=/sys/class/drm/card1-HDMI-A-1/edid
 while true; do
     if [ -s "$SRC" ]; then

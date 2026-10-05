@@ -243,7 +243,7 @@ ostatnia sekunda, a plik zostaje cały. Eksport:
 ## ⑥ Interfejs na zewnątrz: MQTT (`backend/services/mqtt_service.py`)
 
 Auto łączy się z brokerem MQTT, który działa jak poczta z tematami. Kontrakt ze wszystkimi polami:
-`SERVER_INSTRUCTIONS.md`.
+`docs/SERVER_INSTRUCTIONS.md`.
 
 | temat | kierunek | co |
 |---|---|---|
@@ -260,14 +260,18 @@ Rozłączenie zgłasza broker (LWT `offline`).
 
 Słabe punkty: klucz auta `car-95` i adres brokera na sztywno; brak TLS; większość kanałów w worku
 `extra` bez schematu; serwer dostaje 4 migawki na sekundę zamiast pełnych danych; `backend/api.py`
-to martwy szkic. W Corolli MQTT jest wyłączone (`MQTT_ENABLED=0` w `start-dashboard.sh`).
+to martwy szkic (usunięty 2026-10-05). MQTT jest domyślnie wyłączone; `MQTT_ENABLED=1` je włącza.
 
 ## Uruchamianie w aucie
 
 - Autostart: `~/.config/labwc/autostart` → `~/dashboard_app_corolla/start-dashboard.sh`.
 - Skrypt pilnuje jednej kopii aplikacji i restartuje ją po awarii. Restart = zabić proces aplikacji
   (`python -u main.py`), a skrypt uruchomi go ponownie po ~2 s.
-- Log aplikacji: `app.log` w katalogu aplikacji.
+- Log aplikacji: `app.log` w katalogu aplikacji. Przy każdym starcie log większy niż 5 MB przechodzi do
+  `app.log.1` (poprzedni do `app.log.2`). Powtarzające się problemy (brak adaptera, brak GPS) są
+  zapisywane raz, przy zmianie stanu.
+- Restart aplikacji: zabić proces `python -u main.py`, a skrypt startowy uruchomi ją ponownie.
+  Nie uruchamiać drugiego skryptu, dopóki stara aplikacja się nie zamknęła.
 
 ## Pliki, od których warto zacząć
 
