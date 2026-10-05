@@ -643,12 +643,6 @@ class Dashboard(QObject):
         _SENSOR_STALE_SECS). Modules show "—" for False instead of a bogus 0."""
         return list(self._sensorAvailable)
 
-    @Slot(result="QVariantList")
-    def sensorCatalogBySource(self):
-        """Full sensor catalog grouped by source (for the DiagTab)."""
-        from sensor_catalog import grouped_by_source
-        return grouped_by_source()
-
     @Slot(result="QVariantMap")
     def sensorValuesByKey(self):
         """Live value for every published bus key (catalog channels) that is
@@ -807,11 +801,6 @@ class Dashboard(QObject):
     @Property(float, notify=lapTimingChanged)
     def currentLapTime(self):
         return self._currentLapTime
-
-    # ---------- CHART ----------
-    @Slot(str, int, result="QVariantList")
-    def getChartData(self, sensor_key: str, n_points: int = 200):
-        return self._chart_service.get_chart_data(sensor_key, n_points)
 
     @Slot(str, float, int, result="QVariantList")
     def getChartDataWindowed(self, sensor_key: str, window_secs: float, n_points: int = 200):
@@ -1128,16 +1117,6 @@ class Dashboard(QObject):
             self.driverProfilesChanged.emit()
             self._publish_display_state()   # refresh availableProfiles on server
 
-    @Slot()
-    def save_current_layout(self):
-        slots = self._capture_current_slots()
-        if not slots:
-            return
-        self._driver_manager.save_slot_configs(None, slots)
-        self._slotConfigs = slots
-        self.configsChanged.emit()
-        self._publish_display_state()
-
     def _apply_profile(self):
         if not self._appEngine:
             return
@@ -1405,17 +1384,6 @@ class Dashboard(QObject):
                     item.setProperty("windowSecs", int(window))
         self._publish_display_state()
 
-    @Slot(str)
-    def saveConfigAs(self, name: str):
-        """Capture the current layout and save it as a new named config."""
-        slots = self._capture_current_slots()
-        ok = self._driver_manager.add_config(None, name.strip() or "Config", slots)
-        if ok:
-            self._slotConfigs = self._driver_manager.get_slot_configs()
-            self.slotConfigsChanged.emit()
-            self.configsChanged.emit()
-            self._publish_display_state()
-
     @Slot()
     def saveCurrentConfig(self):
         """Overwrite the currently active config with the current layout."""
@@ -1434,16 +1402,6 @@ class Dashboard(QObject):
             self.slotConfigsChanged.emit()
             self.configsChanged.emit()
             self._apply_profile()
-
-    @Slot(int)
-    def deleteConfig(self, idx: int):
-        """Delete config at index."""
-        ok = self._driver_manager.delete_config(None, idx)
-        if ok:
-            self._slotConfigs = self._driver_manager.get_slot_configs()
-            self.slotConfigsChanged.emit()
-            self.configsChanged.emit()
-            self._publish_display_state()
 
     # ---------- BUTTON HANDLING ----------
     @Slot(str)
@@ -1694,13 +1652,6 @@ class Dashboard(QObject):
         # directly) would leave the dash stuck at LEVEL_SETTINGS.
         self.dashboardLevel = LEVEL_NORMAL
 
-    # ---------- GPS MAP OVERLAY ----------
-    @Slot()
-    def openGpsMap(self):
-        self._gpsMapMode = "start"
-        self._set_overlay("loaderMap", "gps_map.qml", True)
-        self.dashboardLevel = LEVEL_GPS_MAP
-
     @Slot(str)
     def openGpsMapMode(self, mode: str):
         self._gpsMapMode = mode if mode in ("start", "s1", "s2") else "start"
@@ -1715,21 +1666,6 @@ class Dashboard(QObject):
     def closeGpsMap(self):
         self._set_overlay("loaderMap", "", False)
         self.dashboardLevel = LEVEL_NORMAL
-
-    @Slot()
-    def restartApp(self):
-        """Replace the current process with a fresh instance (clean restart).
-
-        Stop the acquisition services first — os.execv never returns, so without
-        this the serial ports, the rtl_433 subprocess (RTL-SDR), the MQTT socket
-        and sqlite handles would be leaked and the fresh process could fail to
-        reopen the busy devices."""
-        if _service_cleanup is not None:
-            try:
-                _service_cleanup()
-            except Exception as e:
-                print(f"[restart] cleanup error: {e}")
-        os.execv(sys.executable, [sys.executable] + sys.argv)
 
     # ---------- GPS PROPERTIES ----------
     @Property(float, notify=currentLatChanged)
@@ -2250,21 +2186,6 @@ class AdminBackend(QObject):
 
     # ── Race timer ────────────────────────────────────────────────────────────
 
-    @Property(float, notify=adminStateChanged)
-    def raceElapsed(self):
-        if self._server_race_active:
-            base = self._server_race_base
-            if self._server_race_running and self._server_race_sync_mono is not None:
-                base += time.monotonic() - self._server_race_sync_mono
-            return base
-        return self._race_timer.elapsed()
-
-    @Property(bool, notify=adminStateChanged)
-    def raceRunning(self):
-        if self._server_race_active:
-            return self._server_race_running
-        return self._race_timer.is_running
-
     @Slot(float, bool)
     def applyServerRaceTime(self, elapsed_secs: float, running: bool):
         """Apply an authoritative race time pushed by the server. Switches the
@@ -2403,28 +2324,12 @@ class AdminBackend(QObject):
         self._save_race_config()
         self.adminStateChanged.emit()
 
-    @Slot()
-    def setRaceStartNow(self):
-        self.setRaceStartEpoch(time.time())
-
-    @Slot(float)
-    def setRaceDuration(self, secs: float):
-        self._race_cfg["duration_secs"] = max(0.0, float(secs))
-        self._save_race_config()
-        self.adminStateChanged.emit()
-
     @Slot(float)
     def setRaceCorrection(self, secs: float):
         """Absolute correction offset (± seconds) applied to the countdown."""
         self._race_cfg["correction_secs"] = float(secs)
         self._save_race_config()
         self.adminStateChanged.emit()
-
-    @Slot(float)
-    def adjustRaceCorrection(self, delta_secs: float):
-        """Nudge the correction by a delta (e.g. +90 for +1:30)."""
-        cur = float(self._race_cfg.get("correction_secs") or 0.0)
-        self.setRaceCorrection(cur + float(delta_secs))
 
     # A race_set whose finish time moves by more than this is a NEW race, not a
     # resend (server re-pushes dash state after every reconnect) or a small
@@ -2678,10 +2583,6 @@ class AdminBackend(QObject):
         return self.targetLapTime
 
     @Property(float, notify=adminStateChanged)
-    def avgLapSecs(self):
-        return self._avg_lap_secs()
-
-    @Property(float, notify=adminStateChanged)
     def lapsToFlag(self):
         avg = self._avg_lap_secs()
         if avg > 0:
@@ -2863,7 +2764,7 @@ def _clear_qt_location_cache():
             shutil.rmtree(d, ignore_errors=True)
 
 
-# Set by main() to the service-cleanup closure; called on quit and by restartApp.
+# Set by main() to the service-cleanup closure; called on quit.
 _service_cleanup = None
 
 
@@ -3074,7 +2975,7 @@ def main():
     for inp in inputs:
         inp.start()
 
-    # Single cleanup path for every service, used on normal quit AND on restartApp
+    # Single cleanup path for every service, used on normal quit
     # (os.execv). Guarded so it runs once even if both fire. Each stop is isolated
     # so one failing service can't leave the rest running.
     _cleaned = {"done": False}
