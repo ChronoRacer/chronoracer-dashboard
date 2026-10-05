@@ -38,7 +38,6 @@ from services.state_store import StateStore
 from services.overlay_manager import OverlayManager
 from services.driver_manager import DriverManager
 from services.can_service import CANService
-from services.obd_service import OBDService
 from services.tpms_service import TPMSService
 from services.chart_service import ChartDataService
 from services.timers import RaceTimer, StintTimer
@@ -2854,27 +2853,13 @@ def main():
     tpms_service = TPMSService(bus, config.RTL433_ARGS, config.TPMS_ID_MAP)
     tpms_service.start()
 
-    # OBD always runs on the real adapter (never simulated), even under --sim.
-    # It reports its true status on the bus (connected / disconnected / unavailable).
-    # CAR_PROFILE picks the car; for the MX-5, OBD_MODE selects how we read the
-    # vLinker: passive CAN monitor (rich, default) or classic PID polling.
-    if getattr(config, "CAR_PROFILE", "mx5_nc") == "corolla_hev":
-        from services.toyota_poll_service import ToyotaPollService
-        obd_service = ToyotaPollService(bus, config.OBD_PORT)
-    elif getattr(config, "OBD_MODE", "monitor") == "monitor":
-        from services.elm_can_sniffer import ElmCanSnifferService
-        obd_service = ElmCanSnifferService(bus, config.OBD_PORT)
-    else:
-        obd_service = OBDService(bus, config.OBD_PORT)
+    # OBD: the car's own data, read the way CAR_PROFILE's car needs. It always
+    # runs on the real adapter and reports its true link state on the bus.
+    if getattr(config, "CAR_PROFILE", "corolla_hev") != "corolla_hev":
+        print(f"[obd] unknown CAR_PROFILE {config.CAR_PROFILE!r} — using corolla_hev")
+    from services.toyota_poll_service import ToyotaPollService
+    obd_service = ToyotaPollService(bus, config.OBD_PORT)
     obd_service.start()
-
-    # Optional: passive sniff of the NC's OBD-port CAN (high-rate engine/chassis).
-    # Off unless a CAN interface is wired to the OBD port and IDs are verified.
-    can_obd_service = None
-    if getattr(config, "OBD_CAN_ENABLED", False):
-        from services.can_obd_service import CanObdService
-        can_obd_service = CanObdService(bus, config.OBD_CAN_INTERFACE, config.OBD_CAN_BITRATE)
-        can_obd_service.start()
 
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
@@ -2987,7 +2972,7 @@ def main():
         for name, svc in (
             ("mqtt", mqtt_service), ("racebox", racebox_service),
             ("obd", obd_service),
-            ("can_obd", can_obd_service), ("can", can_service),
+            ("can", can_service),
             ("tpms", tpms_service), ("lap_timing", lap_timing_svc),
             ("csv_logger", csv_logger), ("drive_store", drive_store), ("sim_sensor", sim_sensor),
         ):
