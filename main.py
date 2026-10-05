@@ -42,7 +42,6 @@ from services.obd_service import OBDService
 from services.tpms_service import TPMSService
 from services.chart_service import ChartDataService
 from services.timers import RaceTimer, StintTimer
-from services.gps_service import ModemSerialWorker, GPSService, NmeaGPSService
 from services.racebox_service import RaceBoxService
 from services.track_profile_service import TrackProfileService
 from services.lap_timing_service import LapTimingService
@@ -1078,7 +1077,7 @@ class Dashboard(QObject):
             stamps=self._state_store.get_sensor_timestamps(),
             now=time.time(),
             catalog=SENSOR_CATALOG,
-            gps_enabled=bool(config.GPS_ENABLED),
+            gps_enabled=bool(getattr(config, "RACEBOX_ENABLED", False)),   # RaceBox is the car's GPS
             network_name=self._networkName,
             signal_strength=self._signalStrength,
             server_connected=self._serverConnected,
@@ -2901,33 +2900,12 @@ def main():
     # ── GPS / track / lap services ─────────────────────────────────────────────
     track_profile_svc = TrackProfileService(bus, config.TRACK_PROFILES_DB)
 
-    smooth_alpha    = getattr(config, "GPS_SMOOTH_ALPHA",    0.35)
     hdop_threshold  = getattr(config, "GPS_HDOP_THRESHOLD",  3.0)
 
-    # Real GNSS only. ModemManager owns the AT ports for 4G, so read the modem's
-    # raw NMEA stream directly (and let MM power the GNSS in unmanaged mode).
-    modem_worker = None
-    gps_service = None
-    if getattr(config, "GPS_ENABLED", True):
-        gps_service = NmeaGPSService(
-            bus,
-            nmea_port=getattr(config, "GPS_NMEA_PORT", "/dev/ttyUSB1"),
-            baudrate=config.GPS_BAUDRATE,
-            quality_threshold=config.GPS_QUALITY_THRESHOLD,
-            smooth_alpha=smooth_alpha,
-        )
-    else:
-        print("[GPS] disabled (config.GPS_ENABLED=0) — skipping NmeaGPSService")
-
-    # RaceBox Mini over BLE: the car's actual GPS source (25 Hz), publishing the
-    # same gps_* topics as gps_service above. Both can be enabled at once (e.g.
-    # while validating the RaceBox against the modem's fix) — warn since they'd
-    # then race to publish the same topics, but don't block either.
+    # RaceBox Mini over BLE: the car's GPS (25 Hz), publishing the gps_* topics
+    # lap timing and the dash read.
     racebox_service = None
     if getattr(config, "RACEBOX_ENABLED", True):
-        if gps_service is not None:
-            print("[racebox] WARNING: RACEBOX_ENABLED and GPS_ENABLED are both on "
-                  "— two GPS sources publishing the same gps_* topics")
         racebox_service = RaceBoxService(
             bus,
             address=getattr(config, "RACEBOX_ADDRESS", None) or None,
@@ -2944,8 +2922,6 @@ def main():
         config.GPS_QUALITY_THRESHOLD,
         hdop_threshold,
     )
-    if gps_service is not None:
-        gps_service.start()
     if racebox_service is not None:
         racebox_service.start()
     lap_timing_svc.start()
@@ -3108,7 +3084,7 @@ def main():
             return
         _cleaned["done"] = True
         for name, svc in (
-            ("mqtt", mqtt_service), ("gps", gps_service), ("racebox", racebox_service),
+            ("mqtt", mqtt_service), ("racebox", racebox_service),
             ("obd", obd_service),
             ("can_obd", can_obd_service), ("can", can_service),
             ("tpms", tpms_service), ("lap_timing", lap_timing_svc),

@@ -45,10 +45,6 @@ RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]
 # Example: {"0xABCD1234": "fl", "0xDEAD5678": "fr", ...}
 TPMS_ID_MAP: dict[str, str] = {}
 
-# ── Simulation ────────────────────────────────────────────────────────────────
-# Overridden to True by --sim CLI flag; also auto-set if no hardware detected.
-SIM_MODE = False
-
 # ── Race info ─────────────────────────────────────────────────────────────────
 # How long (seconds) before the "Position in class" freshness bar fully decays to gray.
 POSITION_DECAY_SECS = 60
@@ -64,30 +60,16 @@ DASH_SCREEN_INDEX = 0
 # ── Logging ───────────────────────────────────────────────────────────────────
 LOG_DIR = "logs"
 
-# ── GPS / SIM7600 GNSS ────────────────────────────────────────────────────────
-GPS_PORT               = "/dev/ttyUSB2"
-GPS_BAUDRATE           = 115200
-GPS_POLL_INTERVAL      = 1.0    # seconds between AT+CGPSINFO polls
-# Use the real GNSS module even when running with --sim (rest of sensors stay
-# simulated). Equivalent to passing the --real-gps CLI flag.
-GPS_REAL               = False
-# GPS off by default: the SIM7600 modem / NMEA port (ttyUSB1) isn't present, so
-# NmeaGPSService just floods the log with open-failure retries. Set GPS_ENABLED=1
-# to re-enable once the modem/GNSS is wired.
-GPS_ENABLED            = os.environ.get("GPS_ENABLED", "0") == "1"
-# Real GPS path: ModemManager owns the AT ports (ttyUSB2/3) for 4G, so we read
-# the modem's raw NMEA stream from this free port instead of polling AT commands.
-# ModemManager is asked to power the GNSS in "unmanaged" mode on start.
-GPS_NMEA_PORT          = "/dev/ttyUSB1"
+# ── Lap timing from GPS (RaceBox) ─────────────────────────────────────────────
 GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossing triggers
 GPS_MIN_LAP_TIME       = 10.0   # seconds — shorter crossings ignored
 GPS_CROSSING_COOLDOWN  = 15.0   # seconds between re-triggers of same line
+GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 
 # ── RaceBox Mini GPS (BLE) ────────────────────────────────────────────────────
-# In-car position source: RaceBox Mini's own u-blox GNSS over Bluetooth LE
-# (25 Hz), replacing the SIM7600's NMEA path (which needs GPS_ENABLED=1 to
-# use). Publishes the same gps_* bus topics as NmeaGPSService — see
-# backend/services/racebox_service.py.
+# The car's GPS: RaceBox Mini's own u-blox GNSS over Bluetooth LE (25 Hz),
+# publishing the gps_* bus topics lap timing and the dash read — see
+# backend/services/racebox_service.py. (The SIM7600 modem is used for 4G only.)
 RACEBOX_ENABLED        = os.environ.get("RACEBOX_ENABLED", "1") == "1"
 # Empty string ⇒ RaceBoxService scans by RACEBOX_NAME_PREFIX instead.
 RACEBOX_ADDRESS        = os.environ.get("RACEBOX_ADDRESS", "C4:31:08:6A:C9:B8")
@@ -96,15 +78,6 @@ RACEBOX_LOG_EVERY      = 5.0    # seconds between status log lines
 
 # ── Track profiles ────────────────────────────────────────────────────────────
 TRACK_PROFILES_DB      = "tracks/track_profiles.db"
-
-# ── GPS sim track (used only in --sim mode) ───────────────────────────────────
-GPS_SIM_CENTER_LAT     = 51.0
-GPS_SIM_CENTER_LON     = 20.5
-GPS_SIM_RADIUS_M       = 200.0
-
-# ── GPS Phase 2 options ───────────────────────────────────────────────────────
-GPS_SMOOTH_ALPHA       = 0.35   # EMA weight for new sample (0 = off, 1 = no smoothing)
-GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 
 # ── Electra Racing MQTT integration ───────────────────────────────────────────
 # Synthetic "Symulowany" channel (SimSensorService). SIM_SENSOR_ENABLED=0 hides
