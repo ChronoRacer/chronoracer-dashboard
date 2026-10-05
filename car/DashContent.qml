@@ -9,9 +9,9 @@ Item {
     readonly property var modules: [
         "single_gauge.qml",     // 0
         "tire_pressure.qml",    // 1
-        "temp_bars.qml",        // 2
+        "",                     // 2 (was temp_bars.qml — unreachable, removed; keeps indices)
         "six_data.qml",         // 3
-        "QML/LiveChart.qml",    // 4
+        "",                     // 4 (was QML/LiveChart.qml — unreachable, removed; keeps indices)
         "race_info.qml",        // 5
         "four_gauges.qml",      // 6
         "single_gauge_v2.qml",  // 7
