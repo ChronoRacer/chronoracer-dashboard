@@ -2810,7 +2810,7 @@ def main():
             bus,
             address=getattr(config, "RACEBOX_ADDRESS", None) or None,
             name_prefix=getattr(config, "RACEBOX_NAME_PREFIX", "RaceBox"),
-            log_every=getattr(config, "RACEBOX_LOG_EVERY", 5.0),
+            log_every=getattr(config, "RACEBOX_LOG_EVERY", 300.0),
         )
     else:
         print("[racebox] disabled (config.RACEBOX_ENABLED=0) — skipping RaceBoxService")

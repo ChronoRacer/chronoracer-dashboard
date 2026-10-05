@@ -343,9 +343,12 @@ class RaceBoxService:
             # makes the RaceBox advertise again, so one more scan is enough.
             device = await self._find_device()
         if device is None:
-            print(f"[racebox] device not found "
-                  f"(address={self._address!r} prefix={self._name_prefix!r})")
+            if not getattr(self, "_reported_missing", False):    # once per absence
+                print(f"[racebox] device not found "
+                      f"(address={self._address!r} prefix={self._name_prefix!r}) — still looking")
+                self._reported_missing = True
             return False
+        self._reported_missing = False
 
         from bleak import BleakClient
 
@@ -466,11 +469,17 @@ class RaceBoxService:
         self._maybe_log_status(msg)
 
     def _maybe_log_status(self, msg: dict) -> None:
+        """One line when the fix is gained or lost, otherwise one every
+        log_every seconds — not a "no fix" line every few seconds while the
+        car sits in a garage."""
         now = time.monotonic()
-        if now - self._last_log < self._log_every:
+        has_fix = msg["fix"] >= 2
+        changed = has_fix != getattr(self, "_last_has_fix", None)
+        if not changed and now - self._last_log < self._log_every:
             return
+        self._last_has_fix = has_fix
         self._last_log = now
-        if msg["fix"] >= 2:
+        if has_fix:
             print(f"[racebox] fix={msg['fix']} sats={msg['sats']} "
                   f"{msg['lat']:.6f},{msg['lon']:.6f} pdop={msg['pdop']:.2f}")
         else:
