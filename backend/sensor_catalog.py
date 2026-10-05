@@ -19,7 +19,7 @@ SOURCES (the physical/logical origin of the data):
   analog — direct analog senders (oil/brake/etc.). NOTE: wiring/owning-module is
            still TBC for these — provisional source, confirm and re-tag.
 
-STATUS:
+STATUS (for the Corolla):
   live     — currently published on the bus on real hardware.
   planned  — defined, not yet streaming (needs the sniffer / sender wired).
   disabled — intentionally turned off in config.
@@ -59,10 +59,10 @@ CATALOG = [
     {"key": "obd_intake_temp",   "label": "Intake Air Temp",    "unit": "°C",   "source": SRC_OBD, "category": "temperature", "status": "live"},
     {"key": "obd_accel_pos",     "label": "Accelerator Pedal",  "unit": "%",    "source": SRC_OBD, "category": "engine",      "status": "live"},
     {"key": "obd_vehicle_speed", "label": "Vehicle Speed (OBD)","unit": "km/h", "source": SRC_OBD, "category": "speed",       "status": "live"},
-    {"key": "brake_pressure",    "label": "Brake Pressure",     "unit": "kPa",  "source": SRC_OBD, "category": "brakes",      "status": "live"},
+    {"key": "brake_pressure",    "label": "Brake Pressure",     "unit": "kPa",  "source": SRC_OBD, "category": "brakes",      "status": "planned"},
     {"key": "brake_switch",      "label": "Brake Switch",       "unit": "",     "source": SRC_OBD, "category": "brakes",      "status": "live"},
     {"key": "steering_angle",    "label": "Steering Angle",     "unit": "°",    "source": SRC_OBD, "category": "chassis",     "status": "live"},
-    {"key": "clutch_switch",     "label": "Clutch Switch",      "unit": "",     "source": SRC_OBD, "category": "driveline",   "status": "live"},
+    {"key": "clutch_switch",     "label": "Clutch Switch",      "unit": "",     "source": SRC_OBD, "category": "driveline",   "status": "planned"},
     {"key": "wheel_speed_fl",    "label": "Wheel Speed FL",     "unit": "km/h", "source": SRC_OBD, "category": "speed",       "status": "live"},
     {"key": "wheel_speed_fr",    "label": "Wheel Speed FR",     "unit": "km/h", "source": SRC_OBD, "category": "speed",       "status": "live"},
     {"key": "wheel_speed_rl",    "label": "Wheel Speed RL",     "unit": "km/h", "source": SRC_OBD, "category": "speed",       "status": "live"},
@@ -73,11 +73,11 @@ CATALOG = [
     # (~60 s) cadence: engine-health / mixture trend, not high-rate telemetry.
     {"key": "obd_short_fuel_trim","label": "Short Fuel Trim",   "unit": "%",    "source": SRC_OBD, "category": "diagnostics", "status": "live"},
     {"key": "obd_long_fuel_trim", "label": "Long Fuel Trim",    "unit": "%",    "source": SRC_OBD, "category": "diagnostics", "status": "live"},
-    {"key": "obd_fuel_status",    "label": "Fuel System Status","unit": "",     "source": SRC_OBD, "category": "diagnostics", "status": "live"},
+    {"key": "obd_fuel_status",    "label": "Fuel System Status","unit": "",     "source": SRC_OBD, "category": "diagnostics", "status": "planned"},
     {"key": "obd_lambda_cmd",     "label": "Lambda Commanded",  "unit": "λ",    "source": SRC_OBD, "category": "diagnostics", "status": "live"},
     {"key": "obd_lambda_o2",      "label": "Lambda Measured",   "unit": "λ",    "source": SRC_OBD, "category": "diagnostics", "status": "live"},
     {"key": "obd_o2_current",     "label": "O2 Sensor Current", "unit": "mA",   "source": SRC_OBD, "category": "diagnostics", "status": "live"},
-    {"key": "obd_map",            "label": "Manifold Pressure", "unit": "kPa",  "source": SRC_OBD, "category": "diagnostics", "status": "live"},
+    {"key": "obd_map",            "label": "Manifold Pressure", "unit": "kPa",  "source": SRC_OBD, "category": "diagnostics", "status": "planned"},
     {"key": "obd_baro",           "label": "Barometric Press.", "unit": "kPa",  "source": SRC_OBD, "category": "diagnostics", "status": "live"},
     {"key": "obd_timing_adv",     "label": "Timing Advance",    "unit": "°",    "source": SRC_OBD, "category": "diagnostics", "status": "live"},
     {"key": "obd_module_voltage", "label": "Module Voltage",    "unit": "V",    "source": SRC_OBD, "category": "diagnostics", "status": "live"},
@@ -120,11 +120,11 @@ CATALOG = [
     {"key": "gps_hdop",            "label": "GPS HDOP",        "unit": "",     "source": SRC_MAIN, "category": "gps",    "status": "live"},
     {"key": "gps_sats",            "label": "GPS Satellites",  "unit": "",     "source": SRC_MAIN, "category": "gps",    "status": "live"},
     {"key": "gps_fix_quality",     "label": "GPS Fix",         "unit": "",     "source": SRC_MAIN, "category": "gps",    "status": "live"},
-    {"key": "gps_lap_distance",    "label": "Lap Distance",    "unit": "m",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},
-    {"key": "gps_session_distance","label": "Session Distance","unit": "m",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},
-    {"key": "gps_delta_best",      "label": "Delta to Best",   "unit": "s",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},
-    {"key": "gps_predicted_time",  "label": "Predicted Lap",   "unit": "s",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},
-    {"key": "gps_track_progress",  "label": "Track Progress",  "unit": "%",    "source": SRC_MAIN, "category": "timing", "status": "disabled"},
+    {"key": "gps_lap_distance",    "label": "Lap Distance",    "unit": "m",    "source": SRC_MAIN, "category": "timing", "status": "live"},
+    {"key": "gps_session_distance","label": "Session Distance","unit": "m",    "source": SRC_MAIN, "category": "timing", "status": "live"},
+    {"key": "gps_delta_best",      "label": "Delta to Best",   "unit": "s",    "source": SRC_MAIN, "category": "timing", "status": "live"},
+    {"key": "gps_predicted_time",  "label": "Predicted Lap",   "unit": "s",    "source": SRC_MAIN, "category": "timing", "status": "live"},
+    {"key": "gps_track_progress",  "label": "Track Progress",  "unit": "%",    "source": SRC_MAIN, "category": "timing", "status": "live"},
 
     # ── TPMS (rtl_433) ───────────────────────────────────────────────────────
     {"key": "tire_pressure_fl", "label": "Tire Pressure FL", "unit": "bar", "source": SRC_TPMS, "category": "tires", "status": "planned"},
