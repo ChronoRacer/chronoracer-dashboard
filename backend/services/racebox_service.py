@@ -1,12 +1,10 @@
 """
 RaceBoxService — 25 Hz GPS/IMU source from a RaceBox Mini over BLE.
 
-Replaces (or augments — see main.py's double-source warning) the SIM7600
-NMEA/AT-command path with a RaceBox Mini's own u-blox GNSS module, streamed
-over Bluetooth LE Nordic UART Service (NUS) notifications. Publishes the
-*exact same bus topics* as GPSService/NmeaGPSService (backend/services/
-gps_service.py) so nothing downstream (StateStore → mqtt_service._SCHEMA_MAP
-→ pit-wall GPS tab, LapTimingService) needs to change.
+The car's GPS: a RaceBox Mini's own u-blox GNSS module, streamed over
+Bluetooth LE Nordic UART Service (NUS) notifications. Publishes the gps_* bus
+topics everything downstream reads (StateStore → mqtt_service._SCHEMA_MAP →
+pit-wall GPS tab, LapTimingService).
 
 Protocol: RaceBox streams UBX-framed messages on the NUS TX characteristic:
     0xB5 0x62 | class 0xFF | id 0x01 | len(u16 LE)=80 | payload | 2B Fletcher-8
@@ -25,7 +23,7 @@ RaceBoxService is a thin daemon-thread wrapper (own asyncio loop + bleak)
 around those functions: scan/connect, feed notifications to the framer,
 publish bus_updates() for each decoded frame, and reconnect with backoff.
 
-Bus topics published (identical to GPSService/NmeaGPSService)
+Bus topics published
 ────────────────────────────────────────────────────────────────────────────
   sensor/gps_latitude   float  decimal degrees (+ = N)      — only with fix
   sensor/gps_longitude  float  decimal degrees (+ = E)      — only with fix
@@ -41,7 +39,7 @@ Bus topics published (identical to GPSService/NmeaGPSService)
   sensor/gps_sats       float  number of GNSS satellites used — always published
   event/gps_fix         dict   {fix: bool, quality: int, sats: int, hdop: float}
                                quality: 0=no fix, 1=2D, 2=3D (RaceBox fix 0/2/3
-                               remapped to match GPSService's convention)
+                               remapped to the dash's convention)
 
 "fix" gating (R2): position/speed/heading/altitude are only published when
 the RaceBox reports fix >= 2 (2D or 3D). Without a fix, gps_sats, gps_hdop

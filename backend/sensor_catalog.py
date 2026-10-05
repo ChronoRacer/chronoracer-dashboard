@@ -22,7 +22,7 @@ SOURCES (the physical/logical origin of the data):
 STATUS:
   live     — currently published on the bus on real hardware.
   planned  — defined, not yet streaming (needs the sniffer / sender wired).
-  disabled — intentionally turned off in config (e.g. GPS via GPS_ENABLED=0).
+  disabled — intentionally turned off in config.
 """
 
 # ── Source + status constants ────────────────────────────────────────────────
