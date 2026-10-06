@@ -77,45 +77,10 @@ Rectangle {
         return prof.sensorIndex >= 0 && cachedAvail.length > prof.sensorIndex && cachedAvail[prof.sensorIndex] === true
     }
 
+    // This car's channels (dashboard.gaugeChannelsWith); a saved channel the
+    // car doesn't have is appended with available:false.
     function buildSensorList() {
-        var list = dashboard.sensorList
-        var result = []
-        if (list) {
-            for (var i = 0; i < list.length; i++) {
-                result.push({
-                    "name": list[i].displayName,
-                    "key": list[i].key,
-                    "sensorIndex": list[i].sensorIndex,
-                    "unit": list[i].unit,
-                    "min": list[i].min,
-                    "warning": list[i].warning,
-                    "alarm": list[i].alarm,
-                    "max": list[i].max,
-                    "alarmDirection": list[i].alarmDirection,
-                    "byKey": false
-                })
-            }
-        }
-        // Append OBD channels (RPM/coolant/etc.) — value looked up by bus key.
-        var obd = dashboard.obdGaugeProfiles()
-        if (obd) {
-            for (var k = 0; k < obd.length; k++) {
-                result.push({
-                    "name": obd[k].name,
-                    "key": obd[k].key,
-                    "sensorIndex": -1,
-                    "unit": obd[k].unit,
-                    "min": obd[k].min,
-                    "warning": obd[k].warning,
-                    "alarm": obd[k].alarm,
-                    "max": obd[k].max,
-                    "alarmDirection": obd[k].alarmDirection,
-                    "byKey": true
-                })
-            }
-        }
-        sensorProfiles = result
-        // If we have a selected key, find its index
+        sensorProfiles = dashboard.gaugeChannelsWith(selectedSensorKey !== "" ? [selectedSensorKey] : [])
         if (selectedSensorKey !== "") {
             for (var j = 0; j < sensorProfiles.length; j++) {
                 if (sensorProfiles[j].key === selectedSensorKey) {
@@ -124,6 +89,16 @@ Rectangle {
                 }
             }
         }
+    }
+
+    // Centre readout: value, "—" with no fresh reading, or a note that this car
+    // has no such channel.
+    function valueTextFor(prof) {
+        if (!prof) return "—"
+        if (prof.available === false) return "brak w tym aucie"
+        if (!hasValueForProf(prof)) return "—"
+        var val = valueForProf(prof)
+        return prof.unit === "bar" ? val.toFixed(2) : Math.round(val).toString()
     }
 
     // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
@@ -138,12 +113,7 @@ Rectangle {
         var key = cfg.config.sensorKey
         if (key && key !== "") {
             selectedSensorKey = key
-            for (var i = 0; i < sensorProfiles.length; i++) {
-                if (sensorProfiles[i].key === key) {
-                    selectedProfileIndex = i
-                    return
-                }
-            }
+            buildSensorList()
         }
     }
 
@@ -199,11 +169,11 @@ Rectangle {
             var angleWarn = valToDeg(warnVal, minVal, maxVal, startDeg, endDeg)
             var angleAlarm = valToDeg(alarmVal, minVal, maxVal, startDeg, endDeg)
 
-            // Thresholds past the scale are the catalog's "no alarm" sentinel
-            // (10^9) — don't draw them as a marker labelled 1000000000.
-            if (warnVal <= maxVal)
+            // Thresholds past either end of the scale mean "no alarm"
+            // (dashboard.gaugeChannelsWith) — no marker for them.
+            if (warnVal >= minVal && warnVal <= maxVal)
                 drawMarkerAndLabelAtAngle(ctx, cx, cy, rMid, angleWarn, 8, "#FFD60A", String(warnVal))
-            if (alarmVal <= maxVal)
+            if (alarmVal >= minVal && alarmVal <= maxVal)
                 drawMarkerAndLabelAtAngle(ctx, cx, cy, rMid, angleAlarm, 8, "#FF3B30", String(alarmVal))
 
             var dataArcThickness = 24
@@ -391,19 +361,14 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         color: "#FFFFFF"
         font.family: "AspireSCBlackOblique-Regular"
-        font.pixelSize: Math.min(parent.width, parent.height) * 0.15
+        font.pixelSize: Math.min(parent.width, parent.height) * (text.length > 8 ? 0.07 : 0.15)
         font.bold: true
 
         text: {
             if (root.sensorProfiles.length === 0) return "---"
             var prof = root.sensorProfiles[root.selectedProfileIndex]
             if (!prof) return "---"
-            if (root.hasValueForProf(prof)) {
-                var val = root.valueForProf(prof)
-                if (prof.unit === "bar") return val.toFixed(2)
-                return Math.round(val).toString()
-            }
-            return "—"
+            return root.valueTextFor(prof)
         }
     }
 
@@ -610,7 +575,7 @@ Rectangle {
             }
         }
 
-        function onSensorListChanged() {
+        function onGaugeChannelsChanged() {
             buildSensorList()
         }
         function onSlotConfigsChanged() { applySlotConfig() }
