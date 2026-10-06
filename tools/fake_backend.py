@@ -12,7 +12,7 @@ import json
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from backend.commands import menu_action, menu_payload
+from backend.controls.commands import menu_action, menu_payload
 
 # name -> "prop" | "slot" | "signal" — full surface QML in car/ may call on
 # `dashboard`.
@@ -139,7 +139,7 @@ def _chart_data_windowed(self, key, window_secs, n_points):
 
 def _eta_minutes(self, key):
     # Unlike the real Dashboard.etaMinutes (which computes via
-    # backend.projection.eta_for_channel from channelStats+thresholdFor —
+    # backend.dash.projection.eta_for_channel from channelStats+thresholdFor —
     # see main.py), the fake reads a plain scenario["eta"][key] lookup:
     # scenarios already carry independent "stats"/"thresholds" blobs for
     # other slots (channelStats/thresholdFor), and this task's brief
@@ -192,7 +192,7 @@ def _set_gauge_menu_level(self, level, first_level, has_positions):
 
 
 def _menu_action(self, level, button, style_count, position_count, cursor_cycles):
-    # Not a fake at all — the real state machine (backend.commands is pure
+    # Not a fake at all — the real state machine (backend.controls.commands is pure
     # Python, no Qt), so a render exercises exactly the transitions the car
     # does. Only the *plumbing* around it is faked here.
     self.calls.append(("menu_action", (level, button, style_count, position_count, cursor_cycles)))
@@ -200,7 +200,7 @@ def _menu_action(self, level, button, style_count, position_count, cursor_cycles
 
 
 def _report_menu(self, section_index, mode, title, items, index, style, style_count, cell, hint):
-    # Same: the payload contract itself (backend.commands.menu_payload) is
+    # Same: the payload contract itself (backend.controls.commands.menu_payload) is
     # the real one, so a scenario render also proves the payload builds.
     payload = menu_payload(mode, title, items, index, style, style_count, cell, hint)
     self._data["gaugeMenuHint"] = hint

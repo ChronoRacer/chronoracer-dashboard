@@ -1,5 +1,5 @@
-from backend.display_state import build_display_state
-from backend.modules import registry_for_qml, CYCLE_ORDER
+from backend.dash.display_state import build_display_state
+from backend.dash.modules import registry_for_qml, CYCLE_ORDER
 
 SLOTS = [{"module": 1, "config": {"sensorKey": "obd_coolant_temp", "style": 2}},
          {"module": 7, "config": {}},

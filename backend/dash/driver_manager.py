@@ -25,7 +25,7 @@ import shutil
 import threading
 from typing import Any, Optional
 
-from backend.services.telemetry_bus import TelemetryBus
+from backend.data_bus.telemetry_bus import TelemetryBus
 
 DRIVER_PROFILES_FILE = "driver_profiles.json"
 DRIVER_PROFILES_BACKUP_FILE = "driver_profiles.json.pre-v2"
@@ -56,8 +56,8 @@ MAX_CONFIGS = 5
 def _migrate_v1_to_v2(data: dict) -> dict:
     """Remap legacy module indices (0-8) to the new module ids (1-7), carrying
     a per-slot `style` and turning numeric sensor indices into sensor keys."""
-    from backend.modules import migrate_legacy_slot
-    from backend.sensor_profiles import get_sensor_list_for_qml
+    from backend.dash.modules import migrate_legacy_slot
+    from backend.sensors.sensor_profiles import get_sensor_list_for_qml
     idx_to_key = {p["sensorIndex"]: p["key"] for p in get_sensor_list_for_qml()}
     for profile in data.get("profiles", {}).values():
         for cfg in profile.get("configs", []):

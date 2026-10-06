@@ -23,7 +23,7 @@ import time
 from contextlib import contextmanager
 from typing import Optional
 
-from backend.services.telemetry_bus import TelemetryBus
+from backend.data_bus.telemetry_bus import TelemetryBus
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS track_profiles (

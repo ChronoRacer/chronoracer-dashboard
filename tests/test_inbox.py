@@ -1,5 +1,5 @@
 import json
-from backend.inbox import Inbox
+from backend.dash.inbox import Inbox
 
 
 def test_add_ack_done_roundtrip(tmp_repo):

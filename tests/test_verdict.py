@@ -1,4 +1,4 @@
-from backend.verdict import compute_verdict, channel_state, format_value
+from backend.dash.verdict import compute_verdict, channel_state, format_value
 
 THR = {"min": 60, "max": 120, "warning": 102, "alarm": 111, "warningHi": None, "alarmHi": None, "direction": "high", "unit": "°C", "label": "Temperatura cieczy"}
 LOW = {"min": 1.4, "max": 2.8, "warning": 1.8, "alarm": 1.6, "warningHi": 2.4, "alarmHi": 2.6, "direction": "low", "unit": "bar", "label": "Tył P"}

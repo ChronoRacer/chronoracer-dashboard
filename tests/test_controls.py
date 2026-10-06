@@ -1,5 +1,5 @@
 """
-Tests for backend/controls.py — the single entry point for every setting and
+Tests for backend/controls/controls.py — the single entry point for every setting and
 action, from the car (local) or the pit wall (remote).
 
 The parity table pins every pit-wall command to exactly what the old
@@ -11,7 +11,7 @@ import pathlib
 
 import pytest
 
-from backend.controls import CONTROLS, ControlCenter, Control, load_policy
+from backend.controls.controls import CONTROLS, ControlCenter, Control, load_policy
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -350,7 +350,7 @@ def test_hardening_reads_fields_the_old_chain_printed_raw():
 
 
 def test_build_control_center_wires_policy_and_overlay(tmp_path):
-    from backend.controls import build_control_center
+    from backend.controls.controls import build_control_center
     pol = tmp_path / "p.json"
     pol.write_text(json.dumps({"message": {"remote": False}}))
     shown = []

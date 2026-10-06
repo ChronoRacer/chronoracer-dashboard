@@ -32,7 +32,7 @@ SRC_REAR   = "rear"
 SRC_MAIN   = "main"
 SRC_TPMS   = "tpms"
 SRC_ANALOG = "analog"
-SRC_SIM    = "sim"      # synthetic channels (no hardware) — see services/sim_sensor_service.py
+SRC_SIM    = "sim"      # synthetic channels (no hardware) — see backend/data_sources/sim_sensor_service.py
 
 SOURCE_LABELS = {
     SRC_OBD:    "OBD / Engine CAN",

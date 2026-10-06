@@ -1,4 +1,4 @@
-from backend.ackflash import AckFlash
+from backend.dash.ackflash import AckFlash
 
 
 def test_inactive_before_any_trigger():

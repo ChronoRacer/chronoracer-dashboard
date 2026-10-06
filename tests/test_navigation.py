@@ -1,7 +1,7 @@
-from backend.commands import (next_view, VIEWS, gauge_menu_should_close, takeover_ok_consumes,
-                              menu_action, menu_first_level, menu_payload, MENU_ACTIONS,
-                              module_menu_available,
-                              MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)
+from backend.controls.commands import (next_view, VIEWS, gauge_menu_should_close, takeover_ok_consumes,
+                                       menu_action, menu_first_level, menu_payload, MENU_ACTIONS,
+                                       module_menu_available,
+                                       MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)
 
 
 def test_next_view_moves_without_wrap():
@@ -24,7 +24,7 @@ def test_unknown_current_goes_to_overview():
 
 STYLE, POSITION, CHANNEL = MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL
 
-# How the seven modules map onto the machine (backend/modules.py knows
+# How the seven modules map onto the machine (backend/dash/modules.py knows
 # `styles` and `configKind`; `positions` is what each module's own
 # _positionRows() returns — see car/console/modules/*.qml).
 MODULE_SHAPES = {
@@ -45,7 +45,7 @@ def test_first_level_skips_style_for_a_single_style_module():
 
 
 def test_every_module_opens_on_the_level_its_style_count_implies():
-    from backend.modules import MODULES, module_position_count
+    from backend.dash.modules import MODULES, module_position_count
     assert {m["name"] for m in MODULES} == set(MODULE_SHAPES)
     for m in MODULES:
         styles, positions = MODULE_SHAPES[m["name"]]
@@ -57,7 +57,7 @@ def test_every_module_opens_on_the_level_its_style_count_implies():
 
 
 def test_only_modules_with_something_to_configure_open_a_menu():
-    from backend.modules import MODULES, module_position_count
+    from backend.dash.modules import MODULES, module_position_count
     opens = {m["name"]: module_menu_available(m["styles"], module_position_count(m["id"]) > 0)
              for m in MODULES}
     # Opony/Wyścig: one style, fixed channels — OK on their slot must leave

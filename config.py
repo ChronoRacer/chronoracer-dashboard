@@ -50,7 +50,7 @@ GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 # ── RaceBox Mini GPS (BLE) ────────────────────────────────────────────────────
 # The car's GPS: RaceBox Mini's own u-blox GNSS over Bluetooth LE (25 Hz),
 # publishing the gps_* bus topics lap timing and the dash read — see
-# backend/services/racebox_service.py. (The SIM7600 modem is used for 4G only.)
+# backend/data_sources/racebox_service.py. (The SIM7600 modem is used for 4G only.)
 RACEBOX_ENABLED        = os.environ.get("RACEBOX_ENABLED", "1") == "1"
 # Empty string ⇒ RaceBoxService scans by RACEBOX_NAME_PREFIX instead.
 RACEBOX_ADDRESS        = os.environ.get("RACEBOX_ADDRESS", "C4:31:08:6A:C9:B8")
@@ -65,12 +65,12 @@ TRACK_PROFILES_DB      = "tracks/track_profiles.db"
 # it — on a real car its alarm banner covers the top row of tiles.
 SIM_SENSOR_ENABLED     = os.environ.get("SIM_SENSOR_ENABLED", "1") == "1"
 # Who may change which setting/action — the car itself ("local") or the pit
-# wall ("remote"). See backend/controls.py; missing file = everything allowed.
+# wall ("remote"). See backend/controls/controls.py; missing file = everything allowed.
 CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", "controls_policy.json")
 # Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # Full-rate local record of every value + raw car reply, one row set per drive
-# (services/drive_store.py). Export with tools/drive_export.py.
+# (backend/recording/drive_store.py). Export with tools/drive_export.py.
 DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "1") == "1"
 DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
 # MQTT to the team server is OFF by default; MQTT_ENABLED=1 turns it on.

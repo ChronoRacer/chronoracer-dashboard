@@ -30,7 +30,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-from backend.commands import VIEWS, route_extra_command
+from backend.controls.commands import VIEWS, route_extra_command
 
 SOURCES = ("local", "remote")
 # value written into payloads that carry a "source" field (kept as before so

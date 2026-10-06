@@ -129,7 +129,7 @@ def main(argv=None):
 
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
 
-    from backend.fonts import register_fonts
+    from backend.dash.fonts import register_fonts
     register_fonts(str(REPO_ROOT))
 
     from tools.fake_backend import ADMIN_API, DASHBOARD_API, load_scenario

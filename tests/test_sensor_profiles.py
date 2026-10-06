@@ -2,7 +2,7 @@ import json
 
 
 def test_save_is_atomic_no_tmp_left_and_parses(tmp_repo):
-    from backend.sensor_profiles import save_sensor_profiles, PROFILE_FILE, DEFAULT_SENSOR_PROFILES
+    from backend.sensors.sensor_profiles import save_sensor_profiles, PROFILE_FILE, DEFAULT_SENSOR_PROFILES
     save_sensor_profiles(DEFAULT_SENSOR_PROFILES)
     assert not (tmp_repo / (PROFILE_FILE + ".tmp")).exists()
     data = json.loads((tmp_repo / PROFILE_FILE).read_text())
@@ -10,7 +10,7 @@ def test_save_is_atomic_no_tmp_left_and_parses(tmp_repo):
 
 
 def test_load_merges_new_fields_atomically(tmp_repo):
-    from backend.sensor_profiles import save_sensor_profiles, load_sensor_profiles, PROFILE_FILE
+    from backend.sensors.sensor_profiles import save_sensor_profiles, load_sensor_profiles, PROFILE_FILE
     # A pre-existing file missing warningHi/alarmHi (as the live file is,
     # per I4) triggers the field-merge rewrite path in load_sensor_profiles.
     stale = {"oil_temperature": {"name": "oil_temperature", "displayName": "Oil Temperature",

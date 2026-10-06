@@ -63,5 +63,24 @@ def test_tool_scripts_still_start(tool):
 
 
 def test_race_config_path_is_repo_root():
-    from backend.services import mqtt_service
+    from backend.mqtt import mqtt_service
     assert pathlib.Path(mqtt_service.RACE_CONFIG_PATH).resolve() == REPO / "race_config.json"
+
+
+PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "sensors",
+            "recording", "mqtt", "race", "dash")
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_package_exists(package):
+    assert (BACKEND / package / "__init__.py").is_file()
+
+
+def test_no_loose_modules_in_backend():
+    # secrets_local.py may sit here on the car (gitignored) — config.py reads it.
+    loose = sorted(p.name for p in BACKEND.glob("*.py") if p.name != "secrets_local.py")
+    assert loose == ["__init__.py"]
+
+
+def test_services_package_is_gone():
+    assert not list((BACKEND / "services").glob("*.py"))

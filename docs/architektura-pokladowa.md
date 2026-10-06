@@ -21,7 +21,7 @@ Każdy etap ma własne tempo. Każdy czytelnik widzi najwyżej tyle, ile przysz�
 tyle, ile sam czyta. Ekran odświeża się 24 razy na sekundę, ale nowa liczba pojawia się tylko tyle
 razy, ile razy zapytano auto. Serwer dostaje 4 migawki na sekundę niezależnie od tempa odpytywania.
 
-## ① Odczyt z auta: `backend/services/toyota_poll_service.py`
+## ① Odczyt z auta: `backend/data_sources/toyota_poll_service.py`
 
 ### Gdzie są dane: moduły (sterowniki)
 
@@ -97,7 +97,7 @@ Dźwignie przyspieszenia:
 - **mniej wymian**: kilka parametrów OBD w jednym pytaniu, mniej przełączeń adresu, część kanałów
   co drugi cykl.
 
-## ② TelemetryBus: `backend/services/telemetry_bus.py`
+## ② TelemetryBus: `backend/data_bus/telemetry_bus.py`
 
 Odpytywanie działa w osobnym wątku, żeby ekran się nie zacinał, gdy czekamy na auto. Serwis tylko
 ogłasza nową wartość:
@@ -108,7 +108,7 @@ Bus woła po kolei każdego, kto zapisał się na ten temat albo jego prefiks (`
 nie wie nic o ekranie ani o serwerze. **Tu przebiega granica wymiany auta:** inne auto = inny
 serwis, który publikuje te same nazwy `sensor/...`.
 
-## ③ StateStore: `backend/services/state_store.py`
+## ③ StateStore: `backend/data_bus/state_store.py`
 
 Słownik w RAM: klucz → **ostatnia** wartość + czas jej przyjścia. Historii nie ma, a po
 wyłączeniu zasilania wszystko znika. Na dysk trafia tylko to, co zapisze log.
@@ -142,14 +142,14 @@ ale okno nie jest na niego przełączone. Projektowano go pod MX-5 (moduł opon,
 Stary moduł sześciu kanałów (`six_data.qml`) wybiera kanały po numerze z listy czujników
 analogowych, więc nie pokaże kanałów OBD. Nowy `Szesc.qml` czyta po nazwie.
 
-## Profile kierowców: `driver_profiles.json` + `backend/services/driver_manager.py`
+## Profile kierowców: `driver_profiles.json` + `backend/dash/driver_manager.py`
 
 ```
 profil kierowcy ("Corolla", ...)
  └─ konfiguracje, max 5 ("Jazda", "Silnik", "Dynamika")    ← klawisze 7/9, 1-5
      └─ 3 sloty: {"module": 1-7, "config": {kanały, styl}}
 ```
-Numery modułów rozwiązuje `backend/modules.py` (np. 1 = Nadzór → `single_gauge.qml`,
+Numery modułów rozwiązuje `backend/dash/modules.py` (np. 1 = Nadzór → `single_gauge.qml`,
 4 = Cztery kanały → `four_gauges.qml`). `Dashboard._apply_profile()` wstawia właściwy plik do
 każdego loadera, a moduł czyta swoją listę kanałów z `dashboard.slotConfigs[nr_slotu]`.
 Zmiany z menu zapisują się z powrotem do pliku.
@@ -158,7 +158,7 @@ Pułapka: plik musi mieć `"version": 2`. Bez tego aplikacja uzna go za stary fo
 numery modułów.
 
 Opis kanału (nazwa, jednostka, zakres, progi ostrzeżenia i alarmu) pochodzi z
-`backend/sensor_catalog.py` (`CATALOG` i `OBD_GAUGE_PROFILES`). Progi są dziś wspólne
+`backend/sensors/sensor_catalog.py` (`CATALOG` i `OBD_GAUGE_PROFILES`). Progi są dziś wspólne
 i częściowo ustawione pod MX-5. Powinny należeć do profilu auta.
 
 ## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py`)
@@ -181,7 +181,7 @@ Klawiatura czyta klawisze bezpośrednio z `/dev/input` (blok numeryczny):
 | 7 / 9 | poprzedni / następny układ |
 | 1-5 (górny rząd) | konkretny układ |
 
-## Ustawienia i akcje: `backend/controls.py`
+## Ustawienia i akcje: `backend/controls/controls.py`
 
 Każde ustawienie i każda akcja, którą auto przyjmuje (widok, tryb nocny, układ ekranu, profil
 kierowcy, flagi i wiadomości, czasy wyścigu i stintu, cele dla kierowcy…), jest zadeklarowana raz,
@@ -217,7 +217,7 @@ wymaga programowania.
 
 ## ⑤ Zapis lokalny
 
-**Baza jazd** (`backend/services/drive_store.py` → `obd_logs/drives.db`, SQLite): każda wartość
+**Baza jazd** (`backend/recording/drive_store.py` → `obd_logs/drives.db`, SQLite): każda wartość
 z busa (`sensor/...`) i każda surowa odpowiedź auta (`obd/raw`), z czasem. Jazda zaczyna się
 z pierwszą wartością i kończy po 120 s ciszy (auto zgaszone, adapter wypięty).
 
@@ -237,10 +237,10 @@ ostatnia sekunda, a plik zostaje cały. Eksport:
 ./venv/bin/python tools/drive_export.py 7 --raw         # surowe odpowiedzi auta
 ```
 
-**Log CSV** (`backend/services/local_csv_logger.py`): nadal co 5 s jeden wiersz do
+**Log CSV** (`backend/recording/local_csv_logger.py`): nadal co 5 s jeden wiersz do
 `obd_logs/obd_full_log.csv`. Zostaje jako prosty podgląd trendów.
 
-## ⑥ Interfejs na zewnątrz: MQTT (`backend/services/mqtt_service.py`)
+## ⑥ Interfejs na zewnątrz: MQTT (`backend/mqtt/mqtt_service.py`)
 
 Auto łączy się z brokerem MQTT, który działa jak poczta z tematami. Kontrakt ze wszystkimi polami:
 `docs/SERVER_INSTRUCTIONS.md`.
@@ -273,15 +273,35 @@ to martwy szkic (usunięty 2026-10-05). MQTT jest domyślnie wyłączone; `MQTT_
 - Restart aplikacji: zabić proces `python -u main.py`, a skrypt startowy uruchomi ją ponownie.
   Nie uruchamiać drugiego skryptu, dopóki stara aplikacja się nie zamknęła.
 
+## Struktura `backend/`
+
+Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `mqtt/`, `race/`, `dash/`).
+
+| Katalog | Co tam jest |
+|---|---|
+| `config.py` (korzeń repo) | ustawienia startowe: adresy sprzętu, włączniki (`RACEBOX_ENABLED`, `MQTT_ENABLED`, …), dane MQTT. Czyta go tylko `main.py` |
+| `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py`) |
+| `backend/controls/` | co akcje robią: menu i nawigacja (`commands.py`), ustawienia z uprawnieniami local/remote (`controls.py`) |
+| `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, symulator, replay |
+| `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
+| `backend/sensors/` | definicje kanałów: katalog, profile czujników, progi alarmów |
+| `backend/recording/` | zapis lokalny: baza jazd (SQLite), log CSV |
+| `backend/mqtt/` | łączność z pit-wallem przez broker MQTT + kolejka niewysłanych danych. To jeden z odbiorców `data_bus`, nie sama szyna |
+| `backend/race/` | okrążenia, profile torów, timery, statystyki stintu, wykrywanie postoju |
+| `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów, wykresy, profile kierowców, diagnostyka, czcionki, tryb nocny |
+
+Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.
+Pilnuje tego `tests/test_import_layout.py`.
+
 ## Pliki, od których warto zacząć
 
 | plik | co |
 |---|---|
 | `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML), uruchomienie serwisów |
 | `config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
-| `backend/services/toyota_poll_service.py` | odczyt Corolli |
-| `backend/sensor_catalog.py` | lista kanałów, opisy, progi |
-| `backend/modules.py` | numery modułów ekranu → pliki QML |
+| `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
+| `backend/sensors/sensor_catalog.py` | lista kanałów, opisy, progi |
+| `backend/dash/modules.py` | numery modułów ekranu → pliki QML |
 | `driver_profiles.json` | profile kierowców i układy ekranu |
 | `car/DashContent.qml`, `car/four_gauges.qml`, `car/single_gauge.qml` | ekran |
 | `obd_logs/corolla_2026-10-03/README.md` | co i jak rozkodowaliśmy w Corolli |

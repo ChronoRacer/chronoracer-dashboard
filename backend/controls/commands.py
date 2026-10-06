@@ -51,7 +51,7 @@ def module_menu_available(style_count: int, has_positions: bool) -> bool:
     Wyścig's race data) for no gain — so OK on such a slot opens nothing
     and the module stays on screen (ruling 2026-09-12). Only zero-vs-nonzero
     positions matters here, which no style change can alter (see
-    backend.modules.CONFIG_KIND_POSITIONS)."""
+    backend.dash.modules.CONFIG_KIND_POSITIONS)."""
     return style_count > 1 or has_positions
 
 

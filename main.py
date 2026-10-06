@@ -10,39 +10,39 @@ from PySide6.QtCore import (QObject, Property, Signal, Slot,
 from PySide6.QtWidgets import QApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from backend.sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
-                                     get_sensor_list_for_qml)
+from backend.sensors.sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
+                                             get_sensor_list_for_qml)
 import config
 
-from backend.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
-                             module_id_for_file, registry_for_qml)
-from backend.verdict import CALM
-from backend.inbox import Inbox
-from backend.ackflash import AckFlash
-from backend.commands import (VIEWS, next_view, gauge_menu_should_close, takeover_ok_consumes,
-                              menu_payload, module_menu_available, MENU_LEVEL_POSITION)
+from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
+                                  module_id_for_file, registry_for_qml)
+from backend.dash.verdict import CALM
+from backend.dash.inbox import Inbox
+from backend.dash.ackflash import AckFlash
+from backend.controls.commands import (VIEWS, next_view, gauge_menu_should_close, takeover_ok_consumes,
+                                       menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the Dashboard slot below is also called menu_action (QML calls it
 # by that name), and the alias keeps the two visibly distinct.
-from backend.commands import menu_action as menu_action_rule
-from backend.ui_settings import load_ui_settings, save_ui_settings
-from backend.display_state import build_display_state
-from backend.diag import diag_rows
-from backend.stopdetect import StopDetector, fresh_speed
-from backend.sensor_catalog import CATALOG as SENSOR_CATALOG
+from backend.controls.commands import menu_action as menu_action_rule
+from backend.dash.ui_settings import load_ui_settings, save_ui_settings
+from backend.dash.display_state import build_display_state
+from backend.dash.diag import diag_rows
+from backend.race.stopdetect import StopDetector, fresh_speed
+from backend.sensors.sensor_catalog import CATALOG as SENSOR_CATALOG
 
-from backend.services.telemetry_bus import TelemetryBus
-from backend.services.state_store import StateStore
-from backend.services.overlay_manager import OverlayManager
-from backend.services.driver_manager import DriverManager
-from backend.services.can_service import CANService
-from backend.services.tpms_service import TPMSService
-from backend.services.chart_service import ChartDataService
-from backend.services.timers import RaceTimer, StintTimer
-from backend.services.racebox_service import RaceBoxService
-from backend.services.track_profile_service import TrackProfileService
-from backend.services.lap_timing_service import LapTimingService
-from backend.services.replay_service import ReplayService
-from backend.services.mqtt_service import MqttTelemetryService
+from backend.data_bus.telemetry_bus import TelemetryBus
+from backend.data_bus.state_store import StateStore
+from backend.dash.overlay_manager import OverlayManager
+from backend.dash.driver_manager import DriverManager
+from backend.data_sources.can_service import CANService
+from backend.data_sources.tpms_service import TPMSService
+from backend.dash.chart_service import ChartDataService
+from backend.race.timers import RaceTimer, StintTimer
+from backend.data_sources.racebox_service import RaceBoxService
+from backend.race.track_profile_service import TrackProfileService
+from backend.race.lap_timing_service import LapTimingService
+from backend.data_sources.replay_service import ReplayService
+from backend.mqtt.mqtt_service import MqttTelemetryService
 
 # sensor key -> sensorIndex (from sensor_profiles DEFAULT_SENSOR_PROFILES)
 _KEY_TO_INDEX: dict[str, int] = {
@@ -58,7 +58,7 @@ _KEY_TO_INDEX: dict[str, int] = {
     "tire_pressure_rl":     9,
     "tire_pressure_rr":     10,
     "ambient_temperature":  11,
-    "simulated_temp":       12,   # synthetic channel (services/sim_sensor_service.py)
+    "simulated_temp":       12,   # synthetic channel (backend/data_sources/sim_sensor_service.py)
 }
 _N_SENSOR_SLOTS = 15  # keep room for future sensors
 
@@ -193,7 +193,7 @@ class Dashboard(QObject):
 
         self._gaugeMenuActive = [False, False, False]
         self._gaugeAdjusting = [False, False, False]
-        # Where the open module menu currently is (backend.commands'
+        # Where the open module menu currently is (backend.controls.commands'
         # MENU_LEVEL_*): 1 style, 2 position, 3 channel. The level lives in
         # QML (the module owns its own cursor/lists) and is mirrored here by
         # set_gauge_menu_level() on every level change, because Python still
@@ -220,7 +220,7 @@ class Dashboard(QObject):
         self._verdict = {"level": "calm", "text": CALM, "key": None}
         self._verdict_last_ts = 0.0
 
-        # ── Konsola view / night mode (pit-wall-driven, see backend/commands.py) ──
+        # ── Konsola view / night mode (pit-wall-driven, see backend/controls/commands.py) ──
         self._currentView = "overview"
         self._nightMode = bool(load_ui_settings().get("night", False))
 
@@ -233,7 +233,7 @@ class Dashboard(QObject):
         self._stop_detector = StopDetector()
         self._stop_entered_ts: float | None = None
 
-        # ── Konsola diagnostics rows (backend/diag.py) ────────────────────────
+        # ── Konsola diagnostics rows (backend/dash/diag.py) ────────────────────────
         self._mqtt = None   # injected after construction, see set_mqtt_service()
         self._diagRows: list = []
         self.diagTimer = QTimer()
@@ -334,11 +334,11 @@ class Dashboard(QObject):
         # command (see AdminBackend._on_race_cmd) reaches the inbox via the
         # bus instead — same marshal-to-GUI-thread pattern as _on_save_layout.
         bus.subscribe("event/inbox_clear",        self._on_inbox_clear)
-        # Pit-wall Konsola commands (see backend/commands.py: view, night).
+        # Pit-wall Konsola commands (see backend/controls/commands.py: view, night).
         bus.subscribe("event/set_view",           self._on_set_view)
         bus.subscribe("event/night",              self._on_night)
         # Layout (active driver-profile config) — from the car's own inputs or
-        # the pit wall, both via backend/controls.py ("layout").
+        # the pit wall, both via backend/controls/controls.py ("layout").
         bus.subscribe("event/set_layout",         self._on_set_layout)
         self._controls = None   # ControlCenter, injected from main()
 
@@ -536,7 +536,7 @@ class Dashboard(QObject):
 
     @Property(bool, notify=takeoverAckFlashChanged)
     def takeoverAckFlash(self):
-        """True for 1.2 s after acknowledge_flag (backend/ackflash.py) — the
+        """True for 1.2 s after acknowledge_flag (backend/dash/ackflash.py) — the
         Takeover.qml "POTWIERDZONE" green screen. The property's own value
         transitions on its own timer-less clock (AckFlash.active(now)); the
         `takeoverAckFlashChanged` emit that tells QML to re-read it happens
@@ -654,15 +654,15 @@ class Dashboard(QObject):
     def obdGaugeProfiles(self):
         """Gauge profiles for OBD channels (RPM/throttle/etc.) so four_gauges
         can render them as dials. Value pulled by key from sensorValuesByKey()."""
-        from backend.sensor_catalog import obd_gauge_profiles
+        from backend.sensors.sensor_catalog import obd_gauge_profiles
         return obd_gauge_profiles()
 
     @Slot(str, result="QVariantMap")
     def thresholdFor(self, key: str):
         """Unified threshold lookup for `key` — registry sensor_profiles first,
         falling back to the OBD gauge catalog. Empty dict when unknown."""
-        from backend.thresholds import threshold_for
-        from backend.sensor_catalog import obd_gauge_profiles
+        from backend.sensors.thresholds import threshold_for
+        from backend.sensors.sensor_catalog import obd_gauge_profiles
         return threshold_for(key, self._sensorProfiles, obd_gauge_profiles()) or {}
 
     @Slot()
@@ -726,9 +726,9 @@ class Dashboard(QObject):
         """One-sentence verdict for the top strip, recomputed at most every
         500 ms from update_data(). Only emits + republishes display_state when
         the verdict actually changes."""
-        from backend.verdict import compute_verdict
-        from backend.thresholds import threshold_for
-        from backend.sensor_catalog import obd_gauge_profiles
+        from backend.dash.verdict import compute_verdict
+        from backend.sensors.thresholds import threshold_for
+        from backend.sensors.sensor_catalog import obd_gauge_profiles
         values = self._state_store.get_sensor_values(); stamps = self._state_store.get_sensor_timestamps(); now = time.time()
         obd = obd_gauge_profiles(); channels = []
         for key in set(self._sensorProfiles) | {p["key"] for p in obd}:
@@ -813,11 +813,11 @@ class Dashboard(QObject):
         """Minutes until `key` crosses its warning threshold at the current
         20-min trend, or -1.0 when unknown/not trending toward it. Thin
         QML-facing wrapper: current value + channelStats(key, 1200) +
-        thresholdFor(key) fed into backend.projection.eta_for_channel (see
+        thresholdFor(key) fed into backend.dash.projection.eta_for_channel (see
         task-4-report.md, Task 4 of plan 2)."""
-        from backend.projection import eta_for_channel
-        from backend.thresholds import threshold_for
-        from backend.sensor_catalog import obd_gauge_profiles
+        from backend.dash.projection import eta_for_channel
+        from backend.sensors.thresholds import threshold_for
+        from backend.sensors.sensor_catalog import obd_gauge_profiles
         value = self._state_store.get_sensor_values().get(key)
         stats = self._chart_service.stats(key, 1200)
         thr = threshold_for(key, self._sensorProfiles, obd_gauge_profiles())
@@ -933,7 +933,7 @@ class Dashboard(QObject):
 
     def _on_set_view(self, topic, data):
         """Bus callback (MQTT thread) for the pit wall's view command (see
-        backend/commands.py: route_extra_command("view", ...)). Marshalled to
+        backend/controls/commands.py: route_extra_command("view", ...)). Marshalled to
         the GUI thread. data: {view: str}."""
         view = data.get("view") if isinstance(data, dict) else data
         if not view:
@@ -982,7 +982,7 @@ class Dashboard(QObject):
 
     def _on_night(self, topic, data):
         """Bus callback (MQTT thread) for the pit wall's night command (see
-        backend/commands.py: route_extra_command("night", ...)). Marshalled to
+        backend/controls/commands.py: route_extra_command("night", ...)). Marshalled to
         the GUI thread. data: {night: bool}."""
         night = data.get("night") if isinstance(data, dict) else data
         QMetaObject.invokeMethod(self, "set_night", Qt.QueuedConnection, Q_ARG(bool, bool(night)))
@@ -1040,7 +1040,7 @@ class Dashboard(QObject):
         return None if payload.get("profile") in self._driver_manager.get_profiles() else "invalid"
 
     def set_controls(self, controls) -> None:
-        """Injected from main(): the shared ControlCenter (backend/controls.py)."""
+        """Injected from main(): the shared ControlCenter (backend/controls/controls.py)."""
         self._controls = controls
         controls.register_guard("layout", self._guard_layout)
         controls.register_guard("driver_profile", self._guard_profile)
@@ -1198,7 +1198,7 @@ class Dashboard(QObject):
         """Full snapshot of what the driver dash is currently showing, so the
         server can reconstruct the layout exactly: active driver, active config,
         navigation level, and each slot's module + sensor selection. Assembly
-        logic lives in backend/display_state.py (unit tested without Qt)."""
+        logic lives in backend/dash/display_state.py (unit tested without Qt)."""
         slots = self._capture_current_slots()
         configs = self._driver_manager.get_configs()
         cfg_idx = self._driver_manager.get_active_config_idx()
@@ -1298,7 +1298,7 @@ class Dashboard(QObject):
     def menu_action(self, level: int, button: str, style_count: int,
                     position_count: int, cursor_cycles: bool) -> str:
         """What one button press means inside the module menu — the pure
-        state machine in backend.commands.menu_action(), exposed to QML so
+        state machine in backend.controls.commands.menu_action(), exposed to QML so
         the seven modules share one copy of the rules and every transition
         stays unit testable without Qt (tests/test_navigation.py). The
         module passes its own counts and executes the returned action; it
@@ -1311,7 +1311,7 @@ class Dashboard(QObject):
                     index: int, style: int, style_count: int, cell: int,
                     hint: str) -> None:
         """`report_ui("slot" + i, …)` for a module menu, with the payload
-        itself assembled by backend.commands.menu_payload() — the contract
+        itself assembled by backend.controls.commands.menu_payload() — the contract
         the pit-wall mirror renders (mode ∈ style|positions|pick) lives in
         Python, covered by pytest, rather than only inside QML/JS. QML still
         supplies `items` ({name, value}), since only QML can resolve a
@@ -1423,7 +1423,7 @@ class Dashboard(QObject):
         # the visible top layer — legacy overlay Loaders now paint above it
         # (fix round 1's z-order fix), and a driver navigating LEVEL_SECTION/
         # LEVEL_GAUGE_MENU has a real, visible thing under their cursor too.
-        # Pure decision in backend.commands.takeover_ok_consumes (unit
+        # Pure decision in backend.controls.commands.takeover_ok_consumes (unit
         # tested without Qt, tests/test_navigation.py).
         takeover_state = self.takeoverState
         if button in ("OK", "Cancel") and takeover_ok_consumes(
@@ -2135,7 +2135,7 @@ class AdminBackend(QObject):
         bus.subscribe("event/race_position", self._on_race_position)
 
         # Car-settings commands (tire_targets / fuel_per_lap / pit_target) —
-        # see backend/commands.py. Marshalled onto the GUI thread before
+        # see backend/controls/commands.py. Marshalled onto the GUI thread before
         # touching _race_cfg / emitting adminStateChanged.
         bus.subscribe("event/tire_targets", self._on_tire_targets)
         bus.subscribe("event/fuel_per_lap", self._on_fuel_per_lap)
@@ -2458,7 +2458,7 @@ class AdminBackend(QObject):
             )
 
     # ── Car settings (tire targets / fuel per lap / pit target) ────────────────
-    # Pushed by the pit wall via MQTT (see backend/commands.py: tire_targets,
+    # Pushed by the pit wall via MQTT (see backend/controls/commands.py: tire_targets,
     # fuel_per_lap, pit_target) and persisted in race_config.json alongside the
     # other server-set values, same pattern as target/best lap above.
     _TIRE_CORNERS = ("fl", "fr", "rl", "rr")
@@ -2774,7 +2774,7 @@ def main():
 
     # ── Qt application ────────────────────────────────────────────────────────
     app = QApplication(sys.argv)
-    from backend.fonts import register_fonts
+    from backend.dash.fonts import register_fonts
     print("[fonts]", register_fonts(os.path.dirname(os.path.abspath(__file__))))
 
     # ── Service layer ─────────────────────────────────────────────────────────
@@ -2785,8 +2785,8 @@ def main():
     overlay_manager = OverlayManager(bus, sensor_profiles)
 
     # Every setting/action the car accepts, from its own inputs or the pit wall
-    # (backend/controls.py). Who may change what: controls_policy.json.
-    from backend.controls import build_control_center
+    # (backend/controls/controls.py). Who may change what: controls_policy.json.
+    from backend.controls.controls import build_control_center
     controls = build_control_center(bus, overlay_manager.push_flag, os.path.join(
         os.path.dirname(os.path.abspath(__file__)), getattr(config, "CONTROLS_POLICY_PATH", "controls_policy.json")))
     driver_manager = DriverManager(bus)
@@ -2854,14 +2854,14 @@ def main():
     # runs on the real adapter and reports its true link state on the bus.
     if getattr(config, "CAR_PROFILE", "corolla_hev") != "corolla_hev":
         print(f"[obd] unknown CAR_PROFILE {config.CAR_PROFILE!r} — using corolla_hev")
-    from backend.services.toyota_poll_service import ToyotaPollService
+    from backend.data_sources.toyota_poll_service import ToyotaPollService
     obd_service = ToyotaPollService(bus, config.OBD_PORT)
     obd_service.start()
 
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
     # works alongside the dashboard. See obd_logs/obd_full_log.csv.
-    from backend.services.local_csv_logger import LocalCsvLoggerService
+    from backend.recording.local_csv_logger import LocalCsvLoggerService
     csv_logger = LocalCsvLoggerService(
         state_store,
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "obd_logs", "obd_full_log.csv"),
@@ -2872,8 +2872,8 @@ def main():
     # Full-rate drive record (SQLite): every sensor value + raw car reply.
     drive_store = None
     if getattr(config, "DRIVE_STORE_ENABLED", True):
-        from backend.services.drive_store import DriveStore
-        from backend.sensor_catalog import CATALOG
+        from backend.recording.drive_store import DriveStore
+        from backend.sensors.sensor_catalog import CATALOG
         drive_store = DriveStore(
             bus,
             os.path.join(os.path.dirname(os.path.abspath(__file__)), config.DRIVE_DB_PATH),
@@ -2884,7 +2884,7 @@ def main():
     # uplink and the pit-wall mirror without hardware attached.
     sim_sensor = None
     if getattr(config, "SIM_SENSOR_ENABLED", True):
-        from backend.services.sim_sensor_service import SimSensorService
+        from backend.data_sources.sim_sensor_service import SimSensorService
         sim_sensor = SimSensorService(bus)
         sim_sensor.start()
 

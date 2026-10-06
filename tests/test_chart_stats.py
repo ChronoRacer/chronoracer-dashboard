@@ -1,6 +1,6 @@
 import time
-from backend.services.telemetry_bus import TelemetryBus
-from backend.services.chart_service import ChartDataService
+from backend.data_bus.telemetry_bus import TelemetryBus
+from backend.dash.chart_service import ChartDataService
 
 
 def _svc_with(samples):  # samples: [(t_offset_secs, value)]

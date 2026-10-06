@@ -1,4 +1,4 @@
-from backend.diag import diag_rows
+from backend.dash.diag import diag_rows
 CAT = [{"key": "obd_rpm", "source": "obd", "status": "live", "category": "engine"},
        {"key": "obd_short_fuel_trim", "source": "obd", "status": "live", "category": "diagnostics"},
        {"key": "tire_pressure_fl", "source": "tpms", "status": "planned"}, {"key": "bay_temp", "source": "front", "status": "planned"},

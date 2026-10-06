@@ -2,7 +2,7 @@
 
 Everything the server app needs to **control** and **read** the car dashboard
 over MQTT. This is the live contract implemented in
-`backend/services/mqtt_service.py`.
+`backend/mqtt/mqtt_service.py`.
 
 ---
 
@@ -37,7 +37,7 @@ Publish to `electra/racing/car-95/command`, QoS 1. Envelope:
   (`{ "type": "ack", "ackId": "<id>", "ok": true }`) — see §3.
 - Unknown `type` is logged and ignored (acked with `"ok": false, "reason": "unknown"`).
 
-Every `type` below is a **control** in the car's registry (`backend/controls.py`).
+Every `type` below is a **control** in the car's registry (`backend/controls/controls.py`).
 The car applies a pit-wall command through exactly the same path as the same
 change made on the car itself (validation, policy, delivery). Two generic forms
 reach any control by name, including ones added later without a new command type:

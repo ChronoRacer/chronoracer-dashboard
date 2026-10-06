@@ -3,10 +3,10 @@ itself needs a live Dashboard/StateStore/ChartDataService, so it is not
 exercised directly here (and FakeDashboard.etaMinutes() is a plain scenario
 lookup, not a call into this logic — see tools/fake_backend.py). Instead
 this tests the pure helper the slot delegates to,
-backend.projection.eta_for_channel(value, stats, thr) -> float, which
-mirrors backend.projection.eta_minutes() but returns -1.0 (QML has no None
+backend.dash.projection.eta_for_channel(value, stats, thr) -> float, which
+mirrors backend.dash.projection.eta_minutes() but returns -1.0 (QML has no None
 for a `result=float` Qt slot) instead of None whenever eta_minutes() would."""
-from backend.projection import eta_for_channel
+from backend.dash.projection import eta_for_channel
 
 
 def test_eta_for_channel_matches_eta_minutes():
