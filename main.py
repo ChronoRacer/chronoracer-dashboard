@@ -849,7 +849,16 @@ class Dashboard(QObject):
         """One action from a driver input (backend/inputs/). Layout
         actions switch the active driver profile's config — only on the plain
         dash, so a press can't swap the layout out from under an open menu;
-        everything else is a normal dash button."""
+        everything else is a normal dash button.
+
+        On the plain dash the arrow keys ↑/↓ step through the layouts too
+        (previous/next), except ↓ while an acknowledged warning is waiting to be
+        shown again — that keeps its old meaning. Pit-wall button presses go
+        straight to handle_button and are unaffected."""
+        if self._dashboardLevel == LEVEL_NORMAL and action in ("Up", "Down"):
+            warning_recall = (action == "Down" and self._warningAcknowledged and self._activeWarnings)
+            if not warning_recall:
+                action = "config:-1" if action == "Up" else "config:+1"
         if action.startswith("config:"):
             if self._dashboardLevel != LEVEL_NORMAL:
                 return

@@ -10,7 +10,8 @@ handled: the reader rescans every couple of seconds while none is open.
 Each press becomes one action from that vocabulary.
 
 Key map:
-    ↑ ↓ ← →      Up / Down / Left / Right (arrow keys only — the numpad digits don't steer)
+    ↑ ↓ ← →      Up / Down / Left / Right (arrow keys only — the numpad digits don't steer);
+                 on the plain dash main.Dashboard.input_action turns ↑/↓ into previous/next layout
     Enter / 5    OK           0 / Esc / Backspace   Cancel
     +  / Tab     Menu
     7 / 9        previous / next layout of the active driver profile
@@ -100,6 +101,7 @@ class KeyboardInput:
                     _, _, ev_type, code, value = _EVENT.unpack_from(data, off)
                     action = map_event(ev_type, code, value)
                     if action:
+                        print(f"[keyboard] key {code} → {action}", flush=True)   # driver presses are rare; useful trackside
                         try:
                             self._on_action(action)
                         except Exception as e:
