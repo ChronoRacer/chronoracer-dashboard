@@ -92,6 +92,10 @@ Rectangle {
                 if (sensorProfiles[j].key === selectedSensorKey) { selectedProfileIndex = j; return }
     }
 
+    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
+    // Component.onCompleted, which therefore read slot 0's config (issue #2).
+    onSectionIndexChanged: _applyConfig()
+
     function _applyConfig() {
         var configs = dashboard.slotConfigs
         if (!configs || configs.length <= sectionIndex) return
