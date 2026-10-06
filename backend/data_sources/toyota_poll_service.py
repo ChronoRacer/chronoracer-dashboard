@@ -14,6 +14,9 @@ What we ask (all verified on the car 2026-10-03, see obd_logs/corolla_2026-10-03
                       units not calibrated yet)
       211F byte 0     bit 7 = brake light switch
   • EPS 7A1, service 0x21: 210F s16 = driver steering torque (raw, 0 at rest)
+  • Combination meter 7C0, UDS service 0x22: 221022 u16 / 100 = fuel in the
+    tank, litres (confirmed by refuelling 2026-10-06). Slow, and averaged: the
+    sender reads ±5 L while the fuel sloshes.
   • Mode 01 (accel pedal 49, speed 0D, rpm 0C, HV battery 5B, engine health):
     sent FUNCTIONALLY to 7DF. Physical requests to 7E0/7E2 get NO DATA on this
     car (verified 2026-10-03); 7DF gets replies from 7E8 (engine) and 7EA
@@ -33,6 +36,7 @@ import glob
 import os
 import threading
 import time
+from collections import deque
 from typing import Callable, Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
@@ -77,6 +81,23 @@ def _pedal_pct(raw: int) -> float:
     return max(0.0, min(100.0, (raw - _PEDAL_REST) * 100.0 / (_PEDAL_FULL - _PEDAL_REST)))
 
 
+class _Averaged:
+    """Decoder that publishes the mean of the last `n` readings — for a value
+    that is slow in reality but noisy on the wire (fuel sloshing in the tank).
+    reset() on every new link, so a refuel with the car off shows at once."""
+
+    def __init__(self, key: str, raw: Callable[[list], float], n: int):
+        self._key, self._raw = key, raw
+        self._buf: deque = deque(maxlen=n)
+
+    def __call__(self, d: list) -> dict:
+        self._buf.append(self._raw(d))
+        return {self._key: sum(self._buf) / len(self._buf)}
+
+    def reset(self) -> None:
+        self._buf.clear()
+
+
 FAST: list[Item] = [
     (0x7B0, "2106", 1, lambda d: {"steering_angle": (_u16(d, 2) - 0x8000) * 0.1}),
     (0x7B0, "2104", 2, lambda d: {"brake_pressure_raw": float(d[3]),
@@ -111,6 +132,8 @@ SLOW: list[Item] = [
     (0x7DF, "0133", 1, lambda d: {"obd_baro": float(d[0])}),
     (0x7DF, "0142", 1, lambda d: {"obd_module_voltage": _u16(d, 0) / 1000.0}),
     (0x7DF, "0146", 1, lambda d: {"obd_ambient_temp": d[0] - 40.0}),
+    # ~10 readings x ~3.3 s ≈ the last half-minute
+    (0x7C0, "221022", 1, _Averaged("fuel_litres", lambda d: _u16(d, 0) / 100.0, 10)),
 ]
 
 
@@ -151,13 +174,13 @@ def parse_reply(resp: str, req: str) -> Optional[list]:
             ln = ln[2:]
         if ln and set(ln) <= hexchars and len(ln) > 3:
             body += ln
-    echo = f"{int(req[0:2], 16) + 0x40:02X}{req[2:4].upper()}"
+    echo = f"{int(req[0:2], 16) + 0x40:02X}{req[2:].upper()}"   # 21/01: 1-byte id, 22: 2-byte DID
     i = body.find(echo)
     while i >= 0 and i % 2:            # must sit on a byte boundary
         i = body.find(echo, i + 1)
     if i < 0:
         return None
-    payload = body[i + 4:]
+    payload = body[i + len(echo):]
     return [int(payload[j:j + 2], 16) for j in range(0, len(payload) - 1, 2)]
 
 
@@ -245,6 +268,10 @@ class ToyotaPollService:
                 print(f"[ToyotaPoll] ATZ unexpected: {resp!r}")
                 return False
         self._header = None
+        for item in FAST + SLOW:
+            reset = getattr(item[3], "reset", None)
+            if reset:
+                reset()
         return True
 
     def _request(self, item: Item) -> Optional[list]:

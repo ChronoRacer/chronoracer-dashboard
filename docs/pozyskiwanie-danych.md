@@ -121,18 +121,19 @@ Pytania idą **jedno po drugim**, bo vLinker obsługuje jedno naraz. Jedno pytan
 Cykl aplikacji (`backend/data_sources/toyota_poll_service.py`):
 - **FAST**, w każdym cyklu, 7 pytań: kąt kierownicy, hamulec, 4 koła, przeciążenia (ABS 7B0) oraz
   pedał gazu, prędkość, obroty (OBD 7DF);
-- **SLOW**, w każdym cyklu jedno pytanie po kolei z listy 17: włącznik hamulca, moment na
+- **SLOW**, w każdym cyklu jedno pytanie po kolei z listy 18: włącznik hamulca, moment na
   kierownicy, bateria HV, temperatury, przepustnica, obciążenie, przepływ powietrza, zapłon, korekty
-  paliwa, lambda, ciśnienie atmosferyczne, napięcie.
+  paliwa, lambda, ciśnienie atmosferyczne, napięcie, **paliwo w baku** (zestaw wskaźników 7C0).
 
 Zmierzone na aucie: **5,4–5,9 cyklu na sekundę** (~170–185 ms na cykl). Każdy kanał FAST odświeża się
-więc ~5,5 razy na sekundę, a każda pozycja SLOW co ~3 s (17 cykli).
+więc ~5,5 razy na sekundę, a każda pozycja SLOW co ~3,3 s (18 cykli).
 
-**Paliwo** po dodaniu będzie 18. pozycją SLOW, odświeżaną co ~3,3 s. To w zupełności wystarczy:
+**Paliwo** (kanał `fuel_litres`, litry) jest 18. pozycją SLOW, odświeżaną co ~3,3 s; ekran pokazuje
+średnią z ostatnich 10 odczytów (~pół minuty), zerowaną przy każdym ponownym połączeniu z autem. To w zupełności wystarczy:
 poziom paliwa zmienia się powoli, a odczyt i tak trzeba uśredniać, bo paliwo faluje w zbiorniku
 (±5 l przy ruszaniu i hamowaniu). Koszt: raz na 18 cykli dwa dodatkowe przełączenia adresu (na 7C0
-i z powrotem), czyli kilkadziesiąt ms co ~3 s. Na szybkie kanały prawie bez wpływu, a pozostałe
-pozycje SLOW odświeżają się co ~3,3 s zamiast ~3,1 s.
+i z powrotem), czyli kilkadziesiąt ms co ~3 s. Na szybkie kanały prawie bez wpływu. Alarmu na
+ekranie przy niskim poziomie nie ma: ostrzega kontrolka w aucie.
 
 Jak przyspieszyć szybkie kanały:
 - **krótsza wymiana**: ~16 ms to w dużej części bufor chipa FTDI w vLinkerze, a nie czas auta. Tryb

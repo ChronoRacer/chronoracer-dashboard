@@ -32,6 +32,7 @@ zna tylko ten moduł, do którego podpięty jest czujnik.
 |---|---|---|
 | 7B0 | ABS/VSC | kąt kierownicy, ciśnienie hamulca, włącznik stopu, prędkości 4 kół, przeciążenia |
 | 7A1 | wspomaganie kierownicy | moment na kierownicy |
+| 7C0 | zestaw wskaźników | paliwo w baku (usługa 22, `221022`) |
 | 7DF | „do wszystkich” (standard OBD) | odpowiadają silnik (7E8) i hybryda (7EA): pedał, obroty, prędkość, temperatury, bateria |
 
 Bramka (gateway) Toyoty blokuje na gnieździe OBD ruch między modułami, więc nie da się go
@@ -72,7 +73,7 @@ FAST = [   # pytane w KAŻDYM cyklu
     (0x7DF, "010D", 1, ...obd_vehicle_speed...),
     (0x7DF, "010C", 1, ...obd_rpm...),
 ]
-SLOW = [   # w każdym cyklu JEDNA pozycja, po kolei (17 pozycji: temperatury, bateria, ...)
+SLOW = [   # w każdym cyklu JEDNA pozycja, po kolei (18 pozycji: temperatury, bateria, paliwo, ...)
     ...
 ]
 ```
