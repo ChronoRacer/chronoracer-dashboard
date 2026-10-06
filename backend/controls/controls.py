@@ -219,6 +219,23 @@ def _p_extra(name):
     return parse
 
 
+def _p_limit(v, ctx):
+    """{"key": channel, "warning": n|null, "alarm": n|null} — one channel's
+    thresholds for this car (backend/channels/registry.py)."""
+    if not isinstance(v, dict) or not isinstance(v.get("key"), str) or not v["key"]:
+        return None
+    out = {"key": v["key"]}
+    for f in ("warning", "alarm"):
+        if v.get(f) is None:
+            out[f] = None
+        else:
+            n = _num(v[f])
+            if n is None:
+                return None
+            out[f] = n
+    return out
+
+
 # ── the registry ────────────────────────────────────────────────────────────
 CONTROLS = [
     # driver-facing messages (full-screen takeover)
@@ -275,6 +292,9 @@ CONTROLS = [
             label="Paliwo na okrążenie", schema={"type": "number", "unit": "%", "min": 0, "max": 100}),
     Control("pit_target", "setting", _p_extra("pit_target"), topic="event/pit_target",
             label="Docelowy czas postoju", schema={"type": "number", "unit": "s", "min": 0, "max": 3600}),
+    # this car's alarm thresholds, one channel at a time
+    Control("limit", "setting", _p_limit, topic="event/set_limit", label="Próg kanału",
+            schema={"type": "limit", "fields": ["key", "warning", "alarm"]}),
 ]
 
 

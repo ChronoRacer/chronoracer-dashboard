@@ -48,23 +48,23 @@ Rectangle {
 
     Connections {
         target: dashboard
-        function onSensorProfilesChanged() { refreshModel() }
+        function onGaugeChannelsChanged() { refreshModel() }
     }
 
     function refreshModel() {
         var idx = sensorListView.currentIndex
         sensorModel.clear()
-        var profiles = dashboard.sensorProfiles
-        var keys = Object.keys(profiles)
-        for (var i = 0; i < keys.length; i++) {
-            var key = keys[i]
-            var p = profiles[key]
+        // This car's channels and limits (no limit yet: start the editor at the scale's end).
+        var chans = dashboard.gaugeChannelsWith([])
+        for (var i = 0; i < chans.length; i++) {
+            var p = chans[i]
+            var far = p.alarmDirection === "low" ? p.min : p.max
             sensorModel.append({
-                sensorKey: key,
-                sensorName: p.displayName || p.name || key,
+                sensorKey: p.key,
+                sensorName: p.label || p.name || p.key,
                 sensorUnit: p.unit || "",
-                sensorWarning: p.warning,
-                sensorAlarm: p.alarm
+                sensorWarning: p.warning !== null && p.warning !== undefined ? p.warning : far,
+                sensorAlarm: p.alarm !== null && p.alarm !== undefined ? p.alarm : far
             })
         }
         if (idx >= 0 && idx < sensorModel.count)
@@ -364,7 +364,7 @@ Rectangle {
                 editField = (editField + 1) % 2
                 break
             case "OK":
-                dashboard.update_sensor_thresholds(editKey, editWarning, editAlarm)
+                dashboard.applyLimit(editKey, editWarning, editAlarm)
                 editMode = false
                 refreshModel()
                 break

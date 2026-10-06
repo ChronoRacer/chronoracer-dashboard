@@ -91,5 +91,9 @@
   "pit_target": {
     "local": true,
     "remote": true
+  },
+  "limit": {
+    "local": true,
+    "remote": true
   }
 }

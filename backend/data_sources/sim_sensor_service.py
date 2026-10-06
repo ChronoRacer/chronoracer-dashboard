@@ -5,8 +5,8 @@ Publishes sensor/simulated_temp on the bus a couple of times a second: a sine
 wave (one minute per cycle, 90–110 °C) with a little noise, so it looks like a
 real temperature sender warming up and cooling down. Exists so the dash, the
 telemetry uplink and the pit-wall mirror can be exercised end-to-end without
-any hardware attached. Registry entry: sensor_profiles.DEFAULT_SENSOR_PROFILES
-["simulated_temp"]; catalog entry: sensor_catalog (source "sim").
+any hardware attached. Described in backend/channels/definitions.py
+("simulated_temp", group "Testy"); started by a car profile source "sim".
 """
 import math
 import random
