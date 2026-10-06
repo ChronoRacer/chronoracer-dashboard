@@ -46,3 +46,16 @@ Every request was read-only (Mode 01 / 09, Toyota service 0x21, UDS 0x22 F190).
 
 Still open: brake pressure units and top of range (hard stop), pedal at full throttle, wheel-speed and
 lateral-G scale against GPS (RaceBox), 7B3 (yaw rate?) and 019A.
+
+## Fuel level — confirmed 2026-10-06 (`../corolla_2026-10-06_fuel_watch.csv`, `tools/did_watch.py`)
+
+No Mode-01 fuel PIDs (2F/5E not supported). The combination meter **7C0** answers UDS 0x22:
+
+| signal | request | decode | evidence |
+|---|---|---|---|
+| fuel in tank | 7C0 `221022` | u16 / 100 = litres | 9.02 L with the tank low (meter range 71 km) → 45.12 L after refuelling ~36 L to full (range 742 km) |
+
+- While driving the value sloshes ±5 L (40.8-45.1 L in the first minutes); smooth it before showing.
+- 45.12 L (0x11A0) recurs as a ceiling — likely the sender's full scale.
+- `221041` is not fuel: it tracks road speed (0 → 43 while pulling away).
+- Meter range (km) is not exposed in any DID scanned.
