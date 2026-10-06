@@ -1,12 +1,12 @@
 """
 Tests for MqttTelemetryService._handle_command — the pit-wall envelope
-{type, body, id} now goes through backend/controls.py. No broker: the service
+{type, body, id} now goes through backend/controls/controls.py. No broker: the service
 is built without __init__ and given a ControlCenter and a fake comm sink.
 """
 import pytest
 
-from backend.controls import ControlCenter
-from backend.services.mqtt_service import MqttTelemetryService, _generic_target
+from backend.controls.controls import ControlCenter
+from backend.mqtt.mqtt_service import MqttTelemetryService, _generic_target
 
 
 class Bus:

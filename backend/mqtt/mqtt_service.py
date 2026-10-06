@@ -38,10 +38,10 @@ RACE_CONFIG_PATH = os.path.join(
 
 import paho.mqtt.client as mqtt
 
-from backend.services.telemetry_bus import TelemetryBus
-from backend.services.state_store import StateStore
-from backend.services.overlay_manager import OverlayManager
-from backend.services.mqtt_outbox import PersistentOutbox
+from backend.data_bus.telemetry_bus import TelemetryBus
+from backend.data_bus.state_store import StateStore
+from backend.dash.overlay_manager import OverlayManager
+from backend.mqtt.mqtt_outbox import PersistentOutbox
 
 # Internal bus sensor-key → telemetry schema field. Anything not listed here is
 # emitted inside the free-form `extra` object so no data is lost.
@@ -113,10 +113,10 @@ class MqttTelemetryService:
     ):
         self._bus      = bus
         # Every incoming command goes through the shared ControlCenter
-        # (backend/controls.py): same validation, policy and delivery as a
+        # (backend/controls/controls.py): same validation, policy and delivery as a
         # change made on the car itself. A private one is built if none given.
         if controls is None:
-            from backend.controls import build_control_center
+            from backend.controls.controls import build_control_center
             controls = build_control_center(bus, overlay_manager.push_flag)
         self._controls = controls
         self._store    = state_store
@@ -317,7 +317,7 @@ class MqttTelemetryService:
 
     def _handle_command(self, cmd: dict) -> None:
         """One command envelope {type, body, id} from the pit wall. Every type
-        is a control name or alias (backend/controls.py); the generic forms
+        is a control name or alias (backend/controls/controls.py); the generic forms
         {type: "set", key, value} and {type: "do", action, args} reach any
         control by name. The ack reports ok/reason; a button press is acked
         only after the GUI thread applied it (see _on_button_done)."""
@@ -542,8 +542,8 @@ class MqttTelemetryService:
         per connect on …/comm, so the server learns where every channel comes
         from without us tagging each telemetry frame."""
         try:
-            from backend.sensor_catalog import definitions_payload, SOURCE_LABELS, OBD_GAUGE_PROFILES
-            from backend.sensor_profiles import load_sensor_profiles
+            from backend.sensors.sensor_catalog import definitions_payload, SOURCE_LABELS, OBD_GAUGE_PROFILES
+            from backend.sensors.sensor_profiles import load_sensor_profiles
             sensors = definitions_payload()
             # Merge in the live gauge profiles so the pit-wall mirror renders
             # 1:1 with the dash: registry sensors (sensor_profiles.json, with

@@ -1,6 +1,6 @@
 import pytest
 
-from backend.stintstats import lap_stats
+from backend.race.stintstats import lap_stats
 
 
 def test_empty_list_returns_all_none():

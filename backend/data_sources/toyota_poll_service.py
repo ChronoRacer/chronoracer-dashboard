@@ -35,7 +35,7 @@ import threading
 import time
 from typing import Callable, Optional
 
-from backend.services.telemetry_bus import TelemetryBus
+from backend.data_bus.telemetry_bus import TelemetryBus
 
 _INIT_CMDS = ["ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP6", "ATCAF1", "ATAT2", "ATST19"]
 

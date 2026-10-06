@@ -8,7 +8,7 @@ takeover/night/cycleOrder/moduleRegistry) let the new console screen render
 without a second round-trip.
 """
 
-from backend.modules import module_by_id
+from backend.dash.modules import module_by_id
 
 
 def build_display_state(*, driver, config_index, config_name, level, selected_section, seq, ts, gauge_menu, ui,

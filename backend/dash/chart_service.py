@@ -11,7 +11,7 @@ import time
 from collections import deque
 from typing import Any
 
-from backend.services.telemetry_bus import TelemetryBus
+from backend.data_bus.telemetry_bus import TelemetryBus
 
 _DEFAULT_RING_SIZE = 43_200  # 30 min @ 24 Hz
 
@@ -123,7 +123,7 @@ class ChartDataService:
             pts.reverse()
         if len(pts) < 2:
             return None
-        from backend.projection import median_slope
+        from backend.dash.projection import median_slope
         vals = [v for _, v in pts]
         n = len(pts)
         # first/last/min/max are computed on every in-window point above;

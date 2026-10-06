@@ -1,4 +1,4 @@
-from backend.stopdetect import StopDetector, fresh_speed
+from backend.race.stopdetect import StopDetector, fresh_speed
 
 
 def test_enters_after_5s_below_threshold_with_stint_started():

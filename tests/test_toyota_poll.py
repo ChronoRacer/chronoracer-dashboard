@@ -1,12 +1,12 @@
 """
-Tests for backend/services/toyota_poll_service.py — reply parsing and decoders
+Tests for backend/data_sources/toyota_poll_service.py — reply parsing and decoders
 on bytes recorded from the real Corolla (2026-10-03), plus the poll loop against
 a fake ELM327. No hardware.
 """
 import pytest
 
-from backend.services import toyota_poll_service as tps
-from backend.services.toyota_poll_service import FAST, SLOW, ToyotaPollService, parse_reply
+from backend.data_sources import toyota_poll_service as tps
+from backend.data_sources.toyota_poll_service import FAST, SLOW, ToyotaPollService, parse_reply
 
 
 def _item(req, mod=None):

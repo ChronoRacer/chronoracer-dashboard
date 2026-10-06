@@ -1,4 +1,4 @@
-from backend.thresholds import threshold_for
+from backend.sensors.thresholds import threshold_for
 
 OBD = [{"key": "obd_coolant_temp", "name": "Coolant", "unit": "°C", "min": 40, "max": 130,
         "warning": 105, "alarm": 113, "alarmDirection": "high", "displayName": "Coolant", "sensorIndex": -1, "byKey": True},
@@ -27,14 +27,14 @@ def test_unknown_key():
     assert threshold_for("nope", PROF, OBD) is None
 
 def test_defaults_have_two_sided_tpms():
-    from backend.sensor_profiles import DEFAULT_SENSOR_PROFILES as D
+    from backend.sensors.sensor_profiles import DEFAULT_SENSOR_PROFILES as D
     for pos in ("fl", "fr", "rl", "rr"):
         p = D[f"tire_pressure_{pos}"]
         assert p["warningHi"] == 2.4 and p["alarmHi"] == 2.6
 
 def test_load_fills_missing_fields_from_defaults(tmp_repo):
     import json
-    from backend.sensor_profiles import DEFAULT_SENSOR_PROFILES, load_sensor_profiles
+    from backend.sensors.sensor_profiles import DEFAULT_SENSOR_PROFILES, load_sensor_profiles
     old = {k: {kk: vv for kk, vv in v.items() if kk not in ("warningHi", "alarmHi")} for k, v in DEFAULT_SENSOR_PROFILES.items()}
     (tmp_repo / "sensor_profiles.json").write_text(json.dumps(old))
     assert load_sensor_profiles()["tire_pressure_rr"]["alarmHi"] == 2.6

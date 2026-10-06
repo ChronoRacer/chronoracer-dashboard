@@ -22,7 +22,7 @@ import time
 import uuid
 from typing import Any
 
-from backend.services.telemetry_bus import TelemetryBus
+from backend.data_bus.telemetry_bus import TelemetryBus
 
 # ── Priority constants ─────────────────────────────────────────────────────────
 PRIORITY_CRITICAL = 3

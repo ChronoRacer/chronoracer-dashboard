@@ -3,7 +3,7 @@ FIX = pathlib.Path(__file__).parent / "fixtures" / "driver_profiles_v1.json"
 
 def _mgr(tmp_repo):
     shutil.copy(FIX, tmp_repo / "driver_profiles.json")
-    from backend.services.driver_manager import DriverManager
+    from backend.dash.driver_manager import DriverManager
     return DriverManager()
 
 def test_migration_writes_version_2_and_backup(tmp_repo):
@@ -31,7 +31,7 @@ def test_default_profile_after_migration_uses_new_ids(tmp_repo):
 def test_migration_is_idempotent(tmp_repo):
     _mgr(tmp_repo)
     before = (tmp_repo / "driver_profiles.json").read_text()
-    from backend.services.driver_manager import DriverManager
+    from backend.dash.driver_manager import DriverManager
     DriverManager()
     assert (tmp_repo / "driver_profiles.json").read_text() == before
 
@@ -60,14 +60,14 @@ def test_save_slot_configs_survives_reload(tmp_repo):
     m = _mgr(tmp_repo)
     m.save_slot_configs("Default", [{"module": 1, "config": {"sensorKey": "obd_intake_temp",
                                                               "style": 2, "window": 300}}] * 3)
-    from backend.services.driver_manager import DriverManager
+    from backend.dash.driver_manager import DriverManager
     reloaded = DriverManager().get_slot_configs("Default")[0]["config"]
     assert reloaded["sensorKey"] == "obd_intake_temp"
     assert reloaded["style"] == 2
     assert reloaded["window"] == 300
 
 def test_new_file_is_created_at_version_2(tmp_repo):
-    from backend.services.driver_manager import DriverManager, _DEFAULT_SLOTS
+    from backend.dash.driver_manager import DriverManager, _DEFAULT_SLOTS
     DriverManager()
     data = json.loads((tmp_repo / "driver_profiles.json").read_text())
     assert data["version"] == 2
@@ -84,9 +84,9 @@ def test_backup_failure_skips_on_disk_migration(tmp_repo, monkeypatch):
 
     def _raise(*a, **kw):
         raise OSError("disk full")
-    monkeypatch.setattr("backend.services.driver_manager.shutil.copyfile", _raise)
+    monkeypatch.setattr("backend.dash.driver_manager.shutil.copyfile", _raise)
 
-    from backend.services.driver_manager import DriverManager
+    from backend.dash.driver_manager import DriverManager
     m = DriverManager()
 
     # On-disk file is untouched: no backup file, and the original bytes

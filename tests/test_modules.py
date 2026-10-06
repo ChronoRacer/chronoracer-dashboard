@@ -1,6 +1,6 @@
 import pathlib
 import pytest
-from backend import modules as M
+from backend.dash import modules as M
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 

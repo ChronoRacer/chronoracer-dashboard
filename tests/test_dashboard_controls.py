@@ -8,13 +8,13 @@ import threading
 import pytest
 
 import main
-from backend.controls import build_control_center
-from backend.sensor_profiles import load_sensor_profiles
-from backend.services.chart_service import ChartDataService
-from backend.services.driver_manager import DriverManager
-from backend.services.overlay_manager import OverlayManager
-from backend.services.state_store import StateStore
-from backend.services.telemetry_bus import TelemetryBus
+from backend.controls.controls import build_control_center
+from backend.sensors.sensor_profiles import load_sensor_profiles
+from backend.dash.chart_service import ChartDataService
+from backend.dash.driver_manager import DriverManager
+from backend.dash.overlay_manager import OverlayManager
+from backend.data_bus.state_store import StateStore
+from backend.data_bus.telemetry_bus import TelemetryBus
 
 
 @pytest.fixture

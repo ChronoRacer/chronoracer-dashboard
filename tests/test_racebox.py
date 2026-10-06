@@ -1,12 +1,12 @@
 """
-Tests for backend/services/racebox_service.py — pure-function coverage only
+Tests for backend/data_sources/racebox_service.py — pure-function coverage only
 (decoder, framer, bus_updates). No BLE hardware or asyncio involved.
 """
 import struct
 
 import pytest
 
-from backend.services.racebox_service import (
+from backend.data_sources.racebox_service import (
     DATA_CLASS,
     DATA_ID,
     DATA_LEN,
@@ -249,7 +249,7 @@ def test_connect_rescans_after_dropping_a_stale_link():
     the service has to drop BlueZ's leftover link and look again, or it retries
     for ever with the receiver sitting there, connected."""
     import asyncio
-    from backend.services.racebox_service import RaceBoxService
+    from backend.data_sources.racebox_service import RaceBoxService
 
     svc = RaceBoxService(bus=None, address="C4:31:08:6A:C9:B8")
     scans: list[str] = []
@@ -283,7 +283,7 @@ def test_connect_rescans_after_dropping_a_stale_link():
         def is_connected(self):
             return False
 
-    import backend.services.racebox_service as mod
+    import backend.data_sources.racebox_service as mod
     real_client = getattr(mod, "BleakClient", None)
     try:
         import bleak
@@ -302,7 +302,7 @@ def test_connect_gives_up_when_there_is_no_stale_link_to_drop():
     """If nothing is holding the device it really is out of range — one scan,
     no BlueZ poking, and back to the normal backoff."""
     import asyncio
-    from backend.services.racebox_service import RaceBoxService
+    from backend.data_sources.racebox_service import RaceBoxService
 
     svc = RaceBoxService(bus=None, address="C4:31:08:6A:C9:B8")
     scans: list[str] = []

@@ -1,5 +1,5 @@
 """
-Tests for backend/services/drive_store.py and tools/drive_export.py — values
+Tests for backend/recording/drive_store.py and tools/drive_export.py — values
 go in through the bus callbacks, flush() writes them, drives follow the car's
 data link, export reshapes them. Fake clock, temp DB, no threads.
 """
@@ -8,7 +8,7 @@ import pathlib
 
 import pytest
 
-from backend.services.drive_store import DriveStore, close_dangling, connect
+from backend.recording.drive_store import DriveStore, close_dangling, connect
 
 _spec = importlib.util.spec_from_file_location(
     "drive_export", pathlib.Path(__file__).resolve().parents[1] / "tools" / "drive_export.py")

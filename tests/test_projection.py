@@ -1,4 +1,4 @@
-from backend.projection import eta_minutes, drift_significant, median_slope
+from backend.dash.projection import eta_minutes, drift_significant, median_slope
 
 
 def test_eta_rising_to_high_threshold():
