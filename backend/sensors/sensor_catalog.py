@@ -96,6 +96,7 @@ CATALOG = [
     {"key": "obd_ambient_temp",    "label": "Ambient Temp (OBD)",    "unit": "°C", "source": SRC_OBD, "category": "temperature", "status": "live"},
     {"key": "accel_long",          "label": "Longitudinal Accel",    "unit": "m/s²", "source": SRC_OBD, "category": "chassis",   "status": "live"},
     {"key": "accel_lat",           "label": "Lateral Accel",         "unit": "m/s²", "source": SRC_OBD, "category": "chassis",   "status": "live"},
+    {"key": "fuel_litres",         "label": "Fuel in Tank",          "unit": "L",  "source": SRC_OBD, "category": "fuel",        "status": "live"},
 
     # ── Front Pico (private CAN 0x100/0x101) ─────────────────────────────────
     {"key": "cabin_temp",     "label": "Cabin Temp",         "unit": "°C", "source": SRC_FRONT, "category": "temperature", "status": "planned"},
@@ -247,6 +248,9 @@ OBD_GAUGE_PROFILES = [
      "min": -12,  "warning": _NA,  "alarm": _NA,  "max": 12,   "alarmDirection": "high"},
     {"key": "steering_torque_raw","name": "Str torque","unit": "",
      "min": -500, "warning": _NA,  "alarm": _NA,  "max": 500,  "alarmDirection": "high"},
+    # No dash alarm: the car's own low-fuel light covers it.
+    {"key": "fuel_litres",        "name": "Fuel",      "unit": "L",
+     "min": 0,    "warning": _NA,  "alarm": _NA,  "max": 45,   "alarmDirection": "high"},
 ]
 
 

@@ -191,3 +191,21 @@ def test_resolve_port_falls_back_to_any_vlinker(monkeypatch):
     assert tps.resolve_port("/dev/serial/by-id/missing").endswith("vLinker_FS_X-if00-port0")
     monkeypatch.setattr(tps.glob, "glob", lambda pat: [])
     assert tps.resolve_port("/dev/serial/by-id/missing") is None
+
+
+# ── fuel (meter 7C0, UDS 0x22) — bytes from the refuel 2026-10-06 ────────────
+
+def test_parse_uds22_reply_skips_the_two_byte_did():
+    assert parse_reply("62102211A0\r", "221022") == [0x11, 0xA0]
+    assert parse_reply("7F2231\r", "221022") is None
+
+
+def test_fuel_litres_is_averaged_and_reset_on_a_new_link():
+    item = _item("221022", 0x7C0)
+    item[3].reset()
+    assert item[3]([0x03, 0x86])["fuel_litres"] == pytest.approx(9.02)      # tank low
+    item[3].reset()                                                         # car off, refuelled
+    assert item[3]([0x11, 0xA0])["fuel_litres"] == pytest.approx(45.12)
+    slosh = item[3]([0x0F, 0xED])["fuel_litres"]                            # 40.77 L reading
+    assert 40.77 < slosh < 45.12
+    item[3].reset()
