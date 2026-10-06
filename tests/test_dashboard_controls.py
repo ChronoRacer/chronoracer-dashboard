@@ -94,3 +94,29 @@ def test_overlay_handler_shows_driver_messages(dash):
     assert controls.apply("flag", "red", source="remote").ok
     top = overlay.get_top_flag()
     assert top and top["flag_type"] == "red"
+
+
+def test_arrow_keys_step_layouts_on_the_plain_dash(dash):
+    d, _, _, applied, _ = dash
+    d.input_action("Down")
+    assert d.activeConfigIndex == 1
+    d.input_action("Up")
+    d.input_action("Up")                             # wraps to the last layout
+    assert d.activeConfigIndex == 2
+
+
+def test_down_still_recalls_an_acknowledged_warning(dash):
+    d, _, _, _, _ = dash
+    d._warningAcknowledged = True
+    d._activeWarnings = [{"key": "obd_coolant_temp"}]
+    d.input_action("Down")
+    assert d.activeConfigIndex == 0                  # layout untouched
+    assert d._warningAcknowledged is False           # warning shown again
+
+
+def test_arrow_keys_in_a_menu_are_menu_keys(dash):
+    d, _, _, _, _ = dash
+    d._dashboardLevel = main.LEVEL_SECTION
+    d.input_action("Down")
+    assert d.activeConfigIndex == 0
+
