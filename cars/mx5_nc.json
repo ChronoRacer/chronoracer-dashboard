@@ -1,0 +1,25 @@
+{
+    "name": "Mazda MX-5 NC 2.0 2007",
+    "_note": "mx5_can_sniff and analog_addons are not implemented on this branch (MX-5 data path retired in 0f18a37); they are logged and skipped.",
+    "sources": [
+        {"type": "mx5_can_sniff", "port": "auto", "skip": ["coolant_temp"]},
+        {"type": "analog_addons"},
+        {"type": "tpms_rtl433"},
+        {"type": "racebox"}
+    ],
+    "limits": {
+        "rpm":              {"max": 7500, "warning": 6800, "alarm": 7200},
+        "coolant_temp":     {"warning": 108, "alarm": 111},
+        "oil_temp":         {"warning": 115, "alarm": 125},
+        "intake_temp":      {"warning": 60, "alarm": 70},
+        "oil_pressure":     {"warning": 1.5, "alarm": 0.8},
+        "brake_temp_fl":    {"warning": 500, "alarm": 600},
+        "brake_temp_fr":    {"warning": 500, "alarm": 600},
+        "brake_temp_rl":    {"warning": 500, "alarm": 600},
+        "brake_temp_rr":    {"warning": 500, "alarm": 600},
+        "tire_pressure_fl": {"warning": 1.8, "alarm": 1.5},
+        "tire_pressure_fr": {"warning": 1.8, "alarm": 1.5},
+        "tire_pressure_rl": {"warning": 1.7, "alarm": 1.4},
+        "tire_pressure_rr": {"warning": 1.7, "alarm": 1.4}
+    }
+}
