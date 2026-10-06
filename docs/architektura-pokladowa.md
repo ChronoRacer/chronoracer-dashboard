@@ -158,12 +158,12 @@ Numery modułów rozwiązuje `backend/dash/modules.py` (np. 1 = Nadzór → `sin
 każdego loadera, a moduł czyta swoją listę kanałów z `dashboard.slotConfigs[nr_slotu]`.
 Zmiany z menu zapisują się z powrotem do pliku.
 
-Pułapka: plik musi mieć `"version": 2`. Bez tego aplikacja uzna go za stary format i przemapuje
-numery modułów.
+Plik ma `"version": 3`. Starsze wersje aplikacja migruje sama przy starcie, z kopią obok
+(`driver_profiles.json.pre-v2` / `.pre-v3`): v2 → v3 zmienia nazwy kanałów na nowe.
 
-Opis kanału (nazwa, jednostka, zakres, progi ostrzeżenia i alarmu) pochodzi z
-`backend/sensors/sensor_catalog.py` (`CATALOG` i `OBD_GAUGE_PROFILES`). Progi są dziś wspólne
-i częściowo ustawione pod MX-5. Powinny należeć do profilu auta.
+Opis kanału (nazwa, jednostka, zakres) pochodzi z `backend/channels/definitions.py`, a progi
+ostrzeżenia i alarmu z profilu auta (`cars/<auto>.json` + `car_limits.json`); łączy je
+`backend/channels/registry.py` (sekcja „Profil auta i kanały”).
 
 ## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py`)
 
@@ -228,7 +228,7 @@ z pierwszą wartością i kończy po 120 s ciszy (auto zgaszone, adapter wypięt
 | tabela | co |
 |---|---|
 | `drives` | jedna jazda: auto, start, koniec |
-| `channels` | słownik kanałów z `sensor_catalog.py` |
+| `channels` | kanały auta z rejestru (`ChannelRegistry.catalog()`) |
 | `samples` | `drive_id, ts, key, value`: każda zdekodowana wartość |
 | `raw_replies` | `drive_id, ts, module, request, hex`: surowe bajty, żeby nowe skalowanie przeliczyć wstecz |
 
@@ -277,6 +277,22 @@ to martwy szkic (usunięty 2026-10-05). MQTT jest domyślnie wyłączone; `MQTT_
 - Restart aplikacji: zabić proces `python -u main.py`, a skrypt startowy uruchomi ją ponownie.
   Nie uruchamiać drugiego skryptu, dopóki stara aplikacja się nie zamknęła.
 
+## Profil auta i kanały
+
+`config.CAR_PROFILE` (domyślnie `corolla_hev`) wybiera plik `cars/<auto>.json`. Profil mówi,
+**jakie źródła danych uruchomić** (Corolla: `toyota_poll` + `racebox`) i **jakie są limity
+silnika** (RPM, temperatury, prędkość). Każde źródło ogłasza swoje kanały (`channels()`),
+`backend/cars/sources.py` je uruchamia i składa listę kanałów auta. Jeden kanał = jedno
+źródło; konflikt rozstrzyga `skip` w profilu albo kolejność (wpis w logu).
+
+Kanał nazywa się tym, czym jest: `coolant_temp`, a nie `obd_coolant_temp` czy
+`water_temperature`. Opis kanału (`backend/channels/definitions.py`) nie zależy od auta;
+limity są w profilu. Brak limitu = brak alarmu. `ChannelRegistry` łączy opis, limity i to,
+co auto naprawdę podaje — menu każdego modułu pokazuje tylko te kanały, a zapisany kanał,
+którego auto nie ma, pokazuje „brak w tym aucie”.
+
+Obrazki: `docs/design/struktura-aut.html`, `docs/design/kanaly-corolli.html`.
+
 ## Struktura `backend/`
 
 Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `mqtt/`, `race/`, `dash/`).
@@ -288,7 +304,8 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `mqtt/
 | `backend/controls/` | co akcje robią: menu i nawigacja (`commands.py`), ustawienia z uprawnieniami local/remote (`controls.py`) |
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, symulator, replay |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
-| `backend/sensors/` | definicje kanałów: katalog, profile czujników, progi alarmów |
+| `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, werdyktu, diagnostyki, zapisu i MQTT |
+| `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `car_limits.json` |
 | `backend/recording/` | zapis lokalny: baza jazd (SQLite), log CSV |
 | `backend/mqtt/` | łączność z pit-wallem przez broker MQTT + kolejka niewysłanych danych. To jeden z odbiorców `data_bus`, nie sama szyna |
 | `backend/race/` | okrążenia, profile torów, timery, statystyki stintu, wykrywanie postoju |
@@ -304,7 +321,7 @@ Pilnuje tego `tests/test_import_layout.py`.
 | `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML), uruchomienie serwisów |
 | `config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
 | `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
-| `backend/sensors/sensor_catalog.py` | lista kanałów, opisy, progi |
+| `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
 | `backend/dash/modules.py` | numery modułów ekranu → pliki QML |
 | `driver_profiles.json` | profile kierowców i układy ekranu |
 | `car/DashContent.qml`, `car/four_gauges.qml`, `car/single_gauge.qml` | ekran |

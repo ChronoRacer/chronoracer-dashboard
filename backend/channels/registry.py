@@ -88,8 +88,12 @@ class ChannelRegistry:
         self._listeners.append(callback)
 
 
-def migrate_sensor_profiles(path: str, profile) -> None:
-    """Driver-edited thresholds from the retired sensor_profiles.json → car_limits.json, once."""
+def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> None:
+    """The retired sensor_profiles.json described the MX-5's add-on senders:
+    its edited thresholds go to that car's entry in car_limits.json (never to
+    the current car), once; the file is then renamed *.migrated."""
+    from backend.cars.profile import CarProfile
+    profile = CarProfile(owner_car, {}, profile._limits_path)
     if not os.path.exists(path):
         return
     try:
@@ -110,4 +114,4 @@ def migrate_sensor_profiles(path: str, profile) -> None:
                 vals[f] = p[f]
         profile.set_limit(rename(key), vals)
     os.replace(path, path + ".migrated")
-    print(f"[channels] {path} → car_limits.json ({profile.car})")
+    print(f"[channels] {path} → car_limits.json ({owner_car})")

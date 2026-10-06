@@ -198,6 +198,16 @@ seconds is easiest, e.g. `33.287`; also `"SS.mmm"`, `"M:SS.t"`, `{seconds|ms|tim
 ```
 Send `0` to blank it (`—`). Rendered as `+SS.mmm` (or `+M:SS.mmm` past a minute).
 
+### 2.12 `limit` — a channel's alarm thresholds for this car
+
+```json
+{"type": "set", "name": "limit", "value": {"key": "coolant_temp", "warning": 105, "alarm": 113}, "id": "c9"}
+```
+`warning` / `alarm` may be `null` (no alarm on that side). Unknown `key` → ack
+`"reason": "invalid"`. Stored on the car per car profile (`car_limits.json`); the car
+re-sends its definitions (§4.3) right after. The driver can change the same values on
+the car's settings screen.
+
 ### 2.11 `stint_start` / `stint_correction` / `stint_reset` — stint clock control
 
 The **stint clock** (bottom of the middle module) counts **up** from a start
@@ -301,6 +311,35 @@ without it). Shape:
 Everything else the car produces (OBD channels, tyre temps/pressures, etc.)
 appears under **`extra`** keyed by its raw sensor key. The full catalogue of
 channels and their meaning is published once per connect — see Definitions.
+
+### 4.0 Channel names (changed 2026-10-06)
+
+A channel is named after **what it measures**, not where it came from, so the same
+quantity has one key on every car. The car's profile (`cars/<car>.json`) decides which
+source provides it. Old → new:
+
+| until 2026-10-06 | now |
+|---|---|
+| `obd_coolant_temp`, `water_temperature` | `coolant_temp` (top-level `coolantTempC` on every car now) |
+| `obd_oil_temp`, `oil_temperature` | `oil_temp` (top-level `oilTempC`) |
+| `obd_ambient_temp`, `ambient_temperature` | `ambient_temp` |
+| `obd_intake_temp` | `intake_temp` |
+| `obd_rpm` | `rpm` |
+| `obd_vehicle_speed` | `speed` |
+| `obd_accel_pos` | `accel_pedal` |
+| `obd_throttle_pos` | `throttle` |
+| `obd_engine_load` | `engine_load` |
+| `obd_maf` | `air_flow` |
+| `obd_timing_adv` | `ignition_timing` |
+| `obd_short_fuel_trim`, `obd_long_fuel_trim` | `fuel_trim_short`, `fuel_trim_long` |
+| `obd_lambda_o2`, `obd_lambda_cmd`, `obd_o2_current` | `lambda`, `lambda_target`, `o2_current` |
+| `obd_baro` | `baro_pressure` |
+| `obd_module_voltage` | `battery_voltage` |
+| `cabin_temp`, `bay_temp`, `trunk_temp`, `gearbox_temp`, `diff_temp` | `cabin_temperature`, `bay_temperature`, `trunk_temperature`, `gearbox_temperature`, `diff_temperature` (what the Pico boards always sent) |
+
+`obd_map` and `obd_fuel_status` are gone (no car provides them). The definitions
+message (§4.3) lists **only the channels this car's running sources publish**, with this
+car's limits. New: `fuel_litres` (L in the tank, Corolla).
 
 ### 4.1.1 OBD / engine-CAN channels (inside `extra`)
 
