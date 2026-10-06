@@ -34,11 +34,8 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
-from backend.data_sources.can_service import CANService
-from backend.data_sources.tpms_service import TPMSService
 from backend.dash.chart_service import ChartDataService
 from backend.race.timers import RaceTimer, StintTimer
-from backend.data_sources.racebox_service import RaceBoxService
 from backend.race.track_profile_service import TrackProfileService
 from backend.race.lap_timing_service import LapTimingService
 from backend.data_sources.replay_service import ReplayService
@@ -2813,19 +2810,6 @@ def main():
 
     hdop_threshold  = getattr(config, "GPS_HDOP_THRESHOLD",  3.0)
 
-    # RaceBox Mini over BLE: the car's GPS (25 Hz), publishing the gps_* topics
-    # lap timing and the dash read.
-    racebox_service = None
-    if getattr(config, "RACEBOX_ENABLED", True):
-        racebox_service = RaceBoxService(
-            bus,
-            address=getattr(config, "RACEBOX_ADDRESS", None) or None,
-            name_prefix=getattr(config, "RACEBOX_NAME_PREFIX", "RaceBox"),
-            log_every=getattr(config, "RACEBOX_LOG_EVERY", 300.0),
-        )
-    else:
-        print("[racebox] disabled (config.RACEBOX_ENABLED=0) — skipping RaceBoxService")
-
     lap_timing_svc = LapTimingService(
         bus, track_profile_svc,
         config.GPS_MIN_LAP_TIME,
@@ -2833,8 +2817,6 @@ def main():
         config.GPS_QUALITY_THRESHOLD,
         hdop_threshold,
     )
-    if racebox_service is not None:
-        racebox_service.start()
     lap_timing_svc.start()
 
     # ── External MQTT integration (Electra Racing) ─────────────────────────────
@@ -2858,19 +2840,15 @@ def main():
         )
         mqtt_service.start()
 
-    # ── Acquisition (real hardware only) ───────────────────────────────────────
-    can_service = CANService(bus, config.CAN_INTERFACE, config.CAN_BITRATE)
-    can_service.start()
-    tpms_service = TPMSService(bus, config.RTL433_ARGS, config.TPMS_ID_MAP)
-    tpms_service.start()
-
-    # OBD: the car's own data, read the way CAR_PROFILE's car needs. It always
-    # runs on the real adapter and reports its true link state on the bus.
-    if getattr(config, "CAR_PROFILE", "corolla_hev") != "corolla_hev":
-        print(f"[obd] unknown CAR_PROFILE {config.CAR_PROFILE!r} — using corolla_hev")
-    from backend.data_sources.toyota_poll_service import ToyotaPollService
-    obd_service = ToyotaPollService(bus, config.OBD_PORT)
-    obd_service.start()
+    # ── Acquisition: the car profile (cars/<CAR_PROFILE>.json) says which data
+    # sources run; each announces the channels it publishes. RaceBox (GPS) and
+    # the simulator are profile sources too, still switchable off with
+    # RACEBOX_ENABLED / SIM_SENSOR_ENABLED.
+    from backend.cars.profile import load_profile
+    from backend.cars.sources import start_sources
+    car = load_profile(config.CAR_PROFILE, root=os.path.dirname(os.path.abspath(__file__)),
+                       limits_path=getattr(config, "CAR_LIMITS_PATH", "car_limits.json"))
+    sources = start_sources(car, bus, {k: getattr(config, k) for k in dir(config) if k.isupper()})
 
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
@@ -2893,14 +2871,6 @@ def main():
             os.path.join(os.path.dirname(os.path.abspath(__file__)), config.DRIVE_DB_PATH),
             car=getattr(config, "CAR_PROFILE", "unknown"), channels=CATALOG)
         drive_store.start()
-
-    # Synthetic "Symulowany" temperature channel — exercises the dash, the
-    # uplink and the pit-wall mirror without hardware attached.
-    sim_sensor = None
-    if getattr(config, "SIM_SENSOR_ENABLED", True):
-        from backend.data_sources.sim_sensor_service import SimSensorService
-        sim_sensor = SimSensorService(bus)
-        sim_sensor.start()
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
@@ -2981,11 +2951,8 @@ def main():
             return
         _cleaned["done"] = True
         for name, svc in (
-            ("mqtt", mqtt_service), ("racebox", racebox_service),
-            ("obd", obd_service),
-            ("can", can_service),
-            ("tpms", tpms_service), ("lap_timing", lap_timing_svc),
-            ("csv_logger", csv_logger), ("drive_store", drive_store), ("sim_sensor", sim_sensor),
+            ("mqtt", mqtt_service), ("sources", sources), ("lap_timing", lap_timing_svc),
+            ("csv_logger", csv_logger), ("drive_store", drive_store),
         ):
             if svc is None:
                 continue

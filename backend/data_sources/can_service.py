@@ -15,6 +15,7 @@ Frame layout (from hardware spec):
 Reconnects automatically on CanError.
 """
 import struct
+import os
 import threading
 import time
 from typing import Optional
@@ -92,6 +93,15 @@ class CANService:
         self._bitrate = bitrate
         self._running = False
         self._thread: Optional[threading.Thread] = None
+
+    def channels(self) -> set:
+        """Pico keys, only when python-can is installed and the interface exists."""
+        if not _CAN_AVAILABLE or not os.path.exists(f"/sys/class/net/{self._interface}"):
+            return set()
+        keys = set()
+        for dec in _DECODERS.values():
+            keys |= set(dec(bytes(8)).keys())
+        return keys
 
     def start(self) -> None:
         if not _CAN_AVAILABLE:

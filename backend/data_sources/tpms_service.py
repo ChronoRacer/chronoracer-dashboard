@@ -9,6 +9,7 @@ Publishes: sensor/tire_pressure_{wheel} (pressure in bar)
 Restarts subprocess on crash.
 """
 import json
+import shutil
 import subprocess
 import threading
 import time
@@ -45,6 +46,12 @@ class TPMSService:
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self._proc: Optional[subprocess.Popen] = None
+
+    def channels(self) -> set:
+        """Tyre keys, only if rtl_433 can run at all (else _run gives up at once)."""
+        if not shutil.which("rtl_433"):
+            return set()
+        return {f"tire_pressure_{w}" for w in ("fl", "fr", "rl", "rr")}
 
     def start(self) -> None:
         self._running = True

@@ -38,6 +38,9 @@ class SimSensorService:
         print(f"[SimSensor] publishing sensor/{KEY} every {self._period:.1f}s "
               f"({self._base - self._amp:.0f}–{self._base + self._amp:.0f} °C, {self._cycle:.0f}s cycle)")
 
+    def channels(self) -> set:
+        return {KEY}
+
     def stop(self) -> None:
         self._stop.set()
         if self._thread is not None:

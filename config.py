@@ -16,7 +16,9 @@ OBD_PORT = os.environ.get("OBD_PORT", "")
 # Which car the dash is in — picks the data source. Only "corolla_hev" (2023
 # Toyota Corolla 2.0 hybrid, the team's car) today: its gateway blocks broadcast
 # CAN, so ToyotaPollService polls the ABS/EPS/hybrid/engine modules.
-CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")
+CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")   # cars/<name>.json
+# Driver / pit-wall threshold changes on top of the car profile's limits (device state).
+CAR_LIMITS_PATH = os.environ.get("CAR_LIMITS_PATH", "car_limits.json")
 
 # ── TPMS (rtl_433) ───────────────────────────────────────────────────────────
 RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]
