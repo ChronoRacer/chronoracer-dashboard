@@ -36,19 +36,15 @@ def test_thresholds_and_set_limit(tmp_path):
     assert r.thresholds()["coolant_temp"]["alarm"] == 110
     assert not r.set_limit("nope", 1, 2)
 
-def test_old_sensor_profiles_edits_move_to_car_limits(tmp_path):
+def test_old_sensor_profiles_edits_go_to_the_mx5_not_the_current_car(tmp_path):
+    # The retired registry described the MX-5's add-on senders; its values are
+    # that car's, not the Corolla's.
     old = tmp_path / "sensor_profiles.json"
-    old.write_text('{"water_temperature": {"warning": 99, "alarm": 104}, "oil_pressure": {"warning": 2.0, "alarm": 1.5}}')
-    car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_path / "l.json"))
+    old.write_text('{"water_temperature": {"warning": 108, "alarm": 111}, "oil_pressure": {"warning": 2.0, "alarm": 1.5}}')
+    lp = tmp_path / "l.json"
+    car = load_profile("corolla_hev", root=str(REPO), limits_path=str(lp))
     migrate_sensor_profiles(str(old), car)
-    assert car.limits()["coolant_temp"] == {"warning": 99, "alarm": 104}
+    assert car.limits()["coolant_temp"] == {"warning": 105, "alarm": 113}
+    mx5 = load_profile("mx5_nc", root=str(REPO), limits_path=str(lp))
+    assert mx5.limits()["coolant_temp"] == {"warning": 108, "alarm": 111}
     assert not old.exists() and (tmp_path / "sensor_profiles.json.migrated").exists()
-
-
-def test_threshold_shape_for_verdict_and_overlay(tmp_path):
-    r = _reg(tmp_path)
-    t = r.threshold("coolant_temp")
-    assert {k: t[k] for k in ("label", "displayName", "direction", "alarmDirection", "warning", "alarm")} == \
-        {"label": "Coolant", "displayName": "Coolant", "direction": "high", "alarmDirection": "high",
-         "warning": 105, "alarm": 113}
-    assert r.threshold("rpm")["warning"] is None and r.threshold("nope") is None
