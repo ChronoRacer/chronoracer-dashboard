@@ -58,3 +58,5 @@ car_limits.json
 # app renames an old copy to .migrated after moving the driver's edits.
 sensor_profiles.json
 sensor_profiles.json.migrated
+driver_profiles.json.pre-v*
+driver_profiles.json.bak-*
