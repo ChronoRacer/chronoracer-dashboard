@@ -548,6 +548,8 @@ class MqttTelemetryService:
         """Injected from main(): this car's channels, scales and limits
         (backend/channels/registry.py) — what `definitions` describes."""
         self._registry = registry
+        if getattr(self, "_connected", False):
+            self._publish_definitions()   # connected before the car's channels were known
 
     def _publish_definitions(self) -> None:
         """Send this car's channels (key → label/unit/source/category/limits)
@@ -557,8 +559,10 @@ class MqttTelemetryService:
         try:
             from backend.channels.definitions import SOURCE_LABELS
             registry = getattr(self, "_registry", None)
+            if registry is None:
+                return                    # set_registry() publishes once the car's channels are known
             sensors = []
-            for c in (registry.catalog() if registry else []):
+            for c in registry.catalog():
                 if c["status"] != "live":
                     continue
                 s = {k: c[k] for k in ("key", "label", "unit", "source", "category", "status")}

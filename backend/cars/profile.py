@@ -10,38 +10,65 @@ import threading
 _LIMIT_FIELDS = {"min", "max", "warning", "alarm", "warningHi", "alarmHi", "direction"}
 
 
+def _clean(vals) -> dict:
+    """Keep only well-formed limit fields: numbers (or null = no limit) and
+    direction high/low. A hand-edited "105" or a stray list is dropped."""
+    if not isinstance(vals, dict):
+        return {}
+    out = {}
+    for f, v in vals.items():
+        if f == "direction":
+            if v in ("high", "low"):
+                out[f] = v
+        elif f in _LIMIT_FIELDS and (v is None or (isinstance(v, (int, float)) and not isinstance(v, bool))):
+            out[f] = v
+    return out
+
+
 class CarProfile:
     def __init__(self, car: str, data: dict, limits_path: str):
         self.car = car
         self.name = data.get("name", car)
         self.sources = list(data.get("sources", []))
-        self._base = {k: dict(v) for k, v in data.get("limits", {}).items() if isinstance(v, dict)}
+        self._base = {k: _clean(v) for k, v in data.get("limits", {}).items() if isinstance(v, dict)}
         self._limits_path = limits_path
         self._lock = threading.Lock()
 
-    def _local_all(self) -> dict:
+    def _read(self, strict: bool = False) -> dict:
+        """car_limits.json as a dict. Unreadable: {} (strict: raise, so a save
+        never overwrites — and loses — what could not be read)."""
         try:
             with open(self._limits_path) as f:
                 data = json.load(f)
-            return data if isinstance(data, dict) else {}
+            if not isinstance(data, dict):
+                raise ValueError("not an object")
+            return data
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as e:
+            if strict:
+                raise OSError(f"car_limits file {self._limits_path} unreadable ({e}) — not saved") from e
             print(f"[car] car_limits file {self._limits_path} unreadable ({e}) — ignored")
             return {}
 
+    def _local(self) -> dict:
+        section = self._read().get(self.car)
+        return {k: _clean(v) for k, v in section.items()} if isinstance(section, dict) else {}
+
     def limits(self) -> dict:
         out = {k: dict(v) for k, v in self._base.items()}
-        for key, vals in (self._local_all().get(self.car) or {}).items():
-            if isinstance(vals, dict):
-                out.setdefault(key, {}).update({f: v for f, v in vals.items() if f in _LIMIT_FIELDS})
+        for key, vals in self._local().items():
+            out.setdefault(key, {}).update(vals)
         return out
 
     def set_limit(self, key: str, values: dict) -> None:
+        """Merge `values` (only the fields given) into this car's entry for `key`."""
         with self._lock:
-            data = self._local_all()
-            data.setdefault(self.car, {}).setdefault(key, {}).update(
-                {f: v for f, v in values.items() if f in _LIMIT_FIELDS})
+            data = self._read(strict=True)
+            if not isinstance(data.get(self.car), dict):
+                data[self.car] = {}
+            entry = data[self.car].get(key)
+            data[self.car][key] = {**(_clean(entry) if isinstance(entry, dict) else {}), **_clean(values)}
             tmp = self._limits_path + ".tmp"
             with open(tmp, "w") as f:
                 json.dump(data, f, indent=4, ensure_ascii=False)

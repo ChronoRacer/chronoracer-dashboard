@@ -75,11 +75,13 @@ class ChannelRegistry:
                  "status": "live" if c["key"] in self.available else "planned",
                  "owner": self._owner.get(c["key"], "")} for c in CHANNELS]
 
-    def set_limit(self, key: str, warning, alarm) -> bool:
+    def set_limit(self, key: str, values: dict) -> bool:
+        """Only the fields given change (a pit wall sending just "warning" keeps
+        the alarm)."""
         if key not in BY_KEY:
             return False
         with self._lock:
-            self._profile.set_limit(key, {"warning": warning, "alarm": alarm})
+            self._profile.set_limit(key, values)
         for cb in list(self._listeners):
             cb()
         return True

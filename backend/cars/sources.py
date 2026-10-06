@@ -35,6 +35,23 @@ FACTORIES = {"toyota_poll": _toyota, "racebox": _racebox, "tpms_rtl433": _tpms,
 _SWITCH = {"racebox": "RACEBOX_ENABLED", "sim": "SIM_SENSOR_ENABLED"}
 
 
+class _SourceBus:
+    """The bus as one source sees it: sensor/<key> it doesn't own is dropped,
+    so a skipped or duplicate channel has exactly one publisher."""
+
+    def __init__(self, bus):
+        self._bus = bus
+        self.blocked: set = set()
+
+    def publish(self, topic, data=None):
+        if topic.startswith("sensor/") and topic[7:] in self.blocked:
+            return
+        self._bus.publish(topic, data)
+
+    def __getattr__(self, name):          # subscribe etc. go to the real bus
+        return getattr(self._bus, name)
+
+
 @dataclass
 class StartedSources:
     services: dict = field(default_factory=dict)   # type → service
@@ -60,11 +77,15 @@ def start_sources(profile, bus, cfg: dict) -> StartedSources:
         if factory is None:
             print(f"[car] source type {kind!r} not available on this build — skipped")
             continue
-        svc = factory(bus, spec, cfg)
-        keys = svc.channels() - set(spec.get("skip", []))
-        for k in sorted(keys):
+        sbus = _SourceBus(bus)
+        svc = factory(sbus, spec, cfg)
+        skip = set(spec.get("skip", []))
+        announced = svc.channels()
+        sbus.blocked = announced & skip
+        for k in sorted(announced - skip):
             if k in st.owner:
                 print(f"[car] {k} announced by {st.owner[k]} and {kind} — using {st.owner[k]}")
+                sbus.blocked.add(k)
             else:
                 st.owner[k] = kind
         st.services[kind] = svc

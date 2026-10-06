@@ -65,7 +65,7 @@ _NO_LIMIT = 10 ** 9
 
 def _qml_thresholds(entry: dict) -> dict:
     far = -_NO_LIMIT if entry.get("alarmDirection") == "low" else _NO_LIMIT
-    return {**entry, **{f: (far if entry.get(f) is None else entry[f]) for f in ("warning", "alarm")}}  # keep room for future sensors
+    return {**entry, **{f: (far if entry.get(f) is None else entry[f]) for f in ("warning", "alarm")}}
 
 # A sensor counts as "no reading" (dash shows "—") until its bus key has been
 # received, and again once it stops updating for this long. TPMS sensors only
@@ -684,7 +684,16 @@ class Dashboard(QObject):
 
     @Slot(dict)
     def _apply_limit(self, data):
-        self._registry.set_limit(data["key"], data.get("warning"), data.get("alarm"))
+        try:
+            self._registry.set_limit(data["key"], {f: data[f] for f in ("warning", "alarm") if f in data})
+        except OSError as e:
+            print(f"[channels] limit for {data.get('key')} not saved: {e}")
+
+    @Slot(result="QVariantList")
+    def limitChannels(self):
+        """Settings screen: this car's channels with their real limits (null =
+        none) — not the gauge list, whose missing limits are a ±1e9 stand-in."""
+        return self._registry.entries()
 
     # ---------- SENSOR DATA ----------
     @Slot(result="QVariantList")

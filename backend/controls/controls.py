@@ -226,8 +226,10 @@ def _p_limit(v, ctx):
         return None
     out = {"key": v["key"]}
     for f in ("warning", "alarm"):
-        if v.get(f) is None:
-            out[f] = None
+        if f not in v:
+            continue                      # not sent: keep the current value
+        if v[f] is None:
+            out[f] = None                 # explicit null: no alarm on that side
         else:
             n = _num(v[f])
             if n is None:
