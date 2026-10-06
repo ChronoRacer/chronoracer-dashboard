@@ -1,0 +1,271 @@
+<title>Kanały Corolli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; side-by-side comparisons that stack at phone width. Dash-instrument feel: condensed caps, mono data. */
+:root {
+  --bg: #f3f4f6; --panel: #ffffff; --ink: #16181d; --muted: #5d6470; --line: #d9dce2;
+  --accent: #1f86c7; --ok: #1e8a4c; --ok-bg: #e3f3e9; --bad: #b4372d; --bad-bg: #f8e4e1;
+  --dup: #9a6a00; --dup-bg: #fbf0d4; --slot: #1b1d24; --slot-ink: #e8eaee; --slot-muted: #8b919c;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111318; --panel: #191c22; --ink: #e9ebef; --muted: #9aa1ad; --line: #2c3039;
+  --accent: #4fb0ea; --ok: #5cc98a; --ok-bg: #18301f; --bad: #ef7d72; --bad-bg: #3a1d1a;
+  --dup: #e7b94c; --dup-bg: #352a10; --slot: #0b0c10; --slot-ink: #e8eaee; --slot-muted: #8b919c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111318; --panel: #191c22; --ink: #e9ebef; --muted: #9aa1ad; --line: #2c3039;
+  --accent: #4fb0ea; --ok: #5cc98a; --ok-bg: #18301f; --bad: #ef7d72; --bad-bg: #3a1d1a;
+  --dup: #e7b94c; --dup-bg: #352a10; --slot: #0b0c10; --slot-ink: #e8eaee; --slot-muted: #8b919c; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-inline: 20px; padding-block: 32px 64px; display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--f-display); text-transform: uppercase; letter-spacing: .03em; margin: 0; text-wrap: balance; line-height: 1.1; }
+h1 { font-size: 44px; font-weight: 700; }
+h2 { font-size: 26px; font-weight: 600; }
+h3 { font-size: 18px; font-weight: 600; color: var(--muted); }
+p { margin: 0; max-width: 68ch; }
+section { display: grid; gap: 16px; }
+.lede { color: var(--muted); font-size: 16px; }
+.mono { font-family: var(--f-mono); font-size: 13px; }
+.k { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); }
+
+.stats { display: flex; flex-wrap: wrap; gap: 12px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; display: grid; gap: 2px; min-width: 150px; flex: 1; }
+.stat b { font-family: var(--f-display); font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.stat span { color: var(--muted); font-size: 13px; }
+
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+.p-ok { color: var(--ok); background: var(--ok-bg); }
+.p-bad { color: var(--bad); background: var(--bad-bg); }
+.p-dup { color: var(--dup); background: var(--dup-bg); }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.list { display: grid; gap: 0; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.row:last-child { border-bottom: 0; }
+.row .n { font-weight: 500; }
+.row.gone .n { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--bad); }
+.grp { font-family: var(--f-display); text-transform: uppercase; letter-spacing: .06em; font-size: 13px; color: var(--accent); padding-top: 12px; padding-bottom: 2px; }
+.grp:first-child { padding-top: 0; }
+
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font-family: var(--f-display); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; font-size: 13px; color: var(--muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl tr:last-child td { border-bottom: 0; }
+.scroll { overflow-x: auto; }
+
+/* flow diagram */
+.flow { display: grid; grid-template-columns: 1.2fr auto 1fr auto 1fr; gap: 12px; align-items: center; }
+@media (max-width: 760px) { .flow { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); justify-self: center; } }
+.src { display: grid; gap: 8px; }
+.box { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.box.off { opacity: .55; border-style: dashed; }
+.box b { font-size: 14px; }
+.box small { color: var(--muted); font-size: 12.5px; }
+.arrow { font-family: var(--f-display); font-size: 28px; color: var(--accent); text-align: center; }
+.menu { border: 2px solid var(--accent); }
+
+/* dash slot mockups */
+.layout { display: grid; gap: 8px; }
+.slots { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; background: var(--slot); border-radius: 10px; padding: 6px; }
+.slot { border: 1px solid #2a2d36; border-radius: 8px; padding: 8px; min-height: 92px; display: grid; align-content: center; justify-items: center; gap: 3px; text-align: center; min-width: 0; }
+.slot .t { font-family: var(--f-display); text-transform: uppercase; font-weight: 600; font-size: 17px; color: var(--slot-ink); letter-spacing: .03em; line-height: 1.1; }
+.slot .v { font-family: var(--f-mono); font-size: 12px; color: var(--slot-muted); }
+.quad { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; width: 100%; }
+.quad span { font-family: var(--f-display); font-size: 13px; text-transform: uppercase; color: var(--slot-ink); letter-spacing: .02em; overflow-wrap: anywhere; }
+.empty { color: #ef7d72 !important; }
+.chg { color: #6fd39b !important; }
+.ask { color: #f0c35a !important; }
+.lt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); }
+.legend i { font-style: normal; font-weight: 600; }
+.q { display: grid; gap: 10px; counter-reset: q; }
+.q li { margin-left: 18px; padding-left: 4px; }
+.q li::marker { font-family: var(--f-display); font-weight: 700; color: var(--accent); }
+ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+</style>
+
+<div class="wrap">
+
+<header style="display:grid;gap:10px">
+  <span class="k">dashboard_app · gałąź refactor/backend-layout · propozycja, nic jeszcze nie zmienione</span>
+  <h1>Kanały Corolli</h1>
+  <p class="lede">Dziś menu zegara pokazuje wszystkie kanały, jakie aplikacja kiedykolwiek znała, także czujniki z Mazdy. Część z nich dubluje kanały Corolli pod podobną nazwą, a w aucie zawsze daje pusty odczyt. Propozycja: menu pokazuje tylko to, co aktualne auto i podpięty sprzęt naprawdę podają.</p>
+</header>
+
+<div class="stats">
+  <div class="stat"><b>42</b><span>kanały w menu dziś</span></div>
+  <div class="stat"><b>27</b><span>kanały w menu po zmianie</span></div>
+  <div class="stat"><b>4</b><span>pary powtórek (Mazda i Corolla)</span></div>
+  <div class="stat"><b>3</b><span>układy z pustymi zegarami</span></div>
+</div>
+
+<!-- 1. lists -->
+<section>
+  <h2>Menu zegara: przed i po</h2>
+  <div class="cols">
+    <div class="card">
+      <div class="lt"><h3>Dziś (42)</h3><div class="legend"><span><i class="pill p-ok">Corolla</i></span><span><i class="pill p-bad">pusty</i></span><span><i class="pill p-dup">powtórka</i></span></div></div>
+      <div class="list">
+        <div class="row gone"><span class="n">Oil Temperature</span><span class="pill p-dup">dubluje „Oil”</span></div>
+        <div class="row gone"><span class="n">Water Temperature</span><span class="pill p-dup">dubluje „Coolant”</span></div>
+        <div class="row gone"><span class="n">Oil Pressure</span><span class="pill p-bad">czujnik Mazdy</span></div>
+        <div class="row gone"><span class="n">Brake Temp FL / FR / RL / RR</span><span class="pill p-bad">4× czujnik Mazdy</span></div>
+        <div class="row gone"><span class="n">Tire Pressure FL / FR / RL / RR</span><span class="pill p-bad">4× brak odbiornika</span></div>
+        <div class="row gone"><span class="n">Ambient Temperature</span><span class="pill p-dup">dubluje „Ambient”</span></div>
+        <div class="row gone"><span class="n">Symulowany</span><span class="pill p-bad">symulator wyłączony</span></div>
+        <div class="row"><span class="n">RPM, Throttle, Accel, Coolant, Intake, Speed, Steering</span><span class="pill p-ok">7</span></div>
+        <div class="row gone"><span class="n">Brake Prs</span><span class="pill p-dup">Mazda; w Corolli „Brake”</span></div>
+        <div class="row"><span class="n">Wheel FL / FR / RL / RR</span><span class="pill p-ok">4</span></div>
+        <div class="row gone"><span class="n">MAP</span><span class="pill p-bad">Corolla nie podaje</span></div>
+        <div class="row"><span class="n">Load, Baro, Timing, Voltage, MAF, STFT, LTFT, Lambda</span><span class="pill p-ok">8</span></div>
+        <div class="row"><span class="n">HV Batt, Oil, Brake, Ambient, G long, G lat, Str torque, Fuel</span><span class="pill p-ok">8</span></div>
+      </div>
+      <p class="k">Kolejność jak dziś: najpierw czujniki z Mazdy, potem OBD wymieszane z Corollą.</p>
+    </div>
+
+    <div class="card">
+      <div class="lt"><h3>Po zmianie (27)</h3><span class="pill p-ok">wszystkie z Corolli</span></div>
+      <div class="list">
+        <div class="grp">Kierowca</div>
+        <div class="row"><span class="n">Steering</span><span class="k">kąt kierownicy °</span></div>
+        <div class="row"><span class="n">Str torque</span><span class="k">moment, surowy</span></div>
+        <div class="row"><span class="n">Accel</span><span class="k">pedał gazu %</span></div>
+        <div class="row"><span class="n">Throttle</span><span class="k">przepustnica %</span></div>
+        <div class="row"><span class="n">Brake</span><span class="k">ciśnienie hamulca, surowe</span></div>
+        <div class="grp">Prędkość i dynamika</div>
+        <div class="row"><span class="n">Speed</span><span class="k">km/h</span></div>
+        <div class="row"><span class="n">Wheel FL / FR / RL / RR</span><span class="k">km/h</span></div>
+        <div class="row"><span class="n">G long / G lat</span><span class="k">m/s²</span></div>
+        <div class="grp">Temperatury</div>
+        <div class="row"><span class="n">Coolant</span><span class="k">płyn chłodzący °C</span></div>
+        <div class="row"><span class="n">Oil</span><span class="k">olej °C</span></div>
+        <div class="row"><span class="n">Intake</span><span class="k">dolot °C</span></div>
+        <div class="row"><span class="n">Ambient</span><span class="k">na zewnątrz °C</span></div>
+        <div class="grp">Silnik</div>
+        <div class="row"><span class="n">RPM, Load, MAF, Timing</span><span class="k"></span></div>
+        <div class="row"><span class="n">STFT, LTFT, Lambda, Baro</span><span class="k">diagnostyka</span></div>
+        <div class="grp">Hybryda i paliwo</div>
+        <div class="row"><span class="n">HV Batt</span><span class="k">bateria %</span></div>
+        <div class="row"><span class="n">Fuel</span><span class="k">litry w baku</span></div>
+        <div class="row"><span class="n">Voltage</span><span class="k">instalacja 12 V</span></div>
+      </div>
+      <p class="k">Menu pogrupowane. Nazwy bez zmian, bo powtórki znikają razem z kanałami Mazdy.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2. duplicates -->
+<section>
+  <h2>Cztery powtórki</h2>
+  <p>Te same wielkości występują dwa razy: raz jako dodatkowy czujnik z Mazdy, raz jako kanał Corolli. W Corolli zostaje tylko kanał z auta.</p>
+  <div class="card scroll">
+    <table class="tbl">
+      <tr><th>wielkość</th><th>z Mazdy (znika)</th><th>z Corolli (zostaje)</th></tr>
+      <tr><td>temperatura płynu / wody</td><td>Water Temperature <span class="k">water_temperature</span></td><td><b>Coolant</b> <span class="k">obd_coolant_temp</span></td></tr>
+      <tr><td>temperatura oleju</td><td>Oil Temperature <span class="k">oil_temperature</span></td><td><b>Oil</b> <span class="k">obd_oil_temp</span></td></tr>
+      <tr><td>temperatura na zewnątrz</td><td>Ambient Temperature <span class="k">ambient_temperature</span></td><td><b>Ambient</b> <span class="k">obd_ambient_temp</span></td></tr>
+      <tr><td>ciśnienie hamulca</td><td>Brake Prs <span class="k">brake_pressure</span></td><td><b>Brake</b> <span class="k">brake_pressure_raw</span></td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 3. mechanism -->
+<section>
+  <h2>Jak menu będzie wiedziało, co pokazać</h2>
+  <p>Każde źródło danych samo ogłasza, jakie kanały podaje. Menu zegara i lista wysyłana na serwer to suma kanałów źródeł, które w tej chwili działają. Bez list wpisanych na sztywno w ekranach.</p>
+  <div class="card">
+    <div class="flow">
+      <div class="src">
+        <div class="box"><b>Corolla (OBD)</b><small>27 kanałów, wynikają wprost z tabel odczytu FAST/SLOW</small></div>
+        <div class="box"><b>RaceBox (GPS)</b><small>pozycja, prędkość GPS: na razie nie w menu zegarów</small></div>
+        <div class="box off"><b>Czujniki Mazdy (Pico)</b><small>niepodłączone, więc nic nie ogłaszają</small></div>
+        <div class="box off"><b>Ciśnienie opon (TPMS)</b><small>pojawi się samo, gdy będzie odbiornik</small></div>
+        <div class="box off"><b>Symulator</b><small>tylko gdy włączony do testów</small></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box"><b>Katalog kanałów</b><small>nazwa, jednostka, skala, progi; wspólny dla wszystkich aut</small></div>
+      <div class="arrow">→</div>
+      <div class="box menu"><b>Menu zegara</b><small>tylko kanały z działających źródeł</small></div>
+    </div>
+  </div>
+  <ul>
+    <li>Kod Mazdy zostaje w katalogu. Gdy wróci auto z czujnikami Pico, jego kanały same pojawią się w menu.</li>
+    <li>Dołożenie nowego bloku z Corolli (np. temperatury baterii) to jeden wiersz w tabeli odczytu i opis w katalogu. Menu zaktualizuje się samo.</li>
+    <li>Jeśli zapisany układ wskazuje kanał, którego aktualne auto nie podaje, zegar pokaże napis <b>„brak w tym aucie”</b> zamiast pustego odczytu. Ustawienie się nie skasuje.</li>
+  </ul>
+</section>
+
+<!-- 4. layouts -->
+<section>
+  <h2>Twoje układy</h2>
+  <p>Jednorazowa poprawka zapisanych układów Corolli. Powtórki zamieniam na odpowiednik z Corolli. Dla czujników, których Corolla nie ma, potrzebuję Twojej decyzji.</p>
+  <div class="legend"><span><i class="empty">czerwone</i> = dziś pusty</span><span><i class="chg">zielone</i> = po zmianie</span><span><i class="ask">żółte</i> = do Twojej decyzji (moja propozycja)</span></div>
+  <div class="cols">
+    <div class="layout"><h3>Jazda: dziś</h3>
+      <div class="slots">
+        <div class="slot"><span class="t">Steering</span><span class="v">kąt</span></div>
+        <div class="slot"><div class="quad"><span class="empty">Oil Prs</span><span class="empty">Water T</span><span class="empty">Tire FL</span><span class="empty">Ambient T</span></div></div>
+        <div class="slot"><div class="quad"><span>Wheel RL</span><span>Wheel FR</span><span class="empty">Wheel RL ×2</span><span>Wheel RR</span></div></div>
+      </div></div>
+    <div class="layout"><h3>Jazda: po</h3>
+      <div class="slots">
+        <div class="slot"><span class="t">Steering</span><span class="v">kąt</span></div>
+        <div class="slot"><div class="quad"><span class="ask">Oil?</span><span class="chg">Coolant</span><span class="ask">Fuel?</span><span class="chg">Ambient</span></div></div>
+        <div class="slot"><div class="quad"><span class="chg">Wheel FL</span><span>Wheel FR</span><span>Wheel RL</span><span>Wheel RR</span></div></div>
+      </div></div>
+    <div class="layout"><h3>Dynamika: dziś</h3>
+      <div class="slots">
+        <div class="slot"><span class="t">RPM</span></div>
+        <div class="slot"><span class="t">Fuel</span></div>
+        <div class="slot"><span class="t empty">Ambient Temperature</span><span class="v">czujnik Mazdy</span></div>
+      </div></div>
+    <div class="layout"><h3>Dynamika: po</h3>
+      <div class="slots">
+        <div class="slot"><span class="t">RPM</span></div>
+        <div class="slot"><span class="t">Fuel</span></div>
+        <div class="slot"><span class="t chg">Ambient</span><span class="v">z Corolli</span></div>
+      </div></div>
+    <div class="layout"><h3>Silnik: bez zmian</h3>
+      <div class="slots">
+        <div class="slot"><span class="t">RPM</span></div>
+        <div class="slot"><div class="quad"><span>Coolant</span><span>Oil</span><span>Intake</span><span>HV Batt</span></div></div>
+        <div class="slot"><div class="quad"><span>Load</span><span>Throttle</span><span>Ambient</span><span>Voltage</span></div></div>
+      </div></div>
+  </div>
+  <p class="k">Wheel FL: dziś tylne lewe koło jest wpisane dwa razy, a przedniego lewego brak. Zakładam, że to pomyłka.</p>
+</section>
+
+<!-- 5. thresholds -->
+<section>
+  <h2>Progi i skale z Mazdy</h2>
+  <p>Skale zegarów ustawiono pod silnik MX-5. Te, które w Corolli są błędne, dostają osobne wartości dla Corolli. Progi, których nie znamy na pewno, będą bez alarmu, dopóki ich nie potwierdzimy.</p>
+  <div class="card scroll">
+    <table class="tbl">
+      <tr><th>kanał</th><th>dziś (Mazda)</th><th>Corolla: propozycja</th><th>dlaczego</th></tr>
+      <tr><td>RPM</td><td class="mono">0–7500, żółty 6800, czerwony 7200</td><td class="mono ask-c">0–6500, bez alarmu</td><td>silnik Corolli kręci się niżej; dokładnego limitu nie znamy</td></tr>
+      <tr><td>Speed, Wheel ×4</td><td class="mono">0–220 km/h</td><td class="mono">0–200 km/h</td><td>Corolla jedzie maks. ok. 180 km/h; skala lepiej wykorzystana</td></tr>
+      <tr><td>Coolant</td><td class="mono">105 / 113 °C</td><td class="mono">bez zmian</td><td>typowe dla każdego silnika</td></tr>
+      <tr><td>Oil</td><td class="mono">120 / 130 °C</td><td class="mono">bez zmian</td><td>już ustawione pod Corollę</td></tr>
+      <tr><td>Intake</td><td class="mono">60 / 70 °C</td><td class="mono">bez zmian</td><td>typowe</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 6. decisions -->
+<section>
+  <h2>Do Twojej decyzji</h2>
+  <ol class="q">
+    <li><b>„Jazda”, w miejsce ciśnienia oleju i opony FL:</b> proponuję <b>Oil</b> (temperatura oleju) i <b>Fuel</b>. Może być też coś innego z listy.</li>
+    <li><b>RPM w Corolli:</b> skala 0–6500 bez alarmu, dopóki nie sprawdzimy limitu obrotów. Pasuje?</li>
+    <li><b>Grupy w menu</b> (Kierowca, Prędkość, Temperatury, Silnik, Hybryda): robić od razu czy na później?</li>
+  </ol>
+  <p class="k">Poza zakresem tej zmiany: przebudowa nawigacji menu (#3) i nowe bloki z Corolli.</p>
+</section>
+
+</div>
