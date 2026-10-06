@@ -1,126 +1,168 @@
-# Kanały auta: menu zegarów pokazuje tylko to, co auto podaje
+# Profile aut i kanały
 
-Data: 2026-10-06 · gałąź `refactor/backend-layout` · obrazek zaakceptowany przez kierowcę:
-`docs/design/kanaly-corolli.html` (https://claude.ai/artifact/2kHpvUc88r9U5bJj9QoJhb)
+Data: 2026-10-06 · gałąź `refactor/backend-layout` · zaakceptowane przez kierowcę:
+- menu i układy: `docs/design/kanaly-corolli.html` (https://claude.ai/artifact/2kHpvUc88r9U5bJj9QoJhb)
+- struktura (wariant A): `docs/design/struktura-aut.html` (https://claude.ai/artifact/BrVmKVy8i8nrQHHUwTS46z)
+
+Zastępuje wcześniejszą wersję tej specyfikacji (z `EQUIVALENTS`, `GAUGE_GROUPS`,
+`CAR_GAUGE_OVERRIDES`), odrzuconą przez kierowcę: tabele odpowiedników i „poprawki na wierzch
+progów Mazdy” łatały skutki, a nie przyczynę.
 
 ## Cel
 
-W Corolli menu zegara pokazuje dziś 42 kanały, w tym 15 z Mazdy (puste w tym aucie) i 4 powtórki
-tej samej wielkości pod podobną nazwą. Po zmianie menu każdego modułu pokazuje tylko kanały, które
-podają działające źródła danych (w Corolli: 27), pogrupowane. Skale i progi pasują do auta.
-Zapisane układy nie mają pustych zegarów.
+1. **Jedna nazwa na wielkość.** Kanał nazywa się tym, czym jest (`coolant_temp`), a nie tym,
+   skąd przyszedł (`obd_coolant_temp`, `water_temperature`).
+2. **Jeden opis kanału.** Nazwa, krótka nazwa na zegar, jednostka, grupa, skala ogólna i kierunek
+   alarmu w jednym miejscu, zamiast dzisiejszych trzech (`CATALOG`, `OBD_GAUGE_PROFILES`,
+   `sensor_profiles.json`).
+3. **Profil auta.** Plik na auto: które źródła danych uruchomić i jakie są limity tego silnika.
+   Brak limitu = brak alarmu i skala ogólna.
+4. **Menu = to, co auto podaje.** Każde źródło ogłasza swoje kanały; menu wszystkich modułów,
+   alarmy, werdykt na pasku i definicje dla serwera obejmują tylko kanały uruchomionych źródeł.
 
-Kryteria sukcesu:
-- w Corolli żaden moduł nie oferuje kanału, którego nic nie publikuje;
-- żadna wielkość nie występuje w menu dwa razy;
-- wszystkie 5 modułów z kanałami (jeden zegar, jeden kanał 3 style, dwa, cztery, sześć) korzysta
-  z tej samej listy;
-- po podpięciu nowego źródła (np. odbiornik TPMS) jego kanały pojawiają się bez zmian w ekranach.
+Ekran ma wyglądać jak na zaakceptowanym obrazku „Kanały Corolli”: 27 kanałów Corolli, pogrupowane,
+bez Mazdy i bez powtórek; zapisany kanał, którego auto nie ma, pokazuje „brak w tym aucie”.
 
-## Stan dziś (z kodu)
+## Nazwy (wariant A)
 
-- Moduły budują menu z dwóch list: `dashboard.sensorList` (rejestr `sensor_profiles.json`: czujniki
-  analogowe/Pico Mazdy, opony TPMS, symulator) i `dashboard.obdGaugeProfiles()`
-  (`OBD_GAUGE_PROFILES` w `sensor_catalog.py`: OBD Mazdy i Corolli).
-- **Tylko `single_gauge` i `four_gauges` sklejają obie listy.** `single_gauge_v2`, `two_slot`
-  i `six_data` biorą wyłącznie `sensorList`, czyli w Corolli oferują same kanały Mazdy.
-- `six_data` trzyma kanały jako numery indeksów rejestru, choć profile v2 zapisują już klucze
-  (`_migrate_v1_to_v2` zamienia indeksy na klucze), więc z kluczami ten moduł dziś nie działa.
-- `OBD_GAUGE_PROFILES` ma skale „tuned for the 2007 MX-5 NC”; RPM 0–7500, alarm 6800/7200.
-- Ta sama pełna lista idzie do werdyktu na pasku (`_recompute_verdict`) i do serwera (`definitions`
-  w MQTT).
-
-## Projekt
-
-### 1. Źródła ogłaszają swoje kanały
-
-Każda usługa źródła danych ma metodę `channels() -> set[str]`: klucze, które publikuje, gdy działa.
-
-| źródło | `channels()` |
+| dziś | po zmianie |
 |---|---|
-| `ToyotaPollService` | klucze wynikające z tabel `FAST` + `SLOW` (funkcja modułowa `poll_channels()`, liczona z dekoderów raz przy imporcie; dekodery uśredniające zerowane po wyliczeniu) |
-| `CANService` (Pico) | klucze rejestru o źródle `analog`/`front`/`rear`, **tylko gdy interfejs CAN istnieje** (python-can dostępny i `can0` obecny) |
-| `TPMSService` | `tire_pressure_*`, **tylko gdy `rtl_433` jest zainstalowany** |
-| `SimSensorService` | `simulated_temp` (startuje tylko przy `SIM_SENSOR_ENABLED=1`) |
-| `RaceBoxService` | `gps_*` (dziś poza menu zegarów; ogłasza dla kompletności) |
+| `obd_coolant_temp`, `water_temperature` | `coolant_temp` |
+| `obd_oil_temp`, `oil_temperature` | `oil_temp` |
+| `obd_ambient_temp`, `ambient_temperature` | `ambient_temp` |
+| `obd_intake_temp` | `intake_temp` |
+| `obd_rpm` | `rpm` |
+| `obd_vehicle_speed` | `speed` |
+| `obd_accel_pos` | `accel_pedal` |
+| `obd_throttle_pos` | `throttle` |
+| `obd_engine_load` | `engine_load` |
+| `obd_maf` | `air_flow` |
+| `obd_timing_adv` | `ignition_timing` |
+| `obd_short_fuel_trim`, `obd_long_fuel_trim` | `fuel_trim_short`, `fuel_trim_long` |
+| `obd_lambda_o2`, `obd_lambda_cmd`, `obd_o2_current` | `lambda`, `lambda_target`, `o2_current` |
+| `obd_baro` | `baro_pressure` |
+| `obd_module_voltage` | `battery_voltage` |
 
-`main()` zbiera `channels()` ze wszystkich uruchomionych usług w jeden zbiór i przekazuje go do
-`Dashboard.set_available_channels(keys)` oraz do `MqttTelemetryService`. Zbiór liczony raz przy
-starcie (sprzęt w aucie nie zmienia się w trakcie jazdy).
+Bez zmian: `steering_angle`, `steering_torque_raw`, `wheel_speed_*`, `accel_long`, `accel_lat`,
+`brake_switch`, `brake_pressure` (bary, Mazda), `brake_pressure_raw` (Corolla, bez jednostki, do
+kalibracji), `hv_battery_soc`, `fuel_litres`, `fuel_level` (Pico, %), `oil_pressure`,
+`brake_temp_*`, `tire_pressure_*`, `gps_*`, `simulated_temp`, kanały Pico (`cabin_temperature` …).
 
-### 2. Jedna lista kanałów dla wszystkich modułów
+Kanały, których dziś nie ma w żadnym źródle ani opisie (`obd_map`, `obd_fuel_status`), znikają.
 
-Nowy moduł `backend/sensors/channels.py`:
-- `gauge_channels(available, car) -> list[dict]`: wpisy z rejestru i z `OBD_GAUGE_PROFILES` w
-  jednym kształcie (`key, name, unit, min, warning, alarm, max, alarmDirection, sensorIndex,
-  byKey, group`), **tylko klucze z `available`**, z nadpisaniami progów dla `car`,
-  posortowane wg grupy, potem w kolejności katalogu.
-- Grupy (pole `group` w katalogu): Kierowca, Prędkość i dynamika, Temperatury, Silnik,
-  Hybryda i paliwo. Klucz bez grupy trafia na koniec.
+Stare nazwy tłumaczy jedna mapa `RENAMES` (stara → nowa) w `backend/channels/definitions.py`,
+używana tylko do: migracji `driver_profiles.json` (v2 → v3), migracji `sensor_profiles.json`
+(zachowanie progów ustawionych przez kierowcę) i eksportu starych nagrań (`tools/drive_export.py`).
+Działająca aplikacja nigdzie indziej jej nie używa.
 
-`Dashboard` wystawia ją jako właściwość QML `gaugeChannels`. Moduły `single_gauge`,
-`single_gauge_v2`, `two_slot`, `four_gauges` i `six_data` budują menu wyłącznie z `gaugeChannels`.
-`sensorList` i `obdGaugeProfiles()` zostają dla pozostałych użytkowników (rejestr w ustawieniach,
-migracja v1).
+## Opis kanału: `backend/channels/definitions.py`
 
-`six_data` przechodzi na klucze: `selectedSensors` to lista 6 kluczy, wartości po kluczu
-(`sensorValuesByKey`), jak w `four_gauges`. Stare zapisy z indeksami zamieniane na klucze przy
-wczytaniu (ta sama mapa co w `_migrate_v1_to_v2`).
+```python
+Channel = {"key", "label", "short", "unit", "group", "min", "max", "direction", "gauge"}
+```
+- `label`: pełna nazwa (lista ustawień, serwer); `short`: nazwa na zegarze (dzisiejsze `name`).
+- `group`: Kierowca · Prędkość i dynamika · Temperatury · Silnik · Hybryda i paliwo · Opony ·
+  GPS · Pico · Testy. Kolejność w `CHANNELS` = kolejność w menu w ramach grupy.
+- `min`/`max`: skala ogólna; `direction`: `"high"`/`"low"` (alarm w górę / w dół).
+- `gauge`: czy kanał nadaje się na zegar (False dla GPS lat/lng, przełączników, kanałów
+  tekstowych) — tylko `gauge=True` trafiają do menu zegarów.
+- Bez progów: progi należą do auta.
 
-Nagłówki grup w samym menu (rysowane w QML): nie w tej zmianie. Teraz tylko kolejność wg grup.
+`CATALOG`, `OBD_GAUGE_PROFILES`, `BY_KEY`, `DEFAULT_SENSOR_PROFILES` i `sensor_profiles.json` znikają;
+ich czytelnicy przechodzą na `definitions` + profil auta. Indeksy tablicy wartości
+(`_KEY_TO_INDEX`, `getSensorValues`) zostają dla `tire_pressure.qml`, z nowymi nazwami.
 
-### 3. Progi i skale dla auta
+## Profil auta: `cars/<auto>.json` + `backend/cars/profile.py`
 
-`sensor_catalog.py` dostaje `CAR_GAUGE_OVERRIDES = {"corolla_hev": {...}}`, nakładane w
-`gauge_channels` i w `threshold_for` (werdykt i alarmy korzystają z tych samych liczb):
-- `obd_rpm`: 0–6500, bez alarmu (limit obrotów Corolli niepotwierdzony);
-- `obd_vehicle_speed`, `wheel_speed_*`: max 200 km/h;
-- reszta bez zmian (Coolant 105/113, Oil 120/130, Intake 60/70).
+```json
+{
+  "name": "Toyota Corolla 2.0 Hybrid 2023",
+  "sources": [{"type": "toyota_poll", "port": "auto"}, {"type": "racebox"}],
+  "limits": {
+    "rpm": {"max": 6500},
+    "speed": {"max": 200}, "wheel_speed_fl": {"max": 200}, "...": "...",
+    "coolant_temp": {"warning": 105, "alarm": 113},
+    "oil_temp": {"warning": 120, "alarm": 130},
+    "intake_temp": {"warning": 60, "alarm": 70},
+    "fuel_litres": {"max": 45}
+  }
+}
+```
+- `sources[].type`: `toyota_poll`, `racebox`, `tpms_rtl433`, `pico_can`, `sim`. Typ nieznany
+  (np. `mx5_can_sniff`, `analog_addons` w `cars/mx5_nc.json`) → wpis w logu, źródło pominięte,
+  aplikacja działa dalej. `"skip": [klucze]` wyłącza kanały danego źródła.
+- Każda usługa źródła ma `channels() -> set[str]`. Profil sumuje kanały uruchomionych źródeł
+  (po `skip`). Jeśli dwa źródła podają ten sam kanał, wygrywa pierwsze na liście; drugie dostaje
+  go w `skip` automatycznie i trafia to do logu.
+- `limits[key]`: dowolne z `min`, `max`, `warning`, `alarm`, `warningHi`, `alarmHi`, `direction`
+  nakładane na opis kanału. Brak `warning`/`alarm` = brak alarmu.
+- Zmiany progów z ekranu albo zdalnie zapisywane w `car_limits.json` (plik stanu, w
+  `.gitignore`, klucz = nazwa auta), nakładanym na `limits` z pliku profilu.
+- `config.CAR_PROFILE` wybiera plik (`corolla_hev` → `cars/corolla_hev.json`); brak pliku →
+  błąd startu z jasnym komunikatem w logu (bez cichego zgadywania auta).
+- `RACEBOX_ENABLED=0` / `SIM_SENSOR_ENABLED=0` dalej wyłączają odpowiednie źródło niezależnie
+  od profilu (przełączniki na czas testów).
 
-Alarmy na ekranie (`OverlayManager`) dostają te same nadpisania, żeby czerwony znacznik na zegarze
-i alarm pełnoekranowy nie rozjechały się.
+## Lista kanałów dla odbiorców: `backend/channels/registry.py`
 
-### 4. Zapisany kanał, którego auto nie podaje
+`ChannelRegistry(profile)`:
+- `available` — kanały uruchomionych źródeł;
+- `entries()` — kanały `gauge=True` z `available`, w kolejności grup, każdy jako słownik
+  `{key, name (=short), label, unit, min, max, warning, alarm, warningHi, alarmHi,
+  alarmDirection, group, byKey: True, sensorIndex, available: True}` z limitami auta;
+- `entry(key)` — taki słownik dla dowolnego znanego klucza (`available: False`, gdy auto go nie
+  podaje), `None` dla nieznanego;
+- `thresholds()` — `{key: {...}}` dla alarmów (`OverlayManager`) i werdyktu;
+- `set_limit(key, warning, alarm)` — zapis do `car_limits.json`, odświeżenie odbiorców.
 
-- Mapa odpowiedników w katalogu: `water_temperature→obd_coolant_temp`,
-  `oil_temperature→obd_oil_temp`, `ambient_temperature→obd_ambient_temp`,
-  `brake_pressure→brake_pressure_raw`. Przy wczytaniu układu, jeśli zapisany klucz jest
-  niedostępny, a jego odpowiednik dostępny, slot pokazuje odpowiednik, a przy najbliższym zapisie
-  układu zapisze się odpowiednik.
-- Klucz niedostępny i bez odpowiednika: zegar pokazuje nazwę kanału i napis **„brak w tym aucie”**.
-  Zapis zostaje nietknięty (wróci, gdy źródło się pojawi).
+## Odbiorcy
 
-### 5. Jednorazowa poprawka układów Corolli (dane, nie kod)
+- **Dashboard (QML):** `gaugeChannelsWith(savedKeys)` = `entries()` + wpisy `available: False` dla
+  zapisanych kluczy spoza listy. `sensorProfiles`/`sensorList`/`obdGaugeProfiles()` zastąpione;
+  `thresholdFor(key)` z rejestru. Sygnał `gaugeChannelsChanged`.
+- **Moduły:** `single_gauge`, `single_gauge_v2`, `two_slot`, `four_gauges`, `six_data` budują menu
+  wyłącznie z `gaugeChannelsWith`; wartości po kluczu (`sensorValuesByKey`); `available: False`
+  → nazwa kanału i „brak w tym aucie”. `six_data` przechodzi z indeksów na klucze.
+- **Ustawienia (`sensor_list.qml`):** lista = `entries()`; edycja progu → `controls.apply("limit", …)`.
+- **Alarmy (`OverlayManager`):** progi z `thresholds()` — od teraz alarmują też kanały OBD
+  (np. płyn chłodzący Corolli 113 °C), czego dziś nie robią.
+- **Werdykt na pasku:** tylko `available`, progi z rejestru.
+- **MQTT:** `definitions` = kanały `available` z opisem i limitami; `_SCHEMA_MAP` na nowe nazwy
+  (`coolant_temp→coolantTempC`, `oil_temp→oilTempC`, `oil_pressure→oilPressureBar`,
+  `fuel_level→fuelPct`, `gps_*` bez zmian). MQTT pozostaje wyłączone.
+- **Sterowanie:** nowa kontrolka `limit` (`{"key", "warning", "alarm"}`, lokalnie i zdalnie,
+  polityka jak inne ustawienia) zamiast bezpośredniego `update_sensor_thresholds`.
+- **Zapis jazdy:** nowe nagrania z nowymi nazwami; stare zostają bez zmian, `drive_export.py`
+  tłumaczy stare nazwy przez `RENAMES`.
 
-W `driver_profiles.json`, profil „Corolla”:
-- „Jazda”, środkowy moduł: `oil_pressure→obd_oil_temp`, `water_temperature→obd_coolant_temp`,
-  `tire_pressure_fl→fuel_litres`, `ambient_temperature→obd_ambient_temp`;
-- „Jazda”, prawy moduł: pierwsze `wheel_speed_rl→wheel_speed_fl` (koło FL brakowało, RL dwa razy);
-- „Dynamika”, prawy zegar: `ambient_temperature→obd_ambient_temp`.
+## Dane jednorazowo
 
-Plik ma lokalne zmiany z aplikacji; edycja w działającym pliku przy zatrzymanej aplikacji,
-z kopią zapasową obok.
-
-### 6. Na zewnątrz
-
-- Werdykt na pasku (`_recompute_verdict`) liczy tylko kanały z `available`.
-- `definitions` w MQTT wysyła tylko kanały z `available`, z nadpisaniami progów auta. MQTT jest
-  wyłączone; zmiana ma znaczenie, gdy zostanie włączone.
+- `driver_profiles.json`: migracja v2 → v3 (nazwy kluczy w `sensorKey`, `sensors`,
+  `sensorKeyA/B`) w `DriverManager`; plus poprawki układów Corolli z obrazka: „Jazda” środek
+  `[oil_temp, coolant_temp, fuel_litres, ambient_temp]`, „Jazda” prawy pierwszy `wheel_speed_fl`,
+  „Dynamika” prawy `ambient_temp`.
+- `sensor_profiles.json`: progi różne od dawnych domyślnych przenoszone do `car_limits.json`
+  (z nowymi nazwami), plik usuwany z repo.
 
 ## Testy
 
-- `channels()` Corolli == klucze z `FAST`+`SLOW`; każdy z nich jest w katalogu i ma grupę.
-- `gauge_channels` dla Corolli: 27 kluczy, żadnego z Mazdy, żadnej pary z mapy odpowiedników,
-  kolejność grup; z TPMS w `available` pojawiają się opony.
-- Nadpisania: RPM w Corolli 0–6500 bez alarmu; w `threshold_for` i w alarmach to samo.
-- QML (harness z `tests/test_slot_restore_qml.py`): każdy z 5 modułów ma w menu dokładnie
-  `gaugeChannels`; `six_data` pokazuje kanały po kluczach; slot z niedostępnym kluczem bez
-  odpowiednika pokazuje „brak w tym aucie”; slot z `ambient_temperature` pokazuje `obd_ambient_temp`.
-- Pełny zestaw testów zielony; na koniec zrzut ekranu z auta (Pi) dla „Jazdy” i „Dynamiki”.
+- Opisy: każdy klucz z `channels()` Corolli ma opis; brak duplikatów kluczy; `RENAMES` nie
+  wskazuje na nieistniejące klucze.
+- Profil: Corolla startuje `toyota_poll` + `racebox`; `mx5_nc.json` ładuje się, nieznane typy
+  w logu; `skip` i konflikt dwóch źródeł; `car_limits.json` nadpisuje limity; brak pliku profilu
+  → czytelny błąd.
+- Rejestr: Corolla `entries()` = 27 kluczy, kolejność grup, RPM 0–6500 bez alarmu, coolant
+  105/113; z TPMS w źródłach pojawiają się opony.
+- Migracje: v2→v3 układów; `sensor_profiles.json` → `car_limits.json`; eksport starego nagrania.
+- QML (harness `tests/test_slot_restore_qml.py`): menu każdego z 5 modułów = lista rejestru;
+  zapisany `oil_pressure` → „brak w tym aucie”; `six_data` po kluczach i ze starego zapisu indeksów.
+- Alarm: `coolant_temp = 114` w Corolli → alarm krytyczny.
+- MQTT: `definitions` tylko z kanałami Corolli, `coolant_temp` → `coolantTempC` w telemetrii.
+- Kontrolka `limit`: lokalnie i zdalnie zapisuje próg, zły klucz → `invalid`.
+- Cały zestaw zielony; zrzuty ekranu „Jazdy” i „Dynamiki” na Pi.
 
 ## Poza zakresem
 
-- Tworzenie, usuwanie i nazywanie układów, menu główne (issue #3).
-- Nagłówki grup w menu zegara.
-- Nowe bloki z Corolli, kalibracje.
-- Sprawdzanie na żywo, czy Pico/TPMS się pojawiły w trakcie jazdy (lista liczona przy starcie).
+- Przywrócenie źródeł Mazdy (`mx5_can_sniff`, `analog_addons`) — profil Mazdy pokazuje strukturę.
+- Tworzenie/usuwanie/nazywanie układów, menu główne (#3), nagłówki grup w menu.
+- Nowe bloki Corolli, kalibracje, odczyt fabrycznych czujników ciśnienia opon.
