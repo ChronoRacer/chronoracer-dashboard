@@ -44,6 +44,9 @@ podsłuchiwać jak w MX-5. **O każdą wartość trzeba zapytać.**
 - **Usługa Toyoty 21**: język testera serwisowego. Pytanie np. `2106` (blok 06) pod adres 7B0.
   ABS nie odpowiada na standardowe OBD.
 
+Trzeci język, **usługa 22 (UDS)**, zestawienie wszystkich trzech, pełna lista modułów i czasy
+odpytywania są w [`pozyskiwanie-danych.md`](pozyskiwanie-danych.md).
+
 ### Jedno pytanie, bajt po bajcie
 
 ```
