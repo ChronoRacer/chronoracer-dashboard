@@ -47,6 +47,10 @@ FOUR = [["rpm", "coolant_temp", "oil_temp", "hv_battery_soc"],
         ["fuel_litres", "intake_temp", "rpm", "coolant_temp"],
         ["accel_lat", "accel_long", "rpm", "fuel_litres"]]
 
+SIX = [["rpm", "coolant_temp", "oil_temp", "fuel_litres", "hv_battery_soc", "speed"],
+       ["speed", "rpm", "throttle", "accel_pedal", "steering_angle", "brake_pressure_raw"],
+       ["intake_temp", "ambient_temp", "engine_load", "air_flow", "lambda", "battery_voltage"]]
+
 CASES = {
     # module file: (config per slot, what the slot shows, expected per slot)
     "single_gauge.qml": ([{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")],
@@ -60,9 +64,7 @@ CASES = {
                       (("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm"))],
                      lambda g: (g.property("_keyA"), g.property("_keyB")),
                      [("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm")]),
-    "six_data.qml": ([{"sensors": s} for s in ([0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [2, 2, 2, 3, 3, 3])],
-                     lambda g: [int(x) for x in _js(g.property("selectedSensors"))],
-                     [[0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [2, 2, 2, 3, 3, 3]]),
+    "six_data.qml": ([{"sensors": s} for s in SIX], lambda g: list(_js(g.property("selectedSensors"))), SIX),
 }
 
 
@@ -124,3 +126,20 @@ def test_saved_channel_the_car_lacks_shows_missing(qapp, tmp_repo, module, cfg, 
     prof = next(p for p in _js(gauges[0].property(prop)) if p["key"] == "oil_pressure")
     assert prof["available"] is False
     assert _call(gauges[0], "valueTextFor", prof) == "brak w tym aucie"
+
+
+def test_six_data_old_index_config_becomes_keys(qapp, tmp_repo):
+    gauges, _ = _load(qapp, tmp_repo, "six_data.qml", [{"sensors": [0, 1, 2, 3, 4, 5]}] * 3)
+    keys = list(_js(gauges[0].property("selectedSensors")))
+    assert keys == ["oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl", "brake_temp_fr", "brake_temp_rl"]
+
+
+def test_six_data_without_reading_shows_dash_and_missing_shows_text(qapp, tmp_repo):
+    gauges, _ = _load(qapp, tmp_repo, "six_data.qml", [{"sensors": ["oil_pressure"] + SIX[0][1:]}] * 3)
+    assert _call(gauges[0], "valueTextFor", "rpm") == "—"
+    assert _call(gauges[0], "valueTextFor", "oil_pressure") == "brak w tym aucie"
+
+
+def test_six_data_menu_is_the_cars_channel_list(qapp, tmp_repo):
+    gauges, d = _load(qapp, tmp_repo, "six_data.qml", [{"sensors": SIX[0]}] * 3)
+    assert [p["key"] for p in _js(gauges[0].property("channels"))] == [c["key"] for c in d.gaugeChannelsWith([])]

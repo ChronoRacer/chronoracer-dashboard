@@ -271,7 +271,6 @@ class Dashboard(QObject):
         self.warningTimer.start(2000)
 
 
-        self._sensorList = self._legacy_sensor_list()
         self._limitRequested.connect(self._apply_limit)
         self._registry.on_change(self._on_limits_changed)
 
@@ -466,7 +465,9 @@ class Dashboard(QObject):
     # ---------- SENSOR LIST FOR QML ----------
     @Property("QVariantList", notify=sensorListChanged)
     def sensorList(self):
-        return self._sensorList
+        """Retired index-addressed list — every channel is in gaugeChannelsWith()
+        / obdGaugeProfiles() now. Empty; kept for the console UI's menu glue."""
+        return []
 
     # ---------- WARNING SYSTEM ----------
     @Property("QVariantList", notify=warningStatusChanged)
@@ -634,20 +635,8 @@ class Dashboard(QObject):
             self.warningStatusChanged.emit()
 
     # ---------- SENSOR PROFILES ----------
-    def _legacy_sensor_list(self) -> list:
-        """Index-addressed sensors (_KEY_TO_INDEX) this car has, in the shape
-        modules read from `sensorList`. Kept until every module reads
-        gaugeChannelsWith() (plan 2026-10-06-kanaly-auta, Tasks 6-7)."""
-        out = []
-        for e in self._registry.entries():
-            if e["key"] in _KEY_TO_INDEX:
-                out.append({**e, "displayName": e["name"], "sensorIndex": _KEY_TO_INDEX[e["key"]],
-                            "byKey": False})
-        return out
-
     def _on_limits_changed(self) -> None:
         self._overlay_manager.update_profiles(self._registry.thresholds())
-        self._sensorList = self._legacy_sensor_list()
         self.gaugeChannelsChanged.emit()
         self.sensorListChanged.emit()
         # Push fresh sensor definitions (with new thresholds) to the server
@@ -672,6 +661,15 @@ class Dashboard(QObject):
                     "available": False})
                 have.add(k)
         return [_qml_thresholds(c) for c in chans]
+
+    @Slot(int, result=str)
+    def keyForIndex(self, index: int) -> str:
+        """Channel key at an index of the value array (_KEY_TO_INDEX) — for
+        old saves that stored sensors as indices. "" when unknown."""
+        for k, i in _KEY_TO_INDEX.items():
+            if i == index:
+                return k
+        return ""
 
     @Slot(str, float, float)
     def applyLimit(self, key: str, warning: float, alarm: float):
@@ -713,9 +711,9 @@ class Dashboard(QObject):
 
     @Slot(result="QVariantList")
     def obdGaugeProfiles(self):
-        """By-key gauge channels of this car (same list as gaugeChannelsWith);
-        kept until every module reads gaugeChannelsWith()."""
-        return [e for e in self._registry.entries() if e["key"] not in _KEY_TO_INDEX]
+        """This car's gauge channels (= gaugeChannelsWith([])); name kept for
+        the console UI's menu glue."""
+        return self.gaugeChannelsWith([])
 
     @Slot(str, result="QVariantMap")
     def thresholdFor(self, key: str):
