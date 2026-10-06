@@ -846,7 +846,7 @@ class Dashboard(QObject):
 
     @Slot(str)
     def input_action(self, action: str):
-        """One action from a driver input (services/input_source.py). Layout
+        """One action from a driver input (backend/inputs/). Layout
         actions switch the active driver profile's config — only on the plain
         dash, so a press can't swap the layout out from under an open menu;
         everything else is a normal dash button."""
@@ -1010,7 +1010,7 @@ class Dashboard(QObject):
         that is actually shown. Only on the plain dash: swapping the layout
         under an open menu or overlay would leave that menu pointing at
         modules that are no longer there."""
-        from backend.services.keyboard_input import config_index
+        from backend.inputs import config_index
         if self._dashboardLevel != LEVEL_NORMAL:
             print(f"[controls] layout change {action} ignored — a menu is open")
             return
@@ -2949,9 +2949,9 @@ def main():
 
     dashboard._apply_profile()
 
-    # Driver controls (services/input_source.py): each configured input emits
+    # Driver controls (backend/inputs/): each configured input emits
     # actions; they're marshalled to the GUI thread and handled there.
-    from backend.services.input_source import make_inputs
+    from backend.inputs import make_inputs
     inputs = make_inputs(getattr(config, "INPUTS", ["keyboard"]), lambda a: QMetaObject.invokeMethod(
         dashboard, "input_action", Qt.QueuedConnection, Q_ARG(str, a)))
     for inp in inputs:

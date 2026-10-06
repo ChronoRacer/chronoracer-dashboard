@@ -161,7 +161,7 @@ Opis kanału (nazwa, jednostka, zakres, progi ostrzeżenia i alarmu) pochodzi z
 `backend/sensor_catalog.py` (`CATALOG` i `OBD_GAUGE_PROFILES`). Progi są dziś wspólne
 i częściowo ustawione pod MX-5. Powinny należeć do profilu auta.
 
-## Sterowanie: `backend/services/input_source.py` + `keyboard_input.py`
+## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py`)
 
 Każde źródło sterowania (dziś klawiatura USB, w przyszłości np. przyciski Zigbee albo na kierownicy)
 implementuje ten sam kontrakt `InputSource`: `start()`, `stop()` i wysyła akcje z jednego słownika:

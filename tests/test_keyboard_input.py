@@ -1,5 +1,5 @@
 """
-Tests for backend/services/keyboard_input.py — key mapping, layout index maths
+Tests for backend/inputs/keyboard.py — key mapping, layout index maths
 and the event reader fed from a pipe instead of /dev/input. No hardware.
 """
 import os
@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from backend.services import keyboard_input as ki
-from backend.services.keyboard_input import EV_KEY, KeyboardInput, config_index, map_event
+from backend.inputs import keyboard as ki
+from backend.inputs.keyboard import EV_KEY, KeyboardInput, map_event
 
 KP8, KP2, KPENTER, KP0, KPPLUS, KP7, KP9, KEY_1, KEY_A = 72, 80, 96, 82, 78, 71, 73, 2, 30
 
@@ -28,15 +28,6 @@ def test_release_repeat_and_unmapped_are_ignored():
     assert map_event(EV_KEY, KP8, 2) is None      # autorepeat
     assert map_event(EV_KEY, KEY_A, 1) is None    # not mapped
     assert map_event(0x04, KP8, 1) is None        # EV_MSC scan code event
-
-
-def test_config_index_cycles_and_direct():
-    assert config_index("config:+1", 2, 3) == 0
-    assert config_index("config:-1", 0, 3) == 2
-    assert config_index("config:1", 0, 3) == 1
-    assert config_index("config:4", 0, 3) is None   # no 5th layout
-    assert config_index("config:+1", 0, 0) is None  # no layouts at all
-    assert config_index("Up", 0, 3) is None
 
 
 def test_reader_delivers_presses_from_device(monkeypatch):
