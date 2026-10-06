@@ -1,0 +1,19 @@
+{
+    "name": "Toyota Corolla 2.0 Hybrid 2023",
+    "sources": [
+        {"type": "toyota_poll", "port": "auto"},
+        {"type": "racebox"}
+    ],
+    "limits": {
+        "rpm":            {"max": 6500},
+        "speed":          {"max": 200},
+        "wheel_speed_fl": {"max": 200},
+        "wheel_speed_fr": {"max": 200},
+        "wheel_speed_rl": {"max": 200},
+        "wheel_speed_rr": {"max": 200},
+        "coolant_temp":   {"warning": 105, "alarm": 113},
+        "oil_temp":       {"warning": 120, "alarm": 130},
+        "intake_temp":    {"warning": 60,  "alarm": 70},
+        "fuel_litres":    {"max": 45}
+    }
+}

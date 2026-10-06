@@ -50,3 +50,6 @@ docs/design/renders/
 
 # ── Personal Claude Code settings (per machine) ──────────────────────────
 .claude/settings.local.json
+
+# Driver/pit-wall threshold changes per car (cars/<car>.json limits on top)
+car_limits.json
