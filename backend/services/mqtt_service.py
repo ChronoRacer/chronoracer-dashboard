@@ -31,12 +31,17 @@ import time
 import uuid
 from typing import Any
 
+# race_config.json lives in the repo root: backend/<package>/this_file → up three.
+RACE_CONFIG_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "race_config.json")
+
 import paho.mqtt.client as mqtt
 
-from services.telemetry_bus import TelemetryBus
-from services.state_store import StateStore
-from services.overlay_manager import OverlayManager
-from services.mqtt_outbox import PersistentOutbox
+from backend.services.telemetry_bus import TelemetryBus
+from backend.services.state_store import StateStore
+from backend.services.overlay_manager import OverlayManager
+from backend.services.mqtt_outbox import PersistentOutbox
 
 # Internal bus sensor-key → telemetry schema field. Anything not listed here is
 # emitted inside the free-form `extra` object so no data is lost.
@@ -141,8 +146,7 @@ class MqttTelemetryService:
         # We mirror STATIC anchors (race end epoch, stint start epoch, correction,
         # target/best/gap) — NOT ticking values — so the pit wall extrapolates the
         # clocks locally instead of us sending a value every second.
-        self._race_cfg_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "..", "..", "race_config.json")
+        self._race_cfg_path = RACE_CONFIG_PATH
         self._race_cfg_cache: dict = {}
         self._race_cfg_mtime = None
         self._last_defs_ts = 0.0       # monotonic of last definitions publish (debounce)
@@ -538,8 +542,8 @@ class MqttTelemetryService:
         per connect on …/comm, so the server learns where every channel comes
         from without us tagging each telemetry frame."""
         try:
-            from sensor_catalog import definitions_payload, SOURCE_LABELS, OBD_GAUGE_PROFILES
-            from sensor_profiles import load_sensor_profiles
+            from backend.sensor_catalog import definitions_payload, SOURCE_LABELS, OBD_GAUGE_PROFILES
+            from backend.sensor_profiles import load_sensor_profiles
             sensors = definitions_payload()
             # Merge in the live gauge profiles so the pit-wall mirror renders
             # 1:1 with the dash: registry sensors (sensor_profiles.json, with

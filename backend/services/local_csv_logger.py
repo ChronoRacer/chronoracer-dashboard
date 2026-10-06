@@ -12,7 +12,7 @@ import os
 import threading
 import time
 
-from services.state_store import StateStore
+from backend.services.state_store import StateStore
 
 
 class LocalCsvLoggerService:
@@ -26,7 +26,7 @@ class LocalCsvLoggerService:
 
         if columns is None:
             try:
-                from sensor_catalog import BY_KEY
+                from backend.sensor_catalog import BY_KEY
                 columns = sorted(BY_KEY.keys())
             except Exception:
                 columns = []

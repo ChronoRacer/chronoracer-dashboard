@@ -278,7 +278,7 @@ to martwy szkic (usunięty 2026-10-05). MQTT jest domyślnie wyłączone; `MQTT_
 | plik | co |
 |---|---|
 | `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML), uruchomienie serwisów |
-| `backend/config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
+| `config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
 | `backend/services/toyota_poll_service.py` | odczyt Corolli |
 | `backend/sensor_catalog.py` | lista kanałów, opisy, progi |
 | `backend/modules.py` | numery modułów ekranu → pliki QML |

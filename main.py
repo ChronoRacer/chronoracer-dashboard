@@ -5,16 +5,13 @@ import time
 import subprocess
 import json
 
-# Add backend/ to path so Python can find config, sensor_profiles, services, etc.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend"))
-
 from PySide6.QtCore import (QObject, Property, Signal, Slot,
                             QTimer, QMetaObject, Qt, Q_ARG)
 from PySide6.QtWidgets import QApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
-                             get_sensor_list_for_qml)
+from backend.sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
+                                     get_sensor_list_for_qml)
 import config
 
 from backend.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
@@ -33,19 +30,19 @@ from backend.diag import diag_rows
 from backend.stopdetect import StopDetector, fresh_speed
 from backend.sensor_catalog import CATALOG as SENSOR_CATALOG
 
-from services.telemetry_bus import TelemetryBus
-from services.state_store import StateStore
-from services.overlay_manager import OverlayManager
-from services.driver_manager import DriverManager
-from services.can_service import CANService
-from services.tpms_service import TPMSService
-from services.chart_service import ChartDataService
-from services.timers import RaceTimer, StintTimer
-from services.racebox_service import RaceBoxService
-from services.track_profile_service import TrackProfileService
-from services.lap_timing_service import LapTimingService
-from services.replay_service import ReplayService
-from services.mqtt_service import MqttTelemetryService
+from backend.services.telemetry_bus import TelemetryBus
+from backend.services.state_store import StateStore
+from backend.services.overlay_manager import OverlayManager
+from backend.services.driver_manager import DriverManager
+from backend.services.can_service import CANService
+from backend.services.tpms_service import TPMSService
+from backend.services.chart_service import ChartDataService
+from backend.services.timers import RaceTimer, StintTimer
+from backend.services.racebox_service import RaceBoxService
+from backend.services.track_profile_service import TrackProfileService
+from backend.services.lap_timing_service import LapTimingService
+from backend.services.replay_service import ReplayService
+from backend.services.mqtt_service import MqttTelemetryService
 
 # sensor key -> sensorIndex (from sensor_profiles DEFAULT_SENSOR_PROFILES)
 _KEY_TO_INDEX: dict[str, int] = {
@@ -657,7 +654,7 @@ class Dashboard(QObject):
     def obdGaugeProfiles(self):
         """Gauge profiles for OBD channels (RPM/throttle/etc.) so four_gauges
         can render them as dials. Value pulled by key from sensorValuesByKey()."""
-        from sensor_catalog import obd_gauge_profiles
+        from backend.sensor_catalog import obd_gauge_profiles
         return obd_gauge_profiles()
 
     @Slot(str, result="QVariantMap")
@@ -1013,7 +1010,7 @@ class Dashboard(QObject):
         that is actually shown. Only on the plain dash: swapping the layout
         under an open menu or overlay would leave that menu pointing at
         modules that are no longer there."""
-        from services.keyboard_input import config_index
+        from backend.services.keyboard_input import config_index
         if self._dashboardLevel != LEVEL_NORMAL:
             print(f"[controls] layout change {action} ignored — a menu is open")
             return
@@ -2857,14 +2854,14 @@ def main():
     # runs on the real adapter and reports its true link state on the bus.
     if getattr(config, "CAR_PROFILE", "corolla_hev") != "corolla_hev":
         print(f"[obd] unknown CAR_PROFILE {config.CAR_PROFILE!r} — using corolla_hev")
-    from services.toyota_poll_service import ToyotaPollService
+    from backend.services.toyota_poll_service import ToyotaPollService
     obd_service = ToyotaPollService(bus, config.OBD_PORT)
     obd_service.start()
 
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
     # works alongside the dashboard. See obd_logs/obd_full_log.csv.
-    from services.local_csv_logger import LocalCsvLoggerService
+    from backend.services.local_csv_logger import LocalCsvLoggerService
     csv_logger = LocalCsvLoggerService(
         state_store,
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "obd_logs", "obd_full_log.csv"),
@@ -2875,8 +2872,8 @@ def main():
     # Full-rate drive record (SQLite): every sensor value + raw car reply.
     drive_store = None
     if getattr(config, "DRIVE_STORE_ENABLED", True):
-        from services.drive_store import DriveStore
-        from sensor_catalog import CATALOG
+        from backend.services.drive_store import DriveStore
+        from backend.sensor_catalog import CATALOG
         drive_store = DriveStore(
             bus,
             os.path.join(os.path.dirname(os.path.abspath(__file__)), config.DRIVE_DB_PATH),
@@ -2887,7 +2884,7 @@ def main():
     # uplink and the pit-wall mirror without hardware attached.
     sim_sensor = None
     if getattr(config, "SIM_SENSOR_ENABLED", True):
-        from services.sim_sensor_service import SimSensorService
+        from backend.services.sim_sensor_service import SimSensorService
         sim_sensor = SimSensorService(bus)
         sim_sensor.start()
 
@@ -2954,7 +2951,7 @@ def main():
 
     # Driver controls (services/input_source.py): each configured input emits
     # actions; they're marshalled to the GUI thread and handled there.
-    from services.input_source import make_inputs
+    from backend.services.input_source import make_inputs
     inputs = make_inputs(getattr(config, "INPUTS", ["keyboard"]), lambda a: QMetaObject.invokeMethod(
         dashboard, "input_action", Qt.QueuedConnection, Q_ARG(str, a)))
     for inp in inputs:

@@ -25,7 +25,7 @@ import shutil
 import threading
 from typing import Any, Optional
 
-from services.telemetry_bus import TelemetryBus
+from backend.services.telemetry_bus import TelemetryBus
 
 DRIVER_PROFILES_FILE = "driver_profiles.json"
 DRIVER_PROFILES_BACKUP_FILE = "driver_profiles.json.pre-v2"

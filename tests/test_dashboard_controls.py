@@ -9,12 +9,12 @@ import pytest
 
 import main
 from backend.controls import build_control_center
-from sensor_profiles import load_sensor_profiles
-from services.chart_service import ChartDataService
-from services.driver_manager import DriverManager
-from services.overlay_manager import OverlayManager
-from services.state_store import StateStore
-from services.telemetry_bus import TelemetryBus
+from backend.sensor_profiles import load_sensor_profiles
+from backend.services.chart_service import ChartDataService
+from backend.services.driver_manager import DriverManager
+from backend.services.overlay_manager import OverlayManager
+from backend.services.state_store import StateStore
+from backend.services.telemetry_bus import TelemetryBus
 
 
 @pytest.fixture

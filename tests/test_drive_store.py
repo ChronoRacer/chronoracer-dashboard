@@ -8,7 +8,7 @@ import pathlib
 
 import pytest
 
-from services.drive_store import DriveStore, close_dangling, connect
+from backend.services.drive_store import DriveStore, close_dangling, connect
 
 _spec = importlib.util.spec_from_file_location(
     "drive_export", pathlib.Path(__file__).resolve().parents[1] / "tools" / "drive_export.py")

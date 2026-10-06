@@ -4,8 +4,8 @@ action vocabulary, building configured inputs, and filtering bad actions.
 """
 import pytest
 
-from services import input_source as isrc
-from services.input_source import BUTTONS, is_action, make_inputs
+from backend.services import input_source as isrc
+from backend.services.input_source import BUTTONS, is_action, make_inputs
 
 
 @pytest.mark.parametrize("action", list(BUTTONS) + ["config:+1", "config:-1", "config:0", "config:4"])
@@ -48,6 +48,6 @@ def test_actions_outside_vocabulary_never_reach_the_dash(monkeypatch):
 
 
 def test_keyboard_is_registered_and_emits_only_vocabulary():
-    from services.keyboard_input import KEYMAP
+    from backend.services.keyboard_input import KEYMAP
     assert "keyboard" in isrc.SOURCES
     assert all(is_action(a) for a in KEYMAP.values())

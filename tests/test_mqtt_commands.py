@@ -6,7 +6,7 @@ is built without __init__ and given a ControlCenter and a fake comm sink.
 import pytest
 
 from backend.controls import ControlCenter
-from services.mqtt_service import MqttTelemetryService, _generic_target
+from backend.services.mqtt_service import MqttTelemetryService, _generic_target
 
 
 class Bus:

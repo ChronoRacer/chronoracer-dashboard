@@ -11,9 +11,9 @@ Survives the terminal going away when started with setsid/nohup:
 """
 import argparse, csv, pathlib, sys, time
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
-from services.toyota_poll_service import (ToyotaPollService, parse_reply, resolve_port,  # noqa: E402
-                                         set_low_latency)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from backend.services.toyota_poll_service import (ToyotaPollService, parse_reply, resolve_port,  # noqa: E402
+                                                  set_low_latency)
 
 # (module, request, reply frames — sent as the ELM expected-responses digit)
 FAST = [

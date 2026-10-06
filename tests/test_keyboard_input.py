@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from services import keyboard_input as ki
-from services.keyboard_input import EV_KEY, KeyboardInput, config_index, map_event
+from backend.services import keyboard_input as ki
+from backend.services.keyboard_input import EV_KEY, KeyboardInput, config_index, map_event
 
 KP8, KP2, KPENTER, KP0, KPPLUS, KP7, KP9, KEY_1, KEY_A = 72, 80, 96, 82, 78, 71, 73, 2, 30
 

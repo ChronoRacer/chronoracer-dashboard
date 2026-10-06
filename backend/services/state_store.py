@@ -10,7 +10,7 @@ import threading
 import time
 from typing import Any
 
-from services.telemetry_bus import TelemetryBus
+from backend.services.telemetry_bus import TelemetryBus
 
 
 class StateStore:
