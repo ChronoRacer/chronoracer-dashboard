@@ -254,6 +254,10 @@ class RaceBoxService:
         self._thread.start()
         print("[racebox] started")
 
+    def channels(self) -> set:
+        return {"gps_latitude", "gps_longitude", "gps_speed", "gps_heading", "gps_altitude",
+                "gps_fix_quality", "gps_hdop", "gps_sats"}
+
     def stop(self) -> None:
         """Ends the loop and disconnects. Cancels whatever the BLE thread is
         currently awaiting (scan, idle backoff wait, or the connected/

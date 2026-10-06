@@ -137,6 +137,17 @@ SLOW: list[Item] = [
 ]
 
 
+
+def poll_channels() -> set:
+    """Every bus key FAST + SLOW can publish (decoders run on a dummy reply;
+    averaging decoders are reset afterwards)."""
+    keys = set()
+    for _, _, _, dec in FAST + SLOW:
+        keys |= set(dec([0] * 32).keys())
+        if hasattr(dec, "reset"):
+            dec.reset()
+    return keys
+
 def resolve_port(preferred: str) -> Optional[str]:
     """The configured adapter if present, else any vLinker on USB (the Corolla's
     adapter has a different serial than the MX-5's)."""
@@ -199,6 +210,9 @@ class ToyotaPollService:
         self._cycle = 0
         self._slow_i = 0
         self.rate_hz = 0.0              # fast-cycle rate, for diagnostics
+
+    def channels(self) -> set:
+        return poll_channels()
 
     def start(self) -> None:
         self._running = True
