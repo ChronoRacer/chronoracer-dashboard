@@ -13,7 +13,7 @@ Rectangle {
     property string _keyA: ""
     property string _keyB: ""
     property var sensorProfiles: []
-    property var cachedByKey: ({})   // registry-only list; keeps liveText() generic
+    property var cachedByKey: ({})   // live values by bus key (dashboard.sensorValuesByKey)
 
     // Live reading for a sensor-picker row ("—" when there is no fresh reading),
     // so the driver can compare sensors before choosing one.
@@ -64,21 +64,20 @@ Rectangle {
         _applySlotConfig()
     }
 
+    // This car's channels; saved channels the car lacks are appended (available:false).
     function _buildSensorList() {
-        var list = dashboard.sensorList
-        if (!list || list.length === 0) return
-        var result = []
-        for (var i = 0; i < list.length; i++) {
-            result.push({
-                name: list[i].displayName, key: list[i].key,
-                sensorIndex: list[i].sensorIndex, unit: list[i].unit,
-                min: list[i].min, warning: list[i].warning,
-                alarm: list[i].alarm, max: list[i].max,
-                alarmDirection: list[i].alarmDirection
-            })
-        }
-        sensorProfiles = result
+        sensorProfiles = dashboard.gaugeChannelsWith([_keyA, _keyB].filter(function (k) { return k !== "" }))
         _resolveIndices()
+    }
+
+    // A slot's readout: value, "—" with no fresh reading, or a note that this
+    // car has no such channel.
+    function valueTextFor(prof) {
+        if (!prof) return "—"
+        if (prof.available === false) return "brak w tym aucie"
+        var v = cachedByKey[prof.key]
+        if (v === undefined) return "—"
+        return prof.unit === "bar" ? v.toFixed(2) : v.toFixed(1)
     }
 
     function _resolveIndices() {
@@ -99,7 +98,7 @@ Rectangle {
         if (!cfg || !cfg.config) return
         if (cfg.config.sensorKeyA && cfg.config.sensorKeyA !== "") _keyA = cfg.config.sensorKeyA
         if (cfg.config.sensorKeyB && cfg.config.sensorKeyB !== "") _keyB = cfg.config.sensorKeyB
-        _resolveIndices()
+        _buildSensorList()
     }
 
     function _profFor(key) {
@@ -108,18 +107,9 @@ Rectangle {
         return sensorProfiles.length > 0 ? sensorProfiles[0] : null
     }
 
-    function _valFor(prof) {
-        if (!prof) return 0
-        return cachedValues.length > prof.sensorIndex ? cachedValues[prof.sensorIndex] : 0
-    }
-
     Timer {
         interval: 50; running: true; repeat: true
-        onTriggered: {
-            var v = dashboard.getSensorValues()
-            if (v && v.length > 0) cachedValues = v
-            cachedAvail = dashboard.getSensorAvailable()
-        }
+        onTriggered: cachedByKey = dashboard.sensorValuesByKey()
     }
 
     // ── Layout ────────────────────────────────────────────────────────────────
@@ -135,8 +125,7 @@ Rectangle {
             height: (parent.height - 1) / 2
             sensorKey: root._keyA
             profiles: root.sensorProfiles
-            cached: root.cachedValues
-            avail:  root.cachedAvail
+            values: root.cachedByKey
 
             MouseArea {
                 anchors.fill: parent
@@ -160,8 +149,7 @@ Rectangle {
             height: (parent.height - 1) / 2
             sensorKey: root._keyB
             profiles: root.sensorProfiles
-            cached: root.cachedValues
-            avail:  root.cachedAvail
+            values: root.cachedByKey
 
             MouseArea {
                 anchors.fill: parent
@@ -351,7 +339,7 @@ Rectangle {
                 root._keyB = root.sensorProfiles[curIdx].key
             }
         }
-        function onSensorListChanged() { root._buildSensorList() }
+        function onGaugeChannelsChanged() { root._buildSensorList() }
         function onSlotConfigsChanged() { root._applySlotConfig() }
     }
 
@@ -359,17 +347,15 @@ Rectangle {
     component SlotCard: Item {
         property string sensorKey: ""
         property var    profiles:  []
-        property var    cached:    []
-        property var    avail:     []
+        property var    values:    ({})
 
         property var _prof: {
             for (var i = 0; i < profiles.length; i++)
                 if (profiles[i].key === sensorKey) return profiles[i]
             return profiles.length > 0 ? profiles[0] : null
         }
-        property bool _hasVal: _prof && _prof.sensorIndex >= 0 && avail.length > _prof.sensorIndex
-                               && avail[_prof.sensorIndex] === true
-        property real _val: _hasVal ? cached[_prof.sensorIndex] : (_prof ? _prof.min : 0)
+        property bool _hasVal: !!_prof && _prof.available !== false && values[_prof.key] !== undefined
+        property real _val: _hasVal ? values[_prof.key] : (_prof ? _prof.min : 0)
 
         property real _animVal: _val
         Behavior on _animVal {
@@ -400,13 +386,15 @@ Rectangle {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -6
             text: {
-                if (!_prof || !_hasVal) return "—"
+                if (!_prof) return "—"
+                if (_prof.available === false) return "brak w tym aucie"
+                if (!_hasVal) return "—"
                 if (_prof.unit === "bar") return _animVal.toFixed(2)
                 return _animVal.toFixed(1)
             }
             color: _valColor
             font.family:    "AspireSCBlackOblique-Regular"
-            font.pixelSize: parent.height * 0.40
+            font.pixelSize: parent.height * (text.length > 8 ? 0.14 : 0.40)
             font.bold:      true
             Behavior on color { ColorAnimation { duration: 300 } }
         }

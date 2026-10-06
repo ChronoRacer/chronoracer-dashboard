@@ -61,44 +61,19 @@ Rectangle {
         applySlotConfig()
     }
 
+    // This car's channels; saved channels the car lacks are appended (available:false).
     function buildSensorList() {
-        var list = dashboard.sensorList
-        var result = []
-        if (list) {
-            for (var i = 0; i < list.length; i++) {
-                result.push({
-                    "name":           list[i].displayName,
-                    "key":            list[i].key,
-                    "sensorIndex":    list[i].sensorIndex,
-                    "unit":           list[i].unit,
-                    "min":            list[i].min,
-                    "warning":        list[i].warning,
-                    "alarm":          list[i].alarm,
-                    "max":            list[i].max,
-                    "alarmDirection": list[i].alarmDirection,
-                    "byKey":          false
-                })
-            }
-        }
-        // Append OBD channels (RPM/throttle/etc.) — value looked up by key.
-        var obd = dashboard.obdGaugeProfiles()
-        if (obd) {
-            for (var j = 0; j < obd.length; j++) {
-                result.push({
-                    "name":           obd[j].name,
-                    "key":            obd[j].key,
-                    "sensorIndex":    -1,
-                    "unit":           obd[j].unit,
-                    "min":            obd[j].min,
-                    "warning":        obd[j].warning,
-                    "alarm":          obd[j].alarm,
-                    "max":            obd[j].max,
-                    "alarmDirection": obd[j].alarmDirection,
-                    "byKey":          true
-                })
-            }
-        }
-        sensorProfilesList = result
+        sensorProfilesList = dashboard.gaugeChannelsWith(selectedSensors)
+    }
+
+    // A cell's readout: value, "—" with no fresh reading, or a note that this
+    // car has no such channel.
+    function valueTextFor(prof) {
+        if (!prof) return "—"
+        if (prof.available === false) return "brak w tym aucie"
+        var v = cachedByKey[prof.key]
+        if (v === undefined) return "—"
+        return prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
     }
 
     // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
@@ -112,6 +87,7 @@ Rectangle {
         if (!cfg || !cfg.config) return
         if (cfg.config.sensors && cfg.config.sensors.length >= 4)
             selectedSensors = cfg.config.sensors.slice(0, 4)
+        buildSensorList()
     }
 
     function getProfile(sensorKey) {
@@ -162,21 +138,13 @@ Rectangle {
                 property var  prof: root.getProfile(root.selectedSensors[gaugeCell.index])
                 property bool hasVal: {
                     var p = gaugeCell.prof
-                    if (!p) return false
-                    if (p.byKey) return root.cachedByKey[p.key] !== undefined
-                    var idx = p.sensorIndex
-                    return idx >= 0 && root.cachedAvail.length > idx && root.cachedAvail[idx] === true
+                    return !!p && p.available !== false && root.cachedByKey[p.key] !== undefined
                 }
                 property real val: {
                     var p = gaugeCell.prof
                     if (!p) return 0
                     if (!gaugeCell.hasVal) return p.min   // no reading → dial parked at min
-                    if (p.byKey) {
-                        var bv = root.cachedByKey[p.key]
-                        return bv === undefined ? 0 : bv
-                    }
-                    var idx = p.sensorIndex
-                    return (root.cachedValues.length > idx) ? root.cachedValues[idx] : 0
+                    return root.cachedByKey[p.key]
                 }
                 property color thresholdColor: {
                     var p = gaugeCell.prof
@@ -224,15 +192,10 @@ Rectangle {
                     Text {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: -6
-                        text: {
-                            var p = gaugeCell.prof
-                            if (!p || !gaugeCell.hasVal) return "—"
-                            var v = gaugeCell.val
-                            return p.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-                        }
+                        text: root.valueTextFor(gaugeCell.prof)
                         color: "#FFFFFF"
                         font.family: "AspireSCBlackOblique-Regular"
-                        font.pixelSize: Math.min(parent.width, parent.height) * 0.36
+                        font.pixelSize: Math.min(parent.width, parent.height) * (text.length > 8 ? 0.11 : 0.36)
                         font.bold: true
                     }
 
@@ -454,7 +417,7 @@ Rectangle {
             }
         }
 
-        function onSensorListChanged() { root.buildSensorList() }
+        function onGaugeChannelsChanged() { root.buildSensorList() }
         function onSlotConfigsChanged() { root.applySlotConfig() }
     }
 }

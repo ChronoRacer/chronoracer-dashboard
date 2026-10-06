@@ -173,3 +173,19 @@ def test_menu_list_is_the_cars(dash):
     d, _, _, _, _ = dash
     assert len(d.gaugeChannelsWith([])) == 27
     assert d.gaugeChannelsWith(["oil_pressure"])[-1]["available"] is False
+
+
+def test_qml_list_puts_missing_thresholds_beyond_the_scale(dash):
+    d, _, _, _, _ = dash
+    rpm = next(c for c in d.gaugeChannelsWith([]) if c["key"] == "rpm")
+    assert rpm["warning"] >= 1e8 and rpm["alarm"] >= 1e8          # never trips, no marker
+    cool = next(c for c in d.gaugeChannelsWith([]) if c["key"] == "coolant_temp")
+    assert (cool["warning"], cool["alarm"]) == (105, 113)
+    tyre = d.gaugeChannelsWith(["tire_pressure_fl"])[-1]           # low direction, no limits
+    assert tyre["warning"] <= -1e8 and tyre["alarm"] <= -1e8
+
+
+def test_unknown_saved_channel_is_listed_as_missing_not_dropped(dash):
+    d, _, _, _, _ = dash
+    e = d.gaugeChannelsWith(["obd_map"])[-1]          # a retired key no description knows
+    assert (e["key"], e["name"], e["available"]) == ("obd_map", "obd_map", False)

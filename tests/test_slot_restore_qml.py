@@ -51,9 +51,9 @@ CASES = {
     # module file: (config per slot, what the slot shows, expected per slot)
     "single_gauge.qml": ([{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")],
                          _single, ["rpm", "fuel_litres", "coolant_temp"]),
-    "single_gauge_v2.qml": ([{"sensorKey": k} for k in ("oil_temp", "coolant_temp", "oil_pressure")],
-                            lambda g: g.property("selectedSensorKey"),
-                            ["oil_temp", "coolant_temp", "oil_pressure"]),
+    "single_gauge_v2.qml": ([{"sensorKey": k} for k in ("oil_temp", "coolant_temp", "fuel_litres")],
+                            lambda g: _js(g.property("sensorProfiles"))[g.property("selectedProfileIndex")]["key"],
+                            ["oil_temp", "coolant_temp", "fuel_litres"]),
     "four_gauges.qml": ([{"sensors": s} for s in FOUR],
                         lambda g: list(_js(g.property("selectedSensors"))), FOUR),
     "two_slot.qml": ([{"sensorKeyA": a, "sensorKeyB": b} for a, b in
@@ -66,9 +66,7 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("module", list(CASES))
-def test_each_slot_shows_its_own_channels_after_start(qapp, tmp_repo, module):
-    configs, shown, expected = CASES[module]
+def _load(qapp, tmp_repo, module, configs):
     bus = TelemetryBus()
     dm = DriverManager(bus)
     dm.add_config(None, "Test", [{"module": 1, "config": c} for c in configs])
@@ -86,5 +84,43 @@ def test_each_slot_shows_its_own_channels_after_start(qapp, tmp_repo, module):
     qapp.processEvents()
     gauges = [root.findChild(QObject, f"l{i}").property("item") for i in range(3)]
     assert all(gauges), "a module failed to load"
+    _KEEP.append((engine, root, d))          # keep QML alive for the test
+    return gauges, d
+
+
+_KEEP = []
+
+
+def _call(obj, name, arg):
+    """Call a QML JS function from Python (QML functions are invokable methods)."""
+    from PySide6.QtCore import QMetaObject, Q_ARG, Q_RETURN_ARG
+    return QMetaObject.invokeMethod(obj, name, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", arg))
+
+
+@pytest.mark.parametrize("module", list(CASES))
+def test_each_slot_shows_its_own_channels_after_start(qapp, tmp_repo, module):
+    configs, shown, expected = CASES[module]
+    gauges, _ = _load(qapp, tmp_repo, module, configs)
     assert [shown(g) for g in gauges] == expected
-    root.deleteLater()
+
+
+@pytest.mark.parametrize("module,prop", [("single_gauge.qml", "sensorProfiles"),
+    ("single_gauge_v2.qml", "sensorProfiles"), ("two_slot.qml", "sensorProfiles"),
+    ("four_gauges.qml", "sensorProfilesList")])
+def test_menu_is_the_cars_channel_list(qapp, tmp_repo, module, prop):
+    cfg = {"sensorKey": "rpm", "sensors": ["rpm", "coolant_temp", "oil_temp", "speed"],
+           "sensorKeyA": "rpm", "sensorKeyB": "fuel_litres"}
+    gauges, d = _load(qapp, tmp_repo, module, [cfg] * 3)
+    assert [p["key"] for p in _js(gauges[0].property(prop))] == [c["key"] for c in d.gaugeChannelsWith([])]
+
+
+@pytest.mark.parametrize("module,cfg,prop", [
+    ("single_gauge.qml", {"sensorKey": "oil_pressure"}, "sensorProfiles"),
+    ("single_gauge_v2.qml", {"sensorKey": "oil_pressure"}, "sensorProfiles"),
+    ("two_slot.qml", {"sensorKeyA": "oil_pressure", "sensorKeyB": "rpm"}, "sensorProfiles"),
+    ("four_gauges.qml", {"sensors": ["oil_pressure", "rpm", "speed", "oil_temp"]}, "sensorProfilesList")])
+def test_saved_channel_the_car_lacks_shows_missing(qapp, tmp_repo, module, cfg, prop):
+    gauges, _ = _load(qapp, tmp_repo, module, [cfg] * 3)
+    prof = next(p for p in _js(gauges[0].property(prop)) if p["key"] == "oil_pressure")
+    assert prof["available"] is False
+    assert _call(gauges[0], "valueTextFor", prof) == "brak w tym aucie"

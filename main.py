@@ -55,7 +55,17 @@ _KEY_TO_INDEX: dict[str, int] = {
     "ambient_temp":  11,
     "simulated_temp":       12,   # synthetic channel (backend/data_sources/sim_sensor_service.py)
 }
-_N_SENSOR_SLOTS = 15  # keep room for future sensors
+_N_SENSOR_SLOTS = 15
+
+# QML modules compare values against warning/alarm directly; "no threshold"
+# goes past the end of the scale in the alarm's direction, so it never trips
+# and draws no marker.
+_NO_LIMIT = 10 ** 9
+
+
+def _qml_thresholds(entry: dict) -> dict:
+    far = -_NO_LIMIT if entry.get("alarmDirection") == "low" else _NO_LIMIT
+    return {**entry, **{f: (far if entry.get(f) is None else entry[f]) for f in ("warning", "alarm")}}  # keep room for future sensors
 
 # A sensor counts as "no reading" (dash shows "—") until its bus key has been
 # received, and again once it stops updating for this long. TPMS sensors only
@@ -652,12 +662,16 @@ class Dashboard(QObject):
         chans = self._registry.entries()
         have = {c["key"] for c in chans}
         for k in saved_keys or []:
-            if isinstance(k, str) and k not in have:
-                e = self._registry.entry(k)
-                if e:
-                    chans.append(e)
-                    have.add(k)
-        return chans
+            if isinstance(k, str) and k and k not in have:
+                # Undescribed (e.g. a retired channel) still gets a row, so the
+                # slot says "brak w tym aucie" instead of falling back to RPM.
+                chans.append(self._registry.entry(k) or {
+                    "key": k, "name": k, "label": k, "unit": "", "min": 0, "max": 100,
+                    "warning": None, "alarm": None, "warningHi": None, "alarmHi": None,
+                    "alarmDirection": "high", "group": "", "byKey": True, "sensorIndex": -1,
+                    "available": False})
+                have.add(k)
+        return [_qml_thresholds(c) for c in chans]
 
     @Slot(str, float, float)
     def applyLimit(self, key: str, warning: float, alarm: float):

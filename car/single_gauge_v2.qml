@@ -26,7 +26,7 @@ Rectangle {
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
     property bool _hasVal: false   // fresh reading for the selected sensor
-    property var  cachedByKey: ({})  // not used by this module's registry-only list; keeps liveText() generic
+    property var  cachedByKey: ({})  // live values by bus key (dashboard.sensorValuesByKey)
 
     // Live reading for a sensor-picker row ("—" when there is no fresh reading),
     // so the driver can compare sensors before choosing one.
@@ -76,17 +76,9 @@ Rectangle {
         _applyConfig()
     }
 
+    // This car's channels; a saved channel the car lacks is appended (available:false).
     function _buildList() {
-        var list = dashboard.sensorList
-        if (!list || list.length === 0) return
-        var res = []
-        for (var i = 0; i < list.length; i++)
-            res.push({ name: list[i].displayName, key: list[i].key,
-                       sensorIndex: list[i].sensorIndex, unit: list[i].unit,
-                       min: list[i].min, warning: list[i].warning,
-                       alarm: list[i].alarm, max: list[i].max,
-                       alarmDirection: list[i].alarmDirection })
-        sensorProfiles = res
+        sensorProfiles = dashboard.gaugeChannelsWith(selectedSensorKey !== "" ? [selectedSensorKey] : [])
         if (selectedSensorKey !== "")
             for (var j = 0; j < sensorProfiles.length; j++)
                 if (sensorProfiles[j].key === selectedSensorKey) { selectedProfileIndex = j; return }
@@ -104,9 +96,18 @@ Rectangle {
         var key = cfg.config.sensorKey
         if (key && key !== "") {
             selectedSensorKey = key
-            for (var i = 0; i < sensorProfiles.length; i++)
-                if (sensorProfiles[i].key === key) { selectedProfileIndex = i; return }
+            _buildList()
         }
+    }
+
+    // Large readout: value, "—" with no fresh reading, or a note that this car
+    // has no such channel.
+    function valueTextFor(prof) {
+        if (!prof) return "—"
+        if (prof.available === false) return "brak w tym aucie"
+        var v = cachedByKey[prof.key]
+        if (v === undefined) return "—"
+        return prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
     }
 
     onSelectedProfileIndexChanged: {
@@ -121,14 +122,11 @@ Rectangle {
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
-            var v = dashboard.getSensorValues()
-            if (!v || v.length === 0) return
-            cachedValues = v
-            cachedAvail = dashboard.getSensorAvailable()
+            cachedByKey = dashboard.sensorValuesByKey()
             if (!root._prof) return
-            var si = root._prof.sensorIndex
-            root._hasVal = si >= 0 && cachedAvail.length > si && cachedAvail[si] === true
-            root._animVal = root._hasVal ? Math.min(Math.max(v[si] || 0, root._prof.min), root._prof.max) : root._prof.min
+            var v = cachedByKey[root._prof.key]
+            root._hasVal = v !== undefined
+            root._animVal = root._hasVal ? Math.min(Math.max(v, root._prof.min), root._prof.max) : root._prof.min
         }
     }
 
@@ -309,13 +307,14 @@ Rectangle {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: {
-                if (!root._prof || !root._hasVal) return "—"
+                if (!root._prof) return "—"
+                if (root._prof.available === false || !root._hasVal) return root.valueTextFor(root._prof)
                 if (root._prof.unit === "bar") return root._animVal.toFixed(2)
                 return Math.round(root._animVal).toString()
             }
             color: root._isAlarm ? "#E74C3C" : root._isWarn ? "#F39C12" : "#ffffff"
             font.family:    "AspireSCBlackOblique-Regular"
-            font.pixelSize: root._r * 0.56
+            font.pixelSize: root._r * (text.length > 8 ? 0.2 : 0.56)
             font.bold:      true
             Behavior on color { ColorAnimation { duration: 400 } }
         }
@@ -475,7 +474,7 @@ Rectangle {
             else if (btn === "Down")
                 root.selectedProfileIndex = (root.selectedProfileIndex + 1) % sensorProfiles.length
         }
-        function onSensorListChanged() { root._buildList() }
+        function onGaugeChannelsChanged() { root._buildList() }
         function onSlotConfigsChanged() { root._applyConfig() }
     }
 }
