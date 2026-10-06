@@ -35,10 +35,10 @@ Item {
 
     // ── zakres w stincie: the four fixed stint channels (task-10-brief.md
     // Interfaces), Band drift = min→max over `stats(key, stintElapsedWall)`.
-    readonly property var rangeKeys: ["obd_coolant_temp", "obd_intake_temp", "obd_lambda_o2", "obd_module_voltage"]
+    readonly property var rangeKeys: ["coolant_temp", "intake_temp", "lambda", "battery_voltage"]
     readonly property var chanLabels: ({
-        "obd_coolant_temp": "ciecz", "obd_intake_temp": "dolot",
-        "obd_lambda_o2": "lambda", "obd_module_voltage": "napięcie",
+        "coolant_temp": "ciecz", "intake_temp": "dolot",
+        "lambda": "lambda", "battery_voltage": "napięcie",
         "tire_pressure_fl": "ciśn. przód L", "tire_pressure_fr": "ciśn. przód P",
         "tire_pressure_rl": "ciśn. tył L", "tire_pressure_rr": "ciśn. tył P"
     })

@@ -108,7 +108,7 @@ def test_arrow_keys_step_layouts_on_the_plain_dash(dash):
 def test_down_still_recalls_an_acknowledged_warning(dash):
     d, _, _, _, _ = dash
     d._warningAcknowledged = True
-    d._activeWarnings = [{"key": "obd_coolant_temp"}]
+    d._activeWarnings = [{"key": "coolant_temp"}]
     d.input_action("Down")
     assert d.activeConfigIndex == 0                  # layout untouched
     assert d._warningAcknowledged is False           # warning shown again

@@ -23,8 +23,8 @@ def test_console_qml_only_uses_declared_api():
 
 def test_fake_dashboard_serves_scenario(qapp):
     d, a = load_scenario("docs/design/scenarios/drift.json")
-    assert d.property("verdictLevel") == "watch" and d.sensorValuesByKey()["obd_coolant_temp"] == 104
-    assert a.property("raceRemaining") > 0 and d.thresholdFor("obd_coolant_temp")["alarm"] == 111
+    assert d.property("verdictLevel") == "watch" and d.sensorValuesByKey()["coolant_temp"] == 104
+    assert a.property("raceRemaining") > 0 and d.thresholdFor("coolant_temp")["alarm"] == 111
 
 
 def test_fake_button_pressed_signal_carries_the_button_name(qapp):

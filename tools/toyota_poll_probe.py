@@ -40,7 +40,7 @@ def main():
             print(f"{time.time() - t0:5.1f}s  "
                   + "  ".join(f"{k}={v:.1f}" for k, v in sorted(vals.items())
                               if k in ("steering_angle", "brake_pressure_raw", "brake_switch",
-                                       "obd_accel_pos", "obd_vehicle_speed", "obd_rpm")))
+                                       "accel_pedal", "speed", "rpm")))
     finally:
         svc.stop()
     dt = time.time() - t0

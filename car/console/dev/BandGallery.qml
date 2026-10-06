@@ -21,7 +21,7 @@ Item {
         Column {
             width: parent.width
             spacing: 4
-            readonly property var thr: (SensorFeed.tick, SensorFeed.threshold("obd_coolant_temp"))
+            readonly property var thr: (SensorFeed.tick, SensorFeed.threshold("coolant_temp"))
             NameBar { width: parent.width; name: "Ciecz — spokój"; rightText: SensorFeed.fmt(92, "°C") + " °C" }
             Band { width: parent.width; value: 92; thr: parent.thr }
         }
@@ -30,7 +30,7 @@ Item {
         Column {
             width: parent.width
             spacing: 4
-            readonly property var thr: (SensorFeed.tick, SensorFeed.threshold("obd_coolant_temp"))
+            readonly property var thr: (SensorFeed.tick, SensorFeed.threshold("coolant_temp"))
             NameBar { width: parent.width; name: "Ciecz — rośnie"; rightText: SensorFeed.fmt(104, "°C") + " °C" }
             Band { width: parent.width; value: 104; thr: parent.thr; drift: ({ from: 92, to: 104 }) }
         }

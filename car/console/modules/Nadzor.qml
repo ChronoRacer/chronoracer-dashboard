@@ -15,7 +15,7 @@ Item {
     property int sectionIndex: 0
     property int style: 1
     readonly property int styleCount: 2
-    property string selectedSensorKey: "obd_coolant_temp"
+    property string selectedSensorKey: "coolant_temp"
     property int windowSecs: 1200
     readonly property bool menuActive: dashboard.gaugeMenuActive.length > sectionIndex ? dashboard.gaugeMenuActive[sectionIndex] : false
     function applySlotConfig() {

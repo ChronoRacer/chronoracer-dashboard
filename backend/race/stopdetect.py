@@ -7,21 +7,21 @@ on the returned transition. See task-11-brief.md / spec R38.
 
 
 def fresh_speed(values: dict, stamps: dict, now: float, stale_after: float):
-    """`values["obd_vehicle_speed"]` if it's present *and* still fresh
+    """`values["speed"]` if it's present *and* still fresh
     (its `stamps` entry no older than `stale_after` seconds), else `None`.
 
     `StateStore.get_sensor_values()` (what `Dashboard.update_data` reads
     every tick) never expires a key on its own — an OBD hiccup that stops
-    updating `obd_vehicle_speed` would otherwise leave `StopDetector` seeing
+    updating `speed` would otherwise leave `StopDetector` seeing
     a frozen, possibly-nonzero last reading forever, so the car could sit at
     a real standstill and never auto-enter Zjazd. This applies the exact
     same per-key staleness rule `Dashboard.sensorValuesByKey`/`update_data`'s
     own `avail` computation already uses (`now - stamp <= stale_after`), just
     for this one key — `stale_after` is the caller's own
-    `_sensor_stale_after("obd_vehicle_speed")`, not recomputed here, so this
+    `_sensor_stale_after("speed")`, not recomputed here, so this
     module stays a plain function of its arguments with no knowledge of
     main.py's per-key staleness table."""
-    key = "obd_vehicle_speed"
+    key = "speed"
     if key not in values:
         return None
     if now - stamps.get(key, 0.0) > stale_after:

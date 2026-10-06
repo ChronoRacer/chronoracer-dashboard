@@ -64,7 +64,7 @@
       {
         "module": 1,
         "config": {
-          "sensorKey": "obd_coolant_temp",
+          "sensorKey": "coolant_temp",
           "style": 1
         }
       },
@@ -79,7 +79,7 @@
     ],
     "sensorList": [
       {
-        "key": "oil_temperature",
+        "key": "oil_temp",
         "displayName": "Oil Temperature",
         "sensorIndex": 0,
         "unit": "°C",
@@ -90,7 +90,7 @@
         "alarmDirection": "high"
       },
       {
-        "key": "water_temperature",
+        "key": "coolant_temp",
         "displayName": "Water Temperature",
         "sensorIndex": 1,
         "unit": "°C",
@@ -165,21 +165,21 @@
     "fuelLapsLeft": 28
   },
   "values": {
-    "obd_coolant_temp": 92,
-    "obd_intake_temp": 41,
-    "obd_lambda_o2": 0.99,
-    "obd_short_fuel_trim": 2,
-    "obd_long_fuel_trim": 4,
-    "obd_module_voltage": 13.9,
+    "coolant_temp": 92,
+    "intake_temp": 41,
+    "lambda": 0.99,
+    "fuel_trim_short": 2,
+    "fuel_trim_long": 4,
+    "battery_voltage": 13.9,
     "obd_map": 63,
-    "obd_maf": 18,
+    "air_flow": 18,
     "tire_pressure_fl": 2.06,
     "tire_pressure_fr": 2.11,
     "tire_pressure_rl": 1.94,
     "tire_pressure_rr": 2.02
   },
   "thresholds": {
-    "obd_coolant_temp": {
+    "coolant_temp": {
       "label": "Coolant",
       "unit": "°C",
       "min": 40,
@@ -190,7 +190,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_lambda_o2": {
+    "lambda": {
       "label": "Lambda",
       "unit": "λ",
       "min": 0.7,

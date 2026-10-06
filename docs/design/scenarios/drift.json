@@ -14,15 +14,15 @@
     ],
     "cycleOrder": [1, 2, 3, 4, 5, 6, 7],
     "slotConfigs": [
-      {"module": 1, "config": {"sensorKey": "obd_coolant_temp", "style": 1}},
+      {"module": 1, "config": {"sensorKey": "coolant_temp", "style": 1}},
       {"module": 7, "config": {}},
       {"module": 6, "config": {}}
     ],
     "sensorList": [
-      {"key": "oil_temperature", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
-      {"key": "water_temperature", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
+      {"key": "oil_temp", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
+      {"key": "coolant_temp", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
     ],
-    "activeWarnings": ["obd_coolant_temp"],
+    "activeWarnings": ["coolant_temp"],
     "hasAlarms": false,
     "isWarningActive": true,
     "hasFlagOverlay": false,
@@ -70,28 +70,28 @@
     "fuelLapsLeft": 19
   },
   "values": {
-    "obd_coolant_temp": 104,
-    "obd_intake_temp": 41,
-    "obd_lambda_o2": 1.14,
-    "obd_short_fuel_trim": 9,
-    "obd_long_fuel_trim": 22,
-    "obd_module_voltage": 13.9,
+    "coolant_temp": 104,
+    "intake_temp": 41,
+    "lambda": 1.14,
+    "fuel_trim_short": 9,
+    "fuel_trim_long": 22,
+    "battery_voltage": 13.9,
     "obd_map": 63,
-    "obd_maf": 18,
+    "air_flow": 18,
     "tire_pressure_fl": 2.06,
     "tire_pressure_fr": 2.11,
     "tire_pressure_rl": 1.94,
     "tire_pressure_rr": 1.71
   },
   "thresholds": {
-    "obd_coolant_temp": {"label": "Coolant", "unit": "°C", "min": 40, "max": 120, "warning": 105, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
-    "obd_lambda_o2": {"label": "Lambda", "unit": "λ", "min": 0.7, "max": 1.3, "warning": null, "alarm": null, "warningHi": null, "alarmHi": null, "direction": "high"},
+    "coolant_temp": {"label": "Coolant", "unit": "°C", "min": 40, "max": 120, "warning": 105, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
+    "lambda": {"label": "Lambda", "unit": "λ", "min": 0.7, "max": 1.3, "warning": null, "alarm": null, "warningHi": null, "alarmHi": null, "direction": "high"},
     "tire_pressure_rr": {"label": "Tire Pressure RR", "unit": "bar", "min": 1.0, "max": 3.0, "warning": 1.8, "alarm": 1.5, "warningHi": null, "alarmHi": null, "direction": "low"}
   },
   "stats": {
-    "obd_coolant_temp": {"first": 92, "last": 104, "min": 88, "max": 104, "n": 60, "slope_per_min": 1.3}
+    "coolant_temp": {"first": 92, "last": 104, "min": 88, "max": 104, "n": 60, "slope_per_min": 1.3}
   },
   "series": {
-    "obd_coolant_temp": [[0.0, 92.0], [20.0, 92.2], [40.0, 92.41], [60.0, 92.61], [80.0, 92.81], [100.0, 93.02], [120.0, 93.22], [140.0, 93.42], [160.0, 93.63], [180.0, 93.83], [200.0, 94.03], [220.0, 94.24], [240.0, 94.44], [260.0, 94.64], [280.0, 94.85], [300.0, 95.05], [320.0, 95.25], [340.0, 95.46], [360.0, 95.66], [380.0, 95.86], [400.0, 96.07], [420.0, 96.27], [440.0, 96.47], [460.0, 96.68], [480.0, 96.88], [500.0, 97.08], [520.0, 97.29], [540.0, 97.49], [560.0, 97.69], [580.0, 97.9], [600.0, 98.1], [620.0, 98.31], [640.0, 98.51], [660.0, 98.71], [680.0, 98.92], [700.0, 99.12], [720.0, 99.32], [740.0, 99.53], [760.0, 99.73], [780.0, 99.93], [800.0, 100.14], [820.0, 100.34], [840.0, 100.54], [860.0, 100.75], [880.0, 100.95], [900.0, 101.15], [920.0, 101.36], [940.0, 101.56], [960.0, 101.76], [980.0, 101.97], [1000.0, 102.17], [1020.0, 102.37], [1040.0, 102.58], [1060.0, 102.78], [1080.0, 102.98], [1100.0, 103.19], [1120.0, 103.39], [1140.0, 103.59], [1160.0, 103.8], [1180.0, 104.0]]
+    "coolant_temp": [[0.0, 92.0], [20.0, 92.2], [40.0, 92.41], [60.0, 92.61], [80.0, 92.81], [100.0, 93.02], [120.0, 93.22], [140.0, 93.42], [160.0, 93.63], [180.0, 93.83], [200.0, 94.03], [220.0, 94.24], [240.0, 94.44], [260.0, 94.64], [280.0, 94.85], [300.0, 95.05], [320.0, 95.25], [340.0, 95.46], [360.0, 95.66], [380.0, 95.86], [400.0, 96.07], [420.0, 96.27], [440.0, 96.47], [460.0, 96.68], [480.0, 96.88], [500.0, 97.08], [520.0, 97.29], [540.0, 97.49], [560.0, 97.69], [580.0, 97.9], [600.0, 98.1], [620.0, 98.31], [640.0, 98.51], [660.0, 98.71], [680.0, 98.92], [700.0, 99.12], [720.0, 99.32], [740.0, 99.53], [760.0, 99.73], [780.0, 99.93], [800.0, 100.14], [820.0, 100.34], [840.0, 100.54], [860.0, 100.75], [880.0, 100.95], [900.0, 101.15], [920.0, 101.36], [940.0, 101.56], [960.0, 101.76], [980.0, 101.97], [1000.0, 102.17], [1020.0, 102.37], [1040.0, 102.58], [1060.0, 102.78], [1080.0, 102.98], [1100.0, 103.19], [1120.0, 103.39], [1140.0, 103.59], [1160.0, 103.8], [1180.0, 104.0]]
   }
 }

@@ -3,11 +3,11 @@ CANService — reads CAN frames via python-can (socketcan) and publishes decoded
 sensor values to TelemetryBus.
 
 Frame layout (from hardware spec):
-  0x100 → [int16/10 cabin_temp, uint16/10 cabin_humidity,
-            int16/10 bay_temp,   uint16/10 bay_humidity]
+  0x100 → [int16/10 cabin_temperature, uint16/10 cabin_humidity,
+            int16/10 bay_temperature,   uint16/10 bay_humidity]
   0x101 → [uint16/100 afr]
-  0x110 → [int16/10 trunk_temp, uint16/10 trunk_humidity]
-  0x111 → [int16/10 gearbox_temp, int16/10 diff_temp]
+  0x110 → [int16/10 trunk_temperature, uint16/10 trunk_humidity]
+  0x111 → [int16/10 gearbox_temperature, int16/10 diff_temperature]
   0x112 → [uint16/10 fuel_level]
   0x1F0 → heartbeat
   0x1FF → time sync / config (sent at startup)
@@ -32,11 +32,11 @@ except ImportError:
 def _decode_0x100(data: bytes) -> dict[str, float]:
     if len(data) < 8:
         return {}
-    cabin_temp, cabin_hum, bay_temp, bay_hum = struct.unpack_from(">hHhH", data)
+    cabin_temperature, cabin_hum, bay_temperature, bay_hum = struct.unpack_from(">hHhH", data)
     return {
-        "cabin_temperature": cabin_temp / 10.0,
+        "cabin_temperature": cabin_temperature / 10.0,
         "cabin_humidity":    cabin_hum / 10.0,
-        "bay_temperature":   bay_temp / 10.0,
+        "bay_temperature":   bay_temperature / 10.0,
         "bay_humidity":      bay_hum / 10.0,
     }
 
@@ -49,19 +49,19 @@ def _decode_0x101(data: bytes) -> dict[str, float]:
 def _decode_0x110(data: bytes) -> dict[str, float]:
     if len(data) < 4:
         return {}
-    trunk_temp, trunk_hum = struct.unpack_from(">hH", data)
+    trunk_temperature, trunk_hum = struct.unpack_from(">hH", data)
     return {
-        "trunk_temperature": trunk_temp / 10.0,
+        "trunk_temperature": trunk_temperature / 10.0,
         "trunk_humidity":    trunk_hum / 10.0,
     }
 
 def _decode_0x111(data: bytes) -> dict[str, float]:
     if len(data) < 4:
         return {}
-    gearbox_temp, diff_temp = struct.unpack_from(">hh", data)
+    gearbox_temperature, diff_temperature = struct.unpack_from(">hh", data)
     return {
-        "gearbox_temperature": gearbox_temp / 10.0,
-        "diff_temperature":    diff_temp / 10.0,
+        "gearbox_temperature": gearbox_temperature / 10.0,
+        "diff_temperature":    diff_temperature / 10.0,
     }
 
 def _decode_0x112(data: bytes) -> dict[str, float]:

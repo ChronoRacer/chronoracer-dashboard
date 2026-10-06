@@ -46,8 +46,8 @@ from backend.mqtt.mqtt_service import MqttTelemetryService
 
 # sensor key -> sensorIndex (from sensor_profiles DEFAULT_SENSOR_PROFILES)
 _KEY_TO_INDEX: dict[str, int] = {
-    "oil_temperature":      0,
-    "water_temperature":    1,
+    "oil_temp":      0,
+    "coolant_temp":    1,
     "oil_pressure":         2,
     "brake_temp_fl":        3,
     "brake_temp_fr":        4,
@@ -57,7 +57,7 @@ _KEY_TO_INDEX: dict[str, int] = {
     "tire_pressure_fr":     8,
     "tire_pressure_rl":     9,
     "tire_pressure_rr":     10,
-    "ambient_temperature":  11,
+    "ambient_temp":  11,
     "simulated_temp":       12,   # synthetic channel (backend/data_sources/sim_sensor_service.py)
 }
 _N_SENSOR_SLOTS = 15  # keep room for future sensors
@@ -689,7 +689,7 @@ class Dashboard(QObject):
             # applies the same staleness rule `avail` above already uses per
             # key, so a stuck/frozen OBD reading after a bus hiccup can't
             # masquerade as a real standstill (fix round 1).
-            speed = fresh_speed(sensor_values, stamps, now, _sensor_stale_after("obd_vehicle_speed"))
+            speed = fresh_speed(sensor_values, stamps, now, _sensor_stale_after("speed"))
             stint_started = bool(self._stint_started_provider()) if self._stint_started_provider else False
             transition = self._stop_detector.update(speed, stint_started, now)
             if transition == "enter":

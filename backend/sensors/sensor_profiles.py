@@ -2,8 +2,8 @@ import json
 import os
 
 DEFAULT_SENSOR_PROFILES = {
-    "oil_temperature": {
-        "name": "oil_temperature",
+    "oil_temp": {
+        "name": "oil_temp",
         "displayName": "Oil Temperature",
         "sensorIndex": 0,
         "unit": "\u00b0C",
@@ -13,8 +13,8 @@ DEFAULT_SENSOR_PROFILES = {
         "max": 130,
         "alarmDirection": "high"
     },
-    "water_temperature": {
-        "name": "water_temperature",
+    "coolant_temp": {
+        "name": "coolant_temp",
         "displayName": "Water Temperature",
         "sensorIndex": 1,
         "unit": "\u00b0C",
@@ -131,8 +131,8 @@ DEFAULT_SENSOR_PROFILES = {
         "warningHi": 2.4,
         "alarmHi": 2.6
     },
-    "ambient_temperature": {
-        "name": "ambient_temperature",
+    "ambient_temp": {
+        "name": "ambient_temp",
         "displayName": "Ambient Temperature",
         "sensorIndex": 11,
         "unit": "\u00b0C",

@@ -1,9 +1,9 @@
 from backend.dash.display_state import build_display_state
 from backend.dash.modules import registry_for_qml, CYCLE_ORDER
 
-SLOTS = [{"module": 1, "config": {"sensorKey": "obd_coolant_temp", "style": 2}},
+SLOTS = [{"module": 1, "config": {"sensorKey": "coolant_temp", "style": 2}},
          {"module": 7, "config": {}},
-         {"module": 3, "config": {"sensorKeyA": "obd_rpm", "sensorKeyB": None}}]
+         {"module": 3, "config": {"sensorKeyA": "rpm", "sensorKeyB": None}}]
 
 def _ds(**kw):
     base = dict(driver="Milosz", config_index=0, config_name="Default", level=1, selected_section=-1, seq=5, ts=1.0,
@@ -17,7 +17,7 @@ def test_legacy_keys_present_and_panels_length_3():
     for k in ("driver","configIndex","configName","level","selectedSection","seq","ts","gaugeMenu","ui","panels","panelNames","panelSensors","slots","availableProfiles","availableConfigs"):
         assert k in d
     assert d["panels"] == [1, 7, 3] and d["panelNames"] == ["nadzor", "wyscig", "dwa"]
-    assert d["panelSensors"] == ["obd_coolant_temp", None, ["obd_rpm", None]]
+    assert d["panelSensors"] == ["coolant_temp", None, ["rpm", None]]
 
 def test_new_keys():
     d = _ds(takeover={"id": "f1", "kind": "pit", "text": "Box", "state": "pending"})

@@ -72,12 +72,12 @@
         "module": 5,
         "config": {
           "sensors": [
-            "obd_coolant_temp",
-            "obd_intake_temp",
+            "coolant_temp",
+            "intake_temp",
             "obd_map",
-            "obd_maf",
-            "obd_lambda_o2",
-            "obd_module_voltage"
+            "air_flow",
+            "lambda",
+            "battery_voltage"
           ],
           "style": 2
         }
@@ -85,7 +85,7 @@
       {
         "module": 1,
         "config": {
-          "sensorKey": "obd_long_fuel_trim",
+          "sensorKey": "fuel_trim_long",
           "style": 2,
           "window": 1200
         }
@@ -97,19 +97,19 @@
     ],
     "sensorList": [
       {
-        "key": "obd_coolant_temp",
+        "key": "coolant_temp",
         "displayName": "Temperatura cieczy",
         "sensorIndex": 0,
         "unit": "°C"
       },
       {
-        "key": "obd_long_fuel_trim",
+        "key": "fuel_trim_long",
         "displayName": "Korekta długa",
         "sensorIndex": 1,
         "unit": "%"
       },
       {
-        "key": "obd_lambda_o2",
+        "key": "lambda",
         "displayName": "Lambda zmierzona",
         "sensorIndex": 2,
         "unit": "λ"
@@ -121,13 +121,13 @@
         "unit": "kPa"
       },
       {
-        "key": "obd_intake_temp",
+        "key": "intake_temp",
         "displayName": "Temperatura dolotu",
         "sensorIndex": 4,
         "unit": "°C"
       },
       {
-        "key": "obd_module_voltage",
+        "key": "battery_voltage",
         "displayName": "Napięcie modułu",
         "sensorIndex": 5,
         "unit": "V"
@@ -204,20 +204,20 @@
     "fuelLapsLeft": 28
   },
   "values": {
-    "obd_coolant_temp": 92,
-    "obd_intake_temp": 41,
+    "coolant_temp": 92,
+    "intake_temp": 41,
     "obd_map": 63,
-    "obd_maf": 18,
-    "obd_lambda_o2": 0.99,
-    "obd_module_voltage": 13.9,
+    "air_flow": 18,
+    "lambda": 0.99,
+    "battery_voltage": 13.9,
     "tire_pressure_fl": 2.06,
     "tire_pressure_fr": 2.11,
     "tire_pressure_rl": 1.94,
     "tire_pressure_rr": 1.71,
-    "obd_long_fuel_trim": 22
+    "fuel_trim_long": 22
   },
   "thresholds": {
-    "obd_coolant_temp": {
+    "coolant_temp": {
       "label": "Coolant",
       "unit": "°C",
       "min": 60,
@@ -228,7 +228,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_intake_temp": {
+    "intake_temp": {
       "label": "Intake",
       "unit": "°C",
       "min": 0,
@@ -250,7 +250,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_maf": {
+    "air_flow": {
       "label": "MAF",
       "unit": "g/s",
       "min": 0,
@@ -261,7 +261,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_lambda_o2": {
+    "lambda": {
       "label": "Lambda",
       "unit": "λ",
       "min": 0.7,
@@ -272,7 +272,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_module_voltage": {
+    "battery_voltage": {
       "label": "Voltage",
       "unit": "V",
       "min": 9,
@@ -327,7 +327,7 @@
       "alarmHi": 2.6,
       "direction": "low"
     },
-    "obd_long_fuel_trim": {
+    "fuel_trim_long": {
       "label": "Korekta długa",
       "unit": "%",
       "min": -25,
@@ -340,7 +340,7 @@
     }
   },
   "stats": {
-    "obd_long_fuel_trim": {
+    "fuel_trim_long": {
       "first": 22,
       "last": 22,
       "min": 15,
@@ -350,7 +350,7 @@
     }
   },
   "series": {
-    "obd_long_fuel_trim": [
+    "fuel_trim_long": [
       [
         -1200.0,
         22.0

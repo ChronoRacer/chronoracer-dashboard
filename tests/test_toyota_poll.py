@@ -76,15 +76,15 @@ def test_brake_switch_bit7():
 
 def test_mode01_hybrid_and_engine():
     assert _decode("015B", "86")["hv_battery_soc"] == pytest.approx(52.5, abs=0.1)
-    assert _decode("015C", "62")["obd_oil_temp"] == 58.0
-    assert _decode("0105", "64")["obd_coolant_temp"] == 60.0
-    assert _decode("0142", "3835")["obd_module_voltage"] == pytest.approx(14.389)
-    assert _decode("010C", "0BB8")["obd_rpm"] == 750.0
+    assert _decode("015C", "62")["oil_temp"] == 58.0
+    assert _decode("0105", "64")["coolant_temp"] == 60.0
+    assert _decode("0142", "3835")["battery_voltage"] == pytest.approx(14.389)
+    assert _decode("010C", "0BB8")["rpm"] == 750.0
 
 
 @pytest.mark.parametrize("raw, pct", [("28", 0.0), ("AB", 100.0), ("A7", 96.9), ("10", 0.0), ("FF", 100.0)])
 def test_accel_pedal_rescaled_to_0_100(raw, pct):
-    assert _decode("0149", raw)["obd_accel_pos"] == pytest.approx(pct, abs=0.1)
+    assert _decode("0149", raw)["accel_pedal"] == pytest.approx(pct, abs=0.1)
 
 
 def test_steering_torque_signed():
@@ -164,7 +164,7 @@ def test_poll_cycle_publishes_fast_channels():
     assert m["sensor/wheel_speed_rl"] == pytest.approx(0x24 * tps._WHEEL_SCALE)
     assert m["sensor/accel_long"] == pytest.approx(1.0)
     assert m["sensor/accel_lat"] == pytest.approx(-1.0)
-    assert m["sensor/obd_accel_pos"] == 0.0          # raw 0x28 = pedal released
+    assert m["sensor/accel_pedal"] == 0.0          # raw 0x28 = pedal released
     assert m["event/obd_status"]["connected"] is True
     # the last raw reply is published for the drive store
     assert m["obd/raw"]["module"] in ("7B0", "7DF") and m["obd/raw"]["hex"]
