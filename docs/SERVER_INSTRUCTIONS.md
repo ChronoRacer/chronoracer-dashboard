@@ -249,6 +249,7 @@ Any command that includes `"id"` triggers a reply on `…/comm`:
 
 `reason` is one of `unknown` (no such control), `invalid` (bad value), `not_allowed`
 (refused by the car's policy), `busy` (the dash can't take it right now, e.g. a menu is open),
+`unavailable` (the dash has no such feature in this build, e.g. `view` while the console UI is off),
 `rate_limited`, `error` (the car failed to apply it). The delayed ack of a `button` press
 (sent once the screen has handled it) also carries `"ok": true`.
 

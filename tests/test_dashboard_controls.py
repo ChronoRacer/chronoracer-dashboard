@@ -120,3 +120,21 @@ def test_arrow_keys_in_a_menu_are_menu_keys(dash):
     d.input_action("Down")
     assert d.activeConfigIndex == 0
 
+
+def test_left_right_do_nothing_without_the_console(dash, monkeypatch):
+    d, controls, _, _, _ = dash
+    monkeypatch.setattr(main.config, "CONSOLE_UI", False)
+    d.input_action("Left")
+    d.input_action("Right")
+    assert d.currentView == "overview"               # OK still opens the slot menu
+    r = controls.apply("view", "pit", source="remote")
+    assert (r.ok, r.reason) == (False, "unavailable")
+
+
+def test_left_right_switch_views_with_the_console(dash, monkeypatch):
+    d, controls, _, _, _ = dash
+    monkeypatch.setattr(main.config, "CONSOLE_UI", True)
+    d.input_action("Right")
+    assert d.currentView != "overview"
+    assert controls.apply("view", "pit", source="remote").ok
+
