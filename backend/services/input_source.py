@@ -40,7 +40,7 @@ class InputSource(Protocol):
 
 
 def _keyboard(emit: Emit):
-    from services.keyboard_input import KeyboardInput
+    from backend.services.keyboard_input import KeyboardInput
     return KeyboardInput(emit)
 
 

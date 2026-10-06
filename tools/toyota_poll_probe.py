@@ -8,8 +8,8 @@ Corolla profile.
 """
 import argparse, pathlib, sys, time
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
-from services.toyota_poll_service import ToyotaPollService  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from backend.services.toyota_poll_service import ToyotaPollService  # noqa: E402
 
 
 class PrintBus:

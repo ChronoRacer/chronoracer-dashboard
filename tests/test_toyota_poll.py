@@ -5,8 +5,8 @@ a fake ELM327. No hardware.
 """
 import pytest
 
-from services import toyota_poll_service as tps
-from services.toyota_poll_service import FAST, SLOW, ToyotaPollService, parse_reply
+from backend.services import toyota_poll_service as tps
+from backend.services.toyota_poll_service import FAST, SLOW, ToyotaPollService, parse_reply
 
 
 def _item(req, mod=None):

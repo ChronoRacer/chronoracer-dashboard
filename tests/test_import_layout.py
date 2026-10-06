@@ -1,0 +1,67 @@
+"""
+Guards the backend layout: every backend module is imported one way
+(backend.<...>), nothing puts backend/ itself on sys.path, and the tools/
+scripts still start. Two import paths for one file mean two module objects
+with two copies of their state — this keeps that from coming back.
+"""
+import ast
+import os
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+BACKEND = REPO / "backend"
+SCANNED = [REPO / "main.py", REPO / "config.py"] + sorted(
+    p for d in ("backend", "tools", "tests") for p in (REPO / d).rglob("*.py")
+    if "__pycache__" not in p.parts)
+# Top-level names that exist only because backend/ used to be on sys.path.
+# secrets_local is the one deliberate fallback (config.py).
+LOCAL_TOP = ({p.stem for p in BACKEND.glob("*.py")}
+             | {p.name for p in BACKEND.iterdir() if p.is_dir() and not p.name.startswith("__")}
+             ) - {"__init__", "secrets_local"}
+ENV = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+
+
+def _imports(path):
+    """(line, module) for every absolute import in the file, including the
+    ones inside functions — a lazy import breaks only when it runs."""
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield node.lineno, alias.name
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            yield node.lineno, node.module
+
+
+def test_backend_modules_imported_with_backend_prefix():
+    bad = [f"{f.relative_to(REPO)}:{line} {mod}"
+           for f in SCANNED for line, mod in _imports(f)
+           if mod.split(".")[0] in LOCAL_TOP]
+    assert bad == []
+
+
+def test_main_imports_cleanly_without_backend_on_sys_path():
+    code = ("import sys, main\n"
+            "bad = [p for p in sys.path if p.rstrip('/').endswith('/backend')]\n"
+            f"dup = sorted(m for m in sys.modules if m.split('.')[0] in {sorted(LOCAL_TOP)!r})\n"
+            "print(bad, dup)")
+    r = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=ENV,
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip().splitlines()[-1] == "[] []"
+
+
+@pytest.mark.parametrize("tool", ["drive_record", "toyota_poll_probe",
+                                  "toyota_speed_bench", "render_console"])
+def test_tool_scripts_still_start(tool):
+    r = subprocess.run([sys.executable, str(REPO / "tools" / f"{tool}.py"), "--help"],
+                       cwd=REPO, env=ENV, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+
+
+def test_race_config_path_is_repo_root():
+    from backend.services import mqtt_service
+    assert pathlib.Path(mqtt_service.RACE_CONFIG_PATH).resolve() == REPO / "race_config.json"

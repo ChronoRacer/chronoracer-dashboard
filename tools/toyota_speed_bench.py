@@ -19,8 +19,8 @@ import argparse, datetime, os, pathlib, statistics, sys, time
 import serial
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
-from services.toyota_poll_service import ToyotaPollService, parse_reply, resolve_port  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from backend.services.toyota_poll_service import ToyotaPollService, parse_reply, resolve_port  # noqa: E402
 
 CASES = [(0x7B0, "21061"), (0x7B0, "21042"), (0x7DF, "01491"), (0x7DF, "010C1"),
          (0x7DF, "01490C0D"), (0x7DF, "01490C0D1"), (0x7DF, "01490C0D2")]

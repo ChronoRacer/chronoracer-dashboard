@@ -11,7 +11,7 @@ import time
 from collections import deque
 from typing import Any
 
-from services.telemetry_bus import TelemetryBus
+from backend.services.telemetry_bus import TelemetryBus
 
 _DEFAULT_RING_SIZE = 43_200  # 30 min @ 24 Hz
 

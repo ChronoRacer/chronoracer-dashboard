@@ -2,7 +2,6 @@ import os, sys, pathlib
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-sys.path.insert(0, str(REPO / "backend"))  # backend/services/* import as "services.*", like main.py does
 
 import pytest
 

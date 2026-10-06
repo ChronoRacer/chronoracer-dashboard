@@ -42,8 +42,8 @@ import threading
 import time
 from typing import Optional
 
-from services.telemetry_bus import TelemetryBus
-from services.track_profile_service import TrackProfileService
+from backend.services.telemetry_bus import TelemetryBus
+from backend.services.track_profile_service import TrackProfileService
 
 # Reject GPS steps that imply a higher speed than this (m/s) as spikes. Gating
 # on implied speed rather than absolute distance preserves legitimate distance

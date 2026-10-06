@@ -86,10 +86,14 @@ MQTT_PASS              = os.environ.get("MQTT_PASS", "")
 if not MQTT_PASS:
     # Fallback to a gitignored local secrets file so the broker password is not
     # pinned in version-controlled source. Set MQTT_PASS env to override.
+    # backend/secrets_local.py first, then secrets_local.py next to this file.
     try:
-        from secrets_local import MQTT_PASS  # noqa: F811
+        from backend.secrets_local import MQTT_PASS  # noqa: F811
     except ImportError:
-        MQTT_PASS = ""
+        try:
+            from secrets_local import MQTT_PASS  # noqa: F811
+        except ImportError:
+            MQTT_PASS = ""
 MQTT_QOS               = 1
 MQTT_CAR_KEY           = "car-95"
 MQTT_PUBLISH_INTERVAL  = 0.25   # seconds between telemetry publishes (4 Hz)

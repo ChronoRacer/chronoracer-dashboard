@@ -13,7 +13,7 @@ import threading
 import time
 from typing import Optional
 
-from services.telemetry_bus import TelemetryBus
+from backend.services.telemetry_bus import TelemetryBus
 
 _STATE_FILE = "timer_state.json"
 # Both RaceTimer and StintTimer persist into the same file via read-modify-write.
