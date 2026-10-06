@@ -1,0 +1,86 @@
+"""
+Issue #2: after start a slot showed another slot's channel (middle gauge set to
+Fuel came up as RPM). Each real car/*.qml module is loaded the way
+DashContent.qml loads it — Loader first, sectionIndex assigned in onLoaded,
+i.e. after the module's Component.onCompleted — against the real Dashboard.
+Offscreen, no window.
+"""
+import pathlib
+
+import pytest
+from PySide6.QtCore import QObject, QUrl
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+import main
+from backend.dash.chart_service import ChartDataService
+from backend.dash.driver_manager import DriverManager
+from backend.dash.overlay_manager import OverlayManager
+from backend.data_bus.state_store import StateStore
+from backend.data_bus.telemetry_bus import TelemetryBus
+from backend.sensors.sensor_profiles import load_sensor_profiles
+
+CAR = pathlib.Path(__file__).resolve().parents[1] / "car"
+
+# Slot i loads the module, then gets its index — as DashContent's loaders do.
+HARNESS = """
+import QtQuick 6.8
+Item {
+    width: 1200; height: 400
+    Loader { objectName: "l0"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 0 }
+    Loader { objectName: "l1"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 1 }
+    Loader { objectName: "l2"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 2 }
+}
+"""
+
+
+def _js(v):
+    return v.toVariant() if hasattr(v, "toVariant") else v
+
+
+def _single(g):
+    return _js(g.property("sensorProfiles"))[g.property("selectedProfileIndex")]["key"]
+
+
+FOUR = [["obd_rpm", "obd_coolant_temp", "obd_oil_temp", "hv_battery_soc"],
+        ["fuel_litres", "obd_intake_temp", "obd_rpm", "obd_coolant_temp"],
+        ["accel_lat", "accel_long", "obd_rpm", "fuel_litres"]]
+
+CASES = {
+    # module file: (config per slot, what the slot shows, expected per slot)
+    "single_gauge.qml": ([{"sensorKey": k} for k in ("obd_rpm", "fuel_litres", "obd_coolant_temp")],
+                         _single, ["obd_rpm", "fuel_litres", "obd_coolant_temp"]),
+    "single_gauge_v2.qml": ([{"sensorKey": k} for k in ("oil_temperature", "water_temperature", "oil_pressure")],
+                            lambda g: g.property("selectedSensorKey"),
+                            ["oil_temperature", "water_temperature", "oil_pressure"]),
+    "four_gauges.qml": ([{"sensors": s} for s in FOUR],
+                        lambda g: list(_js(g.property("selectedSensors"))), FOUR),
+    "two_slot.qml": ([{"sensorKeyA": a, "sensorKeyB": b} for a, b in
+                      (("obd_rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("obd_oil_temp", "obd_rpm"))],
+                     lambda g: (g.property("_keyA"), g.property("_keyB")),
+                     [("obd_rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("obd_oil_temp", "obd_rpm")]),
+    "six_data.qml": ([{"sensors": s} for s in ([0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [2, 2, 2, 3, 3, 3])],
+                     lambda g: [int(x) for x in _js(g.property("selectedSensors"))],
+                     [[0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [2, 2, 2, 3, 3, 3]]),
+}
+
+
+@pytest.mark.parametrize("module", list(CASES))
+def test_each_slot_shows_its_own_channels_after_start(qapp, tmp_repo, module):
+    configs, shown, expected = CASES[module]
+    bus = TelemetryBus()
+    dm = DriverManager(bus)
+    dm.add_config(None, "Test", [{"module": 1, "config": c} for c in configs])
+    d = main.Dashboard(bus, StateStore(bus), OverlayManager(bus, load_sensor_profiles()), dm,
+                       ChartDataService(bus))
+    engine = QQmlEngine()
+    engine.rootContext().setContextProperty("dashboard", d)
+    comp = QQmlComponent(engine)
+    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(CAR / module)).toString()}).encode(),
+                 QUrl.fromLocalFile(str(CAR / "harness.qml")))
+    root = comp.create()
+    assert root is not None, comp.errors()
+    qapp.processEvents()
+    gauges = [root.findChild(QObject, f"l{i}").property("item") for i in range(3)]
+    assert all(gauges), "a module failed to load"
+    assert [shown(g) for g in gauges] == expected
+    root.deleteLater()

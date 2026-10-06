@@ -43,6 +43,10 @@ Rectangle {
 
     // Component.onCompleted moved above to also init cachedValues
 
+    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
+    // Component.onCompleted, which therefore read slot 0's config (issue #2).
+    onSectionIndexChanged: applySlotConfig()
+
     function applySlotConfig() {
         var configs = dashboard.slotConfigs
         if (!configs || configs.length <= sectionIndex) return
