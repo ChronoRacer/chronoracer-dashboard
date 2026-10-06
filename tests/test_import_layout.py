@@ -17,10 +17,28 @@ BACKEND = REPO / "backend"
 SCANNED = [REPO / "main.py", REPO / "config.py"] + sorted(
     p for d in ("backend", "tools", "tests") for p in (REPO / d).rglob("*.py")
     if "__pycache__" not in p.parts)
-# Top-level names that exist only because backend/ used to be on sys.path.
-# secrets_local is the one deliberate fallback (config.py).
+# Flat names from before backend/ was split into packages: backend/ and
+# backend/services/ sat on sys.path, so these imported bare. The files are gone
+# from those places now, so the names are frozen here rather than read from disk.
+LEGACY_TOP = {
+    "services", "input_source", "keyboard_input",
+    "commands", "controls",
+    "toyota_poll_service", "can_service", "tpms_service", "racebox_service",
+    "sim_sensor_service", "replay_service",
+    "telemetry_bus", "state_store",
+    "sensor_catalog", "sensor_profiles", "thresholds",
+    "drive_store", "local_csv_logger",
+    "mqtt_service", "mqtt_outbox",
+    "lap_timing_service", "track_profile_service", "timers", "stintstats", "stopdetect",
+    "verdict", "display_state", "overlay_manager", "inbox", "modules", "chart_service",
+    "projection", "driver_manager", "diag", "ackflash", "fonts", "ui_settings",
+}
+# Top-level names a project import must never start with: today's packages
+# (they live under backend.) plus the legacy flat names. secrets_local is the
+# one deliberate fallback (config.py).
 LOCAL_TOP = ({p.stem for p in BACKEND.glob("*.py")}
              | {p.name for p in BACKEND.iterdir() if p.is_dir() and not p.name.startswith("__")}
+             | LEGACY_TOP
              ) - {"__init__", "secrets_local"}
 ENV = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
 
@@ -36,11 +54,24 @@ def _imports(path):
             yield node.lineno, node.module
 
 
+def _flagged(path):
+    return [(line, mod) for line, mod in _imports(path) if mod.split(".")[0] in LOCAL_TOP]
+
+
 def test_backend_modules_imported_with_backend_prefix():
-    bad = [f"{f.relative_to(REPO)}:{line} {mod}"
-           for f in SCANNED for line, mod in _imports(f)
-           if mod.split(".")[0] in LOCAL_TOP]
+    bad = [f"{f.relative_to(REPO)}:{line} {mod}" for f in SCANNED for line, mod in _flagged(f)]
     assert bad == []
+
+
+@pytest.mark.parametrize("stale", ["sensor_catalog", "services.telemetry_bus",
+                                   "input_source", "commands"])
+def test_guard_flags_pre_package_flat_imports(tmp_path, stale):
+    # The files these names pointed at moved into packages, so they are gone
+    # from backend/ — the guard must still know them, or a stale lazy import
+    # slips through and fails only when that code runs on the car.
+    probe = tmp_path / "probe.py"
+    probe.write_text(f"def f():\n    from {stale} import x\n")
+    assert _flagged(probe) == [(2, stale)]
 
 
 def test_main_imports_cleanly_without_backend_on_sys_path():
