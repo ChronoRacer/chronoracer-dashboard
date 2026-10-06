@@ -65,12 +65,12 @@
         "module": 5,
         "config": {
           "sensors": [
-            "obd_coolant_temp",
-            "obd_intake_temp",
+            "coolant_temp",
+            "intake_temp",
             "obd_map",
-            "obd_maf",
-            "obd_lambda_o2",
-            "obd_module_voltage"
+            "air_flow",
+            "lambda",
+            "battery_voltage"
           ],
           "style": 2
         }
@@ -86,7 +86,7 @@
     ],
     "sensorList": [
       {
-        "key": "oil_temperature",
+        "key": "oil_temp",
         "displayName": "Oil Temperature",
         "sensorIndex": 0,
         "unit": "°C",
@@ -97,7 +97,7 @@
         "alarmDirection": "high"
       },
       {
-        "key": "water_temperature",
+        "key": "coolant_temp",
         "displayName": "Water Temperature",
         "sensorIndex": 1,
         "unit": "°C",
@@ -179,19 +179,19 @@
     "fuelLapsLeft": 28
   },
   "values": {
-    "obd_coolant_temp": 92,
-    "obd_intake_temp": 41,
+    "coolant_temp": 92,
+    "intake_temp": 41,
     "obd_map": 63,
-    "obd_maf": 18,
-    "obd_lambda_o2": 0.99,
-    "obd_module_voltage": 13.9,
+    "air_flow": 18,
+    "lambda": 0.99,
+    "battery_voltage": 13.9,
     "tire_pressure_fl": 2.06,
     "tire_pressure_fr": 2.11,
     "tire_pressure_rl": 1.94,
     "tire_pressure_rr": 1.71
   },
   "thresholds": {
-    "obd_coolant_temp": {
+    "coolant_temp": {
       "label": "Coolant",
       "unit": "°C",
       "min": 60,
@@ -202,7 +202,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_intake_temp": {
+    "intake_temp": {
       "label": "Intake",
       "unit": "°C",
       "min": 0,
@@ -224,7 +224,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_maf": {
+    "air_flow": {
       "label": "MAF",
       "unit": "g/s",
       "min": 0,
@@ -235,7 +235,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_lambda_o2": {
+    "lambda": {
       "label": "Lambda",
       "unit": "λ",
       "min": 0.7,
@@ -246,7 +246,7 @@
       "alarmHi": null,
       "direction": "high"
     },
-    "obd_module_voltage": {
+    "battery_voltage": {
       "label": "Voltage",
       "unit": "V",
       "min": 9,

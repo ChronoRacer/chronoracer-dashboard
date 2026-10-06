@@ -6,10 +6,10 @@ def _mgr(tmp_repo):
     from backend.dash.driver_manager import DriverManager
     return DriverManager()
 
-def test_migration_writes_version_2_and_backup(tmp_repo):
+def test_v1_file_migrates_to_current_version_with_backup(tmp_repo):
     _mgr(tmp_repo)
     data = json.loads((tmp_repo / "driver_profiles.json").read_text())
-    assert data["version"] == 2
+    assert data["version"] == 3                        # v1 → v2 → v3 in one load
     assert (tmp_repo / "driver_profiles.json.pre-v2").exists()
 
 def test_legacy_indices_are_remapped_with_style(tmp_repo):
@@ -17,7 +17,7 @@ def test_legacy_indices_are_remapped_with_style(tmp_repo):
     slots = m.get_slot_configs("LEGACY_CHECK")
     assert slots[0]["module"] == 1 and slots[0]["config"]["style"] == 2      # LiveChart → nadzor styl 2
     assert slots[1]["module"] == 5 and slots[1]["config"]["style"] == 2      # temp_bars → szesc styl 2
-    assert slots[2]["module"] == 3 and slots[2]["config"]["sensorKeyA"] == "obd_rpm"
+    assert slots[2]["module"] == 3 and slots[2]["config"]["sensorKeyA"] == "rpm"
 
 def test_numeric_sensors_become_keys(tmp_repo):
     m = _mgr(tmp_repo)
@@ -66,11 +66,11 @@ def test_save_slot_configs_survives_reload(tmp_repo):
     assert reloaded["style"] == 2
     assert reloaded["window"] == 300
 
-def test_new_file_is_created_at_version_2(tmp_repo):
+def test_new_file_is_created_at_current_version(tmp_repo):
     from backend.dash.driver_manager import DriverManager, _DEFAULT_SLOTS
     DriverManager()
     data = json.loads((tmp_repo / "driver_profiles.json").read_text())
-    assert data["version"] == 2
+    assert data["version"] == 3
     assert [s["module"] for s in _DEFAULT_SLOTS] == [1, 7, 4]
 
 

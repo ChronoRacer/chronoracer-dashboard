@@ -71,7 +71,7 @@
       {
         "module": 1,
         "config": {
-          "sensorKey": "obd_coolant_temp",
+          "sensorKey": "coolant_temp",
           "style": 2,
           "window": 300
         }
@@ -87,7 +87,7 @@
     ],
     "sensorList": [
       {
-        "key": "obd_coolant_temp",
+        "key": "coolant_temp",
         "displayName": "Temperatura cieczy",
         "sensorIndex": 0,
         "unit": "°C"
@@ -158,10 +158,10 @@
     "fuelLapsLeft": 28
   },
   "values": {
-    "obd_coolant_temp": 92
+    "coolant_temp": 92
   },
   "thresholds": {
-    "obd_coolant_temp": {
+    "coolant_temp": {
       "label": "Coolant",
       "unit": "°C",
       "min": 60,
@@ -175,7 +175,7 @@
   },
   "obdGaugeProfiles": [],
   "stats": {
-    "obd_coolant_temp": {
+    "coolant_temp": {
       "first": 92,
       "last": 92,
       "min": 90,
@@ -186,7 +186,7 @@
   },
   "eta": {},
   "series": {
-    "obd_coolant_temp": [
+    "coolant_temp": [
       [
         -300.0,
         92.0

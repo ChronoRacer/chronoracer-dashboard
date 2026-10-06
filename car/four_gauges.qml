@@ -7,7 +7,7 @@ Rectangle {
     color: "transparent"
 
     property int sectionIndex: 0
-    property var selectedSensors: ["oil_temperature", "water_temperature", "oil_pressure", "ambient_temperature"]
+    property var selectedSensors: ["oil_temp", "coolant_temp", "oil_pressure", "ambient_temp"]
     property int menuCellIndex: 0
 
     property bool menuActive: {

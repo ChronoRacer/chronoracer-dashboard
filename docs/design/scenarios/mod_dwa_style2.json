@@ -14,13 +14,13 @@
     ],
     "cycleOrder": [1, 2, 3, 4, 5, 6, 7],
     "slotConfigs": [
-      {"module": 3, "config": {"sensorKeyA": "obd_coolant_temp", "sensorKeyB": "oil_temperature", "style": 2}},
+      {"module": 3, "config": {"sensorKeyA": "coolant_temp", "sensorKeyB": "oil_temp", "style": 2}},
       {"module": 7, "config": {}},
       {"module": 6, "config": {}}
     ],
     "sensorList": [
-      {"key": "oil_temperature", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
-      {"key": "water_temperature", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
+      {"key": "oil_temp", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
+      {"key": "coolant_temp", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
     ],
     "activeWarnings": [],
     "hasAlarms": false,
@@ -34,7 +34,7 @@
     "gaugeMenuActive": [false, false, false],
     "verdictLevel": "watch",
     "verdictText": "Temperatura oleju rośnie — 124°C",
-    "verdictKey": "oil_temperature",
+    "verdictKey": "oil_temp",
     "currentView": "overview",
     "nightMode": false,
     "inbox": [],
@@ -66,16 +66,16 @@
     "fuelLapsLeft": 28
   },
   "values": {
-    "obd_coolant_temp": 92,
-    "oil_temperature": 124
+    "coolant_temp": 92,
+    "oil_temp": 124
   },
   "thresholds": {
-    "obd_coolant_temp": {"label": "Temperatura cieczy", "unit": "°C", "min": 60, "max": 120, "warning": 102, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
-    "oil_temperature": {"label": "Temperatura oleju", "unit": "°C", "min": 60, "max": 140, "warning": 120, "alarm": 128, "warningHi": null, "alarmHi": null, "direction": "high"}
+    "coolant_temp": {"label": "Temperatura cieczy", "unit": "°C", "min": 60, "max": 120, "warning": 102, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
+    "oil_temp": {"label": "Temperatura oleju", "unit": "°C", "min": 60, "max": 140, "warning": 120, "alarm": 128, "warningHi": null, "alarmHi": null, "direction": "high"}
   },
   "stats": {
-    "obd_coolant_temp": {"first": 92, "last": 92, "min": 91, "max": 93, "n": 60, "slope_per_min": 0.0},
-    "oil_temperature": {"first": 118, "last": 124, "min": 117, "max": 124, "n": 60, "slope_per_min": 0.8}
+    "coolant_temp": {"first": 92, "last": 92, "min": 91, "max": 93, "n": 60, "slope_per_min": 0.0},
+    "oil_temp": {"first": 118, "last": 124, "min": 117, "max": 124, "n": 60, "slope_per_min": 0.8}
   },
   "eta": {},
   "series": {}

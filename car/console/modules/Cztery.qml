@@ -14,7 +14,7 @@ Item {
     property int sectionIndex: 0
     property int style: 1
     readonly property int styleCount: 1
-    property var selectedSensors: ["obd_coolant_temp", "obd_intake_temp", "obd_map", "obd_module_voltage"]
+    property var selectedSensors: ["coolant_temp", "intake_temp", "obd_map", "battery_voltage"]
     readonly property bool menuActive: dashboard.gaugeMenuActive.length > sectionIndex ? dashboard.gaugeMenuActive[sectionIndex] : false
     function applySlotConfig() {
         var cfgs = dashboard.slotConfigs

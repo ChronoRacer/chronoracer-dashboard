@@ -29,14 +29,15 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 
 DRIVER_PROFILES_FILE = "driver_profiles.json"
 DRIVER_PROFILES_BACKUP_FILE = "driver_profiles.json.pre-v2"
+DRIVER_PROFILES_BACKUP_V3_FILE = "driver_profiles.json.pre-v3"
 
-PROFILE_VERSION = 2
+PROFILE_VERSION = 3
 
 _DEFAULT_SLOTS = [
-    {"module": 1, "config": {"sensorKey": "obd_coolant_temp", "style": 1}},   # left = coolant gauge (OBD)
+    {"module": 1, "config": {"sensorKey": "coolant_temp", "style": 1}},   # left = coolant gauge (OBD)
     {"module": 7, "config": {}},   # centre = race_info (shows race position) by default
     {"module": 4, "config": {"sensors": [                         # right = 4 OBD dials
-        "obd_rpm", "obd_throttle_pos", "obd_coolant_temp", "obd_intake_temp"]}},
+        "rpm", "throttle", "coolant_temp", "intake_temp"]}},
 ]
 
 _DEFAULT_DATA: dict[str, Any] = {
@@ -69,7 +70,31 @@ def _migrate_v1_to_v2(data: dict) -> dict:
                 if isinstance(conf.get("sensors"), list):
                     conf["sensors"] = [idx_to_key.get(s, str(s)) if isinstance(s, int) else s
                                         for s in conf["sensors"]]
-    data["version"] = PROFILE_VERSION
+    data["version"] = 2
+    return data
+
+
+def _migrate_v2_to_v3(data: dict) -> dict:
+    """Channel keys renamed to what they measure (docs/superpowers/specs/2026-10-06-kanaly-auta-design.md)."""
+    from backend.channels.definitions import rename
+    for profile in data.get("profiles", {}).values():
+        for cfg in profile.get("configs", []):
+            for slot in cfg.get("slots", []):
+                conf = slot.get("config") or {}
+                for f in ("sensorKey", "sensorKeyA", "sensorKeyB"):
+                    if isinstance(conf.get(f), str):
+                        conf[f] = rename(conf[f])
+                if isinstance(conf.get("sensors"), list):
+                    conf["sensors"] = [rename(s) if isinstance(s, str) else s for s in conf["sensors"]]
+    data["version"] = 3
+    return data
+
+
+def _migrate(data: dict) -> dict:
+    if data.get("version", 1) < 2:
+        data = _migrate_v1_to_v2(data)
+    if data.get("version", 2) < 3:
+        data = _migrate_v2_to_v3(data)
     return data
 
 
@@ -107,20 +132,23 @@ class DriverManager:
                     profile["configs"] = [{"name": "Default", "slots": copy.deepcopy(_DEFAULT_SLOTS)}]
                     profile.setdefault("activeConfig", 0)
                     changed = True
-            # One-time migration: legacy module ids (v1) → new module ids + style (v2)
-            if data.get("version", 1) < PROFILE_VERSION:
-                if not os.path.exists(DRIVER_PROFILES_BACKUP_FILE):
+            # One-time migrations, backup first: legacy module ids (v1 → v2),
+            # channel keys renamed to what they measure (v2 → v3).
+            version = data.get("version", 1)
+            if version < PROFILE_VERSION:
+                backup = DRIVER_PROFILES_BACKUP_FILE if version < 2 else DRIVER_PROFILES_BACKUP_V3_FILE
+                if not os.path.exists(backup):
                     try:
-                        shutil.copyfile(DRIVER_PROFILES_FILE, DRIVER_PROFILES_BACKUP_FILE)
+                        shutil.copyfile(DRIVER_PROFILES_FILE, backup)
                     except Exception as e:
                         print(f"[DriverManager] backup error: {e}")
                         # Can't guarantee a pre-migration backup was written —
-                        # don't run the destructive on-disk v1->v2 rewrite.
-                        # Migrate in memory only, for this session;
-                        # driver_profiles.json stays byte-identical on disk.
+                        # don't run the destructive on-disk rewrite. Migrate in
+                        # memory only, for this session; driver_profiles.json
+                        # stays byte-identical on disk.
                         self._migrated_in_memory = True
-                        return _migrate_v1_to_v2(data)
-                data = _migrate_v1_to_v2(data)
+                        return _migrate(data)
+                data = _migrate(data)
                 changed = True
             if changed:
                 self._save(data)

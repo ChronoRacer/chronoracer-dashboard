@@ -69,9 +69,9 @@ FAST = [   # pytane w KAŻDYM cyklu
     (0x7B0, "2104", 2, ...brake_pressure_raw...),
     (0x7B0, "2103", 1, ...wheel_speed_fr/fl/rr/rl...),
     (0x7B0, "2105", 1, ...accel_long / accel_lat...),
-    (0x7DF, "0149", 1, ...obd_accel_pos (przeskalowane 0-100 %)...),
-    (0x7DF, "010D", 1, ...obd_vehicle_speed...),
-    (0x7DF, "010C", 1, ...obd_rpm...),
+    (0x7DF, "0149", 1, ...accel_pedal (przeskalowane 0-100 %)...),
+    (0x7DF, "010D", 1, ...speed...),
+    (0x7DF, "010C", 1, ...rpm...),
 ]
 SLOW = [   # w każdym cyklu JEDNA pozycja, po kolei (18 pozycji: temperatury, bateria, paliwo, ...)
     ...

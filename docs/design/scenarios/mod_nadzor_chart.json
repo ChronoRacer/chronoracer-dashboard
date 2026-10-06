@@ -64,7 +64,7 @@
       {
         "module": 1,
         "config": {
-          "sensorKey": "obd_coolant_temp",
+          "sensorKey": "coolant_temp",
           "style": 2
         }
       },
@@ -79,7 +79,7 @@
     ],
     "sensorList": [
       {
-        "key": "oil_temperature",
+        "key": "oil_temp",
         "displayName": "Oil Temperature",
         "sensorIndex": 0,
         "unit": "°C",
@@ -90,7 +90,7 @@
         "alarmDirection": "high"
       },
       {
-        "key": "water_temperature",
+        "key": "coolant_temp",
         "displayName": "Water Temperature",
         "sensorIndex": 1,
         "unit": "°C",
@@ -117,7 +117,7 @@
     ],
     "verdictLevel": "watch",
     "verdictText": "Coolant rośnie — 104°C, 12°C w 20 min",
-    "verdictKey": "obd_coolant_temp",
+    "verdictKey": "coolant_temp",
     "currentView": "overview",
     "nightMode": false,
     "inbox": [],
@@ -165,10 +165,10 @@
     "fuelLapsLeft": 28
   },
   "values": {
-    "obd_coolant_temp": 104
+    "coolant_temp": 104
   },
   "thresholds": {
-    "obd_coolant_temp": {
+    "coolant_temp": {
       "label": "Temperatura cieczy",
       "unit": "°C",
       "min": 60,
@@ -181,7 +181,7 @@
     }
   },
   "stats": {
-    "obd_coolant_temp": {
+    "coolant_temp": {
       "first": 92,
       "last": 104,
       "min": 88,
@@ -191,10 +191,10 @@
     }
   },
   "eta": {
-    "obd_coolant_temp": 3.1
+    "coolant_temp": 3.1
   },
   "series": {
-    "obd_coolant_temp": [
+    "coolant_temp": [
       [
         -1200.0,
         92.0

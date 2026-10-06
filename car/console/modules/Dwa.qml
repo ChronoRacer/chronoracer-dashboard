@@ -24,8 +24,8 @@ Item {
     property int sectionIndex: 0
     property int style: 1
     readonly property int styleCount: 2
-    property string _keyA: "obd_coolant_temp"
-    property string _keyB: "obd_long_fuel_trim"
+    property string _keyA: "coolant_temp"
+    property string _keyB: "fuel_trim_long"
     readonly property bool menuActive: dashboard.gaugeMenuActive.length > sectionIndex ? dashboard.gaugeMenuActive[sectionIndex] : false
     function applySlotConfig() {
         var cfgs = dashboard.slotConfigs

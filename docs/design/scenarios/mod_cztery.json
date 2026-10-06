@@ -14,13 +14,13 @@
     ],
     "cycleOrder": [1, 2, 3, 4, 5, 6, 7],
     "slotConfigs": [
-      {"module": 4, "config": {"sensors": ["obd_coolant_temp", "obd_intake_temp", "obd_map", "obd_long_fuel_trim"]}},
+      {"module": 4, "config": {"sensors": ["coolant_temp", "intake_temp", "obd_map", "fuel_trim_long"]}},
       {"module": 7, "config": {}},
       {"module": 6, "config": {}}
     ],
     "sensorList": [
-      {"key": "oil_temperature", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
-      {"key": "water_temperature", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
+      {"key": "oil_temp", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
+      {"key": "coolant_temp", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
     ],
     "activeWarnings": [],
     "hasAlarms": false,
@@ -66,19 +66,19 @@
     "fuelLapsLeft": 28
   },
   "values": {
-    "obd_coolant_temp": 92,
-    "obd_intake_temp": 41,
+    "coolant_temp": 92,
+    "intake_temp": 41,
     "obd_map": 63,
-    "obd_long_fuel_trim": 22
+    "fuel_trim_long": 22
   },
   "thresholds": {
-    "obd_coolant_temp": {"label": "Coolant", "unit": "°C", "min": 60, "max": 120, "warning": 102, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
-    "obd_intake_temp": {"label": "Intake", "unit": "°C", "min": 0, "max": 80, "warning": 60, "alarm": 70, "warningHi": null, "alarmHi": null, "direction": "high"},
+    "coolant_temp": {"label": "Coolant", "unit": "°C", "min": 60, "max": 120, "warning": 102, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
+    "intake_temp": {"label": "Intake", "unit": "°C", "min": 0, "max": 80, "warning": 60, "alarm": 70, "warningHi": null, "alarmHi": null, "direction": "high"},
     "obd_map": {"label": "MAP", "unit": "kPa", "min": 0, "max": 110, "warning": null, "alarm": null, "warningHi": null, "alarmHi": null, "direction": "high"},
-    "obd_long_fuel_trim": {"label": "Trim", "unit": "%", "min": -30, "max": 30, "warning": 20, "alarm": 25, "warningHi": null, "alarmHi": null, "direction": "high"}
+    "fuel_trim_long": {"label": "Trim", "unit": "%", "min": -30, "max": 30, "warning": 20, "alarm": 25, "warningHi": null, "alarmHi": null, "direction": "high"}
   },
   "stats": {
-    "obd_long_fuel_trim": {"first": 4, "last": 22}
+    "fuel_trim_long": {"first": 4, "last": 22}
   },
   "series": {}
 }

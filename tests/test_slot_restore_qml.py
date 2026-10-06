@@ -41,23 +41,23 @@ def _single(g):
     return _js(g.property("sensorProfiles"))[g.property("selectedProfileIndex")]["key"]
 
 
-FOUR = [["obd_rpm", "obd_coolant_temp", "obd_oil_temp", "hv_battery_soc"],
-        ["fuel_litres", "obd_intake_temp", "obd_rpm", "obd_coolant_temp"],
-        ["accel_lat", "accel_long", "obd_rpm", "fuel_litres"]]
+FOUR = [["rpm", "coolant_temp", "oil_temp", "hv_battery_soc"],
+        ["fuel_litres", "intake_temp", "rpm", "coolant_temp"],
+        ["accel_lat", "accel_long", "rpm", "fuel_litres"]]
 
 CASES = {
     # module file: (config per slot, what the slot shows, expected per slot)
-    "single_gauge.qml": ([{"sensorKey": k} for k in ("obd_rpm", "fuel_litres", "obd_coolant_temp")],
-                         _single, ["obd_rpm", "fuel_litres", "obd_coolant_temp"]),
-    "single_gauge_v2.qml": ([{"sensorKey": k} for k in ("oil_temperature", "water_temperature", "oil_pressure")],
+    "single_gauge.qml": ([{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")],
+                         _single, ["rpm", "fuel_litres", "coolant_temp"]),
+    "single_gauge_v2.qml": ([{"sensorKey": k} for k in ("oil_temp", "coolant_temp", "oil_pressure")],
                             lambda g: g.property("selectedSensorKey"),
-                            ["oil_temperature", "water_temperature", "oil_pressure"]),
+                            ["oil_temp", "coolant_temp", "oil_pressure"]),
     "four_gauges.qml": ([{"sensors": s} for s in FOUR],
                         lambda g: list(_js(g.property("selectedSensors"))), FOUR),
     "two_slot.qml": ([{"sensorKeyA": a, "sensorKeyB": b} for a, b in
-                      (("obd_rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("obd_oil_temp", "obd_rpm"))],
+                      (("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm"))],
                      lambda g: (g.property("_keyA"), g.property("_keyB")),
-                     [("obd_rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("obd_oil_temp", "obd_rpm")]),
+                     [("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm")]),
     "six_data.qml": ([{"sensors": s} for s in ([0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [2, 2, 2, 3, 3, 3])],
                      lambda g: [int(x) for x in _js(g.property("selectedSensors"))],
                      [[0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [2, 2, 2, 3, 3, 3]]),

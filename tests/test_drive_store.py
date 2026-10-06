@@ -88,14 +88,14 @@ def test_unchanged_values_are_stored_once_per_heartbeat(store):
 def test_brief_link_drop_keeps_one_drive_long_drop_ends_it(store):
     s, con, clock, _ = store
     link(s, True)
-    s._on_sensor("sensor/obd_rpm", 800)
+    s._on_sensor("sensor/rpm", 800)
     s.flush(con)
     clock.t += 5
     link(s, False)                                      # adapter hiccup
     s.flush(con)
     clock.t += 10
     link(s, True)
-    s._on_sensor("sensor/obd_rpm", 900)
+    s._on_sensor("sensor/rpm", 900)
     s.flush(con)
     assert [d[0] for d in drives(con)] == [1] and s.drive_id == 1
     clock.t += 1
@@ -114,13 +114,13 @@ def test_low_disk_pauses_and_resumes_recording(store, capsys):
     s, con, clock, free = store
     free["bytes"] = 100 * 2 ** 20                       # 100 MB < 300 MB
     link(s, True)
-    s._on_sensor("sensor/obd_rpm", 800)
+    s._on_sensor("sensor/rpm", 800)
     s.flush(con)
     assert drives(con) == [] and "recording paused" in capsys.readouterr().out
     free["bytes"] = 5 * GB
     clock.t += 31                                       # next disk check
     link(s, True)
-    s._on_sensor("sensor/obd_rpm", 900)
+    s._on_sensor("sensor/rpm", 900)
     s.flush(con)
     assert len(drives(con)) == 1 and "resumed" in capsys.readouterr().out
 
@@ -130,7 +130,7 @@ def test_write_errors_do_not_kill_the_writer(store, capsys):
     link(s, True)
     s.flush(con)
     con.execute("DROP TABLE samples")                   # every insert now fails
-    s._on_sensor("sensor/obd_rpm", 800)
+    s._on_sensor("sensor/rpm", 800)
     s._safe_flush(con)                                  # logged, not raised
     assert "batch skipped" in capsys.readouterr().out
 
@@ -196,7 +196,7 @@ def test_prune_removes_only_drives_without_car_data(tmp_path):
         con.execute("INSERT INTO drives(id, car, started_at, ended_at) VALUES (?, 'x', 0, 1)", (did,))
     con.execute("INSERT INTO samples VALUES (1, 0.5, 'gps_sats', 0)")          # GPS status only → empty
     con.execute("INSERT INTO samples VALUES (2, 0.5, 'gps_sats', 0)")
-    con.execute("INSERT INTO samples VALUES (2, 0.6, 'obd_rpm', 800)")         # has car data
+    con.execute("INSERT INTO samples VALUES (2, 0.6, 'rpm', 800)")         # has car data
     con.execute("INSERT INTO raw_replies VALUES (3, 0.5, '7B0', '2106', 'AA')") # raw reply only
     con.execute("INSERT INTO samples VALUES (4, 0.5, 'gpsXsats', 1)")          # LIKE '_' must not match X
     con.commit()

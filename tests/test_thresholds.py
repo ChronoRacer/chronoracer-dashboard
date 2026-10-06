@@ -1,6 +1,6 @@
 from backend.sensors.thresholds import threshold_for
 
-OBD = [{"key": "obd_coolant_temp", "name": "Coolant", "unit": "°C", "min": 40, "max": 130,
+OBD = [{"key": "coolant_temp", "name": "Coolant", "unit": "°C", "min": 40, "max": 130,
         "warning": 105, "alarm": 113, "alarmDirection": "high", "displayName": "Coolant", "sensorIndex": -1, "byKey": True},
        {"key": "obd_map", "name": "MAP", "unit": "kPa", "min": 0, "max": 110,
         "warning": 10**9, "alarm": 10**9, "alarmDirection": "high", "displayName": "MAP", "sensorIndex": -1, "byKey": True}]
@@ -17,7 +17,7 @@ def test_obd_sentinel_becomes_none():
     assert t["warning"] is None and t["alarm"] is None and t["min"] == 0 and t["max"] == 110
 
 def test_obd_real_thresholds():
-    assert threshold_for("obd_coolant_temp", PROF, OBD)["alarm"] == 113
+    assert threshold_for("coolant_temp", PROF, OBD)["alarm"] == 113
 
 def test_two_sided_tpms():
     t = threshold_for("tire_pressure_fl", PROF, OBD)

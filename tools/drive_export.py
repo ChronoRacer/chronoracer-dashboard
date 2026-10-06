@@ -17,6 +17,9 @@ Output defaults to obd_logs/drive_<id>_<kind>.csv.
 import argparse, csv, datetime, pathlib, sqlite3, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from backend.channels.definitions import rename  # noqa: E402
+
 DEFAULT_DB = ROOT / "obd_logs" / "drives.db"
 
 
@@ -47,14 +50,23 @@ def prune(con, ids: list) -> None:
     con.execute("VACUUM")
 
 
+def long_rows(con, drive_id: int):
+    """(ts, key, value) as recorded; keys from before the 2026-10-06 rename
+    come out under their current names."""
+    for ts, key, value in con.execute(
+            "SELECT ts, key, value FROM samples WHERE drive_id=? ORDER BY ts", (drive_id,)):
+        yield ts, rename(key), value
+
+
 def wide_rows(con, drive_id: int, hz: float, keys: list | None):
     """Header + rows on a 1/hz grid, forward-filled per channel."""
+    data = list(long_rows(con, drive_id))
     if keys is None:
-        keys = [k for (k,) in con.execute(
-            "SELECT DISTINCT key FROM samples WHERE drive_id=? ORDER BY key", (drive_id,))]
-    marks = ",".join("?" * len(keys))
-    data = con.execute(f"SELECT ts, key, value FROM samples WHERE drive_id=? AND key IN ({marks}) "
-                       "ORDER BY ts", (drive_id, *keys)).fetchall()
+        keys = sorted({k for _, k, _ in data})
+    else:
+        keys = [rename(k) for k in keys]
+        wanted = set(keys)
+        data = [r for r in data if r[1] in wanted]
     yield ["t_s", "time"] + keys
     if not data:
         return
@@ -115,8 +127,7 @@ def main():
                                     "WHERE drive_id=? ORDER BY ts", (a.drive,)))
         elif a.long:
             w.writerow(["ts", "key", "value"])
-            w.writerows(con.execute("SELECT ts, key, value FROM samples WHERE drive_id=? ORDER BY ts",
-                                    (a.drive,)))
+            w.writerows(long_rows(con, a.drive))
         else:
             keys = a.keys.split(",") if a.keys else None
             w.writerows(wide_rows(con, a.drive, a.hz, keys))

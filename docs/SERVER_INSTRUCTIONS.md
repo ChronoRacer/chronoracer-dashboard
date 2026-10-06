@@ -275,7 +275,7 @@ without it). Shape:
   "lat": 51.01, "lng": 20.50, "speedKmh": 142.3,
   "coolantTempC": 88.0, "oilTempC": 104.0, "oilPressureBar": 4.2, "fuelPct": 61.0,
   "extra": {
-    "obd_rpm": 6420, "obd_throttle_pos": 82, "obd_intake_temp": 41,
+    "rpm": 6420, "throttle": 82, "intake_temp": 41,
     "obd": { "connected": true, "state": "connected", "via": "elm-monitor" },
     "obd_connected": true,
     "display_flag": "yellow",          // mirror: what the dash shows now ("" if none)
@@ -293,8 +293,8 @@ without it). Shape:
 - `lat` ← gps_latitude (°)
 - `lng` ← gps_longitude (°)
 - `speedKmh` ← gps_speed (km/h)
-- `coolantTempC` ← water_temperature (°C)
-- `oilTempC` ← oil_temperature (°C)
+- `coolantTempC` ← coolant_temp (°C)
+- `oilTempC` ← oil_temp (°C)
 - `oilPressureBar` ← oil_pressure (bar)
 - `fuelPct` ← fuel_level (%)
 
@@ -309,12 +309,12 @@ them differently:
 
 **A. Broadcast channels — fast (~monitor rate, arrive every telemetry frame).**
 Sniffed passively off the car's CAN via the ELM327 in monitor mode.
-- `obd_rpm` — engine RPM (rpm)
-- `obd_throttle_pos` — throttle position (%)
-- `obd_accel_pos` — accelerator pedal (%)
-- `obd_coolant_temp` — coolant temp (°C)
-- `obd_intake_temp` — intake air temp (°C)
-- `obd_vehicle_speed` — speed (km/h) — prefer top-level `speedKmh` (GPS) as authoritative
+- `rpm` — engine RPM (rpm)
+- `throttle` — throttle position (%)
+- `accel_pedal` — accelerator pedal (%)
+- `coolant_temp` — coolant temp (°C)
+- `intake_temp` — intake air temp (°C)
+- `speed` — speed (km/h) — prefer top-level `speedKmh` (GPS) as authoritative
 - `brake_pressure` — brake pressure (kPa)
 - `brake_switch` — brake pedal (0/1)
 - `clutch_switch` — clutch pedal (0/1)
@@ -325,20 +325,20 @@ Sniffed passively off the car's CAN via the ELM327 in monitor mode.
 These are polled in monitor mode's spare slot, so a value can be **up to ~12 s
 old** and briefly absent between polls. Good for trends/health, NOT for
 high-rate telemetry. Treat a missing key as "not yet reported", not zero.
-- `obd_engine_load` — calculated engine load (%)
+- `engine_load` — calculated engine load (%)
 - `obd_map` — manifold abs. pressure / MAP (kPa)
-- `obd_baro` — barometric pressure (kPa)
-- `obd_timing_adv` — ignition timing advance (°)
-- `obd_short_fuel_trim` — short-term fuel trim (%)
-- `obd_long_fuel_trim` — long-term fuel trim (%)
+- `baro_pressure` — barometric pressure (kPa)
+- `ignition_timing` — ignition timing advance (°)
+- `fuel_trim_short` — short-term fuel trim (%)
+- `fuel_trim_long` — long-term fuel trim (%)
 - `obd_fuel_status` — fuel-system status (enum code)
-- `obd_lambda_cmd` — commanded lambda, ≈1.0 closed loop (λ)
-- `obd_lambda_o2` — measured lambda (λ)
-- `obd_o2_current` — O2 sensor current (mA)
-- `obd_module_voltage` — ECU/battery voltage, ~13.5 V = charging (V)
-- `obd_maf` — MAF air-flow rate (g/s)
+- `lambda_target` — commanded lambda, ≈1.0 closed loop (λ)
+- `lambda` — measured lambda (λ)
+- `o2_current` — O2 sensor current (mA)
+- `battery_voltage` — ECU/battery voltage, ~13.5 V = charging (V)
+- `air_flow` — MAF air-flow rate (g/s)
 
-> **NEW (2026-09):** `obd_module_voltage` and `obd_maf` were just added, and the
+> **NEW (2026-09):** `battery_voltage` and `air_flow` were just added, and the
 > whole diagnostic group (load / MAP / baro / timing / trims / lambda / O2) now
 > actually reports live (a fix re-enabled the request-only poll). All appear in
 > `extra` and in the Definitions catalogue automatically — no schema change
@@ -375,9 +375,9 @@ Tells the server every channel's meaning so it needn't be tagged per frame:
   "type": "definitions", "carKey": "car-95", "ts": 1718900000000,
   "sources": { "obd": "OBD / Engine CAN", "front": "...", "...": "..." },
   "sensors": [
-    { "key": "obd_rpm", "label": "Engine RPM", "unit": "rpm",
+    { "key": "rpm", "label": "Engine RPM", "unit": "rpm",
       "source": "obd", "category": "engine", "status": "live" },
-    { "key": "water_temperature", "label": "Water Temperature", "unit": "°C",
+    { "key": "coolant_temp", "label": "Water Temperature", "unit": "°C",
       "source": "analog", "category": "temperature", "status": "live",
       "min": 50, "warning": 95, "alarm": 100, "max": 110, "alarmDirection": "high" }
   ]

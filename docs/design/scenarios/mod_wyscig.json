@@ -16,12 +16,12 @@
     "slotConfigs": [
       {"module": 7, "config": {}},
       {"module": 6, "config": {}},
-      {"module": 5, "config": {"sensors": ["obd_coolant_temp", "obd_intake_temp", "obd_map",
-                                            "obd_maf", "obd_lambda_o2", "obd_module_voltage"], "style": 1}}
+      {"module": 5, "config": {"sensors": ["coolant_temp", "intake_temp", "obd_map",
+                                            "air_flow", "lambda", "battery_voltage"], "style": 1}}
     ],
     "sensorList": [
-      {"key": "oil_temperature", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
-      {"key": "water_temperature", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
+      {"key": "oil_temp", "displayName": "Oil Temperature", "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 115, "alarm": 125, "max": 140, "alarmDirection": "high"},
+      {"key": "coolant_temp", "displayName": "Water Temperature", "sensorIndex": 1, "unit": "°C", "min": 50, "warning": 108, "alarm": 111, "max": 120, "alarmDirection": "high"}
     ],
     "activeWarnings": [],
     "hasAlarms": false,

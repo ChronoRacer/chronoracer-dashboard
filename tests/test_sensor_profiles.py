@@ -13,7 +13,7 @@ def test_load_merges_new_fields_atomically(tmp_repo):
     from backend.sensors.sensor_profiles import save_sensor_profiles, load_sensor_profiles, PROFILE_FILE
     # A pre-existing file missing warningHi/alarmHi (as the live file is,
     # per I4) triggers the field-merge rewrite path in load_sensor_profiles.
-    stale = {"oil_temperature": {"name": "oil_temperature", "displayName": "Oil Temperature",
+    stale = {"oil_temp": {"name": "oil_temp", "displayName": "Oil Temperature",
                                   "sensorIndex": 0, "unit": "°C", "min": 50, "warning": 100,
                                   "alarm": 110, "max": 130, "alarmDirection": "high"}}
     save_sensor_profiles(stale)

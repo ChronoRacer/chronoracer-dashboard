@@ -49,8 +49,8 @@ _SCHEMA_MAP = {
     "gps_latitude":     "lat",
     "gps_longitude":    "lng",
     "gps_speed":        "speedKmh",
-    "water_temperature": "coolantTempC",
-    "oil_temperature":  "oilTempC",
+    "coolant_temp": "coolantTempC",
+    "oil_temp":  "oilTempC",
     "oil_pressure":     "oilPressureBar",
     "fuel_level":       "fuelPct",
 }

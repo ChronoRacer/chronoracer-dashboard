@@ -2,7 +2,7 @@
   "dashboard": {},
   "values": {},
   "thresholds": {
-    "obd_coolant_temp": {"label": "Coolant", "unit": "°C", "min": 60, "max": 120, "warning": 102, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
+    "coolant_temp": {"label": "Coolant", "unit": "°C", "min": 60, "max": 120, "warning": 102, "alarm": 111, "warningHi": null, "alarmHi": null, "direction": "high"},
     "tire_pressure_rr": {"label": "Tire Pressure RR", "unit": "bar", "min": 1.0, "max": 3.0, "warning": 1.8, "alarm": 1.6, "warningHi": 2.4, "alarmHi": 2.6, "direction": "low"},
     "fuel_level": {"label": "Fuel", "unit": "laps", "min": 0, "max": 50, "warning": 31, "alarm": 25, "warningHi": null, "alarmHi": null, "direction": "low"}
   },
