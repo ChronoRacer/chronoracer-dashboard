@@ -1,13 +1,13 @@
 """
 KeyboardInput — drive the dash from a USB keyboard / numpad (an InputSource,
-see services/input_source.py for the contract and the action vocabulary).
+see backend/inputs/base.py for the contract and the action vocabulary).
 
 Reads key presses straight from the kernel (/dev/input/by-id/*-event-kbd), so it
 works whatever window has focus and needs no extra library — only membership of
 the `input` group. Plugging the keyboard in after start, or pulling it out, is
 handled: the reader rescans every couple of seconds while none is open.
 
-Each press becomes one action from the input_source vocabulary.
+Each press becomes one action from that vocabulary.
 
 Key map (numpad first, the same action on the main block for a full keyboard):
     8 / ↑        Up           2 / ↓      Down
@@ -51,18 +51,6 @@ def map_event(ev_type: int, code: int, value: int) -> Optional[str]:
     if ev_type != EV_KEY or value != PRESS:
         return None
     return KEYMAP.get(code)
-
-
-def config_index(action: str, current: int, count: int) -> Optional[int]:
-    """Target layout index for a "config:…" action, or None when there is none
-    (no configs, or a direct index past the end). ±1 wraps around."""
-    if count <= 0 or not action.startswith("config:"):
-        return None
-    arg = action.split(":", 1)[1]
-    if arg in ("+1", "-1"):
-        return (current + int(arg)) % count
-    idx = int(arg)
-    return idx if idx < count else None
 
 
 def find_keyboards() -> list:

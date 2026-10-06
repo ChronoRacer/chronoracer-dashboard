@@ -1,11 +1,11 @@
 """
-Tests for backend/services/input_source.py — the driver-controls contract:
+Tests for backend/inputs/ — the driver-controls contract:
 action vocabulary, building configured inputs, and filtering bad actions.
 """
 import pytest
 
-from backend.services import input_source as isrc
-from backend.services.input_source import BUTTONS, is_action, make_inputs
+import backend.inputs as isrc
+from backend.inputs import BUTTONS, config_index, is_action, make_inputs
 
 
 @pytest.mark.parametrize("action", list(BUTTONS) + ["config:+1", "config:-1", "config:0", "config:4"])
@@ -48,6 +48,21 @@ def test_actions_outside_vocabulary_never_reach_the_dash(monkeypatch):
 
 
 def test_keyboard_is_registered_and_emits_only_vocabulary():
-    from backend.services.keyboard_input import KEYMAP
+    from backend.inputs.keyboard import KEYMAP
     assert "keyboard" in isrc.SOURCES
     assert all(is_action(a) for a in KEYMAP.values())
+
+
+def test_config_index_cycles_and_direct():
+    assert config_index("config:+1", 2, 3) == 0
+    assert config_index("config:-1", 0, 3) == 2
+    assert config_index("config:1", 0, 3) == 1
+    assert config_index("config:4", 0, 3) is None   # no 5th layout
+    assert config_index("config:+1", 0, 0) is None  # no layouts at all
+    assert config_index("Up", 0, 3) is None
+
+
+def test_package_exports_contract():
+    for name in ("BUTTONS", "Emit", "InputSource", "SOURCES",
+                 "config_index", "is_action", "make_inputs"):
+        assert hasattr(isrc, name), name

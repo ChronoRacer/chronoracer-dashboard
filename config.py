@@ -67,7 +67,7 @@ SIM_SENSOR_ENABLED     = os.environ.get("SIM_SENSOR_ENABLED", "1") == "1"
 # Who may change which setting/action — the car itself ("local") or the pit
 # wall ("remote"). See backend/controls.py; missing file = everything allowed.
 CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", "controls_policy.json")
-# Driver controls to run (services/input_source.py SOURCES), comma-separated.
+# Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # Full-rate local record of every value + raw car reply, one row set per drive
 # (services/drive_store.py). Export with tools/drive_export.py.
