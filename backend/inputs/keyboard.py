@@ -9,9 +9,8 @@ handled: the reader rescans every couple of seconds while none is open.
 
 Each press becomes one action from that vocabulary.
 
-Key map (numpad first, the same action on the main block for a full keyboard):
-    8 / ↑        Up           2 / ↓      Down
-    4 / ←        Left         6 / →      Right
+Key map:
+    ↑ ↓ ← →      Up / Down / Left / Right (arrow keys only — the numpad digits don't steer)
     Enter / 5    OK           0 / Esc / Backspace   Cancel
     +  / Tab     Menu
     7 / 9        previous / next layout of the active driver profile
@@ -32,10 +31,7 @@ PRESS = 1                       # 0 = release, 2 = autorepeat (ignored)
 _EVENT = struct.Struct("llHHi")
 
 KEYMAP = {
-    72: "Up",    103: "Up",               # KP8, UP
-    80: "Down",  108: "Down",             # KP2, DOWN
-    75: "Left",  105: "Left",             # KP4, LEFT
-    77: "Right", 106: "Right",            # KP6, RIGHT
+    103: "Up", 108: "Down", 105: "Left", 106: "Right",   # arrow keys only (numpad 8/2/4/6 do nothing)
     96: "OK",    28: "OK",   76: "OK",    # KPENTER, ENTER, KP5
     82: "Cancel", 1: "Cancel", 14: "Cancel",   # KP0, ESC, BACKSPACE
     78: "Menu",  15: "Menu",              # KPPLUS, TAB

@@ -174,7 +174,7 @@ Klawiatura czyta klawisze bezpośrednio z `/dev/input` (blok numeryczny):
 
 | klawisz | działanie |
 |---|---|
-| 8 / 2 / 4 / 6, strzałki | góra / dół / lewo / prawo |
+| strzałki ↑ ↓ ← → | góra / dół / lewo / prawo (cyfry 8/2/4/6 nic nie robią) |
 | Enter, 5 | OK |
 | 0, Esc, Backspace | Cancel |
 | +, Tab | Menu |
