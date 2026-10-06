@@ -1053,6 +1053,8 @@ class Dashboard(QObject):
         self._controls = controls
         controls.register_guard("layout", self._guard_layout)
         controls.register_guard("driver_profile", self._guard_profile)
+        controls.register_guard("view", lambda payload, source:
+                                None if getattr(config, "CONSOLE_UI", False) else "unavailable")
 
     # ---------- KONSOLA DIAGNOSTICS ----------
     def set_mqtt_service(self, svc) -> None:
@@ -1477,7 +1479,10 @@ class Dashboard(QObject):
                 self.warningStatusChanged.emit()
                 return
             if button in ("Left", "Right"):
-                self.set_view(next_view(self._currentView, button))
+                # Views exist only in the console UI; on the legacy dash a hidden
+                # view change would only stop OK from opening the slot menu.
+                if getattr(config, "CONSOLE_UI", False):
+                    self.set_view(next_view(self._currentView, button))
                 return
             # Zjazd (task-11, spec R38): Cancel manually ends the stop —
             # OK is handled entirely in StopView.qml (inbox_mark_done on the
