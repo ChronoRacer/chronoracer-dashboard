@@ -98,7 +98,7 @@ def test_race_config_path_is_repo_root():
     assert pathlib.Path(mqtt_service.RACE_CONFIG_PATH).resolve() == REPO / "race_config.json"
 
 
-PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "sensors",
+PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "channels", "cars",
             "recording", "mqtt", "race", "dash")
 
 

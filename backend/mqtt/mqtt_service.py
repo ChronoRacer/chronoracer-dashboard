@@ -59,6 +59,18 @@ _SCHEMA_MAP = {
 # schema fields above (avoid duplicating them).
 _SCHEMA_KEYS = set(_SCHEMA_MAP.keys())
 
+
+def split_schema(values: dict) -> tuple[dict, dict]:
+    """Bus values → (top-level schema fields, the rest for `extra`)."""
+    fields, extra = {}, {}
+    for key, val in values.items():
+        field = _SCHEMA_MAP.get(key)
+        if field:
+            fields[field] = val
+        elif key not in _SCHEMA_KEYS:
+            extra[key] = val
+    return fields, extra
+
 # Reverse direction: car-side flag_type → pit-wall flag vocabulary, used to
 # mirror what the driver dash is actually showing (display_flag). Only true race
 # flags map; pit/info overlays are not race flags → display_flag="" and their
@@ -468,13 +480,8 @@ class MqttTelemetryService:
             if self._lap_number is not None:
                 payload["lapNumber"] = self._lap_number
 
-        extra: dict[str, Any] = {}
-        for key, val in values.items():
-            field = _SCHEMA_MAP.get(key)
-            if field:
-                payload[field] = val
-            elif key not in _SCHEMA_KEYS:
-                extra[key] = val
+        fields, extra = split_schema(values)
+        payload.update(fields)
 
         # Driver-dash mirror: report what the driver actually sees right now so
         # the pit wall can confirm a command landed (display_flag ≠ sent → mismatch).
@@ -537,41 +544,33 @@ class MqttTelemetryService:
             else:
                 next_t = time.monotonic()  # fell behind; resync
 
+    def set_registry(self, registry) -> None:
+        """Injected from main(): this car's channels, scales and limits
+        (backend/channels/registry.py) — what `definitions` describes."""
+        self._registry = registry
+
     def _publish_definitions(self) -> None:
-        """Send the full sensor catalog (key → source/category/unit/status) ONCE
-        per connect on …/comm, so the server learns where every channel comes
-        from without us tagging each telemetry frame."""
+        """Send this car's channels (key → label/unit/source/category/limits)
+        ONCE per connect on …/comm, so the server learns where every channel
+        comes from without us tagging each telemetry frame. `dashLabel` is the
+        exact name the driver sees on the gauge."""
         try:
-            from backend.sensors.sensor_catalog import definitions_payload, SOURCE_LABELS, OBD_GAUGE_PROFILES
-            from backend.sensors.sensor_profiles import load_sensor_profiles
-            sensors = definitions_payload()
-            # Merge in the live gauge profiles so the pit-wall mirror renders
-            # 1:1 with the dash: registry sensors (sensor_profiles.json, with
-            # their menu index) AND the OBD gauge profiles the dash modules use
-            # for obd_* channels. `dashLabel` is the exact name the driver sees.
-            profs = load_sensor_profiles()
-            obd_profs = {o["key"]: o for o in OBD_GAUGE_PROFILES}
-            _NO_ALARM = 10 ** 8   # OBD profiles use a huge sentinel for "no alarm"
-            for s in sensors:
-                p = profs.get(s["key"])
-                o = obd_profs.get(s["key"])
-                if p:
-                    s["min"]            = p.get("min")
-                    s["warning"]        = p.get("warning")
-                    s["alarm"]          = p.get("alarm")
-                    s["max"]            = p.get("max")
-                    s["alarmDirection"] = p.get("alarmDirection", "high")
-                    s["dashLabel"]      = p.get("displayName", s["key"])
-                    s["sensorIndex"]    = p.get("sensorIndex")
-                elif o:
-                    s["min"]            = o.get("min")
-                    s["max"]            = o.get("max")
-                    for k in ("warning", "alarm"):
-                        v = o.get(k)
-                        if v is not None and v < _NO_ALARM:
-                            s[k] = v
-                    s["alarmDirection"] = o.get("alarmDirection", "high")
-                    s["dashLabel"]      = o.get("name", s["key"])
+            from backend.channels.definitions import SOURCE_LABELS
+            registry = getattr(self, "_registry", None)
+            sensors = []
+            for c in (registry.catalog() if registry else []):
+                if c["status"] != "live":
+                    continue
+                s = {k: c[k] for k in ("key", "label", "unit", "source", "category", "status")}
+                e = registry.entry(c["key"])
+                if e and e["min"] is not None:
+                    s["min"], s["max"] = e["min"], e["max"]
+                    for k in ("warning", "alarm", "warningHi", "alarmHi"):
+                        if e[k] is not None:
+                            s[k] = e[k]
+                    s["alarmDirection"] = e["alarmDirection"]
+                    s["dashLabel"] = e["name"]
+                sensors.append(s)
             msg = {
                 "type":    "definitions",
                 "carKey":  self._car_key,

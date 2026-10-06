@@ -2918,6 +2918,8 @@ def main():
     dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service,
                           registry=registry)
     dashboard.set_controls(controls)
+    if mqtt_service is not None:
+        mqtt_service.set_registry(registry)
     dashboard.set_mqtt_service(mqtt_service)   # None when MQTT_ENABLED=False; diagRows falls back to 0
     dashboard._appEngine = engine
     dashboard._track_profile_service = track_profile_svc
