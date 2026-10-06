@@ -26,7 +26,7 @@ class LocalCsvLoggerService:
 
         if columns is None:
             try:
-                from backend.sensors.sensor_catalog import BY_KEY
+                from backend.channels.definitions import BY_KEY
                 columns = sorted(BY_KEY.keys())
             except Exception:
                 columns = []

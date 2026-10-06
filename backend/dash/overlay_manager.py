@@ -47,7 +47,7 @@ _TYPE_NAME = {
 class OverlayManager:
     def __init__(self, bus: TelemetryBus, sensor_profiles: dict):
         """
-        sensor_profiles: dict as returned by load_sensor_profiles()
+        sensor_profiles: {key: thresholds} — ChannelRegistry.thresholds()
         """
         self._lock        = threading.RLock()
         self._profiles    = sensor_profiles

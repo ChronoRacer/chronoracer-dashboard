@@ -53,13 +53,18 @@ _DEFAULT_DATA: dict[str, Any] = {
 
 MAX_CONFIGS = 5
 
+# v1 profiles stored sensors as indices into the old analog registry
+# (sensor_profiles.DEFAULT_SENSOR_PROFILES, retired 2026-10-06), in this order.
+_LEGACY_INDEX_KEYS = ["oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl", "brake_temp_fr",
+                      "brake_temp_rl", "brake_temp_rr", "tire_pressure_fl", "tire_pressure_fr",
+                      "tire_pressure_rl", "tire_pressure_rr", "ambient_temp", "simulated_temp"]
+
 
 def _migrate_v1_to_v2(data: dict) -> dict:
     """Remap legacy module indices (0-8) to the new module ids (1-7), carrying
     a per-slot `style` and turning numeric sensor indices into sensor keys."""
     from backend.dash.modules import migrate_legacy_slot
-    from backend.sensors.sensor_profiles import get_sensor_list_for_qml
-    idx_to_key = {p["sensorIndex"]: p["key"] for p in get_sensor_list_for_qml()}
+    idx_to_key = dict(enumerate(_LEGACY_INDEX_KEYS))
     for profile in data.get("profiles", {}).values():
         for cfg in profile.get("configs", []):
             for slot in cfg.get("slots", []):

@@ -17,7 +17,9 @@ from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
-from backend.sensors.sensor_profiles import load_sensor_profiles
+from backend.cars.profile import load_profile
+from backend.channels.registry import ChannelRegistry
+from backend.data_sources.toyota_poll_service import poll_channels
 
 CAR = pathlib.Path(__file__).resolve().parents[1] / "car"
 
@@ -70,8 +72,10 @@ def test_each_slot_shows_its_own_channels_after_start(qapp, tmp_repo, module):
     bus = TelemetryBus()
     dm = DriverManager(bus)
     dm.add_config(None, "Test", [{"module": 1, "config": c} for c in configs])
-    d = main.Dashboard(bus, StateStore(bus), OverlayManager(bus, load_sensor_profiles()), dm,
-                       ChartDataService(bus))
+    car = load_profile("corolla_hev", root=str(CAR.parent), limits_path=str(tmp_repo / "car_limits.json"))
+    registry = ChannelRegistry(car, poll_channels())
+    d = main.Dashboard(bus, StateStore(bus), OverlayManager(bus, registry.thresholds()), dm,
+                       ChartDataService(bus), registry=registry)
     engine = QQmlEngine()
     engine.rootContext().setContextProperty("dashboard", d)
     comp = QQmlComponent(engine)

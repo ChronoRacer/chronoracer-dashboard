@@ -3,7 +3,7 @@ DriveStore — every value the car produces, kept locally in SQLite, one drive a
 a time. The full-rate record for analysis (the 5-s CSV is only a trend log).
 
   drives      (id, car, started_at, ended_at)          one row per drive
-  channels    (key, label, unit, source)                 from sensor_catalog
+  channels    (key, label, unit, source)                 from the channel registry
   samples     (drive_id, ts, key, value)                 bus "sensor/<key>" values
   raw_replies (drive_id, ts, module, request, hex)       every raw reply from the car
 

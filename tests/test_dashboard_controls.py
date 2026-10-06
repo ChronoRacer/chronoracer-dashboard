@@ -9,7 +9,11 @@ import pytest
 
 import main
 from backend.controls.controls import build_control_center
-from backend.sensors.sensor_profiles import load_sensor_profiles
+import pathlib
+
+from backend.cars.profile import load_profile
+from backend.channels.registry import ChannelRegistry
+from backend.data_sources.toyota_poll_service import poll_channels
 from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
@@ -20,13 +24,16 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 @pytest.fixture
 def dash(qapp, tmp_repo):
     bus = TelemetryBus()
-    overlay = OverlayManager(bus, load_sensor_profiles())
+    car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[1]),
+                       limits_path=str(tmp_repo / "car_limits.json"))
+    registry = ChannelRegistry(car, poll_channels())
+    overlay = OverlayManager(bus, registry.thresholds())
     dm = DriverManager(bus)
     slots = dm.get_slot_configs()
     dm.add_config(None, "Silnik", slots)
     dm.add_config(None, "Dynamika", slots)
     dm.set_active_config(None, 0)                # add_config makes the new one active
-    d = main.Dashboard(bus, StateStore(bus), overlay, dm, ChartDataService(bus))
+    d = main.Dashboard(bus, StateStore(bus), overlay, dm, ChartDataService(bus), registry=registry)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     applied = []
@@ -138,3 +145,31 @@ def test_left_right_switch_views_with_the_console(dash, monkeypatch):
     assert d.currentView != "overview"
     assert controls.apply("view", "pit", source="remote").ok
 
+
+
+def test_limit_for_an_unknown_channel_is_invalid(dash):
+    _, controls, _, _, _ = dash
+    r = controls.apply("limit", {"key": "nope", "warning": 1, "alarm": 2}, source="remote")
+    assert (r.ok, r.reason) == (False, "invalid")
+
+
+def test_remote_limit_reaches_the_dash_on_the_gui_thread(dash):
+    d, controls, _, _, app = dash
+    t = threading.Thread(target=lambda: controls.apply(
+        "limit", {"key": "coolant_temp", "warning": 100, "alarm": 110}, source="remote"))
+    t.start(); t.join()
+    app.processEvents()
+    assert d.thresholdFor("coolant_temp")["alarm"] == 110
+
+
+def test_corolla_coolant_over_its_limit_raises_an_alarm(dash):
+    d, _, overlay, _, _ = dash
+    d._bus.publish("sensor/coolant_temp", 114.0)
+    assert any(o["type"] == "CRITICAL_ALARM" and o.get("sensor_key") == "coolant_temp"
+               for o in overlay.get_active_overlays())
+
+
+def test_menu_list_is_the_cars(dash):
+    d, _, _, _, _ = dash
+    assert len(d.gaugeChannelsWith([])) == 27
+    assert d.gaugeChannelsWith(["oil_pressure"])[-1]["available"] is False

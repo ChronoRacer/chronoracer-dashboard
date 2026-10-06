@@ -10,8 +10,6 @@ from PySide6.QtCore import (QObject, Property, Signal, Slot,
 from PySide6.QtWidgets import QApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from backend.sensors.sensor_profiles import (load_sensor_profiles, save_sensor_profiles,
-                                             get_sensor_list_for_qml)
 import config
 
 from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
@@ -28,7 +26,6 @@ from backend.dash.ui_settings import load_ui_settings, save_ui_settings
 from backend.dash.display_state import build_display_state
 from backend.dash.diag import diag_rows
 from backend.race.stopdetect import StopDetector, fresh_speed
-from backend.sensors.sensor_catalog import CATALOG as SENSOR_CATALOG
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
@@ -41,7 +38,8 @@ from backend.race.lap_timing_service import LapTimingService
 from backend.data_sources.replay_service import ReplayService
 from backend.mqtt.mqtt_service import MqttTelemetryService
 
-# sensor key -> sensorIndex (from sensor_profiles DEFAULT_SENSOR_PROFILES)
+# sensor key -> sensorIndex: the index-addressed value array (getSensorValues),
+# read by tire_pressure.qml and the legacy sensorList
 _KEY_TO_INDEX: dict[str, int] = {
     "oil_temp":      0,
     "coolant_temp":    1,
@@ -116,6 +114,8 @@ class Dashboard(QObject):
     fuelChanged = Signal()
     sensorProfilesChanged = Signal()
     sensorListChanged = Signal()
+    gaugeChannelsChanged = Signal()
+    _limitRequested = Signal(dict)
     selectionChanged = Signal()
     warningStatusChanged = Signal()
     flagOverlayChanged = Signal()
@@ -154,9 +154,17 @@ class Dashboard(QObject):
         overlay_manager: OverlayManager,
         driver_manager: DriverManager,
         chart_service: ChartDataService,
+        registry=None,
     ):
         super().__init__()
         self._bus = bus
+        if registry is None:   # tests that don't care about channels: an empty car
+            from backend.cars.profile import CarProfile
+            from backend.channels.registry import ChannelRegistry
+            registry = ChannelRegistry(CarProfile("none", {}, os.devnull), set())
+        # The channels this car has, their scales and limits — menus, alarms,
+        # verdict, diagnostics (backend/channels/registry.py).
+        self._registry = registry
         self._state_store = state_store
         self._overlay_manager = overlay_manager
         self._driver_manager = driver_manager
@@ -253,8 +261,9 @@ class Dashboard(QObject):
         self.warningTimer.start(2000)
 
 
-        self._sensorProfiles = load_sensor_profiles()
-        self._sensorList = get_sensor_list_for_qml()
+        self._sensorList = self._legacy_sensor_list()
+        self._limitRequested.connect(self._apply_limit)
+        self._registry.on_change(self._on_limits_changed)
 
         self._slotConfigs = self._driver_manager.get_slot_configs()
 
@@ -337,6 +346,8 @@ class Dashboard(QObject):
         # Layout (active driver-profile config) — from the car's own inputs or
         # the pit wall, both via backend/controls/controls.py ("layout").
         bus.subscribe("event/set_layout",         self._on_set_layout)
+        # A channel's thresholds ("limit" control: settings screen or pit wall).
+        bus.subscribe("event/set_limit",          self._on_set_limit)
         self._controls = None   # ControlCenter, injected from main()
 
     # ---------- PROPERTIES ----------
@@ -613,16 +624,55 @@ class Dashboard(QObject):
             self.warningStatusChanged.emit()
 
     # ---------- SENSOR PROFILES ----------
-    @Property("QVariantMap", notify=sensorProfilesChanged)
-    def sensorProfiles(self):
-        return self._sensorProfiles
+    def _legacy_sensor_list(self) -> list:
+        """Index-addressed sensors (_KEY_TO_INDEX) this car has, in the shape
+        modules read from `sensorList`. Kept until every module reads
+        gaugeChannelsWith() (plan 2026-10-06-kanaly-auta, Tasks 6-7)."""
+        out = []
+        for e in self._registry.entries():
+            if e["key"] in _KEY_TO_INDEX:
+                out.append({**e, "displayName": e["name"], "sensorIndex": _KEY_TO_INDEX[e["key"]],
+                            "byKey": False})
+        return out
 
-    def update_sensor_profiles(self):
-        self._sensorProfiles = load_sensor_profiles()
-        self._sensorList = get_sensor_list_for_qml()
-        self._overlay_manager.update_profiles(self._sensorProfiles)
-        self.sensorProfilesChanged.emit()
+    def _on_limits_changed(self) -> None:
+        self._overlay_manager.update_profiles(self._registry.thresholds())
+        self._sensorList = self._legacy_sensor_list()
+        self.gaugeChannelsChanged.emit()
         self.sensorListChanged.emit()
+        # Push fresh sensor definitions (with new thresholds) to the server
+        # immediately, instead of waiting for the next MQTT reconnect.
+        self._bus.publish("event/sensor_defs_changed", {})
+
+    @Slot("QVariantList", result="QVariantList")
+    def gaugeChannelsWith(self, saved_keys):
+        """The channel list every gauge module offers (this car's channels,
+        menu-group order, car limits), plus an available:false entry for each
+        saved key the car can't give — shown "brak w tym aucie"."""
+        chans = self._registry.entries()
+        have = {c["key"] for c in chans}
+        for k in saved_keys or []:
+            if isinstance(k, str) and k not in have:
+                e = self._registry.entry(k)
+                if e:
+                    chans.append(e)
+                    have.add(k)
+        return chans
+
+    @Slot(str, float, float)
+    def applyLimit(self, key: str, warning: float, alarm: float):
+        """Settings screen: a channel's new thresholds, through the "limit"
+        control like the pit wall's (policy, guard, applied report)."""
+        if self._controls is not None:
+            self._controls.apply("limit", {"key": key, "warning": warning, "alarm": alarm}, source="local")
+
+    def _on_set_limit(self, topic, data):
+        if isinstance(data, dict):
+            self._limitRequested.emit(dict(data))   # → GUI thread (AutoConnection)
+
+    @Slot(dict)
+    def _apply_limit(self, data):
+        self._registry.set_limit(data["key"], data.get("warning"), data.get("alarm"))
 
     # ---------- SENSOR DATA ----------
     @Slot(result="QVariantList")
@@ -649,18 +699,14 @@ class Dashboard(QObject):
 
     @Slot(result="QVariantList")
     def obdGaugeProfiles(self):
-        """Gauge profiles for OBD channels (RPM/throttle/etc.) so four_gauges
-        can render them as dials. Value pulled by key from sensorValuesByKey()."""
-        from backend.sensors.sensor_catalog import obd_gauge_profiles
-        return obd_gauge_profiles()
+        """By-key gauge channels of this car (same list as gaugeChannelsWith);
+        kept until every module reads gaugeChannelsWith()."""
+        return [e for e in self._registry.entries() if e["key"] not in _KEY_TO_INDEX]
 
     @Slot(str, result="QVariantMap")
     def thresholdFor(self, key: str):
-        """Unified threshold lookup for `key` — registry sensor_profiles first,
-        falling back to the OBD gauge catalog. Empty dict when unknown."""
-        from backend.sensors.thresholds import threshold_for
-        from backend.sensors.sensor_catalog import obd_gauge_profiles
-        return threshold_for(key, self._sensorProfiles, obd_gauge_profiles()) or {}
+        """Scale and limits of `key` for this car. Empty dict when unknown."""
+        return self._registry.threshold(key) or {}
 
     @Slot()
     def update_data(self):
@@ -724,15 +770,9 @@ class Dashboard(QObject):
         500 ms from update_data(). Only emits + republishes display_state when
         the verdict actually changes."""
         from backend.dash.verdict import compute_verdict
-        from backend.sensors.thresholds import threshold_for
-        from backend.sensors.sensor_catalog import obd_gauge_profiles
         values = self._state_store.get_sensor_values(); stamps = self._state_store.get_sensor_timestamps(); now = time.time()
-        obd = obd_gauge_profiles(); channels = []
-        for key in set(self._sensorProfiles) | {p["key"] for p in obd}:
-            thr = threshold_for(key, self._sensorProfiles, obd)
-            if not thr or (thr["warning"] is None and thr["alarm"] is None
-                           and thr["warningHi"] is None and thr["alarmHi"] is None):
-                continue
+        channels = []
+        for key, thr in self._registry.thresholds().items():
             fresh = key in values and now - stamps.get(key, 0.0) <= _sensor_stale_after(key)
             channels.append({"key": key, "label": thr["label"], "unit": thr["unit"], "value": values.get(key), "fresh": fresh, "threshold": thr, "stats": None})
         # C1: don't fetch stats() for every channel — it's a bounded-but-still-
@@ -813,11 +853,9 @@ class Dashboard(QObject):
         thresholdFor(key) fed into backend.dash.projection.eta_for_channel (see
         task-4-report.md, Task 4 of plan 2)."""
         from backend.dash.projection import eta_for_channel
-        from backend.sensors.thresholds import threshold_for
-        from backend.sensors.sensor_catalog import obd_gauge_profiles
         value = self._state_store.get_sensor_values().get(key)
         stats = self._chart_service.stats(key, 1200)
-        thr = threshold_for(key, self._sensorProfiles, obd_gauge_profiles())
+        thr = self._registry.threshold(key)
         return eta_for_channel(value, stats, thr)
 
     # ---------- DRIVER PROFILES ----------
@@ -1050,6 +1088,8 @@ class Dashboard(QObject):
         self._controls = controls
         controls.register_guard("layout", self._guard_layout)
         controls.register_guard("driver_profile", self._guard_profile)
+        controls.register_guard("limit", lambda payload, source:
+                                None if self._registry.entry(payload["key"]) else "invalid")
         controls.register_guard("view", lambda payload, source:
                                 None if getattr(config, "CONSOLE_UI", False) else "unavailable")
 
@@ -1069,7 +1109,7 @@ class Dashboard(QObject):
             values=self._state_store.get_sensor_values(),
             stamps=self._state_store.get_sensor_timestamps(),
             now=time.time(),
-            catalog=SENSOR_CATALOG,
+            catalog=self._registry.catalog(),
             gps_enabled=bool(getattr(config, "RACEBOX_ENABLED", False)),   # RaceBox is the car's GPS
             network_name=self._networkName,
             signal_strength=self._signalStrength,
@@ -1374,7 +1414,7 @@ class Dashboard(QObject):
                     # Also sync selectedProfileIndex so the display updates immediately
                     # (setting only selectedSensorKey leaves selectedProfileIndex stale
                     # when the QML module didn't reload)
-                    for pidx, s in enumerate(self._sensorList):
+                    for pidx, s in enumerate(self.gaugeChannelsWith([sensor_key])):
                         if isinstance(s, dict) and s.get("key") == sensor_key:
                             item.setProperty("selectedProfileIndex", pidx)
                             break
@@ -1634,22 +1674,6 @@ class Dashboard(QObject):
             "ts":      time.time(),
         })
         self.close_driver_messages()
-
-    @Slot(str, float, float)
-    def update_sensor_thresholds(self, sensor_name, warning, alarm):
-        profiles = load_sensor_profiles()
-        if sensor_name in profiles:
-            profiles[sensor_name]["warning"] = warning
-            profiles[sensor_name]["alarm"] = alarm
-            save_sensor_profiles(profiles)
-            self._sensorProfiles = profiles
-            self._sensorList = get_sensor_list_for_qml()
-            self._overlay_manager.update_profiles(profiles)
-            self.sensorProfilesChanged.emit()
-            self.sensorListChanged.emit()
-            # Push fresh sensor definitions (with new thresholds) to the server
-            # immediately, instead of waiting for the next MQTT reconnect.
-            self._bus.publish("event/sensor_defs_changed", {})
 
     @Slot()
     def close_settings_menu(self):
@@ -2792,8 +2816,8 @@ def main():
     bus = TelemetryBus()
     state_store = StateStore(bus)
 
-    sensor_profiles = load_sensor_profiles()
-    overlay_manager = OverlayManager(bus, sensor_profiles)
+    # Alarm thresholds arrive once the car's sources are known (registry below).
+    overlay_manager = OverlayManager(bus, {})
 
     # Every setting/action the car accepts, from its own inputs or the pit wall
     # (backend/controls/controls.py). Who may change what: controls_policy.json.
@@ -2850,6 +2874,12 @@ def main():
                        limits_path=getattr(config, "CAR_LIMITS_PATH", "car_limits.json"))
     sources = start_sources(car, bus, {k: getattr(config, k) for k in dir(config) if k.isupper()})
 
+    # One list of this car's channels, scales and limits for every consumer.
+    from backend.channels.registry import ChannelRegistry, migrate_sensor_profiles
+    migrate_sensor_profiles("sensor_profiles.json", car)   # once: driver edits → car_limits.json
+    registry = ChannelRegistry(car, sources.available, sources.owner)
+    overlay_manager.update_profiles(registry.thresholds())
+
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
     # works alongside the dashboard. See obd_logs/obd_full_log.csv.
@@ -2865,16 +2895,16 @@ def main():
     drive_store = None
     if getattr(config, "DRIVE_STORE_ENABLED", True):
         from backend.recording.drive_store import DriveStore
-        from backend.sensors.sensor_catalog import CATALOG
         drive_store = DriveStore(
             bus,
             os.path.join(os.path.dirname(os.path.abspath(__file__)), config.DRIVE_DB_PATH),
-            car=getattr(config, "CAR_PROFILE", "unknown"), channels=CATALOG)
+            car=getattr(config, "CAR_PROFILE", "unknown"), channels=registry.catalog())
         drive_store.start()
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
-    dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service)
+    dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service,
+                          registry=registry)
     dashboard.set_controls(controls)
     dashboard.set_mqtt_service(mqtt_service)   # None when MQTT_ENABLED=False; diagRows falls back to 0
     dashboard._appEngine = engine
