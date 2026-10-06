@@ -32,9 +32,9 @@ def test_thresholds_and_set_limit(tmp_path):
     assert r.thresholds()["coolant_temp"]["alarm"] == 113 and "oil_pressure" not in r.thresholds()
     seen = []
     r.on_change(lambda: seen.append(1))
-    assert r.set_limit("coolant_temp", 100, 110) and seen
+    assert r.set_limit("coolant_temp", {"warning": 100, "alarm": 110}) and seen
     assert r.thresholds()["coolant_temp"]["alarm"] == 110
-    assert not r.set_limit("nope", 1, 2)
+    assert not r.set_limit("nope", {"warning": 1})
 
 def test_old_sensor_profiles_edits_go_to_the_mx5_not_the_current_car(tmp_path):
     # The retired registry described the MX-5's add-on senders; its values are

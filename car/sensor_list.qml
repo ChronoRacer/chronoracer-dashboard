@@ -55,7 +55,7 @@ Rectangle {
         var idx = sensorListView.currentIndex
         sensorModel.clear()
         // This car's channels and limits (no limit yet: start the editor at the scale's end).
-        var chans = dashboard.gaugeChannelsWith([])
+        var chans = dashboard.limitChannels()
         for (var i = 0; i < chans.length; i++) {
             var p = chans[i]
             var far = p.alarmDirection === "low" ? p.min : p.max
