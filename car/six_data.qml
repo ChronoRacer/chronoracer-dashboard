@@ -8,13 +8,12 @@ Rectangle {
 
     property int sectionIndex: 0
 
-    // Which 6 sensor indices to display (from central registry)
-    property var selectedSensors: [0, 1, 2, 3, 4, 5]
-
-    property var cachedValues: []
-
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    Component.onCompleted: { cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable(); applySlotConfig() }
+    // The 6 channels shown, by key; `channels` = this car's list
+    // (dashboard.gaugeChannelsWith) plus saved keys the car lacks.
+    property var selectedSensors: []
+    property var channels: []
+    property var cachedByKey: ({})   // live values by bus key (dashboard.sensorValuesByKey)
+    Component.onCompleted: { cachedByKey = dashboard.sensorValuesByKey(); applySlotConfig() }
 
     property bool menuActive: {
         if (dashboard.gaugeMenuActive.length > sectionIndex) {
@@ -30,10 +29,9 @@ Rectangle {
     function reportMenu() {
         if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
         var names = []
-        var list = dashboard.sensorList || []
         for (var i = 0; i < selectedSensors.length; i++) {
-            var p = list[selectedSensors[i]]
-            names.push(p ? (p.displayName || p.name || ("Index " + selectedSensors[i])) : ("Index " + selectedSensors[i]))
+            var p = profOf(selectedSensors[i])
+            names.push(p ? p.name : String(selectedSensors[i]))
         }
         dashboard.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "SIX DATA", "cells": names, "cell": menuSlotIndex })
     }
@@ -41,7 +39,6 @@ Rectangle {
     onMenuSlotIndexChanged: if (menuActive) reportMenu()
     onSelectedSensorsChanged: if (menuActive) reportMenu()
 
-    // Component.onCompleted moved above to also init cachedValues
 
     // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
     // Component.onCompleted, which therefore read slot 0's config (issue #2).
@@ -53,17 +50,36 @@ Rectangle {
         var cfg = configs[sectionIndex]
         if (!cfg || !cfg.config) return
         if (cfg.config.sensors && cfg.config.sensors.length === 6) {
-            selectedSensors = cfg.config.sensors
+            // Old saves hold indices into the retired analog registry.
+            var keys = []
+            for (var i = 0; i < 6; i++) {
+                var k = cfg.config.sensors[i]
+                keys.push(typeof k === "number" ? dashboard.keyForIndex(k) : String(k))
+            }
+            selectedSensors = keys
         }
+        buildList()
     }
 
-    function getSensorProfile(sensorIdx) {
-        var list = dashboard.sensorList
-        if (!list) return null
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].sensorIndex === sensorIdx) return list[i]
-        }
+    function buildList() {
+        channels = dashboard.gaugeChannelsWith(selectedSensors)
+    }
+
+    function profOf(key) {
+        for (var i = 0; i < channels.length; i++)
+            if (channels[i].key === key) return channels[i]
         return null
+    }
+
+    // A row's readout: value + unit, "—" with no fresh reading, or a note that
+    // this car has no such channel.
+    function valueTextFor(key) {
+        var p = profOf(key)
+        if (!p) return "—"
+        if (p.available === false) return "brak w tym aucie"
+        var v = cachedByKey[key]
+        if (v === undefined) return "—"
+        return (p.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()) + (p.unit ? " " + p.unit : "")
     }
 
     function valueColor(value, warning, alarm, direction) {
@@ -99,11 +115,11 @@ Rectangle {
                     width: parent.width
                     height: (mainContent.height - 10) / 6
 
-                    property int sIdx: root.selectedSensors[index]
-                    property var prof: getSensorProfile(sIdx)
-                    property real sValue: root.cachedValues.length > sIdx ? root.cachedValues[sIdx] : 0
-                    property bool sAvail: root.cachedAvail.length > sIdx && root.cachedAvail[sIdx] === true
-                    property string displayName: prof ? prof.displayName : ("Sensor " + sIdx)
+                    property string sKey: root.selectedSensors.length > index ? root.selectedSensors[index] : ""
+                    property var prof: root.profOf(sKey)
+                    property bool sAvail: !!prof && prof.available !== false && root.cachedByKey[sKey] !== undefined
+                    property real sValue: sAvail ? root.cachedByKey[sKey] : 0
+                    property string displayName: prof ? prof.name : sKey
                     property string unit: prof ? prof.unit : ""
                     property real minVal: prof ? prof.min : 0
                     property real maxVal: prof ? prof.max : 100
@@ -127,11 +143,7 @@ Rectangle {
                     // Value + unit (right)
                     Text {
                         id: valueText
-                        text: {
-                            if (!sAvail) return "—"
-                            if (unit === "bar") return sValue.toFixed(2) + " " + unit
-                            return Math.round(sValue) + " " + unit
-                        }
+                        text: root.valueTextFor(sKey)
                         color: sAvail ? valueColor(sValue, warnVal, alarmVal, dirVal) : "#4758a8"
                         font.pixelSize: Math.max(13, parent.height * 0.28)
                         font.bold: true
@@ -166,8 +178,9 @@ Rectangle {
                             }
                         }
 
-                        // Warning marker
+                        // Warning marker (none when the threshold is off the scale = no alarm)
                         Rectangle {
+                            visible: warnVal >= minVal && warnVal <= maxVal
                             x: parent.width * barFraction(warnVal, minVal, maxVal) - 1
                             width: 2
                             height: parent.height
@@ -177,6 +190,7 @@ Rectangle {
 
                         // Alarm marker
                         Rectangle {
+                            visible: alarmVal >= minVal && alarmVal <= maxVal
                             x: parent.width * barFraction(alarmVal, minVal, maxVal) - 1
                             width: 2
                             height: parent.height
@@ -300,8 +314,8 @@ Rectangle {
                 width: ListView.view.width
                 height: 42
                 property bool current: index === root.menuSlotIndex
-                property int currentSensorIdx: root.selectedSensors[index]
-                property var sProf: getSensorProfile(currentSensorIdx)
+                property string currentKey: root.selectedSensors.length > index ? root.selectedSensors[index] : ""
+                property var sProf: root.profOf(currentKey)
 
                 Text {
                     text: (index + 1).toString().padStart(2, "0")
@@ -311,7 +325,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
-                    text: sProf ? sProf.displayName : ("Index " + currentSensorIdx)
+                    text: sProf ? sProf.name : currentKey
                     color: parent.current ? "#FFFFFF" : "#5a6b7a"
                     font.pixelSize: 14; font.bold: parent.current
                     anchors.left: parent.left; anchors.leftMargin: 56
@@ -325,12 +339,7 @@ Rectangle {
                     Text { text: "\u25c0"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; visible: parent.parent.current }
                     Text {
                         // live reading of the sensor in this slot
-                        text: {
-                            var i = currentSensorIdx
-                            if (!sProf || !(root.cachedAvail.length > i && root.cachedAvail[i] === true)) return "—"
-                            var v = root.cachedValues[i]
-                            return (sProf.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()) + (sProf.unit ? " " + sProf.unit : "")
-                        }
+                        text: root.valueTextFor(currentKey)
                         color: parent.parent.current ? "#e8edf2" : "#3a4a58"; font.pixelSize: 12; font.family: "monospace"
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -357,11 +366,7 @@ Rectangle {
 
     Timer {
         interval: 50; running: true; repeat: true
-        onTriggered: {
-            var v = dashboard.getSensorValues()
-            if (v && v.length > 0) cachedValues = v
-            cachedAvail = dashboard.getSensorAvailable()
-        }
+        onTriggered: cachedByKey = dashboard.sensorValuesByKey()
     }
 
     Connections {
@@ -371,25 +376,27 @@ Rectangle {
             if (dashboard.selectedSection !== root.sectionIndex) return
             if (dashboard.dashboardLevel !== 3 || !menuActive) return
 
-            var totalSensors = dashboard.sensorList ? dashboard.sensorList.length : 12
-
             if (btn === "Up") {
                 root.menuSlotIndex = (root.menuSlotIndex - 1 + 6) % 6
             } else if (btn === "Down") {
                 root.menuSlotIndex = (root.menuSlotIndex + 1) % 6
-            } else if (btn === "Left") {
-                var newSensors = root.selectedSensors.slice()
-                newSensors[root.menuSlotIndex] = (newSensors[root.menuSlotIndex] - 1 + totalSensors) % totalSensors
-                root.selectedSensors = newSensors
-            } else if (btn === "Right") {
-                var newSensors2 = root.selectedSensors.slice()
-                newSensors2[root.menuSlotIndex] = (newSensors2[root.menuSlotIndex] + 1) % totalSensors
-                root.selectedSensors = newSensors2
+            } else if (btn === "Left" || btn === "Right") {
+                // step through this car's channels from the row's current one
+                var n = root.channels.length
+                if (n === 0) return
+                var cur = 0
+                for (var i = 0; i < n; i++)
+                    if (root.channels[i].key === root.selectedSensors[root.menuSlotIndex]) { cur = i; break }
+                var next = (cur + (btn === "Right" ? 1 : -1) + n) % n
+                var ns = root.selectedSensors.slice()
+                ns[root.menuSlotIndex] = root.channels[next].key
+                root.selectedSensors = ns
             }
         }
 
         function onSlotConfigsChanged() {
             applySlotConfig()
         }
+        function onGaugeChannelsChanged() { buildList() }
     }
 }
