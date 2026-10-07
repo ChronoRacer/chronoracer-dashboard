@@ -15,7 +15,7 @@ import math
 from typing import Optional, Protocol, Sequence
 
 from backend.tracks.geo import LatLon, LocalProjection, polyline_length
-from backend.tracks.model import (MAX_SECTOR_GATES, MAX_SECTORS, Gate, Track, TrackError,
+from backend.tracks.model import (MAX_SECTOR_GATES, MAX_SECTORS, SOURCES, Gate, Track, TrackError,
                                   TrackInfo, slugify)
 
 FORMAT_ID = "electra-track"
@@ -98,7 +98,7 @@ class ElectraTrackJson:
             centerline=centerline,
             length_m=length,
             width_m=_number("widthM", doc.get("widthM"), positive=True),
-            source=_text(doc, "source", DEFAULT_SOURCE),
+            source=_source(doc),
             created_at=_number("createdAt", doc.get("createdAt")) or 0.0,
             notes=_text(doc, "notes", ""),
         )
@@ -120,7 +120,7 @@ class ElectraTrackJson:
             name=name,
             sector_count=len(_list(doc, "sectors")) + 1,
             length_m=_number("lengthM", doc.get("lengthM")),
-            source=_text(doc, "source", DEFAULT_SOURCE),
+            source=_source(doc),
             created_at=_number("createdAt", doc.get("createdAt")) or 0.0,
         )
 
@@ -154,6 +154,13 @@ class ElectraTrackJson:
 
 
 FORMATS: tuple[TrackFormat, ...] = (ElectraTrackJson(),)
+
+
+def _source(doc: dict) -> str:
+    """Where the track came from, as this car names it: a file from another
+    system ("server", "pit wall"…) is simply an imported track."""
+    source = _text(doc, "source", DEFAULT_SOURCE)
+    return source if source in SOURCES else DEFAULT_SOURCE
 
 
 # ── reading helpers ─────────────────────────────────────────────────────────

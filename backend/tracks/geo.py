@@ -116,6 +116,26 @@ def simplify(pts: Sequence[XY], tolerance_m: float) -> list[int]:
     return [i for i, k in enumerate(keep) if k]
 
 
+def simplify_to(pts: Sequence[XY], max_points: int, tolerance_m: float = 1.0) -> list[int]:
+    """Douglas–Peucker indices, the tolerance doubled until at most
+    `max_points` are kept."""
+    keep = simplify(pts, tolerance_m)
+    while len(keep) > max_points:
+        tolerance_m *= 2.0
+        keep = simplify(pts, tolerance_m)
+    return keep
+
+
+def simplify_latlon(points: Sequence[LatLon], max_points: int, tolerance_m: float = 1.0) -> list[LatLon]:
+    """A lat/lon line with at most `max_points` points, the shape kept to
+    `tolerance_m` (or coarser when it has to)."""
+    if len(points) <= max_points:
+        return list(points)
+    proj = LocalProjection(points[0])
+    xy = [proj.to_xy(p) for p in points]
+    return [points[i] for i in simplify_to(xy, max_points, tolerance_m)]
+
+
 def point_at(pts: Sequence[XY], cum: Sequence[float], s: float) -> XY:
     """The point at arc length `s` along the polyline (clamped to its ends)."""
     if not pts:

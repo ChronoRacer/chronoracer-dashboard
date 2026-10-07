@@ -22,12 +22,7 @@ def thin(points: Sequence[XY], max_points: int = MAX_POINTS) -> list[XY]:
     growing tolerance)."""
     if len(points) <= max_points:
         return list(points)
-    tolerance = 0.5
-    while True:
-        kept = geo.simplify(points, tolerance)
-        if len(kept) <= max_points:
-            return [points[i] for i in kept]
-        tolerance *= 2.0
+    return [points[i] for i in geo.simplify_to(points, max_points, 0.5)]
 
 
 def gate_dict(a: XY, b: XY, label: str, role: str) -> dict:

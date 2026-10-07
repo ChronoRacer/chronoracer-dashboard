@@ -203,7 +203,6 @@ def test_encode_refuses_what_decode_would_refuse(kw):
     (_doc(createdAt="wczoraj"), "createdAt"),
     (_doc(notes=7), "notes"),
     (_doc(id=12), "id"),
-    (_doc(source="gps-app"), "źródło"),
 ])
 def test_bad_files_raise_format_errors(data, words):
     with pytest.raises(TrackFormatError, match=words):
@@ -283,3 +282,13 @@ def test_list_row_without_reading_the_centre_line():
     assert (info.id, info.name, info.sector_count, info.source) == ("tor-poznan", "Tor Poznań", 1, "imported")
     with pytest.raises(TrackFormatError):
         FMT.decode_info(_doc(version=2))
+
+
+def test_a_source_this_car_does_not_know_reads_as_imported():
+    """A file exported by the server or the pit wall says where it came from
+    in its own words; here it is simply an imported track (review 2026-10-07)."""
+    import json
+    from backend.tracks.format import ElectraTrackJson
+    doc = {"format": "electra-track", "version": 1, "name": "Z serwera", "source": "server",
+           "startFinish": {"a": [52.4, 16.8], "b": [52.4002, 16.8]}}
+    assert ElectraTrackJson().decode(json.dumps(doc).encode()).source == "imported"

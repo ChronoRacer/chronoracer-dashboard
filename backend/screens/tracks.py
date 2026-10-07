@@ -40,6 +40,7 @@ class TrackListScreen(ListScreen):
         self._make_import = make_import
         self._make_detail = make_detail
         self._maps: dict[str, Optional[dict]] = {}
+        self._details: dict[str, Optional[dict]] = {}
 
     def columns(self) -> list[Column]:
         return [Column("name", "Nazwa", 0.46), Column("length", "Długość", 0.18, "right"),
@@ -47,6 +48,7 @@ class TrackListScreen(ListScreen):
 
     def load_rows(self) -> list[Row]:
         self._maps.clear()
+        self._details.clear()
         blank = {"length": "", "sectors": "", "source": ""}
         rows = [Row({"name": "+ Nagraj nowy tor", **blank}, RECORD, "action")]
         rows += [Row({"name": f"+ Wgraj ({s.label.lower()})", **blank}, ("import", i), "action")
@@ -67,8 +69,10 @@ class TrackListScreen(ListScreen):
             return {"title": f"Wgraj tor: {source.label.lower()}", "lines": [
                 {"label": "katalog", "value": "tracks/"},
                 {"label": "pliki", "value": "*.json (electra-track)"}]}
-        track = self._repo.get(row.key)
-        return {"title": track.name, "lines": track_facts(track)} if track else None
+        if row.key not in self._details:                 # a full decode per render is too much
+            track = self._repo.get(row.key)
+            self._details[row.key] = {"title": track.name, "lines": track_facts(track)} if track else None
+        return self._details[row.key]
 
     def preview(self, row: Row) -> Optional[dict]:
         if not isinstance(row.key, str) or row.key == RECORD:

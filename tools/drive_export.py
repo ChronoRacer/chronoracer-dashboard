@@ -35,13 +35,20 @@ def _has_table(con, name: str) -> bool:
                        (name,)).fetchone() is not None
 
 
+def _has_column(con, table: str, column: str) -> bool:
+    return any(row[1] == column for row in con.execute(f"PRAGMA table_info({table})"))
+
+
 def empty_drives(con) -> list:
     """Drives with no car data at all: no raw OBD reply and no value other than
     GPS status — what a GPS logger reporting "no fix" left behind before drives
-    followed the OBD link. A session with laps is never empty (a race timed by
-    GPS alone has nothing else)."""
+    followed the OBD link. Only those automatic drives: a session the driver
+    started (a drive or race from the menu, `kind` set) is never pruned, even
+    with GPS data only and no lap — race data is not deleted from the car."""
     no_laps = ("AND NOT EXISTS (SELECT 1 FROM laps l WHERE l.drive_id = d.id)"
                if _has_table(con, "laps") else "")
+    if _has_column(con, "drives", "kind"):
+        no_laps += " AND d.kind IS NULL"
     return [did for (did,) in con.execute(f"""
         SELECT d.id FROM drives d
         WHERE NOT EXISTS (SELECT 1 FROM raw_replies r WHERE r.drive_id = d.id)

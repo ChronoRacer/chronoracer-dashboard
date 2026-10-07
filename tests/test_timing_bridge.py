@@ -61,3 +61,16 @@ def test_events_from_another_thread_arrive_on_the_gui_thread(qapp):
     _pump()
     assert t.armed and t.sectorCount == 2            # …but once the GUI loop runs
     t.stop()
+
+
+def test_no_certain_lap_yet_keeps_best_empty(qapp):
+    """best_lap_time None (the timer's only lap so far was uncertain): the
+    strip shows the last lap but no best, and no 'new best' flash."""
+    bus, clock = TelemetryBus(), Clock()
+    t = TimingBridge(bus, clock=clock)
+    bus.publish("event/timing_reset", {"track": "Tor", "sectors": 1})
+    bus.publish("event/lap_completed", {"lap_num": 1, "lap_time": 240.0, "sectors": [240.0],
+                                        "valid": False, "best_lap_time": None})
+    _pump()
+    assert t.lastLapText == "4:00.00" and t.bestLapText == "—" and not t.newBest
+    t.stop()

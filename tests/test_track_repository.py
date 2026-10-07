@@ -316,7 +316,7 @@ def test_migration_repairs_unusable_old_widths(db_path):
     repo = SqliteTrackRepository(db_path)
     widths = {i.name: repo.get(i.id).start_finish.length_m() for i in repo.list()}
     assert widths["Poznań"] == pytest.approx(50.0, abs=0.05)         # the old default
-    assert widths["Modlin"] == pytest.approx(200.0, abs=0.1)         # the longest gate allowed
+    assert widths["Modlin"] == pytest.approx(199.5, abs=0.1)         # just inside the longest gate allowed
 
 
 def test_a_bad_old_row_does_not_stop_the_others(db_path):
@@ -328,3 +328,38 @@ def test_no_old_table_is_fine(db_path):
     repo = SqliteTrackRepository(db_path)
     repo.save(_track("Tor", "a"))
     assert [i.name for i in SqliteTrackRepository(db_path).list()] == ["Tor"]
+
+
+# ── review 2026-10-07 ────────────────────────────────────────────────────────
+
+def test_stored_centre_line_is_capped_for_the_lap_timer(tmp_path):
+    """An imported file may carry 20 000 points; the car keeps at most
+    MAX_CENTERLINE_POINTS so the 25 Hz lap timer can search it."""
+    import math
+    from backend.tracks.geo import LocalProjection
+    from backend.tracks.model import MAX_CENTERLINE_POINTS
+    proj = LocalProjection((52.40, 16.80))
+    line = tuple(proj.to_latlon((600 * math.cos(2 * math.pi * i / 20000) + 3 * math.sin(i / 7.0),
+                                 400 * math.sin(2 * math.pi * i / 20000))) for i in range(20000))
+    a, b = proj.to_latlon((600.0, -15.0)), proj.to_latlon((600.0, 15.0))
+    from backend.tracks.model import Gate, Track
+    repo = SqliteTrackRepository(str(tmp_path / "t.db"))
+    stored = repo.save(Track("gesty", "Gęsty", Gate(a, b), centerline=line, source="imported"))
+    assert 3 <= len(stored.centerline) <= MAX_CENTERLINE_POINTS
+    assert len(repo.get("gesty").centerline) == len(stored.centerline)
+
+
+@pytest.mark.parametrize("width", [500.0, 200.0, 3.0, 0.5])
+@pytest.mark.parametrize("lat, lon", [(52.41, 16.81), (49.9, 19.4), (54.3, 18.6)])
+@pytest.mark.parametrize("heading", [0.0, 45.0, 90.0, 180.0, 270.0])
+def test_migration_keeps_tracks_whose_width_was_at_or_past_the_limits(tmp_path, width, lat, lon, heading):
+    import sqlite3
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.executescript(OLD_SCHEMA)
+    con.execute("INSERT INTO track_profiles (name, created_ts, start_lat, start_lon, start_heading, start_width) "
+                "VALUES (?,?,?,?,?,?)", ("Stary", 1.0, lat, lon, heading, width))
+    con.commit()
+    con.close()
+    names = [t.name for t in SqliteTrackRepository(str(path)).list()]
+    assert names == ["Stary"]
