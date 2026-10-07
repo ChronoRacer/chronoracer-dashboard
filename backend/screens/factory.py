@@ -15,8 +15,12 @@ from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, MessagesPort, 
 from backend.modes.base import Sessions
 from backend.modes.drive import DriveMode
 from backend.modes.race import RaceMode, SampleFeed
+from backend.screens.cars import CarListScreen
 from backend.screens.home import HomeScreen
 from backend.screens.modes import ModeScreen, RaceTrackPickScreen
+from backend.screens.sessions import SessionDetailScreen, SessionListScreen
+from backend.screens.settings import (ChannelLimitsScreen, LayoutEditorScreen, LayoutsScreen, MessagesScreen,
+                                      ProfilesScreen, SettingsScreen)
 from backend.screens.track_record import Finish, GateEditorScreen, TrackRecordScreen
 from backend.screens.tracks import TrackDetailScreen, TrackImportScreen, TrackListScreen
 from backend.shell.screen import Nav, Screen
@@ -31,6 +35,7 @@ if TYPE_CHECKING:
     from backend.app.restart import AppRestarter
     from backend.cars.catalog import CarCatalog
     from backend.cars.selection import CarSelectionStore
+    from backend.sessions.model import SessionSummary
     from backend.sessions.repository import SessionRepository
 
 
@@ -155,10 +160,28 @@ class AppScreens:
 
     # ── configuration (Task 17) ──────────────────────────────────────────────
     def cars(self) -> Screen:
-        raise NotImplementedError("Samochód")
+        d = self.d
+        limits = d.limits
+        count = (lambda: len(limits.channels())) if limits is not None else None
+        return CarListScreen(d.cars, d.car_id, d.status, d.car_selection, d.restarter, count)
 
     def sessions(self) -> Screen:
-        raise NotImplementedError("Sesje")
+        return SessionListScreen(self.d.session_repo, self.d.cars, self._session_laps)
+
+    def _session_laps(self, session: SessionSummary) -> Screen:
+        return SessionDetailScreen(self.d.session_repo, session)
 
     def settings(self) -> Screen:
-        raise NotImplementedError("Ustawienia")
+        d = self.d
+        return SettingsScreen(d.profiles, d.layouts, d.limits, d.messages, self._setting)
+
+    def _setting(self, entry: str) -> Screen:
+        """The screen an Ustawienia entry opens (only entries whose port exists can be opened)."""
+        d = self.d
+        return {"profiles": lambda: ProfilesScreen(d.profiles),
+                "layouts": lambda: LayoutsScreen(d.layouts, self._layout_editor),
+                "limits": lambda: ChannelLimitsScreen(d.limits),
+                "messages": lambda: MessagesScreen(d.messages)}[entry]()
+
+    def _layout_editor(self, index: int, name: str) -> Screen:
+        return LayoutEditorScreen(self.d.dash, index, name)
