@@ -4,7 +4,8 @@ RaceBoxService — 25 Hz GPS/IMU source from a RaceBox Mini over BLE.
 The car's GPS: a RaceBox Mini's own u-blox GNSS module, streamed over
 Bluetooth LE Nordic UART Service (NUS) notifications. Publishes the gps_* bus
 topics everything downstream reads (StateStore → mqtt_service._SCHEMA_MAP →
-pit-wall GPS tab, LapTimingService).
+pit-wall GPS tab) and, per frame, event/gps_sample for lap timing and track
+recording (backend/timing/feed.py).
 
 Protocol: RaceBox streams UBX-framed messages on the NUS TX characteristic:
     0xB5 0x62 | class 0xFF | id 0x01 | len(u16 LE)=80 | payload | 2B Fletcher-8
@@ -34,8 +35,7 @@ Bus topics published
   sensor/gps_fix_quality  float  0 = no fix, 2 = 2D, 3 = 3D
   sensor/gps_hdop       float  RaceBox does not report HDOP; this carries
                                 **PDOP** instead (lower = better, same as
-                                HDOP semantics — LapTimingService's quality
-                                gate is unaffected). Published even with no
+                                HDOP semantics). Published even with no
                                 fix, so diagnostics can see dilution improve.
   sensor/gps_sats       float  number of GNSS satellites used — always published
   event/gps_fix         dict   {fix: bool, quality: int, sats: int, hdop: float}

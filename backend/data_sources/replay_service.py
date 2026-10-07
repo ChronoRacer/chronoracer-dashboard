@@ -2,12 +2,12 @@
 ReplayService — loads a session SQLite DB and republishes GPS samples
 through the TelemetryBus at configurable speed (N×).
 
-LapTimingService receives the replayed data identically to live GPS,
-so all lap/sector timing fires as in a real session.
+Replays only the gps_* sensor topics — not event/gps_sample, so the lap
+timer (backend/timing/, fed per GPS frame) does not time a replay.
 
 Bus events published
 ────────────────────
-  event/replay_started   {}  — once, before the first frame (resets lap timing)
+  event/replay_started   {}  — once, before the first frame
   event/replay_progress  {session_pct: float, ts_ns: int}  — approx every second
   event/replay_done      {}  — on completion or stop
 """
