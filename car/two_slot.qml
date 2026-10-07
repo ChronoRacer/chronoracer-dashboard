@@ -376,8 +376,8 @@ Rectangle {
             anchors.top: parent.top; anchors.topMargin: 8
             anchors.left: parent.left; anchors.leftMargin: 12
             text: _prof ? _prof.name.toUpperCase() : "—"
-            color: "#2a3c50"
-            font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5
+            color: "#FFFFFF"
+            font.pixelSize: Math.max(16, parent.height * 0.11); font.bold: true; font.letterSpacing: 1.5
         }
 
         // Value — center
@@ -404,7 +404,7 @@ Rectangle {
             anchors.left:   valTxt.right; anchors.leftMargin: 4
             anchors.bottom: valTxt.bottom; anchors.bottomMargin: 4
             text:  _prof ? _prof.unit : ""
-            color: "#2a3c50"
+            color: "#FFFFFF"
             font.pixelSize: parent.height * 0.14
         }
 
