@@ -280,6 +280,16 @@ class DriverManager:
             self._save(self._data)
         return True
 
+    def rename_config(self, driver: Optional[str], config_idx: int, config_name: str) -> bool:
+        with self._lock:
+            name = driver or self._data.get("activeProfile", "Default")
+            configs = self._profile(name).get("configs", [])
+            if not config_name or config_idx < 0 or config_idx >= len(configs):
+                return False
+            configs[config_idx]["name"] = config_name
+            self._save(self._data)
+        return True
+
     def set_active_config(self, driver: Optional[str], config_idx: int) -> bool:
         with self._lock:
             name = driver or self._data.get("activeProfile", "Default")

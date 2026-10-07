@@ -2,6 +2,7 @@
 How numbers read on the car's screen (Polish conventions, racing lap times).
 
   lap_time(102.31)  -> "1:42.31"     lap_time(42.3) -> "42.30"     None -> "—"
+  lap_time(83.47, 1) -> "1:23.4"   (a running clock: tenths, never rounded up)
   delta(-0.42)      -> "−0.42"       delta(0.31)    -> "+0.31"
   duration(1421)    -> "23:41"       duration(3725) -> "1:02:05"
   distance(850)     -> "850 m"       distance(4083) -> "4,08 km"
@@ -19,15 +20,18 @@ def _missing(x) -> bool:
     return x is None or (isinstance(x, float) and math.isnan(x))
 
 
-def lap_time(secs: Optional[float]) -> str:
+def lap_time(secs: Optional[float], decimals: int = 2) -> str:
+    """Lap/sector time; decimals=1 for a running clock (tenths read calmly at 10 Hz)."""
     if _missing(secs) or secs < 0:
         return NONE
-    cs = round(secs * 100)
-    minutes, cs = divmod(cs, 6000)
-    seconds, cs = divmod(cs, 100)
+    scale = 10 ** decimals
+    units = int(secs * scale) if decimals == 1 else round(secs * scale)   # a running clock never rounds up
+    minutes, units = divmod(units, 60 * scale)
+    seconds, frac = divmod(units, scale)
+    tail = f".{frac:0{decimals}d}" if decimals else ""
     if minutes:
-        return f"{minutes}:{seconds:02d}.{cs:02d}"
-    return f"{seconds}.{cs:02d}"
+        return f"{minutes}:{seconds:02d}{tail}"
+    return f"{seconds}{tail}"
 
 
 def delta(secs: Optional[float]) -> str:

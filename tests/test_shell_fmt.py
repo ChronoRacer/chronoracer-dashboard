@@ -13,6 +13,11 @@ def test_lap_time(secs, text):
     assert fmt.lap_time(secs) == text
 
 
+@pytest.mark.parametrize("secs, text", [(83.47, "1:23.4"), (59.99, "59.9"), (0.0, "0.0"), (None, "—")])
+def test_running_lap_time_tenths(secs, text):
+    assert fmt.lap_time(secs, decimals=1) == text
+
+
 @pytest.mark.parametrize("secs, text", [(-0.42, "−0.42"), (0.311, "+0.31"), (0.001, "0.00"),
                                         (-12.5, "−12.50"), (None, "—")])
 def test_delta(secs, text):
