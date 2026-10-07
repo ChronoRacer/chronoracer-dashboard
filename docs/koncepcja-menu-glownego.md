@@ -228,15 +228,25 @@ TrackFormat                (de)serializacja pliku toru; jeden format dla pendriv
 - **Ekran nie jest dotykowy**: wszystko z klawiatury; rozwijamy kontrakt `InputSource` o tekst.
 - Na razie **tylko zbieramy informacje**, bez wdrażania.
 
+## Ustalone (2026-10-07, cd.)
+
+- **Sektory**: nazwy automatyczne **S1, S2, S3…**, maksymalnie **5 sektorów** (czyli do 4 bramek
+  sektorów + bramka start/meta). Bez własnych nazw.
+- **Po starcie aplikacji: menu główne.** Nic nie startuje samo (żaden tryb, żaden zapis sesji).
+- **Tryb Jazda**: te same zegary i układy co dotychczas (układy kierowcy z ustawień) + **mapa GPS**
+  z pozycją auta; inne dodatki do ustalenia później.
+- **Auto nigdy nie zmienia się w locie**: wybór auta tylko z menu głównego, nigdy w trakcie Jazdy
+  ani Wyścigu.
+
 ## Do ustalenia (zanim zaczniemy)
 
 1. **Format pliku toru** — propozycja wyżej („Format toru”); do potwierdzenia.
-2. **Ile sektorów** maksymalnie i czy „sektor” ma też nazwę (np. „Zakręt 1”)?
-3. **Tryb po starcie aplikacji** — od razu menu główne, czy ostatnio używany tryb (np. po
-   restarcie w trakcie wyścigu wraca do wyścigu)?
-4. **Co widać w trybie Jazda poza zegarami** — mapa jako moduł slotu, czy osobny widok?
-5. **Przeglądanie sesji w aucie** — jak głęboko (lista i okrążenia, czy też wykresy)?
-6. **Zmiana auta w locie** czy dopiero po restarcie aplikacji?
+2. **Przeglądanie sesji w aucie — jak głęboko?** Do wyboru: (a) lista sesji + liczby (czas
+   trwania, okrążenia, najlepszy czas, czasy sektorów); (b) jak (a) + ślad przejazdu na mapie;
+   (c) jak (b) + wykresy wybranych kanałów w czasie (prędkość, gaz, hamulec…). Reszta analizy
+   poza autem (eksport, przyszła aplikacja/serwer).
+3. Zmiana auta w menu — czy wystarczy przeładować źródła danych, czy aplikacja ma się
+   uruchomić od nowa (szczegół wdrożenia, nie wpływa na kierowcę).
 
 Kolejność wdrażania (propozycja, do potwierdzenia): menu główne + tryby Jazda/Wyścig (bez
 zmian w torach) → klawiatura tekstowa → tory w nowej strukturze (nagrywanie, N sektorów,
