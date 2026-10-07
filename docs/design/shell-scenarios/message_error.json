@@ -1,0 +1,33 @@
+{
+ "base": {
+  "columns": [
+   {
+    "key": "name",
+    "label": "Nazwa",
+    "width": 1.0,
+    "align": "left"
+   }
+  ],
+  "rows": [],
+  "index": -1,
+  "empty": "Pusto",
+  "detail": null,
+  "preview": null,
+  "kind": "list",
+  "title": "Ustawienia",
+  "hint": "↑↓ wybierz · OK otwórz · ESC wróć"
+ },
+ "overlay": {
+  "message": "Nagrano 120 m. Nagraj całe okrążenie (co najmniej 200 m).",
+  "level": "error",
+  "kind": "message",
+  "title": "Za krótki przejazd",
+  "hint": "OK zamknij"
+ },
+ "toast": null,
+ "depth": 3,
+ "crumbs": [
+  "Menu",
+  "Ustawienia"
+ ]
+}

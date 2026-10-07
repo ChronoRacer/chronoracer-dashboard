@@ -1,0 +1,59 @@
+{
+ "base": {
+  "items": [
+   {
+    "id": "drive",
+    "label": "Jazda",
+    "detail": "Zegary i mapa, zapis jazdy",
+    "enabled": true
+   },
+   {
+    "id": "race",
+    "label": "Wyścig",
+    "detail": "Wybór toru, okrążenia i sektory",
+    "enabled": true
+   },
+   {
+    "id": "tracks",
+    "label": "Tory",
+    "detail": "Lista, nagrywanie, pendrive",
+    "enabled": true
+   },
+   {
+    "id": "car",
+    "label": "Samochód",
+    "detail": "Toyota Corolla 2.0 Hybrid 2023",
+    "enabled": true
+   },
+   {
+    "id": "sessions",
+    "label": "Sesje",
+    "detail": "Zapisane jazdy i wyścigi",
+    "enabled": true
+   },
+   {
+    "id": "settings",
+    "label": "Ustawienia",
+    "detail": "Profil, układy zegarów, progi",
+    "enabled": true
+   }
+  ],
+  "index": 0,
+  "status": {
+   "car": "Toyota Corolla 2.0 Hybrid 2023",
+   "gpsFix": true,
+   "gpsSats": 14,
+   "obd": true,
+   "alarm": ""
+  },
+  "kind": "home",
+  "title": "Menu",
+  "hint": "←→ wybierz · OK otwórz"
+ },
+ "overlay": null,
+ "toast": null,
+ "depth": 1,
+ "crumbs": [
+  "Menu"
+ ]
+}

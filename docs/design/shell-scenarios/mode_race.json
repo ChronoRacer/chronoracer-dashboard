@@ -1,0 +1,21 @@
+{
+ "base": {
+  "mode": "race",
+  "car": "Toyota Corolla 2.0 Hybrid 2023",
+  "startedAt": 1791380700.0,
+  "track": {
+   "name": "Tor Poznań",
+   "sectors": 3
+  },
+  "kind": "mode",
+  "title": "Wyścig · Tor Poznań",
+  "hint": "↑↓ układ · 1–8 układ o numerze · ESC zakończ"
+ },
+ "overlay": null,
+ "toast": null,
+ "depth": 2,
+ "crumbs": [
+  "Menu",
+  "Wyścig · Tor Poznań"
+ ]
+}

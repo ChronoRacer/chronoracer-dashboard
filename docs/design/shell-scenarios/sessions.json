@@ -1,0 +1,107 @@
+{
+ "base": {
+  "columns": [
+   {
+    "key": "date",
+    "label": "Data",
+    "width": 0.2,
+    "align": "left"
+   },
+   {
+    "key": "kind",
+    "label": "Typ",
+    "width": 0.14,
+    "align": "left"
+   },
+   {
+    "key": "track",
+    "label": "Tor",
+    "width": 0.26,
+    "align": "left"
+   },
+   {
+    "key": "time",
+    "label": "Czas",
+    "width": 0.13,
+    "align": "right"
+   },
+   {
+    "key": "laps",
+    "label": "Okr.",
+    "width": 0.1,
+    "align": "right"
+   },
+   {
+    "key": "best",
+    "label": "Najlepsze",
+    "width": 0.17,
+    "align": "right"
+   }
+  ],
+  "rows": [
+   {
+    "cells": {
+     "date": "07.10 14:05",
+     "kind": "Wyścig",
+     "track": "Tor Poznań",
+     "time": "41:12",
+     "laps": "22",
+     "best": "1:42.31"
+    },
+    "tag": ""
+   },
+   {
+    "cells": {
+     "date": "07.10 11:20",
+     "kind": "Jazda",
+     "track": "—",
+     "time": "23:41",
+     "laps": "—",
+     "best": "—"
+    },
+    "tag": ""
+   },
+   {
+    "cells": {
+     "date": "06.10 18:02",
+     "kind": "Jazda",
+     "track": "—",
+     "time": "1:02:05",
+     "laps": "—",
+     "best": "—"
+    },
+    "tag": ""
+   }
+  ],
+  "index": 0,
+  "empty": "Pusto",
+  "detail": {
+   "title": "Wyścig · Tor Poznań",
+   "lines": [
+    {
+     "label": "Auto",
+     "value": "Toyota Corolla 2.0 Hybrid 2023"
+    },
+    {
+     "label": "Początek",
+     "value": "07.10 14:05"
+    },
+    {
+     "label": "Koniec",
+     "value": "07.10 14:46"
+    }
+   ]
+  },
+  "preview": null,
+  "kind": "list",
+  "title": "Sesje",
+  "hint": "↑↓ wybierz · OK otwórz · ESC wróć"
+ },
+ "overlay": null,
+ "toast": null,
+ "depth": 2,
+ "crumbs": [
+  "Menu",
+  "Sesje"
+ ]
+}
