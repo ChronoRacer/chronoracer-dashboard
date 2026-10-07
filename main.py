@@ -205,6 +205,13 @@ class Dashboard(QObject):
         self._dashboardLevel = 1
         self._selectedSection = -1
         self._sectionSensorSelection = [1, 1, 1]  # module ids (1-7), default "nadzor"
+        # Slot editing (OK selects a slot, module menus, Menu) — only in the
+        # shell's layout editor; in a drive or race the dash only switches
+        # layouts (backend/app/dashboard_ports.py, set_editable()).
+        self._editable = True
+        # Pit-wall button presses go through the app shell like the car's own
+        # keys once main() hands it in (set_remote_router()).
+        self._remote_router = None
 
         self._gaugeMenuActive = [False, False, False]
         self._gaugeAdjusting = [False, False, False]
@@ -1156,7 +1163,7 @@ class Dashboard(QObject):
         if self._uiPublishTimer.isActive():      # flush anything still coalescing
             self._publish_display_state()
         seq_before = self._display_seq
-        self.handle_button(key)
+        (self._remote_router or self.handle_button)(key)
         # QML overlays/modules react synchronously inside handle_button (signal
         # emit + synchronous Loader), so their report_ui calls have landed by now.
         if self._uiPublishTimer.isActive():
@@ -1520,7 +1527,7 @@ class Dashboard(QObject):
         self.buttonPressed.emit(button)
 
         if button == "Menu":
-            if level in _OVERLAY_LEVELS:
+            if level in _OVERLAY_LEVELS or not self._editable:
                 return
             for i in range(_N_SECTIONS):
                 self._gaugeMenuActive[i] = False
@@ -1548,7 +1555,7 @@ class Dashboard(QObject):
             if button == "Cancel" and self._currentView == "stop":
                 self.set_view("overview")
                 return
-            if button == "OK" and self._currentView == "overview":
+            if button == "OK" and self._currentView == "overview" and self._editable:
                 self.selectedSection = 1
                 self.dashboardLevel = LEVEL_SECTION
             return
@@ -1687,6 +1694,11 @@ class Dashboard(QObject):
 
     @Slot(str)
     def send_driver_message(self, message: str):
+        self.post_driver_message(message)
+        self.close_driver_messages()
+
+    def post_driver_message(self, message: str) -> None:
+        """A driver → pit-wall message: into the inbox and onto the bus."""
         self._inbox.add_outgoing(message)
         self.inboxChanged.emit()
         self._bus.publish("event/driver_message", {
@@ -1694,7 +1706,41 @@ class Dashboard(QObject):
             "driver":  self.activeProfileName,
             "ts":      time.time(),
         })
-        self.close_driver_messages()
+
+    # ---------- APP SHELL PORT (backend/app/dashboard_ports.py) ----------
+    def set_editable(self, editable: bool) -> None:
+        """Whether OK may select a slot and open module menus — the shell's
+        layout editor only; in a drive or race the dash only switches layouts.
+        Turning editing off puts the dash back at rest."""
+        self._editable = bool(editable)
+        if not self._editable and self._dashboardLevel in (LEVEL_SECTION, LEVEL_GAUGE_MENU):
+            for i in range(_N_SECTIONS):
+                self._gaugeMenuActive[i] = False
+                self._gaugeAdjusting[i] = False
+            self.gaugeMenuActiveChanged.emit()
+            self.gaugeAdjustingChanged.emit()
+            self.selectedSection = -1
+            self.dashboardLevel = LEVEL_NORMAL
+
+    @property
+    def editable(self) -> bool:
+        return self._editable
+
+    def level_name(self) -> str:
+        """"rest" (plain layout), "section" (a slot selected), "module" (a
+        module's menu open), "overlay" (an old overlay screen)."""
+        return {LEVEL_NORMAL: "rest", LEVEL_SECTION: "section",
+                LEVEL_GAUGE_MENU: "module"}.get(self._dashboardLevel, "overlay")
+
+    def ack_pending(self) -> bool:
+        """An alarm, flag or pit message is on screen waiting for OK/Cancel."""
+        return bool(self.isWarningActive or self.hasFlagOverlay
+                    or self.takeoverState.get("state") == "pending")
+
+    def set_remote_router(self, route) -> None:
+        """Pit-wall button presses go to `route(key)` (the app shell) instead
+        of straight to handle_button, so the remote drives the same screens."""
+        self._remote_router = route
 
     @Slot()
     def close_settings_menu(self):
