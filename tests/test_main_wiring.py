@@ -10,7 +10,7 @@ import pathlib
 import pytest
 
 import main
-from backend.app.wiring import build_shell, car_channels
+from backend.app.wiring import build_shell
 from backend.cars.catalog import CarCatalog
 from backend.cars.profile import load_profile
 from backend.cars.selection import JsonCarSelection
@@ -60,7 +60,7 @@ def app(qapp, tmp_repo):
     (tmp_repo / "tracks").mkdir()
     shell = build_shell(bus=bus, dashboard=dashboard, driver_manager=dm, registry=registry, controls=controls,
                         state_store=store, car_id="corolla_hev", car_name=car.name,
-                        car_keys=car_channels({"rpm": "toyota_poll", "gps_sats": "racebox"}),
+                        channel_sources={"rpm": "toyota_poll", "gps_sats": "racebox"},
                         root=str(tmp_repo), cfg=cfg, recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),
                         restarter=NoRestart(), media=NoMedia())
@@ -121,11 +121,6 @@ def test_a_race_arms_the_timer_with_the_track(app):
     assert not shell.timer.armed
 
 
-def test_car_keys_leave_out_gps_and_simulator():
-    assert car_channels({"rpm": "toyota_poll", "gps_sats": "racebox", "simulated_temp": "sim",
-                         "tire_pressure_fl": "tpms_rtl433"}) == ["rpm", "tire_pressure_fl"]
-
-
 def test_window_loads_the_way_main_loads_it(app, qapp):
     """car/DashWindow.qml with the import path and the four context
     properties main() gives it (review 2026-10-07: without the import path
@@ -162,3 +157,16 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     assert shell.navigator.snapshot()["base"]["kind"] == "mode" and warnings == []
     bridge.stop()
     timing.stop()
+
+
+def test_fuel_lap_average_leaves_uncertain_laps_out(qapp):
+    """The laps-to-flag estimate averages recent laps; a lap whose start/finish
+    crossing was missed (two laps long, certain false) would skew it."""
+    from backend.data_bus.telemetry_bus import TelemetryBus as Bus
+    from backend.race.timers import RaceTimer, StintTimer
+    bus = Bus()
+    laps = [{"lap_num": 4, "lap_time": 121.0, "certain": False}, {"lap_num": 3, "lap_time": 61.0},
+            {"lap_num": 2, "lap_time": 59.0, "certain": True}, {"lap_num": 1, "lap_time": 60.0}]
+    admin = main.AdminBackend(RaceTimer(bus), StintTimer(bus), bus, fuel_provider=lambda: 0.0,
+                              lap_times_provider=lambda: laps)
+    assert admin._avg_lap_secs() == pytest.approx(60.0)

@@ -80,4 +80,6 @@ class MessagesPort(Protocol):
 
 class StatusProvider(Protocol):
     def status(self) -> dict:
-        """{"car": str, "gpsFix": bool, "gpsSats": int, "obd": bool, "alarm": str}"""
+        """{"car": str, "gpsFix": bool, "gpsSats": int, "obd": bool, "alarm": str,
+        "sources": {source type: delivering now}} — "obd": any of the car's own
+        sources delivering; the GPS fields only while the GPS source delivers."""

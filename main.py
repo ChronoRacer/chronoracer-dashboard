@@ -2565,10 +2565,11 @@ class AdminBackend(QObject):
     def _avg_lap_secs(self) -> float:
         """Average of the last 5 completed lap times (from the lap_times_provider
         callback, newest-first — see Dashboard.gpsLapTimes), falling back to
-        targetLapTime, or 0 if neither is known."""
+        targetLapTime, or 0 if neither is known. An uncertain lap (a missed
+        start/finish crossing can make it two laps long) is left out."""
         laps = self._lap_times_provider() if self._lap_times_provider else None
         secs = []
-        for entry in list(laps or [])[:5]:
+        for entry in [e for e in (laps or []) if not (isinstance(e, dict) and e.get("certain") is False)][:5]:
             v = entry.get("lap_time") if isinstance(entry, dict) else entry
             try:
                 v = float(v)
@@ -2830,7 +2831,9 @@ def main():
     cfg = {k: getattr(config, k) for k in dir(config) if k.isupper()}
     car_catalog = CarCatalog(root)
     car_selection = JsonCarSelection(os.path.join(root, getattr(config, "CAR_SELECTION_PATH", "car_selection.json")))
-    car_id = resolve_car(os.environ.get("CAR_PROFILE"), car_selection.load(), config.CAR_PROFILE, car_catalog)
+    env_car = os.environ.get("CAR_PROFILE")
+    car_id = resolve_car(env_car, car_selection.load(), config.CAR_PROFILE, car_catalog)
+    car_pinned = bool(env_car) and car_id == env_car     # the environment decided: the menu can't change it
     car = load_profile(car_id, root=root, limits_path=getattr(config, "CAR_LIMITS_PATH", "car_limits.json"))
     print(f"[car] {car.name} (cars/{car_id}.json)", flush=True)
     sources = start_sources(car, bus, cfg)
@@ -2894,14 +2897,14 @@ def main():
     # or records until the driver enters a mode.
     from backend.app.restart import ExecRestarter
     from backend.app.timing_bridge import TimingBridge
-    from backend.app.wiring import build_shell, car_channels
+    from backend.app.wiring import build_shell
     from backend.shell.bridge import ShellBridge
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
     shell = build_shell(bus=bus, dashboard=dashboard, driver_manager=driver_manager, registry=registry,
                         controls=controls, state_store=state_store, car_id=car_id, car_name=car.name,
-                        car_keys=car_channels(sources.owner), root=root, cfg=cfg,
+                        channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
-                        restarter=restarter)
+                        restarter=restarter, car_pinned=car_pinned)
     shell_bridge = ShellBridge(shell.navigator, mirror=dashboard.report_ui)
     timing_bridge = TimingBridge(bus)
     dashboard.set_editable(False)

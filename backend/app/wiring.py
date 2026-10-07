@@ -10,14 +10,13 @@ main menu with the lap timer disarmed (driver ruling 2026-10-07).
 """
 import os
 from dataclasses import dataclass
-from typing import Iterable, Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPort, DriverLayoutsPort,
                                         DriverProfilesPort, RegistryLimitsPort)
 from backend.app.restart import AppRestarter
 from backend.app.status import AppStatus
-from backend.cars.catalog import CarCatalog, source_role
-from backend.cars.selection import CarSelectionStore
+from backend.cars.contracts import CarDirectory, CarSelectionStore
 from backend.screens.factory import AppDeps, AppScreens
 from backend.sessions.manager import SessionManager
 from backend.sessions.contracts import SessionRecorder
@@ -48,17 +47,11 @@ class Shell:
         self.gps.stop()
 
 
-def car_channels(owner: dict) -> list[str]:
-    """Channels that come from the car itself (not the GPS or the simulator):
-    only they say whether the car talks."""
-    return sorted(k for k, source in owner.items() if source_role(source) == "car")
-
-
 def build_shell(*, bus, dashboard, driver_manager, registry, controls, state_store,
-                car_id: str, car_name: str, car_keys: Iterable[str], root: str, cfg: dict,
-                recorders: Sequence[SessionRecorder], catalog: CarCatalog,
+                car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
+                recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
-                media: Optional[MediaMounts] = None) -> Shell:
+                media: Optional[MediaMounts] = None, car_pinned: bool = False) -> Shell:
     gps = GpsFeed(bus)
     gps.start()
     timer = GateLapTimer(min_lap_s=float(cfg.get("GPS_MIN_LAP_TIME", 10.0)),
@@ -68,13 +61,13 @@ def build_shell(*, bus, dashboard, driver_manager, registry, controls, state_sto
     gps.add_listener(recorder.on_sample)          # records only between start() and stop()
     sessions = SessionManager(list(recorders))
     session_repo = SqliteSessionRepository(os.path.join(root, cfg.get("DRIVE_DB_PATH", "obd_logs/drives.db")))
-    status = AppStatus(car_name, lambda: gps.last, state_store.get_sensor_timestamps, list(car_keys),
+    status = AppStatus(car_name, lambda: gps.last, state_store.get_sensor_timestamps, dict(channel_sources),
                        lambda: dashboard.activeWarnings)
     deps = AppDeps(
         car_id=car_id, car_name=car_name, dash=DashboardDashPort(dashboard), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
         track_sources=[UsbTrackSource(media or RemovableMedia())], recorder=recorder, session_repo=session_repo,
-        cars=catalog, car_selection=selection, restarter=restarter,
+        cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
         profiles=DriverProfilesPort(dashboard, driver_manager),
         layouts=DriverLayoutsPort(dashboard, driver_manager),
         limits=RegistryLimitsPort(registry, controls),

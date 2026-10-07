@@ -13,8 +13,9 @@ lap or records a session):
 Every change goes through a port (backend/app/ports.py), so the dash, the
 pit-wall mirror and the controls policy see it exactly as before.
 """
+from dataclasses import dataclass
 from functools import partial
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from backend.app.ports import ChannelLimit, DashPort, LayoutsPort, LimitsPort, MessagesPort, ProfilesPort
 from backend.shell import fmt
@@ -26,43 +27,56 @@ NAME_LEN = 20                    # profile and layout names
 NEW = ("new",)                   # key of a "+ Nowy …" row: never equal to a name or an index
 LAYOUTS = ("układ", "układy", "układów")
 CHANNELS = ("kanał", "kanały", "kanałów")
-ENTRIES = (("profiles", "Profil kierowcy"), ("layouts", "Układy zegarów"),
-           ("limits", "Progi alarmów"), ("messages", "Wiadomość do boksu"))
 STALE_LAYOUT = "Lista układów zmieniła się — wybierz układ jeszcze raz"
+
+
+@dataclass(frozen=True)
+class SettingsEntry:
+    """One line of Ustawienia: its name, what it holds now (beside the name)
+    and the screen it opens — None when the app has nothing behind it: the
+    line is shown, greyed out."""
+    label: str
+    detail: Callable[[], str]
+    open: Optional[Callable[[], Screen]]
 
 
 class SettingsScreen(MenuScreen):
     """The details beside the entries are re-read whenever this menu is back
-    on top, so they show a change made one level down. An entry whose port
-    the app doesn't have is shown but can't be opened."""
+    on top, so they show a change made one level down."""
 
-    def __init__(self, profiles: Optional[ProfilesPort], layouts: Optional[LayoutsPort],
-                 limits: Optional[LimitsPort], messages: Optional[MessagesPort],
-                 open_entry: Callable[[str], Screen]):
-        self._ports = {"profiles": profiles, "layouts": layouts, "limits": limits, "messages": messages}
-        self._open = open_entry
+    def __init__(self, entries: Sequence[SettingsEntry]):
+        self._entries = list(entries)
         super().__init__("Ustawienia", self._items())
 
-    def _detail(self, entry: str) -> str:
-        port = self._ports[entry]
-        if entry == "profiles":
-            return port.active()
-        if entry == "layouts":
-            return fmt.plural(len(port.layouts()), LAYOUTS)
-        if entry == "limits":
-            return fmt.plural(len(port.channels()), CHANNELS)
-        return ""
-
     def _items(self) -> list[MenuItem]:
-        return [MenuItem(label, partial(self._enter, entry), self._detail(entry))
-                if self._ports[entry] is not None else MenuItem(label, lambda: None, "niedostępne", False)
-                for entry, label in ENTRIES]
+        return [MenuItem(e.label, partial(self._enter, e), e.detail()) if e.open is not None
+                else MenuItem(e.label, lambda: None, "niedostępne", False) for e in self._entries]
 
-    def _enter(self, entry: str) -> None:
-        self.nav.push(self._open(entry))
+    def _enter(self, entry: SettingsEntry) -> None:
+        self.nav.push(entry.open())
 
     def on_resume(self) -> None:
         self.items = self._items()
+
+
+def profiles_entry(profiles: Optional[ProfilesPort]) -> SettingsEntry:
+    return SettingsEntry("Profil kierowcy", lambda: profiles.active(),
+                         (lambda: ProfilesScreen(profiles)) if profiles is not None else None)
+
+
+def layouts_entry(layouts: Optional[LayoutsPort], make_editor: Callable[[int, str], Screen]) -> SettingsEntry:
+    return SettingsEntry("Układy zegarów", lambda: fmt.plural(len(layouts.layouts()), LAYOUTS),
+                         (lambda: LayoutsScreen(layouts, make_editor)) if layouts is not None else None)
+
+
+def limits_entry(limits: Optional[LimitsPort]) -> SettingsEntry:
+    return SettingsEntry("Progi alarmów", lambda: fmt.plural(len(limits.channels()), CHANNELS),
+                         (lambda: ChannelLimitsScreen(limits)) if limits is not None else None)
+
+
+def messages_entry(messages: Optional[MessagesPort]) -> SettingsEntry:
+    return SettingsEntry("Wiadomość do boksu", lambda: "",
+                         (lambda: MessagesScreen(messages)) if messages is not None else None)
 
 
 # ── driver profiles ──────────────────────────────────────────────────────────

@@ -19,9 +19,14 @@ def _xy(p: XY) -> list[float]:
 
 def thin(points: Sequence[XY], max_points: int = MAX_POINTS) -> list[XY]:
     """At most `max_points` vertices, keeping the shape (Douglas–Peucker with a
-    growing tolerance)."""
+    growing tolerance). A very dense line (a file with 20 000 points) is first
+    cut to every k-th point: for a drawing that loses nothing, and it keeps
+    the simplification off the menu's time (~2.8 s on the Pi otherwise)."""
     if len(points) <= max_points:
         return list(points)
+    if len(points) > 8 * max_points:
+        k = -(-len(points) // (4 * max_points))
+        points = list(points[::k]) + ([points[-1]] if (len(points) - 1) % k else [])
     return [points[i] for i in geo.simplify_to(points, max_points, 0.5)]
 
 

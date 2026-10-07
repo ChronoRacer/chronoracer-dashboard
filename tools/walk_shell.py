@@ -94,7 +94,7 @@ def main(argv=None):
 
     import main as app_main
     from backend.app.timing_bridge import TimingBridge
-    from backend.app.wiring import build_shell, car_channels
+    from backend.app.wiring import build_shell
     from backend.cars.catalog import CarCatalog
     from backend.cars.profile import load_profile
     from backend.cars.selection import JsonCarSelection
@@ -165,7 +165,7 @@ def main(argv=None):
                         flush_secs=0.05)
     drives.start()
     shell = build_shell(bus=bus, dashboard=dashboard, driver_manager=dm, registry=registry, controls=controls,
-                        state_store=store, car_id="corolla_hev", car_name=car.name, car_keys=car_channels(owner),
+                        state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
                         root=str(work), cfg={"TRACK_PROFILES_DB": "tracks/track_profiles.db",
                                              "DRIVE_DB_PATH": "obd_logs/drives.db", "GPS_MIN_LAP_TIME": 10.0,
                                              "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},
