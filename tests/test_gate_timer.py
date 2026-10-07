@@ -446,3 +446,42 @@ def test_lap_longer_than_one_and_a_half_track_lengths_is_uncertain():
     assert double.lap_time == pytest.approx(2 * LAP_S, abs=0.01)
     assert double.valid is False and double.best_lap_time is None and double.certain is False
     assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01) and real.certain
+
+
+# ── bad fixes (review 2026-10-07) ────────────────────────────────────────────
+
+def _with_bad_fix(samples, t, s_bad):
+    """The samples with the one nearest time t moved to arc length s_bad."""
+    i = min(range(len(samples)), key=lambda k: abs(samples[k].t - t))
+    lat, lon = PROJ.to_latlon(xy_at(s_bad))
+    samples[i] = GpsSample(t=samples[i].t, lat=lat, lon=lon, fix=True, sats=14)
+    return samples
+
+
+def test_one_fix_far_behind_the_car_leaves_the_lap_clean():
+    """One fix 160 m behind the car in lap 2 used to add a whole lap to the
+    lap's distance, so the lap came out uncertain and never the best."""
+    drive = Drive(START).to(3 * LAP_M + SF_S + 20, 20.0)
+    t = drive.t_at(SF_S + LAP_M + 600)
+    _, sink = run(_with_bad_fix(drive.samples(), t, SF_S + LAP_M + 600 - 160))
+    first, second = sink.laps()[:2]
+    assert second.certain and second.valid and second.lap_time == pytest.approx(LAP_S, abs=0.01)
+    assert first.certain and second.best_lap_time == pytest.approx(LAP_S, abs=0.01)
+
+
+def test_a_bad_fix_across_the_line_is_not_a_lap():
+    """The car 300 m before the line, one fix just past it: its straight
+    steps cross the start/finish gate, but no car gets there in 0.04 s."""
+    drive = Drive(START).to(2 * LAP_M + SF_S + 20, 20.0)
+    t = drive.t_at(LAP_M + SF_S - 300)
+    _, sink = run(_with_bad_fix(drive.samples(), t, LAP_M + SF_S + 5))
+    assert [lap.lap_time for lap in sink.laps()] == [pytest.approx(LAP_S, abs=0.01)] * 2
+
+
+def test_when_the_first_fix_was_the_bad_one_timing_carries_on():
+    """The very first fix after arming is off by 500 m: the fixes after it
+    disagree with it, so after a few of them they are trusted instead."""
+    drive = Drive(START).to(2 * LAP_M + SF_S + 20, 20.0)
+    samples = _with_bad_fix(drive.samples(), drive.t0, START + 500)
+    _, sink = run(samples)
+    assert [lap.lap_time for lap in sink.laps()] == [pytest.approx(LAP_S, abs=0.01)] * 2

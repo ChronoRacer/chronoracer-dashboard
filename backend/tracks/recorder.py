@@ -19,6 +19,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence
 
+from backend.gps.motion import plausible_step
 from backend.gps.sample import GpsSample
 from backend.tracks.geo import (XY, LatLon, LocalProjection, cross, cumulative_lengths, direction_at,
                                 distance_m, gate_across, point_at, polyline_length, segment_intersection,
@@ -32,10 +33,6 @@ LOOP_SEARCH_FROM_M = 50.0              # the closing crossing is looked for this
 MIN_SECTOR_SPACING_M = 20.0            # between gates, and from the start/finish at either end
 SIMPLIFY_TOLERANCE_M = 1.0
 CENTERLINE_MAX_POINTS = MAX_CENTERLINE_POINTS   # what build_track keeps
-# A step longer than this speed allows (plus slack for receive-time jitter) is
-# a GPS glitch, not driving: 120 m/s ≈ 430 km/h.
-_MAX_SPEED_MS = 120.0
-_JUMP_SLACK_M = 20.0
 
 
 class TrackRecorder:
@@ -82,7 +79,7 @@ class TrackRecorder:
                 if dt <= 0.0:                          # repeated or out-of-order sample
                     return
                 step = distance_m(self._points[-1], p)
-                if step < self.MIN_STEP_M or step > _MAX_SPEED_MS * dt + _JUMP_SLACK_M:
+                if step < self.MIN_STEP_M or not plausible_step(step, dt):   # a GPS glitch
                     return
                 self._distance += step
             self._points.append(p)
