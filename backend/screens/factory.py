@@ -4,19 +4,31 @@ it needs. It is the shell's composition root: main() fills AppDeps once,
 and screens ask the factory for the next screen instead of knowing every
 service themselves.
 """
+from __future__ import annotations
+
 import time
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from backend.app.ports import DashPort, StatusProvider
+from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, MessagesPort, ProfilesPort,
+                               StatusProvider)
 from backend.modes.base import Sessions
 from backend.modes.drive import DriveMode
 from backend.modes.race import RaceMode, SampleFeed
 from backend.screens.home import HomeScreen
-from backend.screens.modes import ModeScreen, RaceTrackPickScreen, TrackCatalog
+from backend.screens.modes import ModeScreen, RaceTrackPickScreen
 from backend.shell.screen import Screen
 from backend.timing.base import LapTimer, TimingSink
 from backend.tracks.model import Track
+
+if TYPE_CHECKING:
+    from backend.app.restart import AppRestarter
+    from backend.cars.catalog import CarCatalog
+    from backend.cars.selection import CarSelectionStore
+    from backend.sessions.repository import SessionRepository
+    from backend.tracks.recorder import TrackRecorder
+    from backend.tracks.repository import TrackRepository
+    from backend.tracks.sources import TrackSource
 
 
 @dataclass
@@ -26,10 +38,21 @@ class AppDeps:
     dash: DashPort
     status: StatusProvider
     sessions: Sessions
-    tracks: TrackCatalog
+    tracks: TrackRepository
     timer: LapTimer
     gps: SampleFeed
     timing_sink: TimingSink
+    track_sources: Sequence[TrackSource] = ()          # the pendrive today, the pit wall later
+    recorder: Optional[TrackRecorder] = None           # fed by the GPS feed; records only when started
+    session_repo: Optional[SessionRepository] = None
+    cars: Optional[CarCatalog] = None
+    car_selection: Optional[CarSelectionStore] = None
+    restarter: Optional[AppRestarter] = None
+    profiles: Optional[ProfilesPort] = None
+    layouts: Optional[LayoutsPort] = None
+    limits: Optional[LimitsPort] = None
+    messages: Optional[MessagesPort] = None
+    gate_length_m: float = 30.0                        # gates of a recorded track (config TRACK_GATE_LENGTH_M)
     clock: Callable[[], float] = field(default=time.time)
 
 
