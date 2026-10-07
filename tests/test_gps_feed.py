@@ -3,6 +3,8 @@ Tests for backend/timing/feed.py — the RaceBox's event/gps_sample turned
 into GpsSample values (GPS time of week, week rollover, malformed payloads)
 and fanned out to listeners. Plain TelemetryBus, no threads, no hardware.
 """
+from dataclasses import dataclass, field
+
 import pytest
 
 from backend.data_bus.telemetry_bus import TelemetryBus
@@ -182,3 +184,24 @@ def test_feed_uses_the_injected_adapter():
     feed.start()
     bus.publish(TOPIC, _data(itow_ms=None))
     assert got[0].t == 42.0
+
+
+def test_an_unhashable_failing_listener_can_still_be_removed(capsys):
+    @dataclass
+    class Collector:                          # eq=True, so instances aren't hashable
+        got: list = field(default_factory=list)
+
+        def __call__(self, sample):
+            self.got.append(sample)
+            raise RuntimeError("full")
+
+    bus = TelemetryBus()
+    feed = GpsFeed(bus)
+    collector = Collector()
+    feed.add_listener(collector)
+    feed.start()
+    bus.publish(TOPIC, _data())
+    feed.remove_listener(collector)
+    bus.publish(TOPIC, _data(itow_ms=1040))
+    assert len(collector.got) == 1
+    assert "full" in capsys.readouterr().out
