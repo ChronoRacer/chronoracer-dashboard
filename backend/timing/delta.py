@@ -17,6 +17,7 @@ import bisect
 import math
 from typing import Optional
 
+from backend.gps.motion import reachable_m
 from backend.tracks import geo
 from backend.tracks.geo import XY, LocalProjection
 from backend.tracks.model import Track
@@ -56,6 +57,7 @@ class LapProgress:
         self._off_line = False                   # the last position was farther than REFIND_M
         self._lap_t0: Optional[float] = None
         self._along = 0.0                        # distance in this lap, unwrapped around the line
+        self._along_t: Optional[float] = None    # sample time of the last accepted position
         self._steps = 0.0                        # distance from summed steps (no centre line)
         self._last_xy: Optional[XY] = None
         self._trace_s: list[float] = [0.0]       # this lap: distance …
@@ -74,6 +76,7 @@ class LapProgress:
         """A lap starts at sample time t; `at` = where the line was crossed."""
         self._lap_t0 = t
         self._along = 0.0
+        self._along_t = t
         self._steps = 0.0
         self._last_xy = at
         self._trace_s, self._trace_t = [0.0], [0.0]
@@ -98,13 +101,22 @@ class LapProgress:
             self._last_xy = xy
             return self._steps, 0.0, None
         length = self.length_m
+        search_state = (self._idx, self._off_line, self._last_refind)
         raw = (self._locate(xy, t) - self._s0) % length
         # Unwrap around the loop, forward first: a car only ever goes a little
         # way back (GPS noise, a spin), so just after the start a point a metre
         # short of the line is at -1 m, not at the end of the lap, while a jump
         # far ahead after a dropout stays ahead.
         floor = self._along - min(BACKWARD_M, length / 2.0)
-        self._along = floor + (raw - floor) % length
+        along = floor + (raw - floor) % length
+        if self._along_t is not None and abs(along - self._along) > reachable_m(t - self._along_t):
+            # More track than a car covers in the time: the position snapped to
+            # another stretch of the line (the far side of a hairpin) or the fix
+            # was bad. The lap stays where it was, and so does the search, so
+            # one such point can't add a whole lap to the distance.
+            self._idx, self._off_line, self._last_refind = search_state
+        else:
+            self._along, self._along_t = along, t
         distance = min(max(self._along, 0.0), length)
         if distance > self._trace_s[-1]:
             self._trace_s.append(distance)

@@ -117,7 +117,7 @@ def test_far_from_the_last_position_searches_the_whole_line():
     p = LapProgress(rect_track(centerline_step=2.0))
     p.start_lap(0.0, at(p, SF_S))
     p.update(0.04, at(p, SF_S + 0.8))
-    distance, _, _ = p.update(1.0, at(p, SF_S + 700.0))      # e.g. after a long dropout
+    distance, _, _ = p.update(12.0, at(p, SF_S + 700.0))     # after a 12 s dropout at ~58 m/s
     assert distance == pytest.approx(700.0, abs=0.01)
 
 
@@ -128,7 +128,7 @@ def test_centre_line_not_starting_at_the_line_or_not_closed():
     p = LapProgress(track)
     assert p.length_m == pytest.approx(LAP_M)
     p.start_lap(0.0, at(p, SF_S))
-    distance, fraction, _ = p.update(1.0, at(p, SF_S + 250.0))
+    distance, fraction, _ = p.update(10.0, at(p, SF_S + 250.0))
     assert distance == pytest.approx(250.0, abs=0.01)
     assert fraction == pytest.approx(250.0 / LAP_M)
 
@@ -165,3 +165,25 @@ def test_off_the_line_the_whole_line_is_searched_once_a_second(monkeypatch):
     for i in range(1, 51):                                    # 2 s at 25 Hz, 60 m north of the line
         p.update(i * 0.04, (x, y + 60.0))
     assert 2 <= len(calls) <= 3
+
+
+# ── a bad fix or a snap to another stretch (review 2026-10-07) ────────────────
+
+@pytest.mark.parametrize("off", [-160.0, -90.0, 160.0, 600.0])
+def test_one_position_a_car_cannot_reach_moves_nothing(off):
+    """A point `off` metres along the track from the car, 0.04 s after the
+    last one: no car gets there. It used to add a whole lap to the distance
+    (160 m back unwrapped as 1040 m ahead), so a clean lap read as more than
+    one and a half laps — 'uncertain', never the best."""
+    p = LapProgress(rect_track(centerline_step=2.0))
+    p.start_lap(0.0, at(p, SF_S))
+    t = 0.0
+    for i in range(1, 301):                                   # 300 m at 25 m/s
+        t = i * 0.04
+        p.update(t, at(p, SF_S + i * 1.0))
+    before = p.lap_distance_m
+    p.update(t + 0.04, at(p, SF_S + 300.0 + off))
+    assert p.lap_distance_m == pytest.approx(before, abs=0.01)
+    for i in range(2, 50):
+        distance, _, _ = p.update(t + i * 0.04, at(p, SF_S + 300.0 + i))
+    assert p.lap_distance_m == pytest.approx(349.0, abs=0.5) and distance == pytest.approx(349.0, abs=0.5)

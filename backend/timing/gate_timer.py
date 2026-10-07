@@ -33,17 +33,20 @@ thread; one lock covers the state and the sink calls, so a lap is never
 reported to a sink that has been reset since. Sinks run on the GPS thread
 with that lock held: they must be quick and must not wait for the GUI thread.
 """
+import math
 import threading
 from typing import Optional
 
+from backend.gps.motion import plausible_step
+from backend.gps.sample import GpsSample
 from backend.timing.base import LapResult, TimingSink, TimingSinks
 from backend.timing.delta import LapProgress
-from backend.gps.sample import GpsSample
 from backend.tracks import geo
 from backend.tracks.geo import XY, LocalProjection
 from backend.tracks.model import Track
 
 PROGRESS_EVERY_S = 0.1                 # sink.progress() at most 10 times per second
+TRUST_AFTER_REJECTS = 3                # bad fixes in a row after which the last good one is the odd one out
 
 
 class GateLapTimer:
@@ -99,12 +102,28 @@ class GateLapTimer:
             if self._track is None or not sample.fix:
                 return
             xy = self._proj.to_xy((sample.lat, sample.lon))
-            prev, self._prev = self._prev, (sample.t, xy)
+            prev = self._prev
             if prev is None:
+                self._prev = (sample.t, xy)
                 return
             events: list[tuple] = []
             t0, p0 = prev
             dt = sample.t - t0
+            if dt > 0.0 and not plausible_step(math.dist(p0, xy), dt):
+                # Farther than a car gets in dt: a bad fix, dropped — its
+                # straight steps could cross a gate the car never reached.
+                # When fixes keep disagreeing with the last one, that one was
+                # the bad fix: carry on from here (as after a short hole).
+                self._rejected += 1
+                if self._rejected < TRUST_AFTER_REJECTS:
+                    return
+                self._rejected = 0
+                self._prev = (sample.t, xy)
+                self._on_position(sample.t, xy, events)
+                self._emit(events)
+                return
+            self._rejected = 0
+            self._prev = (sample.t, xy)
             if 0.0 < dt <= self._max_gap:
                 for k, gate in self._crossings(p0, xy):
                     point = (p0[0] + k * (xy[0] - p0[0]), p0[1] + k * (xy[1] - p0[1]))
@@ -119,6 +138,7 @@ class GateLapTimer:
 
     def _clear(self) -> None:
         self._prev: Optional[tuple[float, XY]] = None   # last fix: (t, xy)
+        self._rejected = 0                               # bad fixes in a row since it
         self._last_crossing: dict[int, float] = {}       # gate -> time of its last counted crossing
         self._lap = 0                                    # lap running; 0 = waiting for the first crossing
         self._lap_start: Optional[float] = None
