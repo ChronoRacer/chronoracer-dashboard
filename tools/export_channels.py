@@ -90,6 +90,21 @@ NAMES = {
     "fuel_trim_short": "stft", "fuel_trim_long": "ltft", "lambda_target": "lambda_cmd",
     "lambda": "lambda", "o2_current": "o2_current", "baro_pressure": "baro",
     "battery_voltage": "batt_volt", "ambient_temp": "ambient_temp", "fuel_litres": "fuel_l",
+    "gps_latitude": "gps_lat", "gps_longitude": "gps_lon", "gps_speed": "gps_speed",
+    "gps_heading": "gps_heading", "gps_altitude": "gps_alt", "gps_sats": "gps_sats",
+    "gps_hdop": "gps_pdop", "gps_fix_quality": "gps_fix",
+}
+
+# GPS (RaceBox Mini, ~25 Hz): range and description (unit from the channel description).
+GPS = {
+    "gps_latitude": (-90, 90, "Szerokość geograficzna (WGS84); tylko przy fixie."),
+    "gps_longitude": (-180, 180, "Długość geograficzna (WGS84); tylko przy fixie."),
+    "gps_speed": (0, 300, "Prędkość nad ziemią z GPS; tylko przy fixie."),
+    "gps_heading": (0, 360, "Kierunek jazdy z GPS, 0 = północ, zgodnie z zegarem; tylko przy fixie."),
+    "gps_altitude": (-500, 9000, "Wysokość nad poziomem morza; tylko przy fixie."),
+    "gps_sats": (0, 40, "Liczba satelitów użytych do pozycji."),
+    "gps_hdop": (0, 99.99, "PDOP: rozrzut satelitów na niebie, im mniej tym dokładniej (poniżej 2 dobrze)."),
+    "gps_fix_quality": (0, 3, "Jakość pozycji: 0 brak, 2 = 2D, 3 = 3D (pełna)."),
 }
 
 
@@ -104,6 +119,10 @@ def build() -> dict:
             d = BY_KEY[k]
             rows.append({"name": NAMES[k], "unit": d["unit"], "min": d["min"], "max": d["max"],
                          "description": META[k][0]})
+    from backend.data_sources.racebox_service import RaceBoxService
+    for k in sorted(RaceBoxService.channels(None), key=list(GPS).index):
+        lo, hi, desc = GPS[k]
+        rows.append({"name": NAMES[k], "unit": BY_KEY[k]["unit"], "min": lo, "max": hi, "description": desc})
     return {"car": "Toyota Corolla 2.0 Hybrid 2023", "sensors": rows}
 
 
