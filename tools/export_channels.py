@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-export_channels.py — the Corolla's channel list as JSON (docs/corolla_channels.json):
-what each channel is, where it comes from, how the raw bytes become a number,
-its scale, limits and how sure we are. Built from the code (poll tables, channel
-descriptions, car profile) plus the hand-written notes in META, so the file
-can't drift from what the app reads — tests/test_export_channels.py checks it.
+export_channels.py — the Corolla's measurements as JSON (docs/corolla_channels.json),
+the template for data sent on to an analysis server: per sensor a name (max 12
+ASCII chars), unit, range and what it is. Built from the code (poll tables,
+channel descriptions) plus the notes in META, so the file can't drift from what
+the app reads — tests/test_export_channels.py checks it. META also keeps how
+each value is decoded and how sure we are (for the docs, not in the JSON).
 
     ./venv/bin/python tools/export_channels.py            # rewrite the JSON
 """
@@ -14,9 +15,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from backend.cars.profile import load_profile  # noqa: E402
 from backend.channels.definitions import BY_KEY  # noqa: E402
-from backend.data_sources.toyota_poll_service import ECU_FOR, FAST, SLOW  # noqa: E402
+from backend.data_sources.toyota_poll_service import FAST, SLOW  # noqa: E402
 
 OUT = ROOT / "docs" / "corolla_channels.json"
 
@@ -80,53 +80,33 @@ META = {
 }
 
 
+# Name on the wire: at most 12 ASCII characters, unique.
+NAMES = {
+    "steering_angle": "steer_angle", "brake_pressure_raw": "brake_prs", "brake_pressure_raw_b": "brake_prs_b",
+    "wheel_speed_fr": "wheel_fr", "wheel_speed_fl": "wheel_fl", "wheel_speed_rr": "wheel_rr",
+    "wheel_speed_rl": "wheel_rl", "accel_long": "accel_long", "accel_lat": "accel_lat",
+    "accel_pedal": "accel_pedal", "speed": "speed", "rpm": "rpm", "brake_switch": "brake_sw",
+    "steering_torque_raw": "steer_torque", "hv_battery_soc": "hv_soc", "coolant_temp": "coolant_temp",
+    "oil_temp": "oil_temp", "intake_temp": "intake_temp", "throttle": "throttle",
+    "engine_load": "engine_load", "air_flow": "maf", "ignition_timing": "ign_timing",
+    "fuel_trim_short": "stft", "fuel_trim_long": "ltft", "lambda_target": "lambda_cmd",
+    "lambda": "lambda", "o2_current": "o2_current", "baro_pressure": "baro",
+    "battery_voltage": "batt_volt", "ambient_temp": "ambient_temp", "fuel_litres": "fuel_l",
+}
+
+
 def build() -> dict:
-    limits = load_profile("corolla_hev", root=str(ROOT), limits_path="/nonexistent").limits()
+    """Measurement definitions for the server: name, unit, range, what it is."""
     rows = []
-    for rate, items in (("szybki (~9 razy/s)", FAST), ("wolny (co ~2 s)", SLOW)):
-        for mod, req, frames, dec in items:
-            keys = list(dec([0] * 32).keys())
-            if hasattr(dec, "reset"):
-                dec.reset()
-            mod_hex = f"{mod:03X}"
-            for k in keys:
-                d = BY_KEY[k]
-                desc, decode, confidence, notes = META[k]
-                ecu = ECU_FOR.get(req)
-                lim = limits.get(k, {})
-                rows.append({
-                    "key": k,
-                    "name": d["short"],
-                    "label": d["label"],
-                    "description": desc,
-                    "group": d["group"],
-                    "unit": d["unit"],
-                    "source": {
-                        "module": mod_hex,
-                        "module_name": MODULES[mod_hex],
-                        "answering_ecu": ecu and f"{ecu} ({MODULES[ecu]})",
-                        "service": SERVICES[req[:2]],
-                        "request": req,
-                        "reply_frames": frames,
-                    },
-                    "decode": decode,
-                    "refresh": rate,
-                    "scale": {"min": lim.get("min", d["min"]), "max": lim.get("max", d["max"])},
-                    "limits": {f: lim.get(f) for f in ("warning", "alarm")},
-                    "on_gauge": d["gauge"],
-                    "confidence": confidence,
-                    "notes": notes,
-                })
-    return {
-        "car": "Toyota Corolla 2.0 Hybrid 2023",
-        "generated_by": "tools/export_channels.py",
-        "how_to_read": {
-            "decode": "jak surowe bajty z odpowiedzi auta zamieniamy na liczbę; bajty liczone od 0, po powtórzonym numerze usługi",
-            "confidence": "pewne = sprawdzone na aucie albo standard OBD; skala tymczasowa = znaczenie pewne, przelicznik do potwierdzenia; surowe = liczba bez jednostki",
-            "limits": "progi ostrzeżenia/alarmu dla Corolli; null = brak alarmu",
-        },
-        "channels": rows,
-    }
+    for _, _, _, dec in FAST + SLOW:
+        keys = list(dec([0] * 32).keys())
+        if hasattr(dec, "reset"):
+            dec.reset()
+        for k in keys:
+            d = BY_KEY[k]
+            rows.append({"name": NAMES[k], "unit": d["unit"], "min": d["min"], "max": d["max"],
+                         "description": META[k][0]})
+    return {"car": "Toyota Corolla 2.0 Hybrid 2023", "sensors": rows}
 
 
 def main():

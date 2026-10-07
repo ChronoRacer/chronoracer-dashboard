@@ -1,910 +1,222 @@
 {
   "car": "Toyota Corolla 2.0 Hybrid 2023",
-  "generated_by": "tools/export_channels.py",
-  "how_to_read": {
-    "decode": "jak surowe bajty z odpowiedzi auta zamieniamy na liczbę; bajty liczone od 0, po powtórzonym numerze usługi",
-    "confidence": "pewne = sprawdzone na aucie albo standard OBD; skala tymczasowa = znaczenie pewne, przelicznik do potwierdzenia; surowe = liczba bez jednostki",
-    "limits": "progi ostrzeżenia/alarmu dla Corolli; null = brak alarmu"
-  },
-  "channels": [
+  "sensors": [
     {
-      "key": "steering_angle",
-      "name": "Steering",
-      "label": "Steering Angle",
-      "description": "Kąt skrętu kierownicy; lewo = plus.",
-      "group": "Kierowca",
+      "name": "steer_angle",
       "unit": "°",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2106",
-        "reply_frames": 1
-      },
-      "decode": "bajty 2–3 (u16): (wartość − 32768) × 0,1 °",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": -540,
-        "max": 540
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "skręt kierownicą 2026-10-03: środek ≈ +4,5°, krańce ≈ +495 / −465°"
+      "min": -540,
+      "max": 540,
+      "description": "Kąt skrętu kierownicy; lewo = plus."
     },
     {
-      "key": "brake_pressure_raw",
-      "name": "Brake",
-      "label": "Brake Pressure (raw)",
-      "description": "Ciśnienie hamulca, czujnik główny.",
-      "group": "Kierowca",
+      "name": "brake_prs",
       "unit": "",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2104",
-        "reply_frames": 2
-      },
-      "decode": "bajt 3, bez przeliczenia",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 100
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "surowe",
-      "notes": "0 puszczony, 10–70 wciśnięty; jednostka i górny zakres nieznane (brak mocnego hamowania)"
+      "min": 0,
+      "max": 100,
+      "description": "Ciśnienie hamulca, czujnik główny."
     },
     {
-      "key": "brake_pressure_raw_b",
-      "name": "Brake B",
-      "label": "Brake Pressure B (raw)",
-      "description": "Ciśnienie hamulca, drugi kanał.",
-      "group": "Kierowca",
+      "name": "brake_prs_b",
       "unit": "",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2104",
-        "reply_frames": 2
-      },
-      "decode": "bajt 2, bez przeliczenia",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 100
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": false,
-      "confidence": "surowe",
-      "notes": "0–62 w jeździe 2026-10-07; rola drugiego kanału nieustalona"
+      "min": 0,
+      "max": 100,
+      "description": "Ciśnienie hamulca, drugi kanał."
     },
     {
-      "key": "wheel_speed_fr",
-      "name": "Wheel FR",
-      "label": "Wheel Speed FR",
-      "description": "Prędkość koła przedniego prawego.",
-      "group": "Prędkość i dynamika",
+      "name": "wheel_fr",
       "unit": "km/h",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2103",
-        "reply_frames": 1
-      },
-      "decode": "bajt 0 × 1,27 km/h",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 200
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "skala tymczasowa",
-      "notes": "porównanie z GPS 2026-10-07: lepiej (bajt + 0,5) × 1,29 — jeszcze nie wprowadzone"
+      "min": 0,
+      "max": 220,
+      "description": "Prędkość koła przedniego prawego."
     },
     {
-      "key": "wheel_speed_fl",
-      "name": "Wheel FL",
-      "label": "Wheel Speed FL",
-      "description": "Prędkość koła przedniego lewego.",
-      "group": "Prędkość i dynamika",
+      "name": "wheel_fl",
       "unit": "km/h",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2103",
-        "reply_frames": 1
-      },
-      "decode": "bajt 1 × 1,27 km/h",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 200
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "skala tymczasowa",
-      "notes": "jak wheel_speed_fr"
+      "min": 0,
+      "max": 220,
+      "description": "Prędkość koła przedniego lewego."
     },
     {
-      "key": "wheel_speed_rr",
-      "name": "Wheel RR",
-      "label": "Wheel Speed RR",
-      "description": "Prędkość koła tylnego prawego.",
-      "group": "Prędkość i dynamika",
+      "name": "wheel_rr",
       "unit": "km/h",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2103",
-        "reply_frames": 1
-      },
-      "decode": "bajt 2 × 1,27 km/h",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 200
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "skala tymczasowa",
-      "notes": "jak wheel_speed_fr"
+      "min": 0,
+      "max": 220,
+      "description": "Prędkość koła tylnego prawego."
     },
     {
-      "key": "wheel_speed_rl",
-      "name": "Wheel RL",
-      "label": "Wheel Speed RL",
-      "description": "Prędkość koła tylnego lewego.",
-      "group": "Prędkość i dynamika",
+      "name": "wheel_rl",
       "unit": "km/h",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2103",
-        "reply_frames": 1
-      },
-      "decode": "bajt 3 × 1,27 km/h",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 200
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "skala tymczasowa",
-      "notes": "jak wheel_speed_fr"
+      "min": 0,
+      "max": 220,
+      "description": "Prędkość koła tylnego lewego."
     },
     {
-      "key": "accel_long",
-      "name": "G long",
-      "label": "Longitudinal Accel",
-      "description": "Przeciążenie wzdłużne: plus przyspieszanie, minus hamowanie.",
-      "group": "Prędkość i dynamika",
+      "name": "accel_long",
       "unit": "m/s²",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2105",
-        "reply_frames": 1
-      },
-      "decode": "bajt 0: (wartość − 128) × 0,1 m/s²",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": -12,
-        "max": 12
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "skala tymczasowa",
-      "notes": "porównanie z GPS 2026-10-07: krok ≈ 0,125 m/s² — jeszcze nie wprowadzone"
+      "min": -12,
+      "max": 12,
+      "description": "Przeciążenie wzdłużne: plus przyspieszanie, minus hamowanie."
     },
     {
-      "key": "accel_lat",
-      "name": "G lat",
-      "label": "Lateral Accel",
-      "description": "Przeciążenie poprzeczne w zakręcie; lewo = plus.",
-      "group": "Prędkość i dynamika",
+      "name": "accel_lat",
       "unit": "m/s²",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "2105",
-        "reply_frames": 1
-      },
-      "decode": "bajt 1: (wartość − 128) × 0,1 m/s²",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": -12,
-        "max": 12
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "skala tymczasowa",
-      "notes": "porównanie z GPS 2026-10-07: krok ≈ 0,124 m/s² — jeszcze nie wprowadzone"
+      "min": -12,
+      "max": 12,
+      "description": "Przeciążenie poprzeczne w zakręcie; lewo = plus."
     },
     {
-      "key": "accel_pedal",
-      "name": "Accel",
-      "label": "Accelerator Pedal",
-      "description": "Wciśnięcie pedału gazu.",
-      "group": "Kierowca",
+      "name": "accel_pedal",
       "unit": "%",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "0149",
-        "reply_frames": 1
-      },
-      "decode": "bajt 0 przeskalowany z 40 (puszczony) … 171 (w podłogę) na 0–100 %",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 100
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "skala tymczasowa",
-      "notes": "pełny gaz widziany raz (surowe 171 = 67 % normy OBD)"
+      "min": 0,
+      "max": 100,
+      "description": "Wciśnięcie pedału gazu."
     },
     {
-      "key": "speed",
-      "name": "Speed",
-      "label": "Vehicle Speed",
-      "description": "Prędkość auta ze sterownika (OBD).",
-      "group": "Prędkość i dynamika",
+      "name": "speed",
       "unit": "km/h",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "010D",
-        "reply_frames": 3
-      },
-      "decode": "bajt 0 = km/h",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 200
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "≈ 2,5 % niższa niż GPS i obcinana do pełnych km/h"
+      "min": 0,
+      "max": 220,
+      "description": "Prędkość auta ze sterownika (OBD)."
     },
     {
-      "key": "rpm",
-      "name": "RPM",
-      "label": "Engine RPM",
-      "description": "Obroty silnika spalinowego; 0 przy jeździe na prądzie.",
-      "group": "Silnik",
+      "name": "rpm",
       "unit": "rpm",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "010C",
-        "reply_frames": 3
-      },
-      "decode": "bajty 0–1 (u16) / 4",
-      "refresh": "szybki (~9 razy/s)",
-      "scale": {
-        "min": 0,
-        "max": 6500
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 0,
+      "max": 8000,
+      "description": "Obroty silnika spalinowego; 0 przy jeździe na prądzie."
     },
     {
-      "key": "brake_switch",
-      "name": "Brake sw",
-      "label": "Brake Switch",
-      "description": "Włącznik hamulca (światła stop): 0 / 1.",
-      "group": "Kierowca",
+      "name": "brake_sw",
       "unit": "",
-      "source": {
-        "module": "7B0",
-        "module_name": "ABS / stabilizacja (VSC)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "211F",
-        "reply_frames": 1
-      },
-      "decode": "bajt 0, bit 7",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": null,
-        "max": null
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": false,
-      "confidence": "pewne",
-      "notes": ""
+      "min": null,
+      "max": null,
+      "description": "Włącznik hamulca (światła stop): 0 / 1."
     },
     {
-      "key": "steering_torque_raw",
-      "name": "Str torque",
-      "label": "Steering Torque (raw)",
-      "description": "Siła kierowcy na kierownicy (moment).",
-      "group": "Kierowca",
+      "name": "steer_torque",
       "unit": "",
-      "source": {
-        "module": "7A1",
-        "module_name": "wspomaganie kierownicy (EPS)",
-        "answering_ecu": null,
-        "service": "usługa Toyoty 21 (blok danych)",
-        "request": "210F",
-        "reply_frames": 1
-      },
-      "decode": "bajty 0–1, liczba ze znakiem",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": -500,
-        "max": 500
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "surowe",
-      "notes": "0 w spoczynku, ±300 przy skręcaniu; jednostka nieznana"
+      "min": -500,
+      "max": 500,
+      "description": "Siła kierowcy na kierownicy (moment)."
     },
     {
-      "key": "hv_battery_soc",
-      "name": "HV Batt",
-      "label": "Hybrid Battery",
-      "description": "Naładowanie baterii hybrydowej.",
-      "group": "Hybryda i paliwo",
+      "name": "hv_soc",
       "unit": "%",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "015B",
-        "reply_frames": 1
-      },
-      "decode": "bajt 0 × 100 / 255 %",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0,
-        "max": 100
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 0,
+      "max": 100,
+      "description": "Naładowanie baterii hybrydowej."
     },
     {
-      "key": "coolant_temp",
-      "name": "Coolant",
-      "label": "Coolant Temp",
-      "description": "Temperatura płynu chłodzącego.",
-      "group": "Temperatury",
+      "name": "coolant_temp",
       "unit": "°C",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "0105",
-        "reply_frames": 3
-      },
-      "decode": "bajt 0 − 40 °C",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 40,
-        "max": 120
-      },
-      "limits": {
-        "warning": 105,
-        "alarm": 113
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 40,
+      "max": 120,
+      "description": "Temperatura płynu chłodzącego."
     },
     {
-      "key": "oil_temp",
-      "name": "Oil",
-      "label": "Oil Temp",
-      "description": "Temperatura oleju silnika.",
-      "group": "Temperatury",
+      "name": "oil_temp",
       "unit": "°C",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "015C",
-        "reply_frames": 1
-      },
-      "decode": "bajt 0 − 40 °C",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 40,
-        "max": 140
-      },
-      "limits": {
-        "warning": 120,
-        "alarm": 130
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 40,
+      "max": 140,
+      "description": "Temperatura oleju silnika."
     },
     {
-      "key": "intake_temp",
-      "name": "Intake",
-      "label": "Intake Air Temp",
-      "description": "Temperatura powietrza w dolocie.",
-      "group": "Temperatury",
+      "name": "intake_temp",
       "unit": "°C",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "010F",
-        "reply_frames": 3
-      },
-      "decode": "bajt 0 − 40 °C",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0,
-        "max": 90
-      },
-      "limits": {
-        "warning": 60,
-        "alarm": 70
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 0,
+      "max": 90,
+      "description": "Temperatura powietrza w dolocie."
     },
     {
-      "key": "throttle",
-      "name": "Throttle",
-      "label": "Throttle Position",
-      "description": "Otwarcie przepustnicy (ustawia sterownik, nie kierowca).",
-      "group": "Kierowca",
+      "name": "throttle",
       "unit": "%",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "0111",
-        "reply_frames": 3
-      },
-      "decode": "bajt 0 × 100 / 255 %",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0,
-        "max": 100
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 0,
+      "max": 100,
+      "description": "Otwarcie przepustnicy (ustawia sterownik, nie kierowca)."
     },
     {
-      "key": "engine_load",
-      "name": "Load",
-      "label": "Engine Load",
-      "description": "Obciążenie silnika spalinowego.",
-      "group": "Silnik",
+      "name": "engine_load",
       "unit": "%",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "0104",
-        "reply_frames": 3
-      },
-      "decode": "bajt 0 × 100 / 255 %",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0,
-        "max": 100
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "0 gdy silnik stoi"
+      "min": 0,
+      "max": 100,
+      "description": "Obciążenie silnika spalinowego."
     },
     {
-      "key": "air_flow",
-      "name": "MAF",
-      "label": "Mass Air Flow",
-      "description": "Przepływ powietrza do silnika (MAF).",
-      "group": "Silnik",
+      "name": "maf",
       "unit": "g/s",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "0110",
-        "reply_frames": 1
-      },
-      "decode": "bajty 0–1 (u16) / 100 g/s",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0,
-        "max": 200
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 0,
+      "max": 200,
+      "description": "Przepływ powietrza do silnika (MAF)."
     },
     {
-      "key": "ignition_timing",
-      "name": "Timing",
-      "label": "Ignition Timing",
-      "description": "Wyprzedzenie zapłonu.",
-      "group": "Silnik",
+      "name": "ign_timing",
       "unit": "°",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "010E",
-        "reply_frames": 1
-      },
-      "decode": "bajt 0 / 2 − 64 °",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": -20,
-        "max": 50
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "diagnostyka"
+      "min": -20,
+      "max": 50,
+      "description": "Wyprzedzenie zapłonu."
     },
     {
-      "key": "fuel_trim_short",
-      "name": "STFT",
-      "label": "Short Fuel Trim",
-      "description": "Korekta paliwa krótkoterminowa.",
-      "group": "Silnik",
+      "name": "stft",
       "unit": "%",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "0106",
-        "reply_frames": 1
-      },
-      "decode": "(bajt 0 − 128) × 100 / 128 %",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": -25,
-        "max": 25
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "diagnostyka"
+      "min": -25,
+      "max": 25,
+      "description": "Korekta paliwa krótkoterminowa."
     },
     {
-      "key": "fuel_trim_long",
-      "name": "LTFT",
-      "label": "Long Fuel Trim",
-      "description": "Korekta paliwa długoterminowa.",
-      "group": "Silnik",
+      "name": "ltft",
       "unit": "%",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "0107",
-        "reply_frames": 1
-      },
-      "decode": "(bajt 0 − 128) × 100 / 128 %",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": -25,
-        "max": 25
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "diagnostyka"
+      "min": -25,
+      "max": 25,
+      "description": "Korekta paliwa długoterminowa."
     },
     {
-      "key": "lambda_target",
-      "name": "Lambda cmd",
-      "label": "Lambda Commanded",
-      "description": "Skład mieszanki, który sterownik chce uzyskać.",
-      "group": "Silnik",
+      "name": "lambda_cmd",
       "unit": "λ",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "0144",
-        "reply_frames": 1
-      },
-      "decode": "bajty 0–1 (u16) / 32768",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0.7,
-        "max": 1.3
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": false,
-      "confidence": "pewne",
-      "notes": "diagnostyka"
+      "min": 0.7,
+      "max": 1.3,
+      "description": "Skład mieszanki, który sterownik chce uzyskać."
     },
     {
-      "key": "lambda",
-      "name": "Lambda",
-      "label": "Lambda Measured",
-      "description": "Skład mieszanki zmierzony sondą (1,0 = idealny).",
-      "group": "Silnik",
+      "name": "lambda",
       "unit": "λ",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "0134",
-        "reply_frames": 1
-      },
-      "decode": "bajty 0–1 (u16) / 32768",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0.7,
-        "max": 1.3
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "diagnostyka"
+      "min": 0.7,
+      "max": 1.3,
+      "description": "Skład mieszanki zmierzony sondą (1,0 = idealny)."
     },
     {
-      "key": "o2_current",
-      "name": "O2 mA",
-      "label": "O2 Sensor Current",
-      "description": "Prąd sondy lambda.",
-      "group": "Silnik",
+      "name": "o2_current",
       "unit": "mA",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": null,
-        "service": "OBD Mode 01 (standard)",
-        "request": "0134",
-        "reply_frames": 1
-      },
-      "decode": "bajty 2–3 (u16) / 256 − 128 mA",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": null,
-        "max": null
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": false,
-      "confidence": "pewne",
-      "notes": "diagnostyka"
+      "min": null,
+      "max": null,
+      "description": "Prąd sondy lambda."
     },
     {
-      "key": "baro_pressure",
-      "name": "Baro",
-      "label": "Barometric Pressure",
-      "description": "Ciśnienie powietrza na zewnątrz.",
-      "group": "Silnik",
+      "name": "baro",
       "unit": "kPa",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "0133",
-        "reply_frames": 2
-      },
-      "decode": "bajt 0 = kPa",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 80,
-        "max": 110
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 80,
+      "max": 110,
+      "description": "Ciśnienie powietrza na zewnątrz."
     },
     {
-      "key": "battery_voltage",
-      "name": "Voltage",
-      "label": "Battery Voltage (12 V)",
-      "description": "Napięcie instalacji 12 V.",
-      "group": "Hybryda i paliwo",
+      "name": "batt_volt",
       "unit": "V",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7E8 (sterownik silnika (ECM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "0142",
-        "reply_frames": 3
-      },
-      "decode": "bajty 0–1 (u16) / 1000 V",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 10,
-        "max": 16
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": ""
+      "min": 10,
+      "max": 16,
+      "description": "Napięcie instalacji 12 V."
     },
     {
-      "key": "ambient_temp",
-      "name": "Ambient",
-      "label": "Ambient Temp",
-      "description": "Temperatura na zewnątrz.",
-      "group": "Temperatury",
+      "name": "ambient_temp",
       "unit": "°C",
-      "source": {
-        "module": "7DF",
-        "module_name": "OBD — zapytanie do wszystkich",
-        "answering_ecu": "7EA (sterownik hybrydy (HPCM))",
-        "service": "OBD Mode 01 (standard)",
-        "request": "0146",
-        "reply_frames": 3
-      },
-      "decode": "bajt 0 − 40 °C",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": -20,
-        "max": 50
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "brana ze sterownika hybrydy — sterownik silnika podaje ~34 °C zamiast 15"
+      "min": -20,
+      "max": 50,
+      "description": "Temperatura na zewnątrz."
     },
     {
-      "key": "fuel_litres",
-      "name": "Fuel",
-      "label": "Fuel in Tank",
-      "description": "Paliwo w baku.",
-      "group": "Hybryda i paliwo",
+      "name": "fuel_l",
       "unit": "L",
-      "source": {
-        "module": "7C0",
-        "module_name": "zestaw wskaźników",
-        "answering_ecu": null,
-        "service": "UDS 22 (odczyt danej)",
-        "request": "221022",
-        "reply_frames": 1
-      },
-      "decode": "bajty 0–1 (u16) / 100 L, średnia z ostatnich 10 odczytów (~pół minuty)",
-      "refresh": "wolny (co ~2 s)",
-      "scale": {
-        "min": 0,
-        "max": 45
-      },
-      "limits": {
-        "warning": null,
-        "alarm": null
-      },
-      "on_gauge": true,
-      "confidence": "pewne",
-      "notes": "tankowanie 2026-10-06: 9,0 → 45,1 L po zatankowaniu 36 L; faluje ±5 L w jeździe"
+      "min": 0,
+      "max": 60,
+      "description": "Paliwo w baku."
     }
   ]
 }
