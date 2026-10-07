@@ -6,11 +6,11 @@ Sesje — the saved drives and races, read only.
 
 Nothing here deletes a session: race data is never deleted from the car.
 """
-from typing import Callable, Optional, Protocol
+from typing import Callable, Optional
 
-from backend.cars.catalog import CarInfo
+from backend.cars.contracts import CarDirectory
 from backend.sessions.contracts import SessionRepository
-from backend.sessions.model import SessionSummary
+from backend.sessions.model import SessionSummary, best_lap
 from backend.shell import fmt
 from backend.shell.screen import Screen
 from backend.shell.widgets import Column, ListScreen, Row
@@ -22,12 +22,6 @@ ONGOING = "trwa"                 # a session with no end yet
 # of them together at most 0.55 (narrower with 4–5 sectors); the note column at
 # the end takes what is left.
 LAP_W, TIME_W, SECTOR_W, ALL_SECTORS_W = 0.1, 0.18, 0.16, 0.55
-
-
-class CarNames(Protocol):
-    """The part of CarCatalog the sessions need: a car's name by its id."""
-
-    def get(self, car_id: str) -> Optional[CarInfo]: ...
 
 
 def kind_text(kind: str) -> str:
@@ -44,7 +38,7 @@ def _cells(s: SessionSummary) -> dict:
 
 
 class SessionListScreen(ListScreen):
-    def __init__(self, repo: SessionRepository, cars: Optional[CarNames],
+    def __init__(self, repo: SessionRepository, cars: Optional[CarDirectory],
                  make_detail: Callable[[SessionSummary], Screen]):
         super().__init__("Sesje")
         self._repo = repo
@@ -115,7 +109,7 @@ class SessionDetailScreen(ListScreen):
     def load_rows(self) -> list[Row]:
         laps = self._repo.laps(self._session.id)
         n = self._sectors = min(MAX_SECTORS, max((len(lap.sectors) for lap in laps), default=0))
-        best = min((lap for lap in laps if lap.certain), key=lambda lap: lap.lap_time, default=None)
+        best = best_lap(laps)
         rows = []
         for i, lap in enumerate(laps):
             sectors = [lap.sectors[k] if k < len(lap.sectors) else None for k in range(n)]

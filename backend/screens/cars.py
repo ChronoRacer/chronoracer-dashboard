@@ -11,27 +11,26 @@ from typing import Callable, Optional
 
 from backend.app.ports import StatusProvider
 from backend.app.restart import AppRestarter
-from backend.cars.catalog import CarCatalog, CarInfo, source_role
-from backend.cars.selection import CarSelectionStore
-from backend.shell import fmt
+from backend.cars.catalog import CarInfo, source_role
+from backend.cars.contracts import CarDirectory, CarSelectionStore
 from backend.shell.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row
 
 def source_state(source_type: str, status: dict) -> str:
-    """How a source of the car in use is doing, for the side panel. A car-data
-    source is judged by StatusProvider's "obd" flag (any of the car's own
-    channels fresh within 5 s)."""
-    role = source_role(source_type)
-    if role == "car":
-        return "dane są" if status.get("obd") else "brak danych"
-    if role == "gps":
+    """How a source of the car in use is doing, for the side panel, from the
+    status provider's own judgement of that source."""
+    if not (status.get("sources") or {}).get(source_type):
+        return "brak danych"
+    if source_role(source_type) == "gps":
         return f"fix, {int(status.get('gpsSats') or 0)} sat." if status.get("gpsFix") else "bez fixa"
-    return fmt.NONE                      # the simulator
+    return "dane są"
 
 
 class CarListScreen(ListScreen):
-    def __init__(self, catalog: CarCatalog, active_id: str, status: StatusProvider,
+    live = True                          # the side panel shows the sources as they come and go
+
+    def __init__(self, catalog: CarDirectory, active_id: str, status: StatusProvider,
                  selection: CarSelectionStore, restarter: AppRestarter,
-                 channel_count: Optional[Callable[[], int]] = None):
+                 channel_count: Optional[Callable[[], int]] = None, pinned: bool = False):
         super().__init__("Samochód")
         self._catalog = catalog
         self._active = active_id
@@ -39,6 +38,7 @@ class CarListScreen(ListScreen):
         self._selection = selection
         self._restarter = restarter
         self._channel_count = channel_count
+        self._pinned = pinned            # CAR_PROFILE set: a restart would come back as the same car
         self._cars: dict[str, CarInfo] = {}
         self._channels: Optional[int] = None
 
@@ -79,6 +79,11 @@ class CarListScreen(ListScreen):
             return
         if car.id == self._active:
             self.nav.toast("To auto jest już wybrane")
+            return
+        if self._pinned:
+            self.nav.push(InfoDialog("Nie można zmienić auta",
+                                     "Auto jest ustawione zmienną CAR_PROFILE przy uruchomieniu aplikacji. "
+                                     "Uruchom ją bez tej zmiennej, aby wybierać auto z menu."))
             return
         self.nav.push(ConfirmDialog("Zmienić auto?", f"Aplikacja uruchomi się ponownie jako: {car.name}.",
                                     lambda: self._switch(car)))

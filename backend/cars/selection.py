@@ -10,17 +10,14 @@ the app in the car.
 """
 import json
 import os
-from typing import Optional, Protocol
+from typing import Optional
 
-from backend.cars.catalog import CarCatalog
-
-
-class CarSelectionStore(Protocol):
-    def load(self) -> Optional[str]: ...
-    def save(self, car_id: str) -> None: ...
+from backend.cars.contracts import CarDirectory
 
 
 class JsonCarSelection:
+    """CarSelectionStore (backend/cars/contracts.py) in a small JSON file."""
+
     def __init__(self, path: str):
         self._path = path
 
@@ -43,7 +40,7 @@ class JsonCarSelection:
         os.replace(tmp, self._path)
 
 
-def resolve_car(env: Optional[str], stored: Optional[str], default: str, catalog: CarCatalog) -> str:
+def resolve_car(env: Optional[str], stored: Optional[str], default: str, catalog: CarDirectory) -> str:
     for origin, car in (("CAR_PROFILE", env), ("the remembered choice", stored)):
         if not car:
             continue

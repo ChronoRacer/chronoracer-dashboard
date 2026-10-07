@@ -1,6 +1,6 @@
 """Session value objects (what a session is, what the Sessions screen lists)."""
 from dataclasses import dataclass
-from typing import Optional
+from typing import Iterable, Optional
 
 KINDS = ("drive", "race")
 
@@ -39,3 +39,12 @@ class SessionSummary:
         if self.ended_at is None:
             return None
         return max(0.0, self.ended_at - self.started_at)
+
+
+def best_lap(laps: Iterable[LapRecord]) -> Optional[LapRecord]:
+    """The session's best lap: the shortest one whose start/finish crossings
+    are beyond doubt (`certain`). A missed sector gate doesn't disqualify a
+    lap; an uncertain one never counts — the lap timer's own rule, so the
+    race strip and Sesje always name the same lap. The session list gets the
+    same answer from SQL (SqliteSessionRepository.list)."""
+    return min((lap for lap in laps if lap.certain), key=lambda lap: lap.lap_time, default=None)

@@ -32,6 +32,7 @@ class SqliteSessionRepository:
             kind = "COALESCE(d.kind, 'drive')" if "kind" in cols else "'drive'"
             track = "d.track_name" if "track_name" in cols else "NULL"
             lap_cols = _columns(con, "laps")
+            # The best lap as sessions.model.best_lap() picks it: certain laps only.
             certain = " AND l.certain" if "certain" in lap_cols else ""
             laps = ("(SELECT COUNT(*) FROM laps l WHERE l.drive_id = d.id), "
                     f"(SELECT MIN(l.lap_time) FROM laps l WHERE l.drive_id = d.id{certain})"

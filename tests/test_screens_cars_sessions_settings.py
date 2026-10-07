@@ -71,7 +71,8 @@ class Dash:
 
 class Status:
     def __init__(self):
-        self.value = {"car": COROLLA, "gpsFix": True, "gpsSats": 14, "obd": True, "alarm": ""}
+        self.value = {"car": COROLLA, "gpsFix": True, "gpsSats": 14, "obd": True, "alarm": "",
+                      "sources": {"toyota_poll": True, "racebox": True}}
 
     def status(self):
         return dict(self.value)
@@ -307,8 +308,10 @@ def test_car_list_marks_the_car_in_use_and_shows_its_sources(app):
         {"label": "OBD (vLinker)", "value": "dane są"},
         {"label": "GPS RaceBox", "value": "fix, 14 sat."},
         {"label": "Kanały", "value": "5"}]}
-    app.status.value.update(obd=False, gpsFix=False, gpsSats=0)
+    app.status.value.update(obd=False, gpsFix=False, gpsSats=0, sources={"toyota_poll": False, "racebox": True})
     assert [line["value"] for line in _base(app.nav)["detail"]["lines"][:2]] == ["brak danych", "bez fixa"]
+    app.status.value.update(sources={"toyota_poll": True, "racebox": False})
+    assert [line["value"] for line in _base(app.nav)["detail"]["lines"][:2]] == ["dane są", "brak danych"]
     app.nav.handle("Up")
     assert _base(app.nav)["detail"] == {"title": MX5, "lines": [   # another car: its sources, no live state
         {"label": "CAN Mazdy (nasłuch)", "value": ""},
@@ -316,19 +319,35 @@ def test_car_list_marks_the_car_in_use_and_shows_its_sources(app):
         {"label": "czujniki ciśnienia opon", "value": ""}]}
 
 
-@pytest.mark.parametrize("source, fresh, stale", [
-    ("toyota_poll", "dane są", "brak danych"),
-    ("pico_can", "dane są", "brak danych"),
-    ("mx5_can_sniff", "dane są", "brak danych"),
-    ("analog_addons", "dane są", "brak danych"),
-    ("tpms_rtl433", "dane są", "brak danych"),
-    ("racebox", "fix, 9 sat.", "bez fixa"),
-    ("sim", "—", "—"),
-    ("future_source", "dane są", "brak danych"),           # a new type is car data (cars/catalog.py SOURCE_ROLES)
-])
-def test_source_state_of_the_car_in_use(source, fresh, stale):
-    assert source_state(source, {"obd": True, "gpsFix": True, "gpsSats": 9}) == fresh
-    assert source_state(source, {"obd": False, "gpsFix": False, "gpsSats": 0}) == stale
+@pytest.mark.parametrize("source", ["toyota_poll", "pico_can", "mx5_can_sniff", "analog_addons",
+                                    "tpms_rtl433", "sim", "future_source"])
+def test_each_source_says_whether_it_delivers(source):
+    """Per source, from the status provider: with several car-data sources
+    (the MX-5's CAN sniffer, add-ons, TPMS) one talking says nothing about
+    the others."""
+    assert source_state(source, {"sources": {source: True}}) == "dane są"
+    assert source_state(source, {"sources": {source: False, "other": True}}) == "brak danych"
+    assert source_state(source, {"sources": {}}) == "brak danych"
+
+
+def test_the_gps_source_shows_its_fix():
+    on = {"racebox": True}
+    assert source_state("racebox", {"sources": on, "gpsFix": True, "gpsSats": 9}) == "fix, 9 sat."
+    assert source_state("racebox", {"sources": on, "gpsFix": False, "gpsSats": 3}) == "bez fixa"
+    assert source_state("racebox", {"sources": {"racebox": False}, "gpsFix": True, "gpsSats": 9}) == "brak danych"
+
+
+def test_the_car_panel_follows_the_sources_without_a_key_press(app):
+    """The car screen is live: a source going quiet reaches the screen (and
+    the pit-wall mirror) on the next tick, not on the next key."""
+    seen = []
+    app.nav.add_listener(seen.append)
+    open_tile(app.nav, "car")
+    app.status.value.update(obd=False, sources={"toyota_poll": False, "racebox": True})
+    before = len(seen)
+    app.nav.tick(1.0)
+    assert len(seen) == before + 1
+    assert seen[-1]["base"]["detail"]["lines"][0] == {"label": "OBD (vLinker)", "value": "brak danych"}
 
 
 def test_ok_on_the_car_in_use_changes_nothing(app):
@@ -894,3 +913,18 @@ def test_an_uncertain_lap_is_noted_and_never_the_best(app):
     app.nav.handle("Down")
     app.nav.handle("OK")
     assert _cells(_base(app.nav), "lap", "valid") == [("1", "niepewny pomiar", "dim"), ("2", "najlepsze", "best")]
+
+
+def test_a_car_pinned_by_car_profile_is_not_switched_from_the_menu(app):
+    """With CAR_PROFILE set, a restart would come back as the same car: the
+    menu says so instead of saving a choice and restarting for nothing."""
+    deps = AppDeps("corolla_hev", COROLLA, app.dash, app.status, None, None, None, None, None,
+                   cars=app.cars, car_selection=app.selection, restarter=app.restarter, car_pinned=True)
+    nav = Navigator(AppScreens(deps).home())
+    open_tile(nav, "car")
+    nav.handle("Up")                                         # the MX-5
+    nav.handle("OK")
+    dialog = _overlay(nav)
+    assert dialog["kind"] == "message" and dialog["title"] == "Nie można zmienić auta"
+    assert "CAR_PROFILE" in dialog["message"]
+    assert app.log == []                                     # nothing saved, no restart

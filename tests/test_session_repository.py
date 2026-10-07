@@ -164,3 +164,20 @@ def test_an_uncertain_lap_is_never_the_sessions_best(tmp_path):
     repo = SqliteSessionRepository(path)
     assert repo.list()[0].best_lap == 101.5
     assert [(lap.lap_number, lap.certain) for lap in repo.laps(1)] == [(1, True), (2, False)]
+
+
+def test_the_lists_best_lap_is_the_models_best_lap(tmp_path):
+    """The list computes the best lap in SQL, the lap table with
+    sessions.model.best_lap(): both must name the same lap."""
+    from backend.sessions.model import best_lap
+    path = _db(tmp_path / "d.db", CERTAIN_DDL, drives=[(1, "x", 0.0, 900.0, "race", "t", "T")], laps=[
+        (1, 1, 101.5, [50.0, 51.5], True, 200.0),
+        (1, 2, 88.0, [44.0, 44.0], False, 300.0),            # uncertain below: never the best
+        (1, 3, 99.0, [49.0, None], False, 400.0),            # a missed sector gate: still counts
+    ])
+    con = sqlite3.connect(path)
+    con.execute("UPDATE laps SET certain = 0 WHERE lap_num = 2")
+    con.commit()
+    con.close()
+    repo = SqliteSessionRepository(path)
+    assert repo.list()[0].best_lap == best_lap(repo.laps(1)).lap_time == 99.0

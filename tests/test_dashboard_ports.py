@@ -146,11 +146,30 @@ def test_messages_port_posts_without_touching_levels(app):
 def test_app_status():
     now = [1000.0]
     sample = GpsSample(1.0, 52.4, 16.8, True, sats=14)
-    status = AppStatus("Toyota Corolla", lambda: sample, lambda: {"rpm": 998.0, "gps_sats": 999.0},
-                       ["rpm", "speed"], lambda: [{"name": "Temp. płynu", "value": 114.0}],
-                       clock=lambda: now[0])
+    owners = {"rpm": "toyota_poll", "speed": "toyota_poll", "gps_sats": "racebox", "simulated_temp": "sim"}
+    stamps = {"rpm": 998.0, "gps_sats": 999.0, "simulated_temp": 999.5}
+    status = AppStatus("Toyota Corolla", lambda: sample, lambda: stamps, owners,
+                       lambda: [{"name": "Temp. płynu", "value": 114.0}], clock=lambda: now[0])
     assert status.status() == {"car": "Toyota Corolla", "gpsFix": True, "gpsSats": 14, "obd": True,
+                               "sources": {"toyota_poll": True, "racebox": True, "sim": True},
                                "alarm": "Temp. płynu: 114"}
-    now[0] = 1010.0
-    quiet = AppStatus("C", lambda: None, lambda: {"rpm": 998.0}, ["rpm"], lambda: [], clock=lambda: now[0])
-    assert quiet.status() == {"car": "C", "gpsFix": False, "gpsSats": 0, "obd": False, "alarm": ""}
+    now[0] = 1004.5                                  # rpm 6.5 s old, GPS and sim 5.5 / 5 s
+    assert status.status()["sources"] == {"toyota_poll": False, "racebox": False, "sim": True}
+    assert status.status()["obd"] is False           # the simulator is not the car
+
+
+def test_a_gps_that_went_quiet_shows_no_fix():
+    """The RaceBox link dropped: its last sample still says 'fix, 14 sat.',
+    but nothing has come for longer than FRESH_SECS."""
+    sample = GpsSample(1.0, 52.4, 16.8, True, sats=14)
+    status = AppStatus("C", lambda: sample, lambda: {"gps_sats": 990.0, "rpm": 999.0},
+                       {"gps_sats": "racebox", "rpm": "toyota_poll"}, lambda: [], clock=lambda: 1000.0)
+    assert (status.status()["gpsFix"], status.status()["gpsSats"]) == (False, 0)
+    assert status.status()["obd"] is True
+
+
+def test_with_several_car_sources_each_answers_for_itself():
+    status = AppStatus("MX-5", lambda: None, lambda: {"rpm": 999.0},
+                       {"rpm": "mx5_can_sniff", "oil_pressure": "analog_addons", "tire_fl": "tpms_rtl433"},
+                       lambda: [], clock=lambda: 1000.0)
+    assert status.status()["sources"] == {"mx5_can_sniff": True, "analog_addons": False, "tpms_rtl433": False}

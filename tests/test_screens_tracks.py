@@ -297,3 +297,14 @@ def test_import_file_gone(app):
     source.tracks.clear()
     nav.handle("OK")
     assert nav.snapshot()["overlay"]["title"] == "Nie można wgrać toru"
+
+
+def test_a_very_dense_line_is_thinned_for_the_map_keeping_its_ends():
+    """A 20 000-point centre line (from another system's file) becomes a
+    drawing of at most MAX_POINTS points, first and last point kept."""
+    import math
+    from backend.screens import maps
+    pts = [(600 * math.cos(2 * math.pi * i / 20000), 400 * math.sin(2 * math.pi * i / 20000)) for i in range(20001)]
+    out = maps.thin(pts)
+    assert 3 <= len(out) <= maps.MAX_POINTS and out[0] == pts[0] and out[-1] == pts[-1]
+    assert max(math.hypot(x, y) for x, y in out) == pytest.approx(600.0, abs=1.0)
