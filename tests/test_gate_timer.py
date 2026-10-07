@@ -416,9 +416,9 @@ def test_dropout_over_the_line_makes_an_uncertain_lap_that_is_never_best(hole):
     _, sink = run(drive.samples(holes=[(second - 1.0, second + 1.0)], hole=hole))
     double, real = sink.laps()
     assert double.lap_time == pytest.approx(2 * LAP_S, abs=0.01)
-    assert double.valid is False and double.best_lap_time is None
+    assert double.valid is False and double.best_lap_time is None and double.certain is False
     assert real.lap_time == pytest.approx(LAP_S, abs=0.01)
-    assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01)
+    assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01) and real.certain
 
 
 def _hole_that_misses_the_line(drive):
@@ -433,7 +433,7 @@ def test_second_pass_through_a_sector_gate_marks_the_lap_uncertain():
     _, sink = run(drive.samples(holes=_hole_that_misses_the_line(drive)))
     double = sink.laps()[0]
     assert double.lap_time == pytest.approx(2 * LAP_S, abs=0.01)
-    assert double.valid is False and double.best_lap_time is None
+    assert double.valid is False and double.best_lap_time is None and double.certain is False
 
 
 def test_lap_longer_than_one_and_a_half_track_lengths_is_uncertain():
@@ -444,5 +444,5 @@ def test_lap_longer_than_one_and_a_half_track_lengths_is_uncertain():
     _, sink = run(drive.samples(holes=_hole_that_misses_the_line(drive)), track=track)
     double, real = sink.laps()
     assert double.lap_time == pytest.approx(2 * LAP_S, abs=0.01)
-    assert double.valid is False and double.best_lap_time is None
-    assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01)
+    assert double.valid is False and double.best_lap_time is None and double.certain is False
+    assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01) and real.certain

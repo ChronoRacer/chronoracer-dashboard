@@ -9,7 +9,7 @@ Topics (docs/superpowers/specs/2026-10-07-menu-glowne-design.md §2.5):
   event/lap_started     {lap_num, t}                           t = sample time (GPS time of
                                                                week, s) — not the wall clock
   event/sector_crossed  {lap_num, sector, sector_time}         sector 1-based
-  event/lap_completed   {lap_num, lap_time, sectors: [...], s1, s2, s3, valid, best_lap_time}
+  event/lap_completed   {lap_num, lap_time, sectors: [...], s1, s2, s3, valid, certain, best_lap_time}
                         sectors: one per sector, None = gate missed; s1..s3 = the
                         first three, as the old lap timer sent them (dash, MQTT)
   sensor/gps_lap_distance   m from the start/finish
@@ -50,6 +50,7 @@ class BusTimingSink:
             "sectors": sectors,
             "s1": s1, "s2": s2, "s3": s3,
             "valid": result.valid,
+            "certain": result.certain,
             "best_lap_time": result.best_lap_time,
         })
 

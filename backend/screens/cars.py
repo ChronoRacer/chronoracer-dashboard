@@ -11,23 +11,21 @@ from typing import Callable, Optional
 
 from backend.app.ports import StatusProvider
 from backend.app.restart import AppRestarter
-from backend.cars.catalog import CarCatalog, CarInfo
+from backend.cars.catalog import CarCatalog, CarInfo, source_role
 from backend.cars.selection import CarSelectionStore
 from backend.shell import fmt
 from backend.shell.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row
 
-# Source types whose data is "the car's own" — StatusProvider's "obd" flag
-# (any car channel fresh within 5 s) says whether they deliver.
-CAR_DATA_SOURCES = frozenset({"toyota_poll", "pico_can", "mx5_can_sniff", "analog_addons", "tpms_rtl433"})
-
-
 def source_state(source_type: str, status: dict) -> str:
-    """How a source of the car in use is doing, for the side panel."""
-    if source_type in CAR_DATA_SOURCES:
+    """How a source of the car in use is doing, for the side panel. A car-data
+    source is judged by StatusProvider's "obd" flag (any of the car's own
+    channels fresh within 5 s)."""
+    role = source_role(source_type)
+    if role == "car":
         return "dane są" if status.get("obd") else "brak danych"
-    if source_type == "racebox":
+    if role == "gps":
         return f"fix, {int(status.get('gpsSats') or 0)} sat." if status.get("gpsFix") else "bez fixa"
-    return fmt.NONE                      # the simulator, or a source the status doesn't cover
+    return fmt.NONE                      # the simulator
 
 
 class CarListScreen(ListScreen):

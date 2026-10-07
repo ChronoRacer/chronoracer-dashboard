@@ -8,7 +8,8 @@ a time. The full-rate record for analysis (the 5-s CSV is only a trend log).
   samples     (drive_id, ts, key, value)                 bus "sensor/<key>" values
   raw_replies (drive_id, ts, module, request, hex)       every raw reply from the car
   laps        (drive_id, lap_num, lap_time, sectors,     event/lap_completed of the drive
-               valid, ended_at)                          (sectors: JSON list, null = missed)
+               valid, ended_at, certain)                 (sectors: JSON list, null = missed;
+                                                         certain 0: the line crossing is in doubt)
 
 Raw replies are kept next to the decoded values so a later calibration (wheel
 speed scale, pedal span, brake pressure units) can be re-applied to old drives.
@@ -99,12 +100,15 @@ CREATE TABLE IF NOT EXISTS laps (
     lap_time REAL    NOT NULL,
     sectors  TEXT    NOT NULL,
     valid    INTEGER NOT NULL,
-    ended_at REAL    NOT NULL
+    ended_at REAL    NOT NULL,
+    certain  INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS laps_drive ON laps(drive_id, lap_num);
 """
-# Session columns of `drives`, added to files from before sessions existed.
-_SESSION_COLUMNS = (("kind", "TEXT"), ("track_id", "TEXT"), ("track_name", "TEXT"))
+# Columns added since a file may have been written: the session columns of
+# `drives` (files from before sessions) and `laps.certain`.
+_ADDED_COLUMNS = (("drives", "kind", "TEXT"), ("drives", "track_id", "TEXT"), ("drives", "track_name", "TEXT"),
+                  ("laps", "certain", "INTEGER NOT NULL DEFAULT 1"))
 
 
 def connect(path: str) -> sqlite3.Connection:
@@ -112,17 +116,20 @@ def connect(path: str) -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA synchronous=NORMAL")
     con.executescript(_SCHEMA)
-    _add_session_columns(con)
+    _add_columns(con)
     return con
 
 
-def _add_session_columns(con: sqlite3.Connection) -> None:
+def _add_columns(con: sqlite3.Connection) -> None:
     """ALTER TABLE … ADD COLUMN only edits the schema — old rows stay as they
-    are and read NULL there (an automatic drive, no track)."""
-    have = {row[1] for row in con.execute("PRAGMA table_info(drives)")}
-    for name, decl in _SESSION_COLUMNS:
-        if name not in have:
-            con.execute(f"ALTER TABLE drives ADD COLUMN {name} {decl}")
+    are and read the default there (NULL: an automatic drive, no track; a lap
+    is certain)."""
+    have: dict[str, set] = {}
+    for table, name, decl in _ADDED_COLUMNS:
+        if table not in have:
+            have[table] = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+        if name not in have[table]:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
     con.commit()
 
 
@@ -347,8 +354,8 @@ class DriveStore:
         if raws:
             con.executemany("INSERT INTO raw_replies(drive_id, ts, module, request, hex) VALUES (?,?,?,?,?)", raws)
         if laps:
-            con.executemany("INSERT INTO laps(drive_id, lap_num, lap_time, sectors, valid, ended_at) "
-                            "VALUES (?,?,?,?,?,?)", laps)
+            con.executemany("INSERT INTO laps(drive_id, lap_num, lap_time, sectors, valid, certain, ended_at) "
+                            "VALUES (?,?,?,?,?,?,?)", laps)
         if samples or raws or laps:
             con.commit()
         # the link has been down long enough → the (automatic) drive is over
@@ -383,8 +390,9 @@ class DriveStore:
 
 
 def _lap_row(data) -> Optional[tuple]:
-    """event/lap_completed -> (lap_num, lap_time, sectors JSON, valid), or None
-    when the event is malformed. Sectors: numbers, null for a missed gate."""
+    """event/lap_completed -> (lap_num, lap_time, sectors JSON, valid, certain),
+    or None when the event is malformed. Sectors: numbers, null for a missed
+    gate. An event without `certain` (an older timer) is a certain lap."""
     if not isinstance(data, dict):
         return None
     try:
@@ -397,4 +405,5 @@ def _lap_row(data) -> Optional[tuple]:
         return None
     clean = [float(x) if isinstance(x, (int, float)) and not isinstance(x, bool)
              and math.isfinite(x) else None for x in sectors]
-    return lap_num, lap_time, json.dumps(clean), int(bool(data.get("valid")))
+    return (lap_num, lap_time, json.dumps(clean), int(bool(data.get("valid"))),
+            int(data.get("certain", True) is not False))

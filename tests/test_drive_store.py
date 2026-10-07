@@ -229,11 +229,12 @@ def sessions(tmp_path):
     con = connect(s._path)
     return s, con, clock, free
 
+INSERT_LAP = "INSERT INTO laps(drive_id, lap_num, lap_time, sectors, valid, ended_at) VALUES "
 
-def lap_event(s, num, lap_time, sectors, valid=True):
+def lap_event(s, num, lap_time, sectors, valid=True, **extra):
     s._on_lap("event/lap_completed", {
         "lap_num": num, "lap_time": lap_time, "sectors": sectors,
-        "s1": sectors[0] if sectors else None, "valid": valid, "best_lap_time": lap_time})
+        "s1": sectors[0] if sectors else None, "valid": valid, "best_lap_time": lap_time, **extra})
 
 
 def session_rows(con):
@@ -435,7 +436,7 @@ def test_dangling_session_closes_at_its_last_lap(tmp_path):
     con = connect(str(tmp_path / "d.db"))
     con.execute("INSERT INTO drives(id, car, started_at, kind) VALUES (1, 'x', 100.0, 'race')")
     con.execute("INSERT INTO samples VALUES (1, 150.0, 'rpm', 800.0)")
-    con.execute("INSERT INTO laps VALUES (1, 1, 60.0, '[60.0]', 1, 170.0)")
+    con.execute(INSERT_LAP + "(1, 1, 60.0, '[60.0]', 1, 170.0)")
     assert close_dangling(con) == 1
     assert con.execute("SELECT ended_at FROM drives").fetchone() == (170.0,)
 
@@ -483,7 +484,37 @@ def test_export_prune_never_drops_a_session_the_driver_started(tmp_path):
     con.execute("INSERT INTO samples VALUES (2, 0.5, 'gps_sats', 9)")          # GPS only, automatic
     con.commit()
     assert export.empty_drives(con) == [2]
-    con.execute("INSERT INTO laps VALUES (2, 1, 61.0, '[61.0]', 1, 0.9)")
+    con.execute(INSERT_LAP + "(2, 1, 61.0, '[61.0]', 1, 0.9)")
     export.prune(con, [2])                                                     # its laps go with it
     assert con.execute("SELECT id FROM drives").fetchall() == [(1,)]
     assert con.execute("SELECT drive_id FROM laps").fetchall() == []
+
+
+def test_an_uncertain_lap_is_stored_as_such(sessions):
+    """`certain` from the lap event (False: a start/finish crossing in doubt);
+    an event without it — an older timer — is a certain lap."""
+    s, con, clock, _ = sessions
+    s.begin(RACE)
+    lap_event(s, 1, 201.0, [100.0, 101.0], valid=False, certain=False)
+    lap_event(s, 2, 100.5, [50.0, 50.5])
+    s.end()
+    s.flush(con)
+    assert con.execute("SELECT lap_num, valid, certain FROM laps ORDER BY lap_num").fetchall() == [
+        (1, 0, 0), (2, 1, 1)]
+
+
+def test_a_laps_table_from_before_certain_gets_the_column(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "d.db")
+    old = sqlite3.connect(path)
+    old.executescript("""
+        CREATE TABLE drives (id INTEGER PRIMARY KEY, car TEXT NOT NULL, started_at REAL NOT NULL, ended_at REAL);
+        CREATE TABLE laps (drive_id INTEGER NOT NULL, lap_num INTEGER NOT NULL, lap_time REAL NOT NULL,
+                           sectors TEXT NOT NULL, valid INTEGER NOT NULL, ended_at REAL NOT NULL);
+        INSERT INTO drives VALUES (1, 'x', 0, 10);
+        INSERT INTO laps VALUES (1, 1, 60.0, '[60.0]', 1, 5.0);""")              # the old six columns
+    old.commit()
+    old.close()
+    con = connect(path)
+    assert con.execute("SELECT lap_num, certain FROM laps").fetchall() == [(1, 1)]
+    con.close()

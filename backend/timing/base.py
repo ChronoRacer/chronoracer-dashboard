@@ -23,6 +23,7 @@ class LapResult:
     best_lap_time: Optional[float]             # best lap of the session so far, this one included (None: no certain lap yet)
     started_t: float                           # sample time base (GpsSample.t)
     ended_t: float
+    certain: bool = True                       # both line crossings beyond doubt: only such a lap can be the best
 
 
 class TimingSink(Protocol):

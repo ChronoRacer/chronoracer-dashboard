@@ -300,9 +300,10 @@ class LapResult:
     lap_number: int                        # 1 = pierwsze pełne okrążenie
     lap_time: float
     sectors: tuple[float | None, ...]      # długość = track.sector_count(); None = pominięta bramka
-    valid: bool                            # wszystkie bramki sektorów przejechane w kolejności
-    best_lap_time: float                   # najlepszy czas okrążenia w tej sesji (po tym okrążeniu)
+    valid: bool                            # wszystkie bramki sektorów w kolejności i okrążenie pewne
+    best_lap_time: Optional[float]         # najlepszy czas w tej sesji (po tym okrążeniu); None: brak pewnego
     started_t: float; ended_t: float
+    certain: bool = True                   # oba przejazdy linii start/mety bez wątpliwości
 
 class TimingSink(Protocol):                # dokąd idą wyniki
     def reset(self, track: "Track | None") -> None
@@ -338,8 +339,9 @@ kolejności `k`.
   i start następnego; krótszy → ignorowany (odbicie).
 - **Okrążenie niepewne** (przegląd 2026-10-07): odcinek przez dziurę GPS przecina linię start/mety,
   bramka sektora przejechana drugi raz w tym samym okrążeniu albo okrążenie dłuższe niż 1,5 długości
-  toru → `valid=False` i nigdy najlepsze ani wzorzec delty (`best_lap_time` = None, dopóki nie ma
-  pewnego okrążenia). Pominięta bramka sektora sama w sobie nie wyklucza z najlepszego.
+  toru → `valid=False`, `certain=False` i nigdy najlepsze ani wzorzec delty (`best_lap_time` = None,
+  dopóki nie ma pewnego okrążenia). Pominięta bramka sektora sama w sobie nie wyklucza z najlepszego.
+  Zapis sesji trzyma `laps.certain`, więc „najlepsze” w Sesjach liczy się tak samo jak na pasku.
 - Bramka sektora `i`: liczy się raz na okrążenie, tylko po starcie okrążenia i tylko gdy nie
   przejechano już bramki dalszej; pominięte wcześniejsze bramki → ich sektory `None`.
 - `sector_completed` dla sektora kończonego bramką `i` (gdy znany początek), a ostatni sektor
@@ -361,7 +363,7 @@ Tor bez linii środka → `distance_m` z sumy kroków, `fraction = 0`, `delta = 
 | `event/timing_reset` | `{"track": name \| None, "sectors": n}` |
 | `event/lap_started` | `{"lap_num", "t"}` |
 | `event/sector_crossed` | `{"lap_num", "sector" (1-based), "sector_time"}` |
-| `event/lap_completed` | `{"lap_num", "lap_time", "sectors": [...], "s1", "s2", "s3", "valid", "best_lap_time"}` (`s1..s3` = pierwsze trzy, zgodność wstecz) |
+| `event/lap_completed` | `{"lap_num", "lap_time", "sectors": [...], "s1", "s2", "s3", "valid", "certain", "best_lap_time"}` (`s1..s3` = pierwsze trzy, zgodność wstecz; `certain` false = okrążenie niepewne, nigdy najlepsze) |
 | `sensor/gps_lap_distance`, `sensor/gps_track_progress`, `sensor/gps_delta_best` | liczby (delta tylko gdy znana) |
 
 Stare `backend/race/lap_timing_service.py` i `track_profile_service.py` są **usuwane** — dwa

@@ -22,6 +22,14 @@ SOURCE_LABELS = {
     "analog_addons": "czujniki dodatkowe",
     "sim": "symulator",
 }
+# What a source type delivers: positions ("gps"), made-up values ("sim"), or —
+# every other type, including ones added later — the car's own data ("car").
+SOURCE_ROLES = {"racebox": "gps", "sim": "sim"}
+
+
+def source_role(source_type: str) -> str:
+    """"car", "gps" or "sim" (see SOURCE_ROLES)."""
+    return SOURCE_ROLES.get(source_type, "car")
 
 
 @dataclass(frozen=True)

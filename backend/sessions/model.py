@@ -20,6 +20,7 @@ class LapRecord:
     sectors: tuple[Optional[float], ...]
     valid: bool
     ended_at: float                    # wall clock (same base as the drive's samples)
+    certain: bool = True               # False: a line crossing is in doubt — never the best lap
 
 
 @dataclass(frozen=True)

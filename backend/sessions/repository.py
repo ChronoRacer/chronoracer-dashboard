@@ -31,9 +31,11 @@ class SqliteSessionRepository:
                 return []
             kind = "COALESCE(d.kind, 'drive')" if "kind" in cols else "'drive'"
             track = "d.track_name" if "track_name" in cols else "NULL"
+            lap_cols = _columns(con, "laps")
+            certain = " AND l.certain" if "certain" in lap_cols else ""
             laps = ("(SELECT COUNT(*) FROM laps l WHERE l.drive_id = d.id), "
-                    "(SELECT MIN(l.lap_time) FROM laps l WHERE l.drive_id = d.id)"
-                    if _columns(con, "laps") else "0, NULL")
+                    f"(SELECT MIN(l.lap_time) FROM laps l WHERE l.drive_id = d.id{certain})"
+                    if lap_cols else "0, NULL")
             rows = con.execute(
                 f"SELECT d.id, {kind}, d.car, {track}, d.started_at, d.ended_at, {laps} "
                 "FROM drives d ORDER BY d.started_at DESC, d.id DESC LIMIT ?", (limit,))
@@ -42,12 +44,14 @@ class SqliteSessionRepository:
 
     def laps(self, session_id: int) -> list[LapRecord]:
         def query(con: sqlite3.Connection) -> list[LapRecord]:
-            if not _columns(con, "laps"):
+            lap_cols = _columns(con, "laps")
+            if not lap_cols:
                 return []
-            rows = con.execute("SELECT lap_num, lap_time, sectors, valid, ended_at FROM laps "
+            certain = "certain" if "certain" in lap_cols else "1"
+            rows = con.execute(f"SELECT lap_num, lap_time, sectors, valid, ended_at, {certain} FROM laps "
                                "WHERE drive_id=? ORDER BY lap_num, ended_at", (session_id,))
-            return [LapRecord(num, time, _sectors(sectors), bool(valid), ended)
-                    for num, time, sectors, valid, ended in rows]
+            return [LapRecord(num, time, _sectors(sectors), bool(valid), ended, bool(sure))
+                    for num, time, sectors, valid, ended, sure in rows]
         return self._read(query)
 
     def _read(self, query):

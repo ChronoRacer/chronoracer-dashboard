@@ -25,7 +25,9 @@ CREATE TABLE samples (drive_id INTEGER NOT NULL, ts REAL NOT NULL, key TEXT NOT 
 CREATE TABLE laps (drive_id INTEGER NOT NULL, lap_num INTEGER NOT NULL, lap_time REAL NOT NULL,
                    sectors TEXT NOT NULL, valid INTEGER NOT NULL, ended_at REAL NOT NULL);
 """
+CERTAIN_DDL = NEW_DDL.replace("ended_at REAL NOT NULL);", "ended_at REAL NOT NULL, certain INTEGER NOT NULL DEFAULT 1);")
 
+INSERT_LAP = "INSERT INTO laps(drive_id, lap_num, lap_time, sectors, valid, ended_at) VALUES "
 
 def _db(path, ddl, drives=(), laps=()):
     con = sqlite3.connect(path)
@@ -33,7 +35,7 @@ def _db(path, ddl, drives=(), laps=()):
     for row in drives:
         con.execute(f"INSERT INTO drives VALUES ({','.join('?' * len(row))})", row)
     for drive_id, lap_num, lap_time, sectors, valid, ended_at in laps:
-        con.execute("INSERT INTO laps VALUES (?,?,?,?,?,?)",
+        con.execute(INSERT_LAP + "(?,?,?,?,?,?)",
                     (drive_id, lap_num, lap_time, json.dumps(sectors), int(valid), ended_at))
     con.commit()
     con.close()
@@ -88,8 +90,8 @@ def test_laps_in_order_with_sectors_from_json(tmp_path):
 def test_malformed_sectors_read_as_none_or_nothing(tmp_path):
     path = _db(tmp_path / "d.db", NEW_DDL, drives=[(1, "x", 0.0, 1.0, "race", "t", "T")])
     con = sqlite3.connect(path)
-    con.execute("INSERT INTO laps VALUES (1, 1, 60.0, 'not json', 1, 100.0)")
-    con.execute("""INSERT INTO laps VALUES (1, 2, 61.0, '[20.0, "x", null]', 1, 200.0)""")
+    con.execute(INSERT_LAP + "(1, 1, 60.0, 'not json', 1, 100.0)")
+    con.execute(INSERT_LAP + """(1, 2, 61.0, '[20.0, "x", null]', 1, 200.0)""")
     con.commit()
     con.close()
     assert [lap.sectors for lap in SqliteSessionRepository(path).laps(1)] == [(), (20.0, None, None)]
@@ -137,12 +139,28 @@ def test_reads_a_database_the_writer_keeps_open_in_wal_mode(tmp_path):
     path = _db(tmp_path / "d.db", NEW_DDL, drives=[(1, "x", 0.0, 1.0, "race", "t", "T")])
     writer = sqlite3.connect(path)
     writer.execute("PRAGMA journal_mode=WAL")
-    writer.execute("INSERT INTO laps VALUES (1, 1, 60.0, '[60.0]', 1, 100.0)")
+    writer.execute(INSERT_LAP + "(1, 1, 60.0, '[60.0]', 1, 100.0)")
     writer.commit()
     try:
         assert SqliteSessionRepository(path).list()[0].lap_count == 1
-        writer.execute("INSERT INTO laps VALUES (1, 2, 59.0, '[59.0]', 1, 200.0)")   # not committed
+        writer.execute(INSERT_LAP + "(1, 2, 59.0, '[59.0]', 1, 200.0)")   # not committed
         assert SqliteSessionRepository(path).list()[0].best_lap == pytest.approx(60.0)
     finally:
         writer.rollback()
         writer.close()
+
+
+def test_an_uncertain_lap_is_never_the_sessions_best(tmp_path):
+    """The shortest lap here is one whose start/finish crossing was in doubt
+    (laps.certain 0): the list's best skips it, the laps say so."""
+    path = _db(tmp_path / "d.db", CERTAIN_DDL, drives=[(1, "x", 0.0, 900.0, "race", "t", "T")], laps=[
+        (1, 1, 101.5, [50.0, 51.5], True, 200.0),
+        (1, 2, 88.0, [44.0, 44.0], False, 300.0),
+    ])
+    con = sqlite3.connect(path)
+    con.execute("UPDATE laps SET certain = 0 WHERE lap_num = 2")
+    con.commit()
+    con.close()
+    repo = SqliteSessionRepository(path)
+    assert repo.list()[0].best_lap == 101.5
+    assert [(lap.lap_number, lap.certain) for lap in repo.laps(1)] == [(1, True), (2, False)]
