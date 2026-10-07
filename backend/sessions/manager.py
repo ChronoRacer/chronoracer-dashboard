@@ -12,7 +12,7 @@ import time
 from typing import Callable, Optional, Sequence
 
 from backend.sessions.model import SessionInfo
-from backend.sessions.recorder import SessionRecorder
+from backend.sessions.contracts import SessionRecorder
 
 
 class SessionManager:

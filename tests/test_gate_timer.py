@@ -9,7 +9,7 @@ import threading
 import pytest
 
 from backend.timing.gate_timer import GateLapTimer
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from tests.timing_track import (LAP_M, PROJ, S1_S, S2_S, SF_S, Drive, RecordingSink,
                                 gate_at, rect_track, xy_at)
 

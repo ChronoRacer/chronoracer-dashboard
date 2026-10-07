@@ -16,7 +16,7 @@ import threading
 import time
 from typing import Callable, Optional
 
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 
 TOPIC = "event/gps_sample"
 WEEK_MS = 604_800_000

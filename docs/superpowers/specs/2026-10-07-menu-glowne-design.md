@@ -50,9 +50,12 @@ Ekrany są w Pythonie (stan + obsługa klawiszy, testowalne bez Qt); QML tylko r
 ## Pakiety i odpowiedzialności
 
 ```
+backend/gps/         próbki GPS (GpsSample) i ich rozsyłanie (GpsFeed) — wspólne dla torów i pomiaru
 backend/tracks/      domena torów: model, geometria, format pliku, repozytorium, źródła, nagrywanie
-backend/timing/      próbki GPS, kontrakt pomiaru okrążeń, GateLapTimer, postęp/delta, zdarzenia na szynę
-backend/sessions/    sesja (model), SessionRecorder (kontrakt), SessionManager, SessionRepository
+                     (kontrakty w contracts.py: TrackRepository, TrackSource, MediaMounts, TraceRecorder)
+backend/timing/      kontrakt pomiaru okrążeń, GateLapTimer, postęp/delta, zdarzenia na szynę
+backend/sessions/    sesja (model), kontrakty (contracts.py: SessionRecorder, SessionRepository), SessionManager,
+                     SqliteSessionRepository
 backend/modes/       Mode (kontrakt), DriveMode, RaceMode
 backend/shell/       szkielet UI bez Qt: Screen, Navigator, route(), ekrany ogólne, formatowanie; bridge.py = jedyny plik z Qt
 backend/screens/     ekrany aplikacji (menu główne, tory, auta, sesje, ustawienia, tryby)
@@ -333,6 +336,10 @@ kolejności `k`.
 
 - Start/meta: pierwszy przejazd → `lap_started(1)`. Kolejny po ≥ `min_lap_s` → wynik okrążenia
   i start następnego; krótszy → ignorowany (odbicie).
+- **Okrążenie niepewne** (przegląd 2026-10-07): odcinek przez dziurę GPS przecina linię start/mety,
+  bramka sektora przejechana drugi raz w tym samym okrążeniu albo okrążenie dłuższe niż 1,5 długości
+  toru → `valid=False` i nigdy najlepsze ani wzorzec delty (`best_lap_time` = None, dopóki nie ma
+  pewnego okrążenia). Pominięta bramka sektora sama w sobie nie wyklucza z najlepszego.
 - Bramka sektora `i`: liczy się raz na okrążenie, tylko po starcie okrążenia i tylko gdy nie
   przejechano już bramki dalszej; pominięte wcześniejsze bramki → ich sektory `None`.
 - `sector_completed` dla sektora kończonego bramką `i` (gdy znany początek), a ostatni sektor

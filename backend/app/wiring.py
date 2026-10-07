@@ -20,15 +20,16 @@ from backend.cars.catalog import CarCatalog
 from backend.cars.selection import CarSelectionStore
 from backend.screens.factory import AppDeps, AppScreens
 from backend.sessions.manager import SessionManager
-from backend.sessions.recorder import SessionRecorder
+from backend.sessions.contracts import SessionRecorder
 from backend.sessions.repository import SqliteSessionRepository
 from backend.shell.navigator import Navigator
 from backend.timing.bus_sink import BusTimingSink
-from backend.timing.feed import GpsFeed
+from backend.gps.feed import GpsFeed
 from backend.timing.gate_timer import GateLapTimer
 from backend.tracks.recorder import TrackRecorder
 from backend.tracks.repository import SqliteTrackRepository
-from backend.tracks.sources import MediaMounts, RemovableMedia, UsbTrackSource
+from backend.tracks.contracts import MediaMounts
+from backend.tracks.sources import RemovableMedia, UsbTrackSource
 
 # Channels from these sources say nothing about whether the car itself talks.
 NOT_CAR_SOURCES = ("racebox", "sim")

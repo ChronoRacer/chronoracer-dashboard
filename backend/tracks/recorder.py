@@ -19,11 +19,12 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence
 
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from backend.tracks.geo import (XY, LatLon, LocalProjection, cross, cumulative_lengths, direction_at,
                                 distance_m, gate_across, point_at, polyline_length, segment_intersection,
                                 simplify_to)
-from backend.tracks.model import MAX_CENTERLINE_POINTS, MAX_SECTOR_GATES, MAX_SECTORS, Gate, Track, TrackError
+from backend.tracks.model import (MAX_CENTERLINE_POINTS, MAX_SECTOR_GATES, MAX_SECTORS, Gate, RecordedTrace,
+                                  Track, TrackError)
 
 MIN_TRACE_M = 200.0                    # shorter than this is no track
 DEFAULT_GATE_LENGTH_M = 30.0           # config.TRACK_GATE_LENGTH_M
@@ -35,16 +36,6 @@ CENTERLINE_MAX_POINTS = MAX_CENTERLINE_POINTS   # what build_track keeps
 # a GPS glitch, not driving: 120 m/s ≈ 430 km/h.
 _MAX_SPEED_MS = 120.0
 _JUMP_SLACK_M = 20.0
-
-
-@dataclass(frozen=True)
-class RecordedTrace:
-    """The driven line: positions and their sample times (increasing)."""
-    points: tuple[LatLon, ...]
-    times: tuple[float, ...]
-
-    def length_m(self) -> float:
-        return sum(distance_m(p, q) for p, q in zip(self.points, self.points[1:]))
 
 
 class TrackRecorder:

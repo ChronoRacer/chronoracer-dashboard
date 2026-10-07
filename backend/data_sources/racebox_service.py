@@ -5,7 +5,7 @@ The car's GPS: a RaceBox Mini's own u-blox GNSS module, streamed over
 Bluetooth LE Nordic UART Service (NUS) notifications. Publishes the gps_* bus
 topics everything downstream reads (StateStore → mqtt_service._SCHEMA_MAP →
 pit-wall GPS tab) and, per frame, event/gps_sample for lap timing and track
-recording (backend/timing/feed.py).
+recording (backend/gps/feed.py).
 
 Protocol: RaceBox streams UBX-framed messages on the NUS TX characteristic:
     0xB5 0x62 | class 0xFF | id 0x01 | len(u16 LE)=80 | payload | 2B Fletcher-8
@@ -46,7 +46,7 @@ Bus topics published
                                 sats: int, hacc_m: float} — one per frame, with
                                or without a fix: the whole position in one
                                message, stamped with GPS time of week, for lap
-                               timing and track recording (backend/timing/feed.py)
+                               timing and track recording (backend/gps/feed.py)
 
 "fix" gating (R2): position/speed/heading/altitude are only published when
 the RaceBox reports fix >= 2 (2D or 3D). Without a fix, gps_sats, gps_hdop

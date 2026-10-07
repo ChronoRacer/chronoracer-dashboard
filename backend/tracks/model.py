@@ -135,3 +135,13 @@ def name_sort_key(name: str) -> tuple:
     spaces before letters, anything unknown after them."""
     return tuple(-1 if c.isspace() else _RANK.get(c, 100 + ord(c))
                  for c in name.strip().casefold())
+
+
+@dataclass(frozen=True)
+class RecordedTrace:
+    """The driven line: positions and their sample times (increasing)."""
+    points: tuple[LatLon, ...]
+    times: tuple[float, ...]
+
+    def length_m(self) -> float:
+        return sum(distance_m(p, q) for p, q in zip(self.points, self.points[1:]))

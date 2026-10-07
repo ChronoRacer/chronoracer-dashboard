@@ -14,8 +14,9 @@ Polish sentence in status() for the driver
 import getpass
 import os
 from dataclasses import replace
-from typing import Callable, Optional, Protocol, Sequence
+from typing import Callable, Optional, Sequence
 
+from backend.tracks.contracts import MediaMounts
 from backend.tracks.format import FORMATS, MAX_FILE_BYTES, TrackFormat
 from backend.tracks.model import Track, TrackError, TrackInfo, name_sort_key
 
@@ -25,26 +26,6 @@ IMPORTED = "imported"
 # A track file is never bigger than the format allows; one byte more lets the
 # format say "too big" instead of the source reading a huge file into memory.
 _READ_LIMIT = MAX_FILE_BYTES + 1
-
-
-class TrackSource(Protocol):
-    label: str                                     # what the menu calls it ("Pendrive")
-
-    def available(self) -> list[TrackInfo]:
-        """Tracks this source has now (id = the source's own reference to
-        one). Never raises: problems give [] and a status()."""
-
-    def load(self, track_id: str) -> Track:
-        """The whole track, source "imported"; TrackError (TrackFormatError
-        for a bad file) with the reason in Polish."""
-
-    def status(self) -> str:
-        """"" when the last available() went fine, else why (Polish)."""
-
-
-class MediaMounts(Protocol):
-    def roots(self) -> list[str]:
-        """Top directories of the removable media mounted now."""
 
 
 def default_media_bases(user: Optional[str] = None) -> list[str]:

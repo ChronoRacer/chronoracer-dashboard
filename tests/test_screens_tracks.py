@@ -11,7 +11,7 @@ import pytest
 
 from backend.screens.factory import AppDeps, AppScreens
 from backend.shell.navigator import Navigator
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from backend.tracks import geo
 from backend.tracks.model import Gate, Track, TrackError
 from backend.tracks.recorder import TrackRecorder

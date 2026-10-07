@@ -12,7 +12,7 @@ every crossing time is known exactly.
 import math
 from typing import Iterable, Optional
 
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from backend.tracks import geo
 from backend.tracks.model import Gate, Track
 

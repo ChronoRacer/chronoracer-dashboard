@@ -7,7 +7,7 @@ state store's timestamps, the dash's alarms) — no new polling.
 import time
 from typing import Callable, Iterable, Optional
 
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 
 FRESH_SECS = 5.0
 

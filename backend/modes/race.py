@@ -10,12 +10,12 @@ from typing import Callable, Optional, Protocol
 from backend.modes.base import Mode, Sessions
 from backend.sessions.model import SessionInfo
 from backend.timing.base import LapResult, LapTimer, TimingSink, TimingSinks
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from backend.tracks.model import Track
 
 
 class SampleFeed(Protocol):
-    """Where GPS samples come from (backend/timing/feed.py GpsFeed)."""
+    """Where GPS samples come from (backend/gps/feed.py GpsFeed)."""
 
     def add_listener(self, fn: Callable[[GpsSample], None]) -> None: ...
     def remove_listener(self, fn: Callable[[GpsSample], None]) -> None: ...

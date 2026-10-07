@@ -10,7 +10,7 @@ from typing import Callable, Optional, Protocol
 
 from backend.cars.catalog import CarInfo
 from backend.sessions.model import SessionSummary
-from backend.sessions.repository import SessionRepository
+from backend.sessions.contracts import SessionRepository
 from backend.shell import fmt
 from backend.shell.screen import Screen
 from backend.shell.widgets import Column, ListScreen, Row
