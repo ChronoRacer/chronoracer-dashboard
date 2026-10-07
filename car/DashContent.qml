@@ -1024,9 +1024,6 @@ Item {
         onTriggered: root._updateNotifSuppression()
     }
 
-    // ── Racing startup splash (MX-5 NC) — above everything; self-dismisses ──────
-    SplashScreen {
-        anchors.fill: parent
-        z: 100000
-    }
+    // The startup splash moved to DashWindow.qml: the app now starts on the
+    // main menu, with this dash hidden until a drive or race begins.
 }
