@@ -88,7 +88,7 @@ class GpsFeed:
         self._lock = threading.Lock()
         self._listeners: list[Listener] = []
         self._last: Optional[GpsSample] = None
-        self._failure_logged: dict = {}       # listener -> monotonic time of its last logged failure
+        self._failure_logged: dict = {}       # id(listener) -> monotonic time of its last logged failure
 
     @property
     def last(self) -> Optional[GpsSample]:
@@ -109,9 +109,11 @@ class GpsFeed:
 
     def remove_listener(self, fn: Listener) -> None:
         with self._lock:
-            if fn in self._listeners:
-                self._listeners.remove(fn)
-            self._failure_logged.pop(fn, None)
+            for stored in self._listeners:
+                if stored == fn:
+                    self._listeners.remove(stored)
+                    self._failure_logged.pop(id(stored), None)
+                    break
 
     def _on_bus(self, topic: str, data) -> None:
         sample = self._adapter.convert(data)
@@ -131,9 +133,9 @@ class GpsFeed:
         # then, not a journal flooded with the same traceback.
         now = time.monotonic()
         with self._lock:
-            last = self._failure_logged.get(fn)
+            last = self._failure_logged.get(id(fn))
             if last is not None and now - last < _ERROR_LOG_EVERY_S:
                 return
-            self._failure_logged[fn] = now
+            self._failure_logged[id(fn)] = now
         name = getattr(fn, "__qualname__", repr(fn))
         print(f"[gps] listener {name} failed: {type(error).__name__}: {error}")
