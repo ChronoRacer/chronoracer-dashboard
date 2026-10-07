@@ -10,10 +10,11 @@ Which inputs run is set by config.INPUTS (env INPUTS, comma-separated).
 
 from typing import Callable
 
-from backend.inputs.base import BUTTONS, Emit, InputSource, config_index, is_action
+from backend.inputs.base import (BUTTONS, TEXT_BACKSPACE, TEXT_PREFIX, TEXT_SPACE, Emit, InputSource,
+                                 config_index, is_action, text_action, text_char)
 
-__all__ = ["BUTTONS", "Emit", "InputSource", "SOURCES",
-           "config_index", "is_action", "make_inputs"]
+__all__ = ["BUTTONS", "Emit", "InputSource", "SOURCES", "TEXT_BACKSPACE", "TEXT_PREFIX", "TEXT_SPACE",
+           "config_index", "is_action", "make_inputs", "text_action", "text_char"]
 
 
 def _keyboard(emit: Emit):
