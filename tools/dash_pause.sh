@@ -5,7 +5,7 @@
 # PIDs are matched with awk on exact argv fields, not `pkill -f`, whose pattern
 # would also match (and kill) the shell running this command.
 
-sup=$(ps -eo pid=,args= | awk '$2 == "/bin/sh" && $3 ~ /start-dashboard\.sh$/ {print $1}')
+sup=$(ps -eo pid=,args= | awk '$2 ~ /(^|\/)sh$/ && $3 ~ /start-dashboard\.sh$/ {print $1}')
 app=$(ps -eo pid=,args= | awk '$2 ~ /venv\/bin\/python$/ && $3 == "-u" && $4 == "main.py" {print $1}')
 
 case "$1" in

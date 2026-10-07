@@ -60,6 +60,10 @@ def _trim(d):    return (d[0] - 128) * 100.0 / 128.0
 # "reply frames" is appended to the request as the ELM expected-responses digit
 # so the ELM returns as soon as the last frame lands (2104 is a 2-frame ISO-TP
 # reply: 125 ms without the digit, 22 ms with "2" — measured on the car).
+# For Mode 01 to 7DF it is the number of ECUs that answer (engine 7E8, hybrid
+# 7EA, drive motor 7EE — scans 2026-10-03/-06): asking for fewer leaves the
+# other ECUs' replies to arrive late and be read as the NEXT request's reply,
+# which silently dropped most slow channels on the 2026-10-07 test drive.
 Item = tuple[int, str, int, Callable[[list], dict]]
 
 # Wheel-speed bytes read ~0.79 x OBD speed (drive 2026-10-03, 0-57 km/h); scaled
@@ -109,19 +113,19 @@ FAST: list[Item] = [
     (0x7B0, "2105", 1, lambda d: {"accel_long": (d[0] - 128) * _G_SCALE,
                                   "accel_lat":  (d[1] - 128) * _G_SCALE}),
     (0x7DF, "0149", 1, lambda d: {"accel_pedal": _pedal_pct(d[0])}),
-    (0x7DF, "010D", 1, lambda d: {"speed": float(d[0])}),
-    (0x7DF, "010C", 1, lambda d: {"rpm": _u16(d, 0) / 4.0}),
+    (0x7DF, "010D", 3, lambda d: {"speed": float(d[0])}),
+    (0x7DF, "010C", 3, lambda d: {"rpm": _u16(d, 0) / 4.0}),
 ]
 
 SLOW: list[Item] = [
     (0x7B0, "211F", 1, lambda d: {"brake_switch": 1.0 if d[0] & 0x80 else 0.0}),
     (0x7A1, "210F", 1, lambda d: {"steering_torque_raw": float(_s16(d, 0))}),
     (0x7DF, "015B", 1, lambda d: {"hv_battery_soc": d[0] * 100.0 / 255.0}),
-    (0x7DF, "0105", 1, lambda d: {"coolant_temp": d[0] - 40.0}),
+    (0x7DF, "0105", 3, lambda d: {"coolant_temp": d[0] - 40.0}),
     (0x7DF, "015C", 1, lambda d: {"oil_temp": d[0] - 40.0}),
-    (0x7DF, "010F", 1, lambda d: {"intake_temp": d[0] - 40.0}),
-    (0x7DF, "0111", 1, lambda d: {"throttle": d[0] * 100.0 / 255.0}),
-    (0x7DF, "0104", 1, lambda d: {"engine_load": d[0] * 100.0 / 255.0}),
+    (0x7DF, "010F", 3, lambda d: {"intake_temp": d[0] - 40.0}),
+    (0x7DF, "0111", 3, lambda d: {"throttle": d[0] * 100.0 / 255.0}),
+    (0x7DF, "0104", 3, lambda d: {"engine_load": d[0] * 100.0 / 255.0}),
     (0x7DF, "0110", 1, lambda d: {"air_flow": _u16(d, 0) / 100.0}),
     (0x7DF, "010E", 1, lambda d: {"ignition_timing": d[0] / 2.0 - 64.0}),
     (0x7DF, "0106", 1, lambda d: {"fuel_trim_short": _trim(d)}),
@@ -129,9 +133,9 @@ SLOW: list[Item] = [
     (0x7DF, "0144", 1, lambda d: {"lambda_target": _u16(d, 0) / 32768.0}),
     (0x7DF, "0134", 1, lambda d: {"lambda": _u16(d, 0) / 32768.0,
                                   "o2_current": _u16(d, 2) / 256.0 - 128.0}),
-    (0x7DF, "0133", 1, lambda d: {"baro_pressure": float(d[0])}),
-    (0x7DF, "0142", 1, lambda d: {"battery_voltage": _u16(d, 0) / 1000.0}),
-    (0x7DF, "0146", 1, lambda d: {"ambient_temp": d[0] - 40.0}),
+    (0x7DF, "0133", 2, lambda d: {"baro_pressure": float(d[0])}),
+    (0x7DF, "0142", 3, lambda d: {"battery_voltage": _u16(d, 0) / 1000.0}),
+    (0x7DF, "0146", 3, lambda d: {"ambient_temp": d[0] - 40.0}),
     # ~10 readings x ~3.3 s ≈ the last half-minute
     (0x7C0, "221022", 1, _Averaged("fuel_litres", lambda d: _u16(d, 0) / 100.0, 10)),
 ]

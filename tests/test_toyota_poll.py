@@ -209,3 +209,76 @@ def test_fuel_litres_is_averaged_and_reset_on_a_new_link():
     slosh = item[3]([0x0F, 0xED])["fuel_litres"]                            # 40.77 L reading
     assert 40.77 < slosh < 45.12
     item[3].reset()
+
+
+# ── several ECUs answer one functional request (2026-10-07 test drive) ────────
+
+# How many ECUs answer each Mode-01 PID on this car (scans 2026-10-03 and -06).
+RESPONDERS = {"0104": 3, "0105": 3, "0106": 1, "0107": 1, "010C": 3, "010D": 3, "010E": 1,
+              "010F": 3, "0110": 1, "0111": 3, "0133": 2, "0134": 1, "0142": 3, "0144": 1,
+              "0146": 3, "0149": 1, "015B": 1, "015C": 1}
+
+
+def test_every_functional_request_waits_for_all_its_responders():
+    for mod, req, frames, _ in FAST + SLOW:
+        if mod == 0x7DF:
+            assert frames == RESPONDERS[req], req
+
+
+class MultiEcuElm(FakeElm):
+    """Like the real ELM with functional addressing: a reply comes from each
+    responding ECU; if the request said to stop after fewer, the rest arrive
+    LATE — after the next command's reset_input_buffer — and look like the
+    next reply."""
+    REPLIES = {**FakeElm.REPLIES, "0105": "410556", "0111": "411132", "0142": "4142379E",
+               "015B": "415B7D"}
+
+    def __init__(self):
+        super().__init__()
+        self.late = b""
+
+    @property
+    def in_waiting(self):
+        # bytes reach the host one ELM prompt at a time: the late replies'
+        # ">" comes before the new reply exists
+        i = self.out.find(b">")
+        return len(self.out) if i < 0 else i + 1
+
+    def write(self, data):
+        cmd = data.decode().strip()
+        self.out += self.late
+        self.late = b""
+        req = cmd[:4]
+        if cmd.startswith("01") and req in RESPONDERS:
+            self.sent.append(cmd)
+            want = int(cmd[4:] or 0) or RESPONDERS[req]
+            one = self.REPLIES.get(req, "NO DATA")
+            n = RESPONDERS[req]
+            self.out += ("\r".join([one] * min(want, n)) + "\r\r>").encode()
+            if want < n:
+                self.late = ("\r".join([one] * (n - want)) + "\r\r>").encode()
+            return
+        super().write(data)
+
+
+def test_slow_channels_keep_coming_when_several_ecus_answer():
+    bus = Bus()
+    svc = ToyotaPollService(bus, "/nonexistent")
+    svc._ser = MultiEcuElm()
+    assert svc._init_elm()
+    svc._running = True
+    seen, cycles = set(), [0]
+    orig = svc._next_slow
+    def counted():
+        cycles[0] += 1
+        if cycles[0] > 3 * len(SLOW) + 2:
+            svc._running = False
+        return orig()
+    svc._next_slow = counted
+    orig_pub = bus.publish
+    bus.publish = lambda t, v: (seen.add(t), orig_pub(t, v))
+    svc._poll_loop()
+    for key in ("coolant_temp", "throttle", "battery_voltage", "hv_battery_soc", "rpm"):
+        assert f"sensor/{key}" in seen, key
+    # no slow item ever read another request's reply
+    assert not any(svc._misses.get(f"{r}@7DF") for r in ("0105", "0111", "0142", "015B")), svc._misses
