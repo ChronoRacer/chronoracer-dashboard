@@ -18,9 +18,6 @@ Rectangle {
         "Driver profile",
         "Pitstop timer reset",
         "Race timer reset",
-        "Sector 1 coordinates",
-        "Sector 2 coordinates",
-        "Start line coordinates",
         "Sensor list"
     ]
 
@@ -227,12 +224,6 @@ Rectangle {
             dashboard.open_driver_messages()
         } else if (selectedItem === "Driver profile") {
             dashboard.open_driver_profile_menu()
-        } else if (selectedItem === "Start line coordinates") {
-            dashboard.openGpsMapMode("start")
-        } else if (selectedItem === "Sector 1 coordinates") {
-            dashboard.openGpsMapMode("s1")
-        } else if (selectedItem === "Sector 2 coordinates") {
-            dashboard.openGpsMapMode("s2")
         } else if (selectedItem === "Sensor list") {
             dashboard.open_sensor_list()
         } else {

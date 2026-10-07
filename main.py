@@ -33,8 +33,6 @@ from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
 from backend.dash.chart_service import ChartDataService
 from backend.race.timers import RaceTimer, StintTimer
-from backend.race.track_profile_service import TrackProfileService
-from backend.race.lap_timing_service import LapTimingService
 from backend.data_sources.replay_service import ReplayService
 from backend.mqtt.mqtt_service import MqttTelemetryService
 
@@ -94,12 +92,11 @@ LEVEL_SENSOR_LIST     = 5   # sensor list overlay
 LEVEL_SETTINGS        = 25  # settings menu overlay
 LEVEL_DRIVER_PROFILE  = 26  # driver profile menu overlay
 LEVEL_DRIVER_MESSAGES = 27  # driver messages overlay
-LEVEL_GPS_MAP         = 28  # GPS map overlay
 
 # Levels whose overlay owns navigation entirely (Menu button is ignored there).
 _OVERLAY_LEVELS = (
     LEVEL_SETTINGS, LEVEL_SENSOR_LIST, LEVEL_DRIVER_PROFILE,
-    LEVEL_DRIVER_MESSAGES, LEVEL_GPS_MAP,
+    LEVEL_DRIVER_MESSAGES,
 )
 
 # Levels where a still-pending takeover is NOT the visible top layer (task-9
@@ -118,7 +115,7 @@ class Dashboard(QObject):
       SECTION    => section selected
       GAUGE_MENU => module main menu open
       plus overlay levels: SENSOR_LIST, SETTINGS, DRIVER_PROFILE,
-      DRIVER_MESSAGES, GPS_MAP
+      DRIVER_MESSAGES
     """
     sensorValuesChanged = Signal()
     fuelChanged = Signal()
@@ -148,8 +145,6 @@ class Dashboard(QObject):
     gpsDataChanged = Signal()
     gpsExtChanged = Signal()
     replayChanged = Signal()
-    trackProfilesChanged = Signal()
-    activeTrackChanged = Signal()
     lapTimingChanged = Signal()
     verdictChanged = Signal()
     viewChanged = Signal()
@@ -308,7 +303,6 @@ class Dashboard(QObject):
         self._fuelAux  = 0.0
 
         # ── Replay state ──────────────────────────────────────────────────────
-        self._gpsMapMode     = "start"
         self._replayActive   = False
         self._replayProgress = 0.0
         self._replay_service: "ReplayService | None" = None
@@ -326,10 +320,6 @@ class Dashboard(QObject):
         # ── Debug: last 10 gate crossings for map markers ────────────────────
         self._gpsLastCrossings: list[dict] = []
 
-        # ── Service references (injected after construction) ─────────────────
-        self._track_profile_service: "TrackProfileService | None" = None
-        self._lap_timing_service:    "LapTimingService | None"    = None
-
         # ── Fuel bus subscriptions ────────────────────────────────────────────
         bus.subscribe("sensor/fuel_level", self._on_fuel_main)
         bus.subscribe("sensor/fuel_aux",   self._on_fuel_aux)
@@ -340,7 +330,6 @@ class Dashboard(QObject):
         bus.subscribe("event/lap_completed",      self._on_lap_completed)
         bus.subscribe("event/sector_crossed",     self._on_sector_crossed)
         bus.subscribe("event/crossing_debug",     self._on_crossing_debug)
-        bus.subscribe("event/track_profile_loaded", self._on_track_profile_loaded)
         bus.subscribe("event/replay_progress",    self._on_replay_progress)
         bus.subscribe("event/replay_done",        self._on_replay_done)
         bus.subscribe("event/race_started",       self._on_race_started)
@@ -1324,7 +1313,6 @@ class Dashboard(QObject):
         "loaderSensorList":     "sensor_list",
         "loaderDriverProfile":  "driver_profile",
         "loaderDriverMessages": "driver_messages",
-        "loaderMap":            "gps_map",
     }
 
     def _current_ui_state(self) -> dict:
@@ -1632,10 +1620,6 @@ class Dashboard(QObject):
             if button == "Cancel":
                 self.close_driver_messages()
 
-        elif level == LEVEL_GPS_MAP:
-            if button == "Cancel":
-                self.closeGpsMap()
-
         elif level == LEVEL_SENSOR_LIST:
             # Overlay owns all navigation (incl. Cancel) via buttonPressed.
             pass
@@ -1750,20 +1734,6 @@ class Dashboard(QObject):
         # directly) would leave the dash stuck at LEVEL_SETTINGS.
         self.dashboardLevel = LEVEL_NORMAL
 
-    @Slot(str)
-    def openGpsMapMode(self, mode: str):
-        self._gpsMapMode = mode if mode in ("start", "s1", "s2") else "start"
-        self._set_overlay("loaderMap", "gps_map.qml", True)
-        self.dashboardLevel = LEVEL_GPS_MAP
-
-    @Property(str)
-    def gpsMapMode(self):
-        return self._gpsMapMode
-
-    @Slot()
-    def closeGpsMap(self):
-        self._set_overlay("loaderMap", "", False)
-        self.dashboardLevel = LEVEL_NORMAL
 
     # ---------- GPS PROPERTIES ----------
     @Property(float, notify=currentLatChanged)
@@ -1867,70 +1837,6 @@ class Dashboard(QObject):
     @Property("QVariantList", notify=lapTimingChanged)
     def gpsLastCrossings(self):
         return list(self._gpsLastCrossings)
-
-    # ---------- TRACK PROFILES ----------
-    @Slot(result="QVariantList")
-    def getTrackProfiles(self):
-        if self._track_profile_service is None:
-            return []
-        return self._track_profile_service.get_all()
-
-    @Slot(int)
-    def loadTrackProfile(self, profile_id: int):
-        if self._track_profile_service is None:
-            return
-        self._track_profile_service.load_active(profile_id)
-
-    @Slot("QVariantMap", result=int)
-    def saveTrackProfile(self, d: dict) -> int:
-        if self._track_profile_service is None:
-            return -1
-        saved_id = self._track_profile_service.save(dict(d))
-        self.trackProfilesChanged.emit()
-        return saved_id
-
-    @Slot(int, str)
-    def renameTrackProfile(self, profile_id: int, name: str):
-        if self._track_profile_service is None:
-            return
-        self._track_profile_service.rename(profile_id, name)
-        self.trackProfilesChanged.emit()
-
-    @Slot(int)
-    def deleteTrackProfile(self, profile_id: int):
-        if self._track_profile_service is None:
-            return
-        self._track_profile_service.delete(profile_id)
-        self.trackProfilesChanged.emit()
-
-    @Slot(int, result=str)
-    def exportTrackProfile(self, profile_id: int) -> str:
-        if self._track_profile_service is None:
-            return "{}"
-        return self._track_profile_service.export_json(profile_id)
-
-    @Slot(str)
-    def importTrackProfile(self, json_str: str):
-        if self._track_profile_service is None:
-            return
-        self._track_profile_service.import_json(json_str)
-        self.trackProfilesChanged.emit()
-
-    @Property("QVariantMap", notify=activeTrackChanged)
-    def activeTrackProfile(self):
-        if self._track_profile_service is None:
-            return {}
-        p = self._track_profile_service.active_profile
-        return p if p else {}
-
-    @Slot()
-    def snapLineToGps(self):
-        """Publish current GPS coords as a snap target for the map QML."""
-        self._bus.publish("event/gps_snap", {
-            "lat":     self._currentLat,
-            "lon":     self._currentLon,
-            "heading": self._gpsHeading,
-        })
 
     # ---------- SESSION FILES / REPLAY ----------
     @Slot(result="QVariantList")
@@ -2143,16 +2049,10 @@ class Dashboard(QObject):
             self._gpsLastCrossings = self._gpsLastCrossings[:10]
         QMetaObject.invokeMethod(self, "_emit_lap_timing_changed", Qt.QueuedConnection)
 
-    def _on_track_profile_loaded(self, topic: str, data) -> None:
-        QMetaObject.invokeMethod(self, "_emit_active_track_changed", Qt.QueuedConnection)
-
     @Slot()
     def _emit_lap_timing_changed(self):
         self.lapTimingChanged.emit()
 
-    @Slot()
-    def _emit_active_track_changed(self):
-        self.activeTrackChanged.emit()
 
 def _parse_lap_seconds(data):
     """Parse a lap time into float seconds from a number, a dict
@@ -2896,20 +2796,6 @@ def main():
     race_timer = RaceTimer(bus)
     stint_timer = StintTimer(bus)
 
-    # ── GPS / track / lap services ─────────────────────────────────────────────
-    track_profile_svc = TrackProfileService(bus, config.TRACK_PROFILES_DB)
-
-    hdop_threshold  = getattr(config, "GPS_HDOP_THRESHOLD",  3.0)
-
-    lap_timing_svc = LapTimingService(
-        bus, track_profile_svc,
-        config.GPS_MIN_LAP_TIME,
-        config.GPS_CROSSING_COOLDOWN,
-        config.GPS_QUALITY_THRESHOLD,
-        hdop_threshold,
-    )
-    lap_timing_svc.start()
-
     # ── External MQTT integration (Electra Racing) ─────────────────────────────
     mqtt_service = None
     if getattr(config, "MQTT_ENABLED", False):
@@ -2931,15 +2817,23 @@ def main():
         )
         mqtt_service.start()
 
-    # ── Acquisition: the car profile (cars/<CAR_PROFILE>.json) says which data
-    # sources run; each announces the channels it publishes. RaceBox (GPS) and
-    # the simulator are profile sources too, still switchable off with
-    # RACEBOX_ENABLED / SIM_SENSOR_ENABLED.
+    # ── Acquisition: the car profile (cars/<car>.json) says which data sources
+    # run; each announces the channels it publishes. RaceBox (GPS) and the
+    # simulator are profile sources too, still switchable off with
+    # RACEBOX_ENABLED / SIM_SENSOR_ENABLED. Which car: the driver's choice on
+    # the car screen (car_selection.json), unless CAR_PROFILE says otherwise.
+    from backend.cars.catalog import CarCatalog
     from backend.cars.profile import load_profile
+    from backend.cars.selection import JsonCarSelection, resolve_car
     from backend.cars.sources import start_sources
-    car = load_profile(config.CAR_PROFILE, root=os.path.dirname(os.path.abspath(__file__)),
-                       limits_path=getattr(config, "CAR_LIMITS_PATH", "car_limits.json"))
-    sources = start_sources(car, bus, {k: getattr(config, k) for k in dir(config) if k.isupper()})
+    root = os.path.dirname(os.path.abspath(__file__))
+    cfg = {k: getattr(config, k) for k in dir(config) if k.isupper()}
+    car_catalog = CarCatalog(root)
+    car_selection = JsonCarSelection(os.path.join(root, getattr(config, "CAR_SELECTION_PATH", "car_selection.json")))
+    car_id = resolve_car(os.environ.get("CAR_PROFILE"), car_selection.load(), config.CAR_PROFILE, car_catalog)
+    car = load_profile(car_id, root=root, limits_path=getattr(config, "CAR_LIMITS_PATH", "car_limits.json"))
+    print(f"[car] {car.name} (cars/{car_id}.json)", flush=True)
+    sources = start_sources(car, bus, cfg)
 
     # One list of this car's channels, scales and limits for every consumer.
     from backend.channels.registry import ChannelRegistry, migrate_sensor_profiles
@@ -2958,24 +2852,24 @@ def main():
     )
     csv_logger.start()
 
-    # Test drives: every sensor sample (name, timestamp, value) to its own CSV.
+    # Session records — written only between entering a drive/race and leaving
+    # it (the modes start and end them through the SessionManager):
+    # the full-rate SQLite record (every value, raw car reply, laps) and, for
+    # test drives, every sensor sample in a CSV per session.
+    session_recorders = []
     raw_recorder = None
     if getattr(config, "RAW_SAMPLE_LOG", False):
         from backend.recording.raw_sample_recorder import RawSampleRecorder
-        raw_recorder = RawSampleRecorder(bus, os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "obd_logs",
-            time.strftime("sesja_%Y-%m-%d_%H%M%S.csv")))
+        raw_recorder = RawSampleRecorder(bus, os.path.join(root, "obd_logs"))
         raw_recorder.start()
-
-    # Full-rate drive record (SQLite): every sensor value + raw car reply.
+        session_recorders.append(raw_recorder)
     drive_store = None
     if getattr(config, "DRIVE_STORE_ENABLED", True):
         from backend.recording.drive_store import DriveStore
-        drive_store = DriveStore(
-            bus,
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), config.DRIVE_DB_PATH),
-            car=getattr(config, "CAR_PROFILE", "unknown"), channels=registry.catalog())
+        drive_store = DriveStore(bus, os.path.join(root, config.DRIVE_DB_PATH), car=car_id,
+                                 channels=registry.catalog(), trigger_topic=None)
         drive_store.start()
+        session_recorders.append(drive_store)
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
@@ -2986,8 +2880,6 @@ def main():
         mqtt_service.set_registry(registry)
     dashboard.set_mqtt_service(mqtt_service)   # None when MQTT_ENABLED=False; diagRows falls back to 0
     dashboard._appEngine = engine
-    dashboard._track_profile_service = track_profile_svc
-    dashboard._lap_timing_service    = lap_timing_svc
     dashboard._replay_service        = ReplayService(bus)
     admin_backend = AdminBackend(race_timer, stint_timer, bus,
                                   fuel_provider=lambda: dashboard.fuelMain,
@@ -2997,9 +2889,30 @@ def main():
     # fuel/lap-times providers are injected into AdminBackend above, just the
     # other direction), so wire it in now that both objects exist.
     dashboard._stint_started_provider = lambda: admin_backend.stintStarted
+    # The app shell: main menu, drive/race modes, tracks, car, sessions,
+    # settings (backend/app/wiring.py). Starts on the main menu; nothing runs
+    # or records until the driver enters a mode.
+    from backend.app.restart import ExecRestarter
+    from backend.app.timing_bridge import TimingBridge
+    from backend.app.wiring import build_shell, car_channels
+    from backend.shell.bridge import ShellBridge
+    restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
+    shell = build_shell(bus=bus, dashboard=dashboard, driver_manager=driver_manager, registry=registry,
+                        controls=controls, state_store=state_store, car_id=car_id, car_name=car.name,
+                        car_keys=car_channels(sources.owner), root=root, cfg=cfg,
+                        recorders=session_recorders, catalog=car_catalog, selection=car_selection,
+                        restarter=restarter)
+    shell_bridge = ShellBridge(shell.navigator, mirror=dashboard.report_ui)
+    timing_bridge = TimingBridge(bus)
+    dashboard.set_editable(False)
+    dashboard.set_remote_router(shell_bridge.input_action)
+
     # Register context properties before loading any QML
+    engine.addImportPath(os.path.join(root, "car"))        # QML modules: car/console, car/shell
     engine.rootContext().setContextProperty("dashboard", dashboard)
     engine.rootContext().setContextProperty("admin", admin_backend)
+    engine.rootContext().setContextProperty("shell", shell_bridge)
+    engine.rootContext().setContextProperty("timing", timing_bridge)
 
     # Load the (only) window: the car dashboard.
     dash_qml = os.path.abspath("car/DashWindow.qml")
@@ -3042,10 +2955,12 @@ def main():
     dashboard._apply_profile()
 
     # Driver controls (backend/inputs/): each configured input emits
-    # actions; they're marshalled to the GUI thread and handled there.
+    # actions; they're marshalled to the GUI thread and go to the screen on
+    # top (the app shell decides what a key may do there).
     from backend.inputs import make_inputs
-    inputs = make_inputs(getattr(config, "INPUTS", ["keyboard"]), lambda a: QMetaObject.invokeMethod(
-        dashboard, "input_action", Qt.QueuedConnection, Q_ARG(str, a)))
+    inputs = make_inputs([n for n in getattr(config, "INPUTS", ["keyboard"]) if n.strip()],
+                         lambda a: QMetaObject.invokeMethod(shell_bridge, "input", Qt.QueuedConnection,
+                                                            Q_ARG(str, a)))
     for inp in inputs:
         inp.start()
 
@@ -3058,8 +2973,12 @@ def main():
         if _cleaned["done"]:
             return
         _cleaned["done"] = True
+        # The shell first: leaving a running drive/race ends its session, so
+        # the drive store below flushes it with its end time.
         for name, svc in (
-            ("mqtt", mqtt_service), ("sources", sources), ("lap_timing", lap_timing_svc),
+            ("shell", shell), ("shell_bridge", shell_bridge), ("timing_bridge", timing_bridge),
+            ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
+            ("mqtt", mqtt_service), ("sources", sources),
             ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
         ):
             if svc is None:

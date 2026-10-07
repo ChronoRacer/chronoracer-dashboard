@@ -415,11 +415,6 @@ Item {
                 anchors.fill: parent; visible: false; z: 9999; source: ""
             }
             Loader {
-                id: loaderMap
-                objectName: "loaderMap"
-                anchors.fill: parent; visible: false; z: 10000
-            }
-            Loader {
                 id: loaderSensorList
                 objectName: "loaderSensorList"
                 anchors.fill: parent; visible: false; z: 10000; source: ""
