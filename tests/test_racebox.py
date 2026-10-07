@@ -319,3 +319,52 @@ def test_connect_gives_up_when_there_is_no_stale_link_to_drop():
 
     assert asyncio.run(svc._connect_and_stream()) is False
     assert len(scans) == 1
+
+
+# ── event/gps_sample (lap timing / track recording feed) ────────────────────
+
+_SAMPLE_KEYS = {"itow_ms", "lat", "lon", "speed_kmh", "heading_deg", "fix", "sats", "hacc_m"}
+
+
+def test_bus_updates_gps_sample_with_fix_carries_the_whole_position():
+    updates = dict(bus_updates(_msg(
+        itow_ms=123_456_040, fix=3, sats=11, lat=51.5, lon=20.25,
+        speed_kmh=87.3, heading_deg=45.0, hacc_m=0.8,
+    )))
+
+    assert updates["event/gps_sample"] == {
+        "itow_ms": 123_456_040, "lat": 51.5, "lon": 20.25, "speed_kmh": 87.3,
+        "heading_deg": 45.0, "fix": True, "sats": 11, "hacc_m": 0.8,
+    }
+
+
+def test_bus_updates_gps_sample_is_published_without_a_fix_too():
+    """Lap timing has to see the fix drop out (it skips those positions and
+    won't join points across a long hole), so the sample goes out for every
+    frame, fix or not."""
+    sample = dict(bus_updates(_msg(fix=0, sats=4)))["event/gps_sample"]
+
+    assert set(sample) == _SAMPLE_KEYS
+    assert sample["fix"] is False
+    assert sample["sats"] == 4
+    assert dict(bus_updates(_msg(fix=2, sats=6)))["event/gps_sample"]["fix"] is True
+
+
+def test_bus_updates_gps_sample_types_from_a_decoded_frame():
+    sample = dict(bus_updates(decode_data_message(_build_payload(fix=3))))["event/gps_sample"]
+
+    assert set(sample) == _SAMPLE_KEYS
+    assert isinstance(sample["itow_ms"], int) and isinstance(sample["sats"], int)
+    assert isinstance(sample["fix"], bool)
+    for key in ("lat", "lon", "speed_kmh", "heading_deg", "hacc_m"):
+        assert isinstance(sample[key], float), key
+
+
+def test_bus_updates_existing_topics_unchanged_by_the_sample():
+    topics = [t for t, _ in bus_updates(_msg(fix=3))]
+    assert topics[:-1] == [
+        "sensor/gps_latitude", "sensor/gps_longitude", "sensor/gps_speed",
+        "sensor/gps_heading", "sensor/gps_altitude", "sensor/gps_sats",
+        "sensor/gps_hdop", "sensor/gps_fix_quality", "event/gps_fix",
+    ]
+    assert topics[-1] == "event/gps_sample"
