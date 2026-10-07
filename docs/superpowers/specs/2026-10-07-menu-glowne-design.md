@@ -579,7 +579,9 @@ ją raz.
 ### 6.1 Menu główne (`HomeScreen`, `home`)
 Sześć kafli: Jazda, Wyścig, Tory, Samochód, Sesje, Ustawienia (←→ i ↑↓ przesuwają, OK
 otwiera). ESC/+ nic nie robią (to korzeń). Status (`StatusProvider.status() -> dict`): nazwa
-auta, GPS fix/satelity, OBD (świeże dane z auta < 5 s), alarm (tekst aktywnego alarmu albo "").
+auta, `sources` (każde źródło osobno: któryś jego kanał zmienił się < 5 s temu), GPS fix/satelity
+(tylko gdy źródło GPS dostarcza dane), OBD (któreś ze źródeł danych auta dostarcza), alarm (tekst
+aktywnego alarmu albo "").
 
 ### 6.2 Tryby (`ModeScreen`, `mode`)
 `on_enter`: `dash.set_editable(False)`, `mode.begin()`. Klawisze:
@@ -622,11 +624,12 @@ Dodaj tor w zakładce Tory.”) → OK → `replace` na `ModeScreen(RaceMode(tor
   pytania o nazwę, zapis pod tym samym id.
 
 ### 6.4 Samochód (`CarListScreen`, `list`)
-Wiersze: auta z `CarCatalog` (bez `hidden`), aktywne z tagiem `active`. Szczegóły: źródła
+Wiersze: auta z `CarDirectory` (bez `hidden`), aktywne z tagiem `active`. Szczegóły: źródła
 danych (OBD vLinker, RaceBox GPS, TPMS, CAN Pico, symulator), dla aktywnego auta liczba kanałów
-i stan źródeł (dane < 5 s). OK na innym aucie → „Zmienić auto na X? Aplikacja uruchomi się
-ponownie.” → `selection.save(id)` → `restarter.restart()`. OK na aktywnym → toast „To auto jest
-już wybrane”.
+i stan każdego źródła z `status()["sources"]` (ekran odświeża się sam). OK na innym aucie →
+„Zmienić auto na X? Aplikacja uruchomi się ponownie.” → `selection.save(id)` →
+`restarter.restart()`. OK na aktywnym → toast „To auto jest już wybrane”. Gdy auto wymusza
+`CAR_PROFILE` (restart wróciłby do tego samego auta) → komunikat zamiast zmiany.
 
 ### 6.5 Sesje
 `SessionListScreen` (`list`): Data, Typ (Jazda/Wyścig), Tor, Czas, Okr., Najlepsze; szczegóły:
