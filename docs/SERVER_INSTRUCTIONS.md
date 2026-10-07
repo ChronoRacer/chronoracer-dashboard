@@ -151,6 +151,13 @@ Canonical names (aliases accepted): **Left, Right, Up, Down, OK, Cancel, Menu**
 { "type": "button", "body": "OK" }
 ```
 
+Since 2026-10-07 (branch `feature/menu-glowne`) a remote press goes to the same place as the
+car's own keys: the screen on top of the car's main menu (`backend/shell/`). On the menu it
+navigates; in a drive or race mode it only switches layouts (Up/Down), acknowledges an alarm or
+flag (OK/Cancel while one is shown) or asks the driver whether to end the mode (Cancel with
+nothing to acknowledge, Menu) — it never edits gauges there. What is on screen is mirrored in
+`display_state.ui.shell` (§4.6).
+
 ### 2.8 `target_lap` — target/reference lap time
 
 Sets the **target lap time** shown on the driver dash (middle module, where the
@@ -453,6 +460,31 @@ The definitions message (§4.3) also carries `"controls": [...]`, one entry per 
 `{ "name", "kind", "label", "aliases", "schema", "allowed": { "local", "remote" } }`.
 
 ---
+
+### 4.6 Driver screen: main menu and modes (`display_state.ui.shell`, since 2026-10-07)
+
+The `display_state` the car pushes on `…/comm` (and embeds in telemetry) carries, in `ui.shell`,
+exactly what the app shell shows — reported by the car, never guessed:
+
+```json
+"shell": {
+  "base":    { "kind": "home" | "mode" | "list" | "menu" | "text" | "value_edit" | "track_detail"
+                       | "track_record" | "gate_editor" | "layout_editor",
+               "title": "Tory", "hint": "↑↓ wybierz · OK otwórz · ESC wróć", "…": "page fields" },
+  "overlay": { "kind": "confirm" | "message", "title": "…", "message": "…" } | null,
+  "toast":   { "text": "Zapisano tor: Słomczyn", "level": "info" | "ok" | "error" } | null,
+  "depth": 2,
+  "crumbs": ["Menu", "Tory"]
+}
+```
+
+Page fields per `kind`: `docs/superpowers/specs/2026-10-07-menu-glowne-design.md` §5.5. In a drive
+or race `base.kind` is `"mode"` with `mode` = `"drive"` / `"race"`, `startedAt` (unix s) and, for a
+race, `track: {name, sectors}`.
+
+Lap events (car-internal bus, the source of `lapNumber`): `event/lap_completed` now carries
+`sectors` (one per sector, up to 5, `null` = gate missed) next to the old `s1`/`s2`/`s3`, and laps
+are numbered from the first crossing of the start/finish line after the race mode starts.
 
 ## 5. Quick reference — command cheat sheet
 
