@@ -71,21 +71,43 @@ tylko konfiguruje**. W trybie nie ma edycji toru; w konfiguracji nie liczy się 
 ```
 Tor
   nazwa            (wpisana z klawiatury)
-  typ              pętla (start = meta) | odcinek (start ≠ meta, np. podjazd)
-  start            linia: punkt (lat, lon) + kierunek + szerokość
-  meta             linia (dla pętli = start)
+  start/meta       jedna linia (zawsze pętla: start = meta): punkt (lat, lon) + kierunek + szerokość
   sektory          lista N linii (N dowolne, 0..n), w kolejności jazdy
   ślad             zapisana trasa (lat, lon co ~0,04 s) — podgląd na mapie, długość
   notatki, data utworzenia, źródło (wgrany / nagrany)
 ```
 
-- **Nagraj tor**: start nagrywania → przejazd okrążenia (albo odcinka) → stop → na zapisanym
-  śladzie wybierasz miejsce startu, mety i sektorów (np. przesuwając znacznik po śladzie
+- **Nagraj tor**: start nagrywania → przejazd okrążenia → stop → na zapisanym
+  śladzie wybierasz miejsce linii start/meta i sektorów (np. przesuwając znacznik po śladzie
   strzałkami), liczbę sektorów → nazwa → zapis. Linie dostają kierunek z kierunku jazdy w danym
   punkcie śladu — nie trzeba niczego obracać ręcznie.
-- **Wgraj tor**: plik z tą samą strukturą (np. JSON z linią startu/mety/sektorów i opcjonalnym
-  śladem; ewentualnie import GPX/KML jako sam ślad, a linie dobiera się jak przy nagraniu).
-  Do ustalenia: skąd plik — pendrive, pit-wall przez sieć, repo.
+- **Wgraj tor**: dwa sposoby, za jednym interfejsem (patrz „Źródła torów” niżej): **pendrive**
+  teraz, **API** (pit-wall / serwer) później.
+
+### Źródła torów — interfejs z wieloma implementacjami
+
+Wymóg kierowcy: poprawnie obiektowo, zgodnie z SOLID — tak jak źródła danych auta
+(`backend/cars/sources.py`) i źródła sterowania (`backend/inputs/`).
+
+```
+Track                      wartość: nazwa, linia start/meta, sektory[], ślad, notatki, źródło
+TrackSource (interfejs)    skąd biorę tory do wgrania
+  ├── UsbTrackSource       pendrive: wykrywa podpięty nośnik, czyta pliki torów
+  └── ApiTrackSource       później: tory od pit-wallu / serwera
+TrackRecorder              tworzy Track z nagranego przejazdu + wybranych linii
+TrackRepository            jedyne miejsce zapisu torów w aucie (dziś tracks/track_profiles.db)
+TrackFormat                (de)serializacja pliku toru; jeden format dla pendrive i API
+```
+
+- **S**: każda klasa jedno zadanie — źródło nie zapisuje, repozytorium nie czyta pendrive'a,
+  pomiar okrążeń dostaje gotowy `Track`.
+- **O / L**: nowe źródło (np. Bluetooth, chmura) = nowa klasa `TrackSource`, bez zmian w menu,
+  repozytorium i pomiarze okrążeń; każda implementacja zachowuje się tak samo dla wywołującego.
+- **I**: `TrackSource` mały: `available() -> list[TrackInfo]`, `load(id) -> Track`.
+- **D**: menu i pomiar okrążeń zależą od interfejsów (`TrackSource`, `TrackRepository`), a nie od
+  pendrive'a czy SQLite.
+- Wgrany i nagrany tor to ten sam `Track` — dalej (zapis, wybór w Wyścigu, pomiar) nie ma
+  różnicy.
 
 ### Samochód
 
@@ -103,6 +125,13 @@ Tor
 
 ### Wpisywanie tekstu
 
+- **Ekran w aucie nie jest dotykowy — wszystko musi działać z klawiatury.** Dziś SNAP GPS i
+  SAVE na mapie są tylko dotykowe; w nowym menu każda akcja ma klawisz.
+- Rozwijamy istniejący kontrakt wejścia (`backend/inputs/base.py`, `InputSource`): obok akcji
+  nawigacji (Up/Down/Left/Right/OK/Cancel/Menu, `config:±1`) dochodzą akcje tekstowe
+  (`text:<znak>`, `text:backspace`, `text:enter`). Klawiatura USB jest jedną implementacją;
+  pit-wall (zdalnie) i ewentualne inne urządzenia to kolejne — ekran nie wie, skąd przyszedł
+  znak.
 - Klawiatura USB: litery, cyfry, spacja, Backspace, Enter — w polach nazw (tor, układ, profil,
   sesja). Dziś `backend/inputs/keyboard.py` mapuje tylko strzałki/OK/Esc/+ i cyfry.
 - Pole tekstowe działa tylko gdy jest aktywne; poza nim litery nic nie robią (nie mogą
@@ -124,19 +153,24 @@ Tor
 | zegary wyścigu | timery wyścigu/stintu są, sterowane zdalnie | włączanie dopiero w trybie Wyścig |
 | klawiatura | strzałki, OK, Esc, +, cyfry | litery i znaki w polach tekstowych |
 
+## Ustalone (2026-10-07)
+
+- **Tylko pętle**: start = meta, jedna linia. Torów-odcinków nie robimy.
+- **Wgrywanie torów**: pendrive teraz, API później — interfejs `TrackSource` z implementacjami,
+  napisane obiektowo zgodnie z SOLID.
+- **Ekran nie jest dotykowy**: wszystko z klawiatury; rozwijamy kontrakt `InputSource` o tekst.
+- Na razie **tylko zbieramy informacje**, bez wdrażania.
+
 ## Do ustalenia (zanim zaczniemy)
 
-1. **Tor „odcinek”** (start ≠ meta, np. podjazd/sprint) — potrzebny, czy tylko pętle?
-2. **Wgrywanie torów** — skąd: plik na pendrive, z pit-wallu, z repo? Jaki format (własny JSON,
-   GPX/KML)?
-3. **Ile sektorów** maksymalnie i czy „sektor” ma też nazwę (np. „Zakręt 1”)?
-4. **Tryb po starcie aplikacji** — od razu menu główne, czy ostatnio używany tryb (np. po
+1. **Format pliku toru** na pendrive (własny JSON? czy też import GPX/KML jako sam ślad?) i
+   gdzie na pendrive go szukać (katalog, nazwa).
+2. **Ile sektorów** maksymalnie i czy „sektor” ma też nazwę (np. „Zakręt 1”)?
+3. **Tryb po starcie aplikacji** — od razu menu główne, czy ostatnio używany tryb (np. po
    restarcie w trakcie wyścigu wraca do wyścigu)?
-5. **Co widać w trybie Jazda poza zegarami** — mapa jako moduł slotu, czy osobny widok?
-6. **Przeglądanie sesji w aucie** — jak głęboko (lista i okrążenia, czy też wykresy)?
-7. **Zmiana auta w locie** czy dopiero po restarcie aplikacji?
-8. **Dotyk** — czy ekran w aucie jest dotykowy? Jeśli nie, wszystko musi być z klawiatury
-   (dziś SNAP GPS i SAVE na mapie działają tylko dotykiem).
+4. **Co widać w trybie Jazda poza zegarami** — mapa jako moduł slotu, czy osobny widok?
+5. **Przeglądanie sesji w aucie** — jak głęboko (lista i okrążenia, czy też wykresy)?
+6. **Zmiana auta w locie** czy dopiero po restarcie aplikacji?
 
 Kolejność wdrażania (propozycja, do potwierdzenia): menu główne + tryby Jazda/Wyścig (bez
 zmian w torach) → klawiatura tekstowa → tory w nowej strukturze (nagrywanie, N sektorów,
