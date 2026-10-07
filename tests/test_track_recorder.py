@@ -10,7 +10,8 @@ import threading
 import pytest
 
 from backend.timing.sample import GpsSample
-from backend.tracks.geo import LocalProjection, cross, cumulative_lengths, distance_m, point_at, project
+from backend.tracks.geo import (LocalProjection, cross, cumulative_lengths, distance_m, point_at, project,
+                                simplify)
 from backend.tracks.model import Track, TrackError
 from backend.tracks.recorder import (MIN_TRACE_M, RecordedTrace, TrackRecorder, build_track,
                                      loop_xy, trace_xy)
@@ -114,6 +115,17 @@ def test_recorder_drops_gps_jumps_and_time_going_back():
     rec.on_sample(sample(2, 0, 0.04))                  # same time again (duplicate)
     rec.on_sample(sample(2, 0, 0.12))
     assert [round(xy_of(p)[0]) for p in rec.stop().points] == [0, 1, 2]
+
+
+def test_recorder_ignores_impossible_samples():
+    rec = TrackRecorder()
+    rec.start()
+    rec.on_sample(sample(0, 0, 0.0))
+    rec.on_sample(GpsSample(t=0.04, lat=float("nan"), lon=16.8, fix=True))
+    rec.on_sample(GpsSample(t=0.08, lat=95.0, lon=16.8, fix=True))
+    lat, lon = PROJ.to_latlon((1.0, 0.0))
+    rec.on_sample(GpsSample(t=float("nan"), lat=lat, lon=lon, fix=True))
+    assert rec.point_count == 1
 
 
 def test_elapsed_time_runs_from_start_to_stop():
@@ -250,19 +262,19 @@ def test_one_lap_recording_wraps_around():
 
 
 def test_long_wiggly_trace_is_simplified_to_at_most_1500_points():
-    # a 10 km loop whose line wiggles ±3 m every 8 m — far more detail than a
-    # 1 m simplification can drop
-    r = 1600.0
-    proj = LocalProjection(ORIGIN)
+    # a 5 km loop whose line wiggles ±3 m every 6 m — more detail than a 1 m
+    # simplification can drop, so the tolerance has to grow
+    r = 800.0
     n = int(2 * math.pi * r)
-    pts, times = [], []
+    xy = []
     for i in range(n + 1):
         ang = 2 * math.pi * i / n
-        rr = r + 3.0 * math.sin(2 * math.pi * i / 8.0)
-        pts.append(proj.to_latlon((rr * math.sin(ang), rr * math.cos(ang) - r)))
-        times.append(i * 0.04)
-    track = build_track(RecordedTrace(tuple(pts), tuple(times)), 20.0, [], GATE_M, "Duży", "duzy")
-    assert len(track.centerline) <= 1500
+        rr = r + 3.0 * math.sin(2 * math.pi * i / 6.0)
+        xy.append((rr * math.sin(ang), rr * math.cos(ang) - r))
+    assert len(simplify(xy, 1.0)) > 1500
+    trace = RecordedTrace(tuple(PROJ.to_latlon(p) for p in xy), tuple(i * 0.04 for i in range(n + 1)))
+    track = build_track(trace, 20.0, [], GATE_M, "Duży", "duzy")
+    assert 1000 < len(track.centerline) <= 1500
 
 
 def test_too_short_a_drive():
@@ -288,6 +300,15 @@ def test_too_short_a_drive():
 def test_bad_sector_positions(offsets, words):
     with pytest.raises(TrackError, match=words):
         _built(start_s=10.0, sectors=offsets)
+
+
+def test_start_position_is_clamped_to_the_trace():
+    beyond = _built(start_s=5000.0)                     # past the end: at the last point
+    last = oval_trace().points[-1]
+    assert distance_m(beyond.start_finish.midpoint(), last) < 0.01
+    assert xy_of(_built(start_s=-30.0).centerline[0]) == pytest.approx((0.0, 0.0), abs=0.01)
+    with pytest.raises(TrackError):
+        _built(start_s=float("nan"))
 
 
 def test_invalid_result_is_refused():
