@@ -99,6 +99,10 @@ class UsbTrackSource:
     def status(self) -> str:
         return self._status
 
+    def describe(self) -> list[tuple[str, str]]:
+        files = ", ".join(f"*{ext} ({fmt.name})" for fmt in self._formats for ext in fmt.extensions)
+        return [("katalog", f"{self._folder}/"), ("pliki", files)]
+
     def load(self, track_id: str) -> Track:
         try:
             track = self._decode_file(track_id)

@@ -42,6 +42,9 @@ LAYOUTS = [
     ("Wyścig", [{"module": 2, "config": {"sensorKey": "speed"}},
                 {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}},
                 {"module": 2, "config": {"sensorKey": "coolant_temp", "style": 2}}]),
+    # The "Default" layout most profiles in the car have: one gauge, race info, four gauges.
+    ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 7, "config": {}},
+                  {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}}]),
 ]
 
 
@@ -303,6 +306,8 @@ def main(argv=None):
         drive_gps(fast, 31.25)
         drive_gps(pts[:int(len(pts) * 0.45)], 30.0)
         shot("wyscig_okrazenia", "po 2 okrążeniach: okrążenie 3, ostatnie/najlepsze, delta, sektory")
+        press("text:4")
+        shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” (moduł informacji wyścigowych) pod paskiem")
         press("Menu")
         shot("wyscig_zakonczyc", "+ albo ESC: pytanie o koniec wyścigu")
         press("Left", "OK")
@@ -350,7 +355,7 @@ def main(argv=None):
         let_toast_go()
 
     def pendrive():
-        press("Down")
+        select("Wgraj")                              # the cursor came back on the new track
         shot("pendrive_wybor", "+ Wgraj (pendrive)")
         press("OK")
         shot("pendrive", "tory z katalogu tracks/ na pendrivie; zepsuty plik pominięty")
@@ -396,10 +401,11 @@ def main(argv=None):
             press("Cancel")
         while shell.navigator.snapshot()["base"]["title"] != "Ustawienia":
             press("Cancel")
+        let_toast_go()
         select("Progi")
         press("OK")
         shot("progi", "progi alarmów kanałów")
-        select("płyn")
+        select("Coolant")                         # channel labels come from the car profile (English)
         press("OK")
         shot("prog_edycja", "edycja progu: ←→ zmienia, OK zapisuje")
         press("Cancel", "Cancel")

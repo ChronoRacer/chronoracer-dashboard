@@ -44,6 +44,7 @@ Canvas {
         var ox = margin + (w - spanX * s) / 2, oy = margin + (h - spanY * s) / 2
         function X(p) { return ox + (p[0] - b.minx) * s }
         function Y(p) { return oy + (b.maxy - p[1]) * s }
+        var midX = ox + spanX * s / 2, midY = oy + spanY * s / 2
 
         ctx.lineJoin = "round"
         ctx.lineCap = "round"
@@ -58,6 +59,26 @@ Canvas {
             if (m.closed) ctx.closePath()
             ctx.stroke()
             ctx.globalAlpha = 1.0
+        }
+
+        // Where a gate's label goes: `reach` past the point (ex, ey) in the
+        // direction (ux, uy), kept inside the canvas; `moved` says how far the
+        // canvas edge pushed it back.
+        function labelSpot(ex, ey, ux, uy, tw) {
+            var th = 15
+            var reach = 7 + Math.abs(ux) * tw / 2 + Math.abs(uy) * th / 2
+            var x = ex + ux * reach, y = ey + uy * reach
+            var cx = Math.min(Math.max(x, tw / 2 + 2), width - tw / 2 - 2)
+            var cy = Math.min(Math.max(y, th / 2 + 2), height - th / 2 - 2)
+            return {x: cx, y: cy, w: tw, moved: Math.abs(cx - x) + Math.abs(cy - y)}
+        }
+        var placed = []                                  // labels drawn so far
+        function clashes(spot) {
+            for (var i = 0; i < placed.length; i++)
+                if (Math.abs(spot.x - placed[i].x) < (spot.w + placed[i].w) / 2 + 3
+                        && Math.abs(spot.y - placed[i].y) < 17)
+                    return true
+            return false
         }
 
         // A 30 m gate is a few pixels on a 4 km circuit: draw it at least
@@ -78,9 +99,31 @@ Canvas {
             ctx.lineTo(bx, by)
             ctx.stroke()
             if (g.label) {
-                ctx.fillStyle = colour
+                // Off the line and clear of other labels: past the gate's end
+                // farther from the middle of the map (outside the loop), else
+                // beside that end, else past the inner end.
+                var outB = (bx - midX) * (bx - midX) + (by - midY) * (by - midY)
+                         >= (ax - midX) * (ax - midX) + (ay - midY) * (ay - midY)
+                var ex = outB ? bx : ax, ey = outB ? by : ay, ix = outB ? ax : bx, iy = outB ? ay : by
+                var gl = Math.sqrt((ex - ix) * (ex - ix) + (ey - iy) * (ey - iy)) || 1
+                var ux = (ex - ix) / gl, uy = (ey - iy) / gl
                 ctx.font = "600 15px 'Saira'"
-                ctx.fillText(g.label, bx + 5, by - 5)
+                var tw = ctx.measureText(g.label).width
+                var spots = [labelSpot(ex, ey, ux, uy, tw), labelSpot(ex, ey, -uy, ux, tw),
+                             labelSpot(ex, ey, uy, -ux, tw), labelSpot(ix, iy, -ux, -uy, tw)]
+                var spot = null
+                for (var k = 0; k < spots.length && spot === null; k++)
+                    if (spots[k].moved <= 4 && !clashes(spots[k])) spot = spots[k]
+                if (spot === null) {
+                    spot = spots[0]
+                    for (k = 1; k < spots.length; k++)
+                        if (spots[k].moved < spot.moved) spot = spots[k]
+                }
+                placed.push(spot)
+                ctx.fillStyle = colour
+                ctx.textAlign = "center"
+                ctx.textBaseline = "middle"
+                ctx.fillText(g.label, spot.x, spot.y)
             }
         }
         var gates = m.gates || []

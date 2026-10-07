@@ -263,3 +263,10 @@ def test_removable_media_never_raises(tmp_path):
 def test_default_media_places():
     assert default_media_bases("kierowca") == ["/media/kierowca", "/run/media/kierowca"]
     assert RemovableMedia().bases == default_media_bases()
+
+
+def test_the_source_describes_where_its_tracks_come_from():
+    """The track list's side panel shows this — not text the screen assumes
+    about every source."""
+    source = UsbTrackSource(RemovableMedia([]))
+    assert source.describe() == [("katalog", "tracks/"), ("pliki", "*.json (electra-track v1)")]
