@@ -22,15 +22,15 @@ from typing import Callable, Optional, Sequence
 from backend.timing.sample import GpsSample
 from backend.tracks.geo import (XY, LatLon, LocalProjection, cross, cumulative_lengths, direction_at,
                                 distance_m, gate_across, point_at, polyline_length, segment_intersection,
-                                simplify)
-from backend.tracks.model import MAX_SECTOR_GATES, MAX_SECTORS, Gate, Track, TrackError
+                                simplify_to)
+from backend.tracks.model import MAX_CENTERLINE_POINTS, MAX_SECTOR_GATES, MAX_SECTORS, Gate, Track, TrackError
 
 MIN_TRACE_M = 200.0                    # shorter than this is no track
 DEFAULT_GATE_LENGTH_M = 30.0           # config.TRACK_GATE_LENGTH_M
 LOOP_SEARCH_FROM_M = 50.0              # the closing crossing is looked for this far past the start line
 MIN_SECTOR_SPACING_M = 20.0            # between gates, and from the start/finish at either end
 SIMPLIFY_TOLERANCE_M = 1.0
-CENTERLINE_MAX_POINTS = 1500            # what build_track keeps (a file may carry more)
+CENTERLINE_MAX_POINTS = MAX_CENTERLINE_POINTS   # what build_track keeps
 # A step longer than this speed allows (plus slack for receive-time jitter) is
 # a GPS glitch, not driving: 120 m/s ≈ 430 km/h.
 _MAX_SPEED_MS = 120.0
@@ -310,12 +310,7 @@ def _check_sector_offsets(offsets: list[float], loop_length: float) -> None:
 def _simplified(loop: list[XY]) -> list[int]:
     """Douglas–Peucker at 1 m, coarser until the line has at most 1500
     points (a long, twisty track recorded at 25 Hz can need it)."""
-    tolerance = SIMPLIFY_TOLERANCE_M
-    keep = simplify(loop, tolerance)
-    while len(keep) > CENTERLINE_MAX_POINTS:
-        tolerance *= 2.0
-        keep = simplify(loop, tolerance)
-    return keep
+    return simplify_to(loop, CENTERLINE_MAX_POINTS, SIMPLIFY_TOLERANCE_M)
 
 
 def _gate(proj: LocalProjection, ends: tuple[XY, XY]) -> Gate:

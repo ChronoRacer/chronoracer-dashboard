@@ -25,9 +25,9 @@ from dataclasses import replace
 from typing import Callable, Iterator, Optional, Protocol, TypeVar
 
 from backend.tracks.format import ElectraTrackJson
-from backend.tracks.geo import LocalProjection, gate_across
-from backend.tracks.model import (MAX_GATE_M, MAX_NAME_LEN, MIN_GATE_M, Gate, Track, TrackError,
-                                  TrackInfo, name_sort_key, slugify)
+from backend.tracks.geo import LocalProjection, gate_across, simplify_latlon
+from backend.tracks.model import (MAX_CENTERLINE_POINTS, MAX_GATE_M, MAX_NAME_LEN, MIN_GATE_M, Gate,
+                                  Track, TrackError, TrackInfo, name_sort_key, slugify)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS tracks (
@@ -164,6 +164,8 @@ class SqliteTrackRepository:
         give it back: coordinates rounded, length taken from the centre line,
         a missing creation time set to now."""
         now = self._clock()
+        if len(track.centerline) > MAX_CENTERLINE_POINTS:   # e.g. an imported 20 000-point line
+            track = replace(track, centerline=tuple(simplify_latlon(track.centerline, MAX_CENTERLINE_POINTS)))
         data = _FORMAT.encode(replace(track, created_at=track.created_at or now))
         stored = _FORMAT.decode(data)
         conn.execute(_UPSERT, (stored.id, stored.name, name_key(stored.name), data.decode("utf-8"),
@@ -284,4 +286,6 @@ def _legacy_width(width) -> float:
         return _LEGACY_DEFAULT_WIDTH_M
     if not math.isfinite(w) or w <= 0.0:
         return _LEGACY_DEFAULT_WIDTH_M
-    return min(max(w, MIN_GATE_M), MAX_GATE_M)
+    # Half a metre inside the limits: projecting and rounding the ends moves
+    # a gate's measured length by a few centimetres either way.
+    return min(max(w, MIN_GATE_M + 0.5), MAX_GATE_M - 0.5)

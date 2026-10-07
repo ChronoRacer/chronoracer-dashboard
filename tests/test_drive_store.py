@@ -472,15 +472,18 @@ def test_sessions_on_the_bus_end_to_end(tmp_path):
     assert con.execute("SELECT value FROM samples").fetchall() == [(900.0,)]
 
 
-def test_export_prune_keeps_sessions_with_laps_and_drops_their_laps_with_them(tmp_path):
+def test_export_prune_never_drops_a_session_the_driver_started(tmp_path):
+    """Only automatic drives (kind NULL) with no car data are prunable. A race
+    or drive started from the menu stays even with GPS data only and no lap —
+    race data is not deleted from the car (review 2026-10-07)."""
     con = connect(str(tmp_path / "d.db"))
-    for did in (1, 2):
-        con.execute("INSERT INTO drives(id, car, started_at, ended_at, kind) VALUES (?, 'x', 0, 1, 'race')", (did,))
-    con.execute("INSERT INTO samples VALUES (1, 0.5, 'gps_sats', 9)")          # GPS only …
-    con.execute("INSERT INTO laps VALUES (1, 1, 60.0, '[60.0]', 1, 0.9)")     # … but it has laps
-    con.execute("INSERT INTO samples VALUES (2, 0.5, 'gps_sats', 9)")          # GPS only, no laps
+    con.execute("INSERT INTO drives(id, car, started_at, ended_at, kind) VALUES (1, 'x', 0, 1, 'race')")
+    con.execute("INSERT INTO drives(id, car, started_at, ended_at) VALUES (2, 'x', 0, 1)")
+    con.execute("INSERT INTO samples VALUES (1, 0.5, 'gps_sats', 9)")          # GPS only, no laps
+    con.execute("INSERT INTO samples VALUES (2, 0.5, 'gps_sats', 9)")          # GPS only, automatic
     con.commit()
     assert export.empty_drives(con) == [2]
     con.execute("INSERT INTO laps VALUES (2, 1, 61.0, '[61.0]', 1, 0.9)")
-    export.prune(con, [2])
-    assert con.execute("SELECT drive_id FROM laps").fetchall() == [(1,)]
+    export.prune(con, [2])                                                     # its laps go with it
+    assert con.execute("SELECT id FROM drives").fetchall() == [(1,)]
+    assert con.execute("SELECT drive_id FROM laps").fetchall() == []

@@ -20,6 +20,10 @@ MIN_GATE_M = 3.0
 MAX_GATE_M = 200.0
 MAX_NAME_LEN = 40
 SOURCES = ("recorded", "imported", "migrated")
+# The most centre-line points a track keeps in the car: plenty for the map and
+# the delta (~3 m apart on a 4 km lap), cheap for the lap timer to search at
+# 25 Hz. A recording or an imported file with more is simplified to it.
+MAX_CENTERLINE_POINTS = 1500
 
 
 class TrackError(ValueError):
