@@ -22,7 +22,9 @@ from backend.tracks.geo import XY, LocalProjection
 from backend.tracks.model import Track
 
 SEARCH_WINDOW = 50         # vertices searched on each side of the last position
-REFIND_M = 30.0            # farther than this from the line: search all of it
+REFIND_M = 30.0            # farther than this from the line: search all of it …
+REFIND_EVERY_S = 1.0       # … but at most once a second (sample time): off the line — in the
+                           # pits, the paddock — a full search per 25 Hz sample is wasted work
 BACKWARD_M = 100.0         # a position at most this far behind the last one is behind it
 _MIN_LINE_M = 10.0         # a shorter "centre line" is treated as none
 _CLOSED_M = 0.01           # last point this close to the first: the loop is closed
@@ -50,6 +52,8 @@ class LapProgress:
             self.length_m = None
             self._s0 = 0.0
         self._idx: Optional[int] = None          # segment of the last position (local search)
+        self._last_refind: Optional[float] = None  # sample time of the last full search
+        self._off_line = False                   # the last position was farther than REFIND_M
         self._lap_t0: Optional[float] = None
         self._along = 0.0                        # distance in this lap, unwrapped around the line
         self._steps = 0.0                        # distance from summed steps (no centre line)
@@ -58,6 +62,13 @@ class LapProgress:
         self._trace_t: list[float] = [0.0]       # … and the lap time there
         self._best_s: list[float] = []           # the best lap's trace
         self._best_t: list[float] = []
+
+    @property
+    def lap_distance_m(self) -> float:
+        """Track covered in the running lap, not capped at one lap (with a
+        centre line: unwrapped along it; without one: summed steps) — more
+        than a lap's length means the start/finish crossing was missed."""
+        return self._along if self.length_m is not None else self._steps
 
     def start_lap(self, t: float, at: Optional[XY] = None) -> None:
         """A lap starts at sample time t; `at` = where the line was crossed."""
@@ -87,7 +98,7 @@ class LapProgress:
             self._last_xy = xy
             return self._steps, 0.0, None
         length = self.length_m
-        raw = (self._locate(xy) - self._s0) % length
+        raw = (self._locate(xy, t) - self._s0) % length
         # Unwrap around the loop, forward first: a car only ever goes a little
         # way back (GPS noise, a spin), so just after the start a point a metre
         # short of the line is at -1 m, not at the end of the lap, while a jump
@@ -100,7 +111,7 @@ class LapProgress:
             self._trace_t.append(elapsed)
         return distance, distance / length, self._delta(distance, elapsed)
 
-    def _locate(self, xy: XY) -> float:
+    def _locate(self, xy: XY, t: float) -> float:
         """Arc length of the closest point of the centre line: near the last
         position first (so a parallel straight close by can't capture the
         car), the whole line when that is too far off."""
@@ -117,7 +128,14 @@ class LapProgress:
                 windows = [(lo, hi)]
             best = min((geo.project(pts, cum, xy, a, b) for a, b in windows), key=lambda r: r[1])
         if best is None or best[1] > REFIND_M:
-            best = geo.project(pts, cum, xy)
+            # A jump (after a dropout) is searched at once; staying off the
+            # line (pits, paddock) only once a second.
+            due = (not self._off_line or self._last_refind is None
+                   or t - self._last_refind >= REFIND_EVERY_S)
+            if best is None or due:
+                best = geo.project(pts, cum, xy)
+                self._last_refind = t
+        self._off_line = best[1] > REFIND_M
         s = best[0]
         self._idx = min(max(bisect.bisect_right(cum, s) - 1, 0), segments - 1)
         return s

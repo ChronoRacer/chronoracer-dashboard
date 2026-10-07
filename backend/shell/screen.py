@@ -27,6 +27,7 @@ class Screen(ABC):
     kind: ClassVar[str] = ""              # which QML page draws it
     overlay: ClassVar[bool] = False       # drawn above the screen below (dialogs)
     accepts_text: ClassVar[bool] = False  # gets text:* actions (a text field is active)
+    live: ClassVar[bool] = False          # its view changes by itself (re-rendered on every tick)
 
     def __init__(self, title: str = ""):
         self.title = title

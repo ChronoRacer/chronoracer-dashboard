@@ -37,8 +37,7 @@ class _LapCount:
     def lap_completed(self, result: LapResult) -> None:
         with self._lock:
             self.laps += 1
-            if self.best is None or result.lap_time < self.best:
-                self.best = result.lap_time
+            self.best = result.best_lap_time      # the timer's best: uncertain laps never count
 
 
 class RaceMode(Mode):

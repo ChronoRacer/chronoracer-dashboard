@@ -144,3 +144,24 @@ def test_without_a_centre_line_distance_is_the_sum_of_steps():
     p.start_lap(60.0, at(p, SF_S))
     distance, fraction, delta = p.update(60.5, at(p, SF_S + 10.0))
     assert distance == pytest.approx(10.0, abs=0.01) and fraction == 0.0 and delta is None
+
+
+def test_off_the_line_the_whole_line_is_searched_once_a_second(monkeypatch):
+    """Parked in the paddock 60 m off the line, a 25 Hz feed must not cost a
+    full search per sample (an imported line can have thousands of points)."""
+    from backend.timing import delta as delta_mod
+    p = LapProgress(rect_track(centerline_step=2.0))
+    p.start_lap(0.0, at(p, SF_S))
+    calls = []
+    real = delta_mod.geo.project
+
+    def counting(pts, cum, xy, lo=0, hi=None):
+        if lo == 0 and hi is None:
+            calls.append(1)
+        return real(pts, cum, xy, lo, hi)
+
+    monkeypatch.setattr(delta_mod.geo, "project", counting)
+    x, y = at(p, SF_S)
+    for i in range(1, 51):                                    # 2 s at 25 Hz, 60 m north of the line
+        p.update(i * 0.04, (x, y + 60.0))
+    assert 2 <= len(calls) <= 3

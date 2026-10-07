@@ -2006,9 +2006,9 @@ class Dashboard(QObject):
         self._lastLapTime   = float(data.get("lap_time", 0.0))
         # Trust the service's authoritative best-lap value when present so the
         # dash and the LapTimingService never disagree.
-        if "best_lap_time" in data:
+        if isinstance(data.get("best_lap_time"), (int, float)):
             self._bestLapTime = float(data["best_lap_time"])
-        else:
+        elif "best_lap_time" not in data:               # None: no certain lap yet (backend/timing)
             best = self._bestLapTime
             if best == 0.0 or self._lastLapTime < best:
                 self._bestLapTime = self._lastLapTime

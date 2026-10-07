@@ -28,6 +28,7 @@ NEXT_GATE_M = 100.0          # where the marker starts after a gate is set
 
 class TrackRecordScreen(Screen):
     kind = "track_record"
+    live = True                          # the trace grows, GPS state changes
 
     def __init__(self, recorder: TrackRecorder, status: StatusProvider,
                  make_editor: Callable[[RecordedTrace], Screen]):
@@ -109,6 +110,10 @@ class GateEditorScreen(Screen):
         self._discard = discard
         self._xy, self._proj = trace_xy(trace)
         self._cum = cumulative_lengths(self._xy)
+        # What is drawn: simplified once here, not on every key press — a
+        # 6000-point recording took ~0.4 s per Douglas–Peucker run on the Pi.
+        self._xy_drawn = maps.thin(self._xy)
+        self._loop_drawn: list = []
         self.start_s: Optional[float] = None          # the start/finish, metres along the trace
         self._loop: list = []
         self._loop_cum: list = []
@@ -140,7 +145,7 @@ class GateEditorScreen(Screen):
     def view(self) -> dict:
         if self.placing_start:
             marker = self._gate_at(self._xy, self._cum, self.pos, "S/M", "start")
-            the_map = maps.polyline_map(self._xy, closed=False, marker=marker)
+            the_map = maps.polyline_map(self._xy_drawn, closed=False, marker=marker)
             step, total = "Linia start/meta", self._cum[-1]
         else:
             gates = [self._gate_at(self._loop, self._loop_cum, 0.0, "S/M", "start")]
@@ -148,7 +153,7 @@ class GateEditorScreen(Screen):
                       for i, off in enumerate(self.offsets, 1)]
             n = len(self.offsets) + 1
             marker = self._gate_at(self._loop, self._loop_cum, self.pos, str(n), "sector")
-            the_map = maps.polyline_map(self._loop, closed=True, gates=gates, marker=marker)
+            the_map = maps.polyline_map(self._loop_drawn, closed=True, gates=gates, marker=marker)
             step, total = f"Bramka sektora {n}", self._loop_cum[-1]
         return {"step": step, "map": the_map, "position": f"{round(self.pos)} m z {round(total)} m",
                 "stepSize": f"{int(STEPS_M[self.step_i])} m",
@@ -183,6 +188,7 @@ class GateEditorScreen(Screen):
             self.start_s = self.pos
             self._loop = loop_xy(self._trace, self.start_s, self._gl)
             self._loop_cum = cumulative_lengths(self._loop)
+            self._loop_drawn = maps.thin(self._loop)
             self.pos = self._clamp(NEXT_GATE_M)
             return
         low, high = self._limits()

@@ -19,7 +19,13 @@ timed by the receiver's clock and the tests are exact:
   • a sector gate counts once per lap, after the lap started, and only while
     no later gate of that lap has been crossed; a missed gate leaves its
     sectors None and the lap invalid (still timed, and still able to be the
-    best: best = the shortest lap of the session);
+    best — a missed sector gate doesn't make the lap time wrong);
+  • a lap whose start/finish crossing may have been missed is UNCERTAIN: the
+    straight step over a hole crosses the start/finish line, a sector gate is
+    crossed a second time in the same lap, or the lap ran more than 1.5 track
+    lengths. It is reported invalid and is never the best lap nor the delta
+    reference (otherwise a dropout on the line would post a double lap as
+    "best" until a real one was driven);
   • several gates in one step are taken in the order they were crossed.
 
 Thread-safety: on_sample runs on the GPS thread, arm/disarm on the GUI
@@ -103,6 +109,9 @@ class GateLapTimer:
                 for k, gate in self._crossings(p0, xy):
                     point = (p0[0] + k * (xy[0] - p0[0]), p0[1] + k * (xy[1] - p0[1]))
                     self._on_gate(gate, t0 + k * dt, point, events)
+            elif dt > self._max_gap and self._lap > 0:
+                if any(gate == 0 for _, gate in self._crossings(p0, xy)):
+                    self._uncertain = True           # the line was probably crossed inside the hole
             self._on_position(sample.t, xy, events)
             self._emit(events)
 
@@ -114,6 +123,7 @@ class GateLapTimer:
         self._lap = 0                                    # lap running; 0 = waiting for the first crossing
         self._lap_start: Optional[float] = None
         self._marks: list[Optional[float]] = []          # crossing time of each sector gate, this lap
+        self._uncertain = False                          # this lap may hide a missed start/finish
         self._best: Optional[float] = None
         self._next_progress: Optional[float] = None
 
@@ -147,12 +157,15 @@ class GateLapTimer:
         last_start = self._marks[-1] if self._marks else self._lap_start
         if last_start is not None:
             events.append(("sector_completed", self._lap, len(self._marks) + 1, t - last_start, t))
-        is_best = self._best is None or lap_time < self._best
+        length = self._progress.length_m
+        if length and self._progress.lap_distance_m > 1.5 * length:
+            self._uncertain = True                       # more than one lap's worth of track
+        is_best = not self._uncertain and (self._best is None or lap_time < self._best)
         if is_best:
             self._best = lap_time
         bounds = [self._lap_start, *self._marks, t]
         sectors = tuple(None if a is None or b is None else b - a for a, b in zip(bounds, bounds[1:]))
-        valid = all(m is not None for m in self._marks)
+        valid = all(m is not None for m in self._marks) and not self._uncertain
         self._progress.end_lap(lap_time, is_best)
         events.append(("lap_completed", LapResult(self._lap, lap_time, sectors, valid,
                                                   self._best, self._lap_start, t)))
@@ -160,7 +173,10 @@ class GateLapTimer:
         return True
 
     def _sector_gate(self, gate: int, t: float, events: list) -> bool:
-        if self._lap == 0 or self._marks[gate - 1] is not None:
+        if self._lap == 0:
+            return False
+        if self._marks[gate - 1] is not None:
+            self._uncertain = True                       # round again without a start/finish crossing
             return False
         if any(m is not None for m in self._marks[gate:]):
             return False                                 # a later gate was crossed already
@@ -173,6 +189,7 @@ class GateLapTimer:
     def _begin_lap(self, lap: int, t: float, point: XY, events: list) -> None:
         self._lap = lap
         self._lap_start = t
+        self._uncertain = False
         self._marks = [None] * len(self._track.sectors)
         self._progress.start_lap(t, point)
         events.append(("lap_started", lap, t))

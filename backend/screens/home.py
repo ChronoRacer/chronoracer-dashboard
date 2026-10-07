@@ -20,6 +20,7 @@ TILES = (
 
 class HomeScreen(Screen):
     kind = "home"
+    live = True                          # GPS / car status change by themselves
 
     def __init__(self, make_screen: Callable[[str], Screen], status: StatusProvider):
         super().__init__("Menu")

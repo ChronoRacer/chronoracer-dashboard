@@ -19,8 +19,8 @@ class LapResult:
     lap_number: int                            # 1 = the first full lap
     lap_time: float                            # seconds
     sectors: tuple[Optional[float], ...]       # one per sector; None = a gate was missed
-    valid: bool                                # every sector gate crossed, in order
-    best_lap_time: float                       # best lap of this session so far (including this one)
+    valid: bool                                # every sector gate crossed, in order, and no doubt about the line
+    best_lap_time: Optional[float]             # best lap of the session so far, this one included (None: no certain lap yet)
     started_t: float                           # sample time base (GpsSample.t)
     ended_t: float
 

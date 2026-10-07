@@ -402,3 +402,47 @@ def test_gate_geometry_matches_the_test_track():
     a, b = PROJ.to_xy(gate.a), PROJ.to_xy(gate.b)
     assert a == pytest.approx((SF_S, 15.0), abs=1e-6) and b == pytest.approx((SF_S, -15.0), abs=1e-6)
     assert xy_at(S1_S) == (400.0, 100.0) and xy_at(S2_S) == (200.0, 200.0)
+
+
+# ── a start/finish crossing that may have been missed (review 2026-10-07) ────
+
+@pytest.mark.parametrize("hole", ["nofix", "missing"])
+def test_dropout_over_the_line_makes_an_uncertain_lap_that_is_never_best(hole):
+    """A 2 s hole across the lap-2 start/finish: the next crossing ends a
+    'lap' of two laps' time. It must not pass as valid nor become the best;
+    the following real lap does."""
+    drive = Drive(START).to(3 * LAP_M + SF_S + 20, 20.0)
+    second = drive.t_at(SF_S + LAP_M)
+    _, sink = run(drive.samples(holes=[(second - 1.0, second + 1.0)], hole=hole))
+    double, real = sink.laps()
+    assert double.lap_time == pytest.approx(2 * LAP_S, abs=0.01)
+    assert double.valid is False and double.best_lap_time is None
+    assert real.lap_time == pytest.approx(LAP_S, abs=0.01)
+    assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01)
+
+
+def _hole_that_misses_the_line(drive):
+    """From the left side 50 m before the corner to 50 m past the start/finish
+    line: the straight step (0,50)→(150,0) passes 16.7 m from the line's
+    centre, outside the 30 m gate, so the hole hides the crossing entirely."""
+    return [(drive.t_at(LAP_M + SF_S - 150) + 0.001, drive.t_at(LAP_M + SF_S + 50) - 0.001)]
+
+
+def test_second_pass_through_a_sector_gate_marks_the_lap_uncertain():
+    drive = Drive(START).to(3 * LAP_M + SF_S + 20, 20.0)
+    _, sink = run(drive.samples(holes=_hole_that_misses_the_line(drive)))
+    double = sink.laps()[0]
+    assert double.lap_time == pytest.approx(2 * LAP_S, abs=0.01)
+    assert double.valid is False and double.best_lap_time is None
+
+
+def test_lap_longer_than_one_and_a_half_track_lengths_is_uncertain():
+    """No sector gates to notice the second pass: the lap's distance along
+    the centre line gives it away."""
+    drive = Drive(START).to(3 * LAP_M + SF_S + 20, 20.0)
+    track = rect_track(sector_gates=())
+    _, sink = run(drive.samples(holes=_hole_that_misses_the_line(drive)), track=track)
+    double, real = sink.laps()
+    assert double.lap_time == pytest.approx(2 * LAP_S, abs=0.01)
+    assert double.valid is False and double.best_lap_time is None
+    assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01)

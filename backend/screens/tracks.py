@@ -176,6 +176,7 @@ class TrackImportScreen(ListScreen):
     the list is empty, so a pendrive plugged in later shows up by itself."""
 
     RESCAN_S = 2.0
+    live = True                              # a pendrive plugged in later shows up by itself
 
     def __init__(self, source: TrackSource, repo: TrackRepository):
         super().__init__(f"Wgraj tor: {source.label.lower()}")

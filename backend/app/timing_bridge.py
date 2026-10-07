@@ -128,9 +128,10 @@ class TimingBridge(QObject):
         elif topic == "event/lap_completed":
             self._last = float(data.get("lap_time", 0.0))
             best = data.get("best_lap_time")
-            self._best = float(best) if isinstance(best, (int, float)) else self._last
-            if self._last <= self._best + 1e-9:
-                self._new_best_until = self._clock() + NEW_BEST_SECS
+            if isinstance(best, (int, float)):           # None: no certain lap yet — keep what is shown
+                self._best = float(best)
+                if self._last <= self._best + 1e-9:
+                    self._new_best_until = self._clock() + NEW_BEST_SECS
             sectors = data.get("sectors") or []
             self._prev_lap = {i: float(s) for i, s in enumerate(sectors, 1) if isinstance(s, (int, float))}
             self._start_lap(int(data.get("lap_num", self._lap)) + 1)
