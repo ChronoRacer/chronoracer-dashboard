@@ -417,18 +417,26 @@ włączany przez `RAW_SAMPLE_LOG`.
 ## 4. Tryby (`backend/modes/`)
 
 ```python
+@dataclass(frozen=True)
+class ModeResult:
+    kind: str; duration_s: float; laps: int = 0; best_lap: float | None = None
+
 class Mode(ABC):
     kind: str                     # "drive" | "race"
     title: str                    # "Jazda" | "Wyścig · Tor Poznań"
-    def begin(self) -> None
+    def begin(self) -> None       # idempotentne
     def end(self) -> None         # idempotentne
-    def summary(self) -> str      # po end(): "Zapisano jazdę: 23:41" / "Zapisano wyścig: 23:41 · 12 okr. · najlepsze 1:42.31"
-    started_at: float | None
+    def result(self) -> ModeResult   # dane do podsumowania; tekst toastu składa ekran
+    running: bool; started_at: float | None
 
-class DriveMode(Mode):  __init__(self, sessions: SessionManager, car_id: str, clock=time.time)
+class DriveMode(Mode):  __init__(self, sessions: Sessions, car_id: str, clock=time.time)
 class RaceMode(Mode):   __init__(self, sessions, car_id, track: Track, timer: LapTimer,
-                                 feed: GpsFeed, sink: TimingSink, clock=time.time)
+                                 feed: SampleFeed, sink: TimingSink, clock=time.time)
 ```
+
+`Sessions` (begin/end) i `SampleFeed` (add_listener/remove_listener) to małe Protocol-e w
+`backend/modes/` — spełniają je `SessionManager` i `GpsFeed`. Toast po wyjściu (ekran):
+„Zapisano jazdę · 23:41” / „Zapisano wyścig · 23:41 · 12 okrążeń · najlepsze 1:42.31”.
 
 `RaceMode.begin`: sesja „race” z torem → `timer.arm(track, TimingSinks([sink, liczniki trybu]))`
 → `feed.add_listener(timer.on_sample)`. `end`: odwrotnie (`remove_listener`, `disarm`, koniec
