@@ -5,6 +5,7 @@ the old `track_profiles` table (backend/race/track_profile_service.py).
 """
 import json
 import math
+import os
 import sqlite3
 
 import pytest
@@ -229,7 +230,6 @@ def test_a_damaged_row_is_skipped(repo, db_path):
 # ── migration of the old track_profiles table ──────────────────────────────
 
 def _old_db(path, rows):
-    import os
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with sqlite3.connect(path) as conn:
         conn.executescript(OLD_SCHEMA)

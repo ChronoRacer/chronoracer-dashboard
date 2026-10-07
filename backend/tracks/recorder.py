@@ -79,7 +79,7 @@ class TrackRecorder:
             return RecordedTrace(tuple(self._points), tuple(self._times))
 
     def on_sample(self, s: GpsSample) -> None:
-        if not s.fix or not (math.isfinite(s.lat) and math.isfinite(s.lon)
+        if not s.fix or not (math.isfinite(s.t) and math.isfinite(s.lat) and math.isfinite(s.lon)
                              and abs(s.lat) <= 90.0 and abs(s.lon) <= 180.0):
             return
         p = (s.lat, s.lon)
@@ -157,7 +157,7 @@ def loop_xy(trace: RecordedTrace, start_s: float,
     sector gates on and makes the centre line from (pass it the same gate
     length). It runs from the start line back to the start line."""
     xy, cum, _ = _measured(trace)
-    return _loop(xy, cum, _clamp(start_s, 0.0, cum[-1]), gate_length_m)
+    return _loop(xy, cum, _along(start_s, cum), gate_length_m)
 
 
 def build_track(trace: RecordedTrace, start_s: float, sector_offsets_m: Sequence[float],
@@ -172,7 +172,7 @@ def build_track(trace: RecordedTrace, start_s: float, sector_offsets_m: Sequence
     recording shorter than 200 m, badly placed gates or an invalid result.
     """
     xy, cum, proj = _measured(trace)
-    start_s = _clamp(start_s, 0.0, cum[-1])
+    start_s = _along(start_s, cum)
     loop = _loop(xy, cum, start_s, gate_length_m)
     loop_cum = cumulative_lengths(loop)
     offsets = [float(o) for o in sector_offsets_m]
@@ -208,8 +208,11 @@ def _measured(trace: RecordedTrace) -> tuple[list[XY], list[float], LocalProject
     return xy, cum, proj
 
 
-def _clamp(v: float, lo: float, hi: float) -> float:
-    return min(max(v, lo), hi)
+def _along(start_s: float, cum: list[float]) -> float:
+    """The start/finish position, clamped to the trace."""
+    if not math.isfinite(start_s):
+        raise TrackError("Zła pozycja linii start/meta")
+    return min(max(float(start_s), 0.0), cum[-1])
 
 
 def _start_gate(xy: list[XY], cum: list[float], start_s: float, length_m: float) -> tuple[XY, XY]:
