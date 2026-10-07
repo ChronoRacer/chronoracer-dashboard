@@ -2912,6 +2912,15 @@ def main():
     )
     csv_logger.start()
 
+    # Test drives: every sensor sample (name, timestamp, value) to its own CSV.
+    raw_recorder = None
+    if getattr(config, "RAW_SAMPLE_LOG", False):
+        from backend.recording.raw_sample_recorder import RawSampleRecorder
+        raw_recorder = RawSampleRecorder(bus, os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "obd_logs",
+            time.strftime("sesja_%Y-%m-%d_%H%M%S.csv")))
+        raw_recorder.start()
+
     # Full-rate drive record (SQLite): every sensor value + raw car reply.
     drive_store = None
     if getattr(config, "DRIVE_STORE_ENABLED", True):
@@ -3005,7 +3014,7 @@ def main():
         _cleaned["done"] = True
         for name, svc in (
             ("mqtt", mqtt_service), ("sources", sources), ("lap_timing", lap_timing_svc),
-            ("csv_logger", csv_logger), ("drive_store", drive_store),
+            ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
         ):
             if svc is None:
                 continue

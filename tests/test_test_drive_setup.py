@@ -1,0 +1,47 @@
+"""Test-drive setup (2026-10-07): every sensor sample to CSV, a map slot module,
+room for 8 layouts per profile."""
+import csv
+
+from backend.data_bus.telemetry_bus import TelemetryBus
+
+
+def test_raw_recorder_writes_every_sample_name_timestamp_value(tmp_path):
+    from backend.recording.raw_sample_recorder import RawSampleRecorder
+    bus = TelemetryBus()
+    path = tmp_path / "s.csv"
+    rec = RawSampleRecorder(bus, str(path), clock=iter([1.5, 1.6, 1.7]).__next__)
+    rec.start()
+    bus.publish("sensor/rpm", 900.0)
+    bus.publish("sensor/rpm", 900.0)            # unchanged values are kept too
+    bus.publish("event/gps_fix", {"fix": True}) # not a sensor
+    bus.publish("sensor/coolant_temp", 61.0)
+    rec.stop()
+    rows = list(csv.reader(open(path)))
+    assert rows == [["sensor", "timestamp", "value"], ["rpm", "1.500", "900.0"],
+                    ["rpm", "1.600", "900.0"], ["coolant_temp", "1.700", "61.0"]]
+
+
+def test_map_is_a_slot_module():
+    from backend.dash.modules import module_by_id
+    m = module_by_id(8)
+    assert (m["name"], m["legacyFile"]) == ("mapa", "map_slot.qml")
+
+
+def test_a_profile_holds_eight_layouts(tmp_repo):
+    from backend.dash.driver_manager import DriverManager, MAX_CONFIGS
+    from backend.controls.controls import MAX_LAYOUTS
+    assert MAX_CONFIGS == MAX_LAYOUTS == 8
+    dm = DriverManager(TelemetryBus())
+    slots = dm.get_slot_configs()
+    assert all(dm.add_config(None, f"L{i}", slots) for i in range(8 - len(dm.get_configs())))
+    assert not dm.add_config(None, "one too many", slots)
+
+
+def test_map_slot_loads_and_follows_the_car(qapp, tmp_repo):
+    from tests.test_slot_restore_qml import _load
+    gauges, d = _load(qapp, tmp_repo, "map_slot.qml", [{}] * 3)
+    d._currentLat, d._currentLon = 51.1222, 16.9878
+    d.currentLatChanged.emit(); d.currentLonChanged.emit()
+    qapp.processEvents()
+    from PySide6.QtCore import QObject
+    assert "51.12220, 16.98780" in gauges[0].findChild(QObject, "mapInfo").property("text")

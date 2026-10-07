@@ -49,7 +49,7 @@ BUTTON_MAP = {
     "select": "OK", "cancel": "Cancel", "back": "Cancel", "esc": "Cancel",
     "escape": "Cancel", "menu": "Menu",
 }
-MAX_LAYOUTS = 5   # driver_manager.MAX_CONFIGS
+MAX_LAYOUTS = 8   # driver_manager.MAX_CONFIGS
 
 
 @dataclass(frozen=True)

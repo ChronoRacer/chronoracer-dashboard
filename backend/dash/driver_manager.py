@@ -51,7 +51,7 @@ _DEFAULT_DATA: dict[str, Any] = {
     "activeProfile": "Default",
 }
 
-MAX_CONFIGS = 5
+MAX_CONFIGS = 8
 
 # v1 profiles stored sensors as indices into the old analog registry
 # (sensor_profiles.DEFAULT_SENSOR_PROFILES, retired 2026-10-06), in this order.

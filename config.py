@@ -19,6 +19,8 @@ OBD_PORT = os.environ.get("OBD_PORT", "")
 CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")   # cars/<name>.json
 # Driver / pit-wall threshold changes on top of the car profile's limits (device state).
 CAR_LIMITS_PATH = os.environ.get("CAR_LIMITS_PATH", "car_limits.json")
+# Test drives: write EVERY sensor sample to obd_logs/sesja_<date_time>.csv (~35 MB/h).
+RAW_SAMPLE_LOG = os.environ.get("RAW_SAMPLE_LOG", "0") == "1"
 
 # ── TPMS (rtl_433) ───────────────────────────────────────────────────────────
 RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]

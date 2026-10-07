@@ -35,6 +35,7 @@ MODULE_SHAPES = {
     "szesc": (2, 6),
     "opony": (1, 0),
     "wyscig": (1, 0),
+    "mapa": (1, 0),
 }
 
 
@@ -63,7 +64,7 @@ def test_only_modules_with_something_to_configure_open_a_menu():
     # Opony/Wyścig: one style, fixed channels — OK on their slot must leave
     # the live module on screen (ruling 2026-09-12).
     assert opens == {"nadzor": True, "jeden": True, "dwa": True, "cztery": True,
-                     "szesc": True, "opony": False, "wyscig": False}
+                     "szesc": True, "opony": False, "wyscig": False, "mapa": False}
 
 
 def test_style_level_only_listens_to_left_right_and_ok():

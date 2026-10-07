@@ -8,6 +8,8 @@ MODULES = [
     {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "console/modules/Szesc.qml",  "legacyFile": "six_data.qml",        "styles": 2, "configKind": "multi6"},
     {"id": 6, "name": "opony",  "label": "Opony",         "file": "console/modules/Opony.qml",  "legacyFile": "tire_pressure.qml",   "styles": 1, "configKind": "none"},
     {"id": 7, "name": "wyscig", "label": "Wyścig",        "file": "console/modules/Wyscig.qml", "legacyFile": "race_info.qml",       "styles": 1, "configKind": "none"},
+    # Map with the car's live GPS position (legacy dash only; the console UI has no map module).
+    {"id": 8, "name": "mapa",   "label": "Mapa",          "file": "map_slot.qml",               "legacyFile": "map_slot.qml",        "styles": 1, "configKind": "none"},
 ]
 CYCLE_ORDER = [m["id"] for m in MODULES]
 
