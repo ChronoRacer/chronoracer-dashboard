@@ -168,7 +168,7 @@ class GateLapTimer:
         valid = all(m is not None for m in self._marks) and not self._uncertain
         self._progress.end_lap(lap_time, is_best)
         events.append(("lap_completed", LapResult(self._lap, lap_time, sectors, valid,
-                                                  self._best, self._lap_start, t)))
+                                                  self._best, self._lap_start, t, certain=not self._uncertain)))
         self._begin_lap(self._lap + 1, t, point, events)
         return True
 

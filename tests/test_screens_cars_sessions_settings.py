@@ -324,7 +324,7 @@ def test_car_list_marks_the_car_in_use_and_shows_its_sources(app):
     ("tpms_rtl433", "dane są", "brak danych"),
     ("racebox", "fix, 9 sat.", "bez fixa"),
     ("sim", "—", "—"),
-    ("future_source", "—", "—"),
+    ("future_source", "dane są", "brak danych"),           # a new type is car data (cars/catalog.py SOURCE_ROLES)
 ])
 def test_source_state_of_the_car_in_use(source, fresh, stale):
     assert source_state(source, {"obd": True, "gpsFix": True, "gpsSats": 9}) == fresh
@@ -677,6 +677,45 @@ def test_the_only_layout_cannot_be_deleted(app):
     assert _overlay(nav) is None and len(app.layouts.items) == 1
 
 
+def _profile_switched_meanwhile(app):
+    """The pit wall switches the driver: the same positions hold other layouts."""
+    app.layouts.items = [LayoutInfo("Deszcz", ("Prędkość",)), LayoutInfo("Noc", ("Obroty",)),
+                         LayoutInfo("Kwalifikacje", ("Okrążenia",))]
+
+
+@pytest.mark.parametrize("item", ["edit", "delete"])
+def test_a_layout_menu_left_open_while_the_profile_changed_touches_nothing(app, item):
+    nav = app.nav
+    open_setting(nav, 1)
+    nav.handle("OK")                                         # Silnik's menu
+    _profile_switched_meanwhile(app)
+    if item == "delete":
+        nav.handle("Up")                                     # Usuń układ
+        nav.handle("OK")
+        nav.handle("Left")                                   # Tak
+    nav.handle("OK")
+    dialog = _overlay(nav)
+    assert (dialog["kind"], dialog["level"]) == ("message", "error")
+    assert dialog["message"] == "Lista układów zmieniła się — wybierz układ jeszcze raz"
+    assert [i.name for i in app.layouts.items] == ["Deszcz", "Noc", "Kwalifikacje"] and app.dash.opened == []
+    nav.handle("OK")
+    assert _base(nav)["title"] == "Układy zegarów"
+    assert [r["cells"]["name"] for r in _base(nav)["rows"]][:3] == ["Deszcz", "Noc", "Kwalifikacje"]
+
+
+def test_renaming_a_layout_after_the_profile_changed_is_refused(app):
+    nav = app.nav
+    open_setting(nav, 1)
+    nav.handle("OK")
+    nav.handle("Down")
+    nav.handle("OK")                                         # Zmień nazwę (Silnik)
+    _profile_switched_meanwhile(app)
+    type_text(nav, "Tor", clear=6)
+    nav.handle("OK")
+    assert _base(nav)["error"] == "Lista układów zmieniła się — wybierz układ jeszcze raz"
+    assert [i.name for i in app.layouts.items] == ["Deszcz", "Noc", "Kwalifikacje"]
+
+
 # ── Ustawienia › Układy zegarów › Edytuj zegary ──────────────────────────────
 def _open_editor(app, index=1):
     open_setting(app.nav, 1)                                 # the cursor starts on the active layout (1)
@@ -845,3 +884,13 @@ def test_send_a_pit_message(app):
     nav.handle("OK")
     assert app.messages.sent == ["Box full"]
     assert _base(nav)["title"] == "Ustawienia" and _toast(nav) == {"text": "Wysłano: Box full", "level": "ok"}
+
+
+def test_an_uncertain_lap_is_noted_and_never_the_best(app):
+    app.sessions.lap_records[2] = [LapRecord(1, 88.0, (44.0, 44.0), False, 0.0, certain=False),
+                                   LapRecord(2, 101.5, (50.0, 51.5), True, 0.0)]
+    open_tile(app.nav, "sessions")
+    app.nav.handle("Down")
+    app.nav.handle("Down")
+    app.nav.handle("OK")
+    assert _cells(_base(app.nav), "lap", "valid") == [("1", "niepewny pomiar", "dim"), ("2", "najlepsze", "best")]

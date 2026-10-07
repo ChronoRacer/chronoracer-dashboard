@@ -483,8 +483,10 @@ or race `base.kind` is `"mode"` with `mode` = `"drive"` / `"race"`, `startedAt` 
 race, `track: {name, sectors}`.
 
 Lap events (car-internal bus, the source of `lapNumber`): `event/lap_completed` now carries
-`sectors` (one per sector, up to 5, `null` = gate missed) next to the old `s1`/`s2`/`s3`, and laps
-are numbered from the first crossing of the start/finish line after the race mode starts.
+`sectors` (one per sector, up to 5, `null` = gate missed) next to the old `s1`/`s2`/`s3`, and
+`certain` (false when a start/finish crossing is in doubt, e.g. a GPS gap over the line — such a lap
+is never the best, and `best_lap_time` is `null` until a certain lap exists). Laps are numbered from
+the first crossing of the start/finish line after the race mode starts.
 
 ## 5. Quick reference — command cheat sheet
 

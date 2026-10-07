@@ -14,8 +14,8 @@ from backend.screens import maps
 from backend.shell import fmt
 from backend.shell.screen import Screen
 from backend.shell.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row, TextEntryScreen, cycle
-from backend.tracks.model import MAX_NAME_LEN, Track, TrackError
 from backend.tracks.contracts import TrackRepository, TrackSource
+from backend.tracks.model import MAX_NAME_LEN, Track, TrackError
 
 SOURCE_TEXT = {"recorded": "nagrany", "imported": "wgrany", "migrated": "ze starej wersji"}
 RECORD = "__record__"

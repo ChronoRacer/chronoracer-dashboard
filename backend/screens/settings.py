@@ -28,6 +28,7 @@ LAYOUTS = ("układ", "układy", "układów")
 CHANNELS = ("kanał", "kanały", "kanałów")
 ENTRIES = (("profiles", "Profil kierowcy"), ("layouts", "Układy zegarów"),
            ("limits", "Progi alarmów"), ("messages", "Wiadomość do boksu"))
+STALE_LAYOUT = "Lista układów zmieniła się — wybierz układ jeszcze raz"
 
 
 class SettingsScreen(MenuScreen):
@@ -128,7 +129,10 @@ class ProfilesScreen(ListScreen):
 # ── gauge layouts ────────────────────────────────────────────────────────────
 class LayoutsScreen(ListScreen):
     """The active driver's layouts. Every action on a layout ends back on this
-    list (re-read), never on the layout's menu, whose title may be stale."""
+    list (re-read), never on the layout's menu, whose title may be stale.
+    Layouts are addressed by position, so each action first checks the
+    position still holds the layout the menu was opened for — the pit wall
+    may switch the driver profile in the meantime."""
 
     def __init__(self, layouts: LayoutsPort, make_editor: Callable[[int, str], Screen]):
         super().__init__("Układy zegarów")
@@ -171,20 +175,33 @@ class LayoutsScreen(ListScreen):
             MenuItem("Usuń układ", partial(self._ask_delete, index, name), "jedyny układ" if only else "",
                      not only)]))
 
+    def _still(self, index: int, name: str) -> bool:
+        layouts = self._l.layouts()
+        return 0 <= index < len(layouts) and layouts[index].name == name
+
     def _edit(self, index: int, name: str) -> None:
+        if not self._still(index, name):
+            self.nav.replace(InfoDialog("Nie otwarto układu", STALE_LAYOUT, "error"))
+            return
         self.nav.replace(self._make_editor(index, name))   # leaving the editor lands on this list
 
     def _rename(self, index: int, name: str) -> None:
+        def rename(new_name: str) -> Optional[str]:
+            return self._l.rename(index, new_name) if self._still(index, name) else STALE_LAYOUT
+
         def after(new_name: str) -> None:
             nav = self.nav
             nav.pop()                                    # the layout's menu
             nav.toast(f"Zmieniono nazwę: {new_name}", "ok")
 
-        self.nav.push(TextEntryScreen("Zmień nazwę", "Nowa nazwa układu", partial(self._l.rename, index),
+        self.nav.push(TextEntryScreen("Zmień nazwę", "Nowa nazwa układu", rename,
                                       initial=name, max_length=NAME_LEN, after=after))
 
     def _ask_delete(self, index: int, name: str) -> None:
         def delete() -> None:
+            if not self._still(index, name):                 # back to the list, re-read, after the dialog
+                self.nav.replace(InfoDialog("Nie usunięto układu", STALE_LAYOUT, "error"))
+                return
             error = self._l.delete(index)
             if error:
                 self.nav.push(InfoDialog("Nie usunięto układu", error, "error"))

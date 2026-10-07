@@ -16,7 +16,7 @@ from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPor
                                         DriverProfilesPort, RegistryLimitsPort)
 from backend.app.restart import AppRestarter
 from backend.app.status import AppStatus
-from backend.cars.catalog import CarCatalog
+from backend.cars.catalog import CarCatalog, source_role
 from backend.cars.selection import CarSelectionStore
 from backend.screens.factory import AppDeps, AppScreens
 from backend.sessions.manager import SessionManager
@@ -30,10 +30,6 @@ from backend.tracks.recorder import TrackRecorder
 from backend.tracks.repository import SqliteTrackRepository
 from backend.tracks.contracts import MediaMounts
 from backend.tracks.sources import RemovableMedia, UsbTrackSource
-
-# Channels from these sources say nothing about whether the car itself talks.
-NOT_CAR_SOURCES = ("racebox", "sim")
-
 
 @dataclass
 class Shell:
@@ -53,8 +49,9 @@ class Shell:
 
 
 def car_channels(owner: dict) -> list[str]:
-    """Channels that come from the car itself (not the GPS or the simulator)."""
-    return sorted(k for k, source in owner.items() if source not in NOT_CAR_SOURCES)
+    """Channels that come from the car itself (not the GPS or the simulator):
+    only they say whether the car talks."""
+    return sorted(k for k, source in owner.items() if source_role(source) == "car")
 
 
 def build_shell(*, bus, dashboard, driver_manager, registry, controls, state_store,

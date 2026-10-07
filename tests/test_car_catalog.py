@@ -89,3 +89,13 @@ def test_exec_restarter_survives_a_failing_cleanup():
     ExecRestarter(bad, execv=lambda exe, args: calls.append(args), executable="py",
                   args=["main.py"]).restart()
     assert calls == [["py", "main.py"]]
+
+
+@pytest.mark.parametrize("source, role", [("racebox", "gps"), ("sim", "sim"), ("toyota_poll", "car"),
+                                          ("tpms_rtl433", "car"), ("obdlink_ble", "car")])
+def test_source_role_new_types_count_as_car_data(source, role):
+    """One place says what a source type delivers: the car screen's status
+    and the menu's "car talks" flag both read it; a type added later is the
+    car's own data unless said otherwise."""
+    from backend.cars.catalog import source_role
+    assert source_role(source) == role

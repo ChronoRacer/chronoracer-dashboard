@@ -26,17 +26,16 @@ from backend.screens.tracks import TrackDetailScreen, TrackImportScreen, TrackLi
 from backend.shell.screen import Nav, Screen
 from backend.shell.widgets import TextEntryScreen
 from backend.timing.base import LapTimer, TimingSink
-from backend.tracks.model import MAX_NAME_LEN, Track, TrackError, slugify
 from backend.tracks.contracts import TraceRecorder, TrackRepository, TrackSource
-from backend.tracks.model import RecordedTrace
+from backend.tracks.model import MAX_NAME_LEN, RecordedTrace, Track, TrackError, slugify
 from backend.tracks.recorder import build_track
 
 if TYPE_CHECKING:
     from backend.app.restart import AppRestarter
     from backend.cars.catalog import CarCatalog
     from backend.cars.selection import CarSelectionStore
-    from backend.sessions.model import SessionSummary
     from backend.sessions.contracts import SessionRepository
+    from backend.sessions.model import SessionSummary
 
 
 @dataclass

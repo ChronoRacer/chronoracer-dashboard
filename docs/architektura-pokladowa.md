@@ -187,7 +187,8 @@ klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")  
 - **Pomiar okrążeń** (`backend/timing/`): przecięcie odcinka ruchu z bramką, tylko do przodu, czas
   interpolowany między próbkami 25 Hz (czas GPS z RaceBoxa), delta do najlepszego po linii środka.
   Zdarzenia na szynie: `event/lap_started`, `event/sector_crossed`, `event/lap_completed`
-  (z listą `sectors`), `event/timing_reset`.
+  (z listą `sectors` i `certain`), `event/timing_reset`. Okrążenie niepewne (dziura GPS nad linią,
+  sektor dwa razy, > 1,5 długości toru) nigdy nie jest najlepsze — ani na pasku, ani w Sesjach.
 - **Auto** wybiera się tylko z menu (`car_selection.json`); zmiana = ponowne uruchomienie procesu.
   `CAR_PROFILE` w środowisku ma pierwszeństwo.
 - Złożenie wszystkiego: `backend/app/wiring.py` (`build_shell`), wołane z `main()`.

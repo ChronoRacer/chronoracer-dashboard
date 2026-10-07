@@ -52,7 +52,8 @@ def test_lap_completed_with_five_sectors_keeps_s1_to_s3():
     (topic, data), = spy.got
     assert topic == "event/lap_completed"
     assert data == {"lap_num": 3, "lap_time": 101.5, "sectors": [20.0, None, 25.5, 30.0, 26.0],
-                    "s1": 20.0, "s2": None, "s3": 25.5, "valid": False, "best_lap_time": 99.8}
+                    "s1": 20.0, "s2": None, "s3": 25.5, "valid": False, "certain": True,
+                    "best_lap_time": 99.8}
 
 
 def test_lap_completed_with_two_sectors_has_no_s3():

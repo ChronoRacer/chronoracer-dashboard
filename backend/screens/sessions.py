@@ -9,8 +9,8 @@ Nothing here deletes a session: race data is never deleted from the car.
 from typing import Callable, Optional, Protocol
 
 from backend.cars.catalog import CarInfo
-from backend.sessions.model import SessionSummary
 from backend.sessions.contracts import SessionRepository
+from backend.sessions.model import SessionSummary
 from backend.shell import fmt
 from backend.shell.screen import Screen
 from backend.shell.widgets import Column, ListScreen, Row
@@ -95,8 +95,9 @@ class SessionListScreen(ListScreen):
 
 class SessionDetailScreen(ListScreen):
     """One session's laps. As many sector columns as the session's laps have
-    sectors (≤ 5); the best lap — the shortest, valid or not (spec §2.3) — is
-    marked, and a lap that missed a sector gate is dimmed."""
+    sectors (≤ 5); the best lap — the shortest one whose line crossings are
+    beyond doubt, a missed sector gate or not (spec §2.3) — is marked, and an
+    invalid lap is dimmed."""
 
     def __init__(self, repo: SessionRepository, session: SessionSummary):
         super().__init__(f"{kind_text(session.kind)} · {fmt.date_time(session.started_at)}")
@@ -114,11 +115,12 @@ class SessionDetailScreen(ListScreen):
     def load_rows(self) -> list[Row]:
         laps = self._repo.laps(self._session.id)
         n = self._sectors = min(MAX_SECTORS, max((len(lap.sectors) for lap in laps), default=0))
-        best = min(laps, key=lambda lap: lap.lap_time, default=None)
+        best = min((lap for lap in laps if lap.certain), key=lambda lap: lap.lap_time, default=None)
         rows = []
         for i, lap in enumerate(laps):
             sectors = [lap.sectors[k] if k < len(lap.sectors) else None for k in range(n)]
             notes = [text for text, on in (("najlepsze", lap is best),
+                                           ("niepewny pomiar", not lap.certain),
                                            ("bez sektorów", None in sectors)) if on]
             cells = {"lap": str(lap.lap_number), "time": fmt.lap_time(lap.lap_time), "valid": " · ".join(notes)}
             cells.update({f"s{k}": fmt.lap_time(v) for k, v in enumerate(sectors, 1)})
