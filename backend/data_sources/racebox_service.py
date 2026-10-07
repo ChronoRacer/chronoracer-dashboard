@@ -18,6 +18,7 @@ BLE hardware (tests/test_racebox.py):
     decode_data_message(payload) -> dict   — 80-byte payload -> human units
     RaceBoxFramer                          — BLE notification chunks -> payloads
     bus_updates(msg) -> [(topic, data)]    — decoded dict -> bus publishes (R1, R2)
+                                             (gps_sample(msg) builds event/gps_sample)
 
 RaceBoxService is a thin daemon-thread wrapper (own asyncio loop + bleak)
 around those functions: scan/connect, feed notifications to the framer,
@@ -40,11 +41,19 @@ Bus topics published
   event/gps_fix         dict   {fix: bool, quality: int, sats: int, hdop: float}
                                quality: 0=no fix, 1=2D, 2=3D (RaceBox fix 0/2/3
                                remapped to the dash's convention)
+  event/gps_sample      dict   {itow_ms: int, lat: float, lon: float,
+                                speed_kmh: float, heading_deg: float, fix: bool,
+                                sats: int, hacc_m: float} — one per frame, with
+                               or without a fix: the whole position in one
+                               message, stamped with GPS time of week, for lap
+                               timing and track recording (backend/timing/feed.py)
 
 "fix" gating (R2): position/speed/heading/altitude are only published when
 the RaceBox reports fix >= 2 (2D or 3D). Without a fix, gps_sats, gps_hdop
 (PDOP) and event/gps_fix keep flowing so the dash/logs can see the device is
-alive and searching.
+alive and searching. event/gps_sample flows too, with fix False, so its
+listeners see the dropout itself (the lap timer skips those positions and
+won't join points across a long hole).
 """
 import struct
 import threading
@@ -189,7 +198,27 @@ def bus_updates(msg: dict) -> list[tuple[str, object]]:
         "sats": sats,
         "hdop": pdop,
     }))
+    updates.append(("event/gps_sample", gps_sample(msg)))
     return updates
+
+
+def gps_sample(msg: dict) -> dict:
+    """The event/gps_sample payload: one frame's whole position in one
+    message, stamped with the receiver's time of week (40 ms apart at 25 Hz,
+    whatever Bluetooth did to the arrival times). The sensor/gps_* topics
+    arrive one value at a time, only with a fix and without GPS time — not
+    enough to time a crossing."""
+    itow = msg.get("itow_ms")
+    return {
+        "itow_ms": int(itow) if itow is not None else None,
+        "lat": float(msg.get("lat", 0.0)),
+        "lon": float(msg.get("lon", 0.0)),
+        "speed_kmh": float(msg.get("speed_kmh", 0.0)),
+        "heading_deg": float(msg.get("heading_deg", 0.0)),
+        "fix": msg.get("fix", 0) >= 2,
+        "sats": int(msg.get("sats", 0)),
+        "hacc_m": float(msg.get("hacc_m", 0.0)),
+    }
 
 
 # ── RaceBoxService ────────────────────────────────────────────────────────────
