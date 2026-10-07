@@ -65,13 +65,19 @@ def test_resolve_car(tmp_path, env, stored, expected):
     assert resolve_car(env, stored, "corolla", cat) == expected
 
 
-def test_exec_restarter_cleans_up_first_and_keeps_unbuffered():
+def test_exec_restarter_cleans_up_first_and_keeps_interpreter_options():
     calls = []
     r = ExecRestarter(lambda: calls.append("cleanup"),
                       execv=lambda exe, args: calls.append(("execv", exe, args)),
-                      executable="/v/bin/python", argv=["main.py"], unbuffered=True)
+                      executable="/v/bin/python", args=["-u", "main.py"])
     r.restart()
     assert calls == ["cleanup", ("execv", "/v/bin/python", ["/v/bin/python", "-u", "main.py"])]
+
+
+def test_exec_restarter_defaults_to_how_this_process_was_started():
+    import sys
+    r = ExecRestarter(lambda: None, execv=lambda exe, args: None)
+    assert r.command() == [sys.executable] + list(sys.orig_argv[1:])
 
 
 def test_exec_restarter_survives_a_failing_cleanup():
@@ -81,5 +87,5 @@ def test_exec_restarter_survives_a_failing_cleanup():
         raise RuntimeError("ble stuck")
 
     ExecRestarter(bad, execv=lambda exe, args: calls.append(args), executable="py",
-                  argv=["main.py"], unbuffered=False).restart()
+                  args=["main.py"]).restart()
     assert calls == [["py", "main.py"]]

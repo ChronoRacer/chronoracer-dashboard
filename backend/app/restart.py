@@ -19,16 +19,16 @@ class AppRestarter(Protocol):
 
 class ExecRestarter:
     def __init__(self, cleanup: Callable[[], None], execv: Callable = os.execv,
-                 executable: Optional[str] = None, argv: Optional[Sequence[str]] = None,
-                 unbuffered: Optional[bool] = None):
+                 executable: Optional[str] = None, args: Optional[Sequence[str]] = None):
         self._cleanup = cleanup
         self._execv = execv
         self._executable = executable or sys.executable
-        self._argv = list(argv if argv is not None else sys.argv)
-        self._unbuffered = bool(sys.flags.unbuffered) if unbuffered is None else unbuffered
+        # Everything after the interpreter as it was started — interpreter
+        # options (-u) included, which sys.argv leaves out.
+        self._args = list(args if args is not None else sys.orig_argv[1:])
 
     def command(self) -> list[str]:
-        return [self._executable] + (["-u"] if self._unbuffered else []) + self._argv
+        return [self._executable] + self._args
 
     def restart(self) -> None:
         try:
