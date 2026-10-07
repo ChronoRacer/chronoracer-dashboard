@@ -80,7 +80,7 @@ _N_MODULES  = len(MODULES)      # selectable widgets when cycling a slot
 
 # Legacy sectionSensorSelection indices (0-8) that DashContent.qml still reads,
 # reverse-mapped from the new module ids (1-7) until Plan 2 rewrites the QML.
-_ID_TO_LEGACY_INDEX = {1: 0, 2: 7, 3: 8, 4: 6, 5: 3, 6: 1, 7: 5}
+_ID_TO_LEGACY_INDEX = {1: 0, 2: 7, 3: 8, 4: 6, 5: 3, 6: 1, 7: 5, 8: 9}
 
 # Dashboard navigation levels (single source of truth — used by handle_button
 # and the open_*/close_* overlay helpers). Kept in sync with the QML modules,
