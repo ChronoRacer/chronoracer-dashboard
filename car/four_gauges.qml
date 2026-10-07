@@ -188,10 +188,14 @@ Rectangle {
                         elide: Text.ElideRight
                     }
 
-                    // Value — large, centered
+                    // Value — large, centered; shrinks when it is wider than the cell ("3420")
                     Text {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: -6
+                        width: parent.width - 12
+                        horizontalAlignment: Text.AlignHCenter
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 10
                         text: root.valueTextFor(gaugeCell.prof)
                         color: "#FFFFFF"
                         font.family: "AspireSCBlackOblique-Regular"

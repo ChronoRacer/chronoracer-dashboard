@@ -380,11 +380,16 @@ Rectangle {
             font.pixelSize: Math.max(16, parent.height * 0.11); font.bold: true; font.letterSpacing: 1.5
         }
 
-        // Value — center
+        // Value — center; shrinks so that it and its unit fit the slot
         Text {
             id: valTxt
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -6
+            width: parent.width - 2 * (unitTxt.implicitWidth + 16)
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignBottom          // a shrunk value keeps sitting on the unit's line
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 10
             text: {
                 if (!_prof) return "—"
                 if (_prof.available === false) return "brak w tym aucie"
@@ -399,9 +404,10 @@ Rectangle {
             Behavior on color { ColorAnimation { duration: 300 } }
         }
 
-        // Unit — right of value
+        // Unit — right of the value's digits
         Text {
-            anchors.left:   valTxt.right; anchors.leftMargin: 4
+            id: unitTxt
+            x: valTxt.x + (valTxt.width + valTxt.contentWidth) / 2 + 4
             anchors.bottom: valTxt.bottom; anchors.bottomMargin: 4
             text:  _prof ? _prof.unit : ""
             color: "#FFFFFF"
