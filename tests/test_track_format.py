@@ -274,3 +274,12 @@ def test_registered_formats():
     for f in FORMATS:
         assert f.name and f.extensions and all(e.startswith(".") for e in f.extensions)
     assert FMT.name == "electra-track v1" and FMT.extensions == (".json",)
+
+
+def test_list_row_without_reading_the_centre_line():
+    data = FMT.encode(_full_track())
+    assert FMT.decode_info(data) == FMT.decode(data).info()
+    info = FMT.decode_info(_doc(id=_DROP, sectors=_DROP, source=_DROP))
+    assert (info.id, info.name, info.sector_count, info.source) == ("tor-poznan", "Tor Poznań", 1, "imported")
+    with pytest.raises(TrackFormatError):
+        FMT.decode_info(_doc(version=2))

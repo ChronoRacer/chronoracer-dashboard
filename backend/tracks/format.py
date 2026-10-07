@@ -15,7 +15,8 @@ import math
 from typing import Optional, Protocol, Sequence
 
 from backend.tracks.geo import LatLon, LocalProjection, polyline_length
-from backend.tracks.model import MAX_SECTOR_GATES, MAX_SECTORS, Gate, Track, TrackError, slugify
+from backend.tracks.model import (MAX_SECTOR_GATES, MAX_SECTORS, Gate, Track, TrackError,
+                                  TrackInfo, slugify)
 
 FORMAT_ID = "electra-track"
 FORMAT_VERSION = 1
@@ -72,16 +73,8 @@ class ElectraTrackJson:
         return isinstance(doc, dict) and doc.get("format") == FORMAT_ID
 
     def decode(self, data: bytes) -> Track:
-        doc = _load(data)
-        if not isinstance(doc, dict) or doc.get("format") != FORMAT_ID:
-            raise TrackFormatError(f"Ten plik nie jest plikiem toru {FORMAT_ID}")
-        _check_version(doc.get("version"))
-
-        name = doc.get("name")
-        if name is None:
-            raise TrackFormatError("Pole „name” (nazwa toru) jest wymagane")
-        if not isinstance(name, str):
-            raise TrackFormatError("Pole „name” (nazwa toru) musi być tekstem")
+        doc = _document(data)
+        name = _name(doc)
         if doc.get("startFinish") is None:
             raise TrackFormatError("Brak linii start/meta (pole „startFinish”)")
         start_finish = _gate(doc["startFinish"], "startFinish")
@@ -98,8 +91,8 @@ class ElectraTrackJson:
         length = (loop_length_m(centerline) if centerline
                   else _number("lengthM", doc.get("lengthM")))
         track = Track(
-            id=_text(doc, "id", "").strip() or slugify(name),
-            name=name.strip(),
+            id=_id(doc, name),
+            name=name,
             start_finish=start_finish,
             sectors=sectors,
             centerline=centerline,
@@ -114,6 +107,22 @@ class ElectraTrackJson:
         except TrackError as e:
             raise TrackFormatError(str(e)) from None
         return track
+
+    def decode_info(self, data: bytes) -> TrackInfo:
+        """The list row of a file without reading its centre line or gates —
+        for files this format wrote (the repository's own rows), whose
+        lengthM already follows the line. A track list stays quick however
+        long the centre lines are; decode() is still the full check."""
+        doc = _document(data)
+        name = _name(doc)
+        return TrackInfo(
+            id=_id(doc, name),
+            name=name,
+            sector_count=len(_list(doc, "sectors")) + 1,
+            length_m=_number("lengthM", doc.get("lengthM")),
+            source=_text(doc, "source", DEFAULT_SOURCE),
+            created_at=_number("createdAt", doc.get("createdAt")) or 0.0,
+        )
 
     def encode(self, track: Track) -> bytes:
         """The file for `track`; TrackError when the track itself is invalid
@@ -167,6 +176,29 @@ def _load(data: bytes):
         raise TrackFormatError("Plik toru nie jest poprawnym plikiem JSON") from None
 
 
+def _document(data: bytes) -> dict:
+    """The parsed file, once it is known to be electra-track of a version
+    this reader understands."""
+    doc = _load(data)
+    if not isinstance(doc, dict) or doc.get("format") != FORMAT_ID:
+        raise TrackFormatError(f"Ten plik nie jest plikiem toru {FORMAT_ID}")
+    _check_version(doc.get("version"))
+    return doc
+
+
+def _name(doc: dict) -> str:
+    name = doc.get("name")
+    if name is None:
+        raise TrackFormatError("Pole „name” (nazwa toru) jest wymagane")
+    if not isinstance(name, str):
+        raise TrackFormatError("Pole „name” (nazwa toru) musi być tekstem")
+    return name.strip()
+
+
+def _id(doc: dict, name: str) -> str:
+    return _text(doc, "id", "").strip() or slugify(name)
+
+
 def _check_version(version) -> None:
     if version is None:
         raise TrackFormatError("Brak wersji formatu pliku toru (pole „version”)")
@@ -177,23 +209,29 @@ def _check_version(version) -> None:
                                f"ta aplikacja czyta wersję {FORMAT_VERSION}; zaktualizuj ją")
 
 
+_NUMBER_TYPES = (int, float)           # exact types: json gives bool for true/false, which must not count
+
+
 def _is_number(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return type(v) in _NUMBER_TYPES
 
 
 def _finite(v) -> Optional[float]:
     try:
         f = float(v)
-    except OverflowError:
+    except OverflowError:                  # an integer too big for a float
         return None
     return f if math.isfinite(f) else None
 
 
 def _point(p, where: str) -> LatLon:
-    if (isinstance(p, list) and len(p) == 2 and all(_is_number(v) for v in p)):
-        lat, lon = _finite(p[0]), _finite(p[1])
-        if lat is not None and lon is not None:
-            return (lat, lon)
+    # Called for every centre-line point (up to 20 000), hence the plain checks.
+    if type(p) is list and len(p) == 2:
+        lat, lon = p
+        if type(lat) in _NUMBER_TYPES and type(lon) in _NUMBER_TYPES:
+            lat, lon = _finite(lat), _finite(lon)
+            if lat is not None and lon is not None:
+                return (lat, lon)
     raise TrackFormatError(f"Złe współrzędne w „{where}” — oczekiwane [szerokość, długość]")
 
 
