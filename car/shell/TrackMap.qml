@@ -60,17 +60,27 @@ Canvas {
             ctx.globalAlpha = 1.0
         }
 
+        // A 30 m gate is a few pixels on a 4 km circuit: draw it at least
+        // `minGate` px long (same centre and direction) so it can be seen.
+        var minGate = 24
         function gate(g, colour, widthPx) {
+            var ax = X(g.a), ay = Y(g.a), bx = X(g.b), by = Y(g.b)
+            var len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))
+            if (len > 0 && len < minGate) {
+                var cx = (ax + bx) / 2, cy = (ay + by) / 2, k = minGate / len
+                ax = cx - (cx - ax) * k; ay = cy - (cy - ay) * k
+                bx = cx + (bx - cx) * k; by = cy + (by - cy) * k
+            }
             ctx.strokeStyle = colour
             ctx.lineWidth = widthPx
             ctx.beginPath()
-            ctx.moveTo(X(g.a), Y(g.a))
-            ctx.lineTo(X(g.b), Y(g.b))
+            ctx.moveTo(ax, ay)
+            ctx.lineTo(bx, by)
             ctx.stroke()
             if (g.label) {
                 ctx.fillStyle = colour
-                ctx.font = "600 14px 'Saira'"
-                ctx.fillText(g.label, X(g.b) + 5, Y(g.b) - 5)
+                ctx.font = "600 15px 'Saira'"
+                ctx.fillText(g.label, bx + 5, by - 5)
             }
         }
         var gates = m.gates || []
