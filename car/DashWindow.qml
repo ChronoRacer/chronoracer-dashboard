@@ -1,5 +1,12 @@
 import QtQuick 6.8
+import shell 1.0
 
+// The one window. The app shell (`shell`, backend/shell/) decides what is on
+// screen: the main menu and its pages (ShellView), or — in a drive, a race
+// or the layout editor — the gauge dash (DashContent) with the shell's
+// strips and dialogs over it. In a race the race strip takes the top 52 px
+// and the dash gets the rest; in the layout editor the key hints take the
+// bottom 26 px.
 Window {
     id: root
     // Python assigns screen and calls showFullScreen() — do NOT auto-show here.
@@ -10,7 +17,36 @@ Window {
     title: "Racing Dashboard"
     color: "#09090e"
 
+    readonly property var base: (typeof shell !== "undefined" && shell && shell.state) ? shell.state.base : null
+    readonly property string kind: base ? base.kind : ""
+    readonly property bool race: kind === "mode" && base.mode === "race"
+    readonly property bool editor: kind === "layout_editor"
+
     DashContent {
+        id: dash
+        x: 0
+        y: root.race ? strip.height : 0
+        width: parent.width
+        height: parent.height - y - (root.editor ? 26 : 0)
+        visible: root.kind === "mode" || root.editor
+    }
+
+    RaceStrip {
+        id: strip
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        visible: root.race
+    }
+
+    ShellView {
         anchors.fill: parent
+    }
+
+    // Racing startup splash — above everything; dismisses itself.
+    SplashScreen {
+        objectName: "splash"
+        anchors.fill: parent
+        z: 100000
     }
 }
