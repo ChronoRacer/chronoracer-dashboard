@@ -1,0 +1,92 @@
+import QtQuick 6.8
+import console 1.0
+
+// A track drawn from Python's map dict (backend/screens/maps.py): metres
+// east/north, north up, scaled to fit with a margin. No map tiles — works
+// with no internet. Repaints only when the map or the size changes.
+//
+//   map = {line: [[x, y]…], closed, gates: [{a, b, label, role}],
+//          marker: {a, b, label} | null, car: [x, y] | null}
+Canvas {
+    id: root
+    property var map: null
+    property real margin: 16
+
+    onMapChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+
+    function _bounds(m) {
+        var b = {minx: Infinity, maxx: -Infinity, miny: Infinity, maxy: -Infinity}
+        function add(p) {
+            if (!p) return
+            b.minx = Math.min(b.minx, p[0]); b.maxx = Math.max(b.maxx, p[0])
+            b.miny = Math.min(b.miny, p[1]); b.maxy = Math.max(b.maxy, p[1])
+        }
+        var i
+        for (i = 0; i < (m.line || []).length; i++) add(m.line[i])
+        for (i = 0; i < (m.gates || []).length; i++) { add(m.gates[i].a); add(m.gates[i].b) }
+        if (m.marker) { add(m.marker.a); add(m.marker.b) }
+        add(m.car)
+        return b
+    }
+
+    onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        var m = root.map
+        if (!m) return
+        var b = _bounds(m)
+        if (!isFinite(b.minx)) return
+        var w = width - 2 * margin, h = height - 2 * margin
+        var spanX = Math.max(b.maxx - b.minx, 1), spanY = Math.max(b.maxy - b.miny, 1)
+        var s = Math.min(w / spanX, h / spanY)
+        var ox = margin + (w - spanX * s) / 2, oy = margin + (h - spanY * s) / 2
+        function X(p) { return ox + (p[0] - b.minx) * s }
+        function Y(p) { return oy + (b.maxy - p[1]) * s }
+
+        ctx.lineJoin = "round"
+        ctx.lineCap = "round"
+        var line = m.line || []
+        if (line.length > 1) {
+            ctx.globalAlpha = 0.55
+            ctx.strokeStyle = String(Theme.bone)
+            ctx.lineWidth = 3
+            ctx.beginPath()
+            ctx.moveTo(X(line[0]), Y(line[0]))
+            for (var i = 1; i < line.length; i++) ctx.lineTo(X(line[i]), Y(line[i]))
+            if (m.closed) ctx.closePath()
+            ctx.stroke()
+            ctx.globalAlpha = 1.0
+        }
+
+        function gate(g, colour, widthPx) {
+            ctx.strokeStyle = colour
+            ctx.lineWidth = widthPx
+            ctx.beginPath()
+            ctx.moveTo(X(g.a), Y(g.a))
+            ctx.lineTo(X(g.b), Y(g.b))
+            ctx.stroke()
+            if (g.label) {
+                ctx.fillStyle = colour
+                ctx.font = "600 14px 'Saira'"
+                ctx.fillText(g.label, X(g.b) + 5, Y(g.b) - 5)
+            }
+        }
+        var gates = m.gates || []
+        for (var j = 0; j < gates.length; j++)
+            gate(gates[j], gates[j].role === "start" ? String(Theme.bone) : String(Theme.slateHi),
+                 gates[j].role === "start" ? 5 : 3)
+        if (m.marker) gate(m.marker, String(Theme.amber), 5)
+
+        if (m.car) {
+            ctx.beginPath()
+            ctx.arc(X(m.car), Y(m.car), 7, 0, 2 * Math.PI)
+            ctx.fillStyle = String(Theme.fresh)
+            ctx.fill()
+            ctx.lineWidth = 2
+            ctx.strokeStyle = String(Theme.asphalt)
+            ctx.stroke()
+        }
+    }
+}
