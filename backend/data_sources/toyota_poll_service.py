@@ -12,7 +12,7 @@ What we ask (all verified on the car 2026-10-03, see obd_logs/corolla_2026-10-03
       2106 bytes 2-3  steering angle, u16, (v - 0x8000) * 0.1 deg, left = +
       2104 bytes 2,3  brake pressure, two raw channels (0 at rest, ~10-70 pressed;
                       units not calibrated yet)
-      211F byte 0     bit 7 = brake light switch
+      (211F byte 0 bit 7 = brake light switch — not polled since 2026-10-07)
   • EPS 7A1, service 0x21: 210F s16 = driver steering torque (raw, 0 at rest)
   • Combination meter 7C0, UDS service 0x22: 221022 u16 / 100 = fuel in the
     tank, litres (confirmed by refuelling 2026-10-06). Slow, and averaged: the
@@ -118,7 +118,6 @@ FAST: list[Item] = [
 ]
 
 SLOW: list[Item] = [
-    (0x7B0, "211F", 1, lambda d: {"brake_switch": 1.0 if d[0] & 0x80 else 0.0}),
     (0x7A1, "210F", 1, lambda d: {"steering_torque_raw": float(_s16(d, 0))}),
     (0x7DF, "015B", 1, lambda d: {"hv_battery_soc": d[0] * 100.0 / 255.0}),
     (0x7DF, "0105", 3, lambda d: {"coolant_temp": d[0] - 40.0}),

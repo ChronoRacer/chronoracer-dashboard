@@ -39,7 +39,7 @@ def main():
             vals = {k[7:]: v for k, v in bus.last.items() if k.startswith("sensor/")}
             print(f"{time.time() - t0:5.1f}s  "
                   + "  ".join(f"{k}={v:.1f}" for k, v in sorted(vals.items())
-                              if k in ("steering_angle", "brake_pressure_raw", "brake_switch",
+                              if k in ("steering_angle", "brake_pressure_raw", 
                                        "accel_pedal", "speed", "rpm")))
     finally:
         svc.stop()
