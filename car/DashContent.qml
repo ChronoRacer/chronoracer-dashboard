@@ -15,7 +15,8 @@ Item {
         "race_info.qml",        // 5
         "four_gauges.qml",      // 6
         "single_gauge_v2.qml",  // 7
-        "two_slot.qml"          // 8
+        "two_slot.qml",         // 8
+        "map_slot.qml"          // 9  (module id 8 "Mapa")
     ]
 
     property var _prevSel: [-1, -1, -1]

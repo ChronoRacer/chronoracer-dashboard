@@ -44,26 +44,31 @@ Rectangle {
             Item {
                 required property var modelData
                 width: parent.width
-                height: 24
+                height: Math.max(24, lineValue.implicitHeight)
                 Text {
                     id: lineLabel
                     anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 2
                     text: modelData.label
                     font.family: Theme.fontText
                     font.pixelSize: 15
                     color: Theme.slate
                 }
                 Text {
+                    id: lineValue
                     anchors.left: lineLabel.right
                     anchors.leftMargin: 14
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.top: parent.top
                     horizontalAlignment: Text.AlignRight
                     text: modelData.value
                     font.family: Theme.fontText
                     font.pixelSize: 16
+                    lineHeight: 0.9
                     color: Theme.bone
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                 }
             }
