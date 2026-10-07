@@ -69,9 +69,9 @@ def test_g_sensors_centre_at_128():
     assert _decode("2105", "807F00") == {"accel_long": 0.0, "accel_lat": pytest.approx(-0.1)}
 
 
-def test_brake_switch_bit7():
-    assert _decode("211F", "400000")["brake_switch"] == 0.0
-    assert _decode("211F", "C00000")["brake_switch"] == 1.0
+def test_brake_switch_is_not_polled():
+    # dropped 2026-10-07: nothing used it; brake pressure carries the same information
+    assert all(req != "211F" for _, req, _, _ in FAST + SLOW)
 
 
 def test_mode01_hybrid_and_engine():

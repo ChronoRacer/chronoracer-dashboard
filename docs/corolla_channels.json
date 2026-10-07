@@ -86,13 +86,6 @@
       "description": "Obroty silnika spalinowego; 0 przy jeździe na prądzie."
     },
     {
-      "name": "brake_sw",
-      "unit": "",
-      "min": null,
-      "max": null,
-      "description": "Włącznik hamulca (światła stop): 0 / 1."
-    },
-    {
       "name": "steer_torque",
       "unit": "",
       "min": -500,
