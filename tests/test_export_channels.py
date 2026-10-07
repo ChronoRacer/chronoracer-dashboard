@@ -9,7 +9,9 @@ from tools.export_channels import OUT, build
 def test_every_corolla_channel_is_described_once():
     from tools.export_channels import NAMES
     sensors = build()["sensors"]
-    assert sorted(NAMES[k] for k in poll_channels()) == sorted(s["name"] for s in sensors)
+    from backend.data_sources.racebox_service import RaceBoxService
+    car_and_gps = poll_channels() | RaceBoxService.channels(None)
+    assert sorted(NAMES[k] for k in car_and_gps) == sorted(s["name"] for s in sensors)
 
 
 def test_names_are_short_unique_ascii():

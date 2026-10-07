@@ -210,6 +210,62 @@
       "min": 0,
       "max": 60,
       "description": "Paliwo w baku."
+    },
+    {
+      "name": "gps_lat",
+      "unit": "°",
+      "min": -90,
+      "max": 90,
+      "description": "Szerokość geograficzna (WGS84); tylko przy fixie."
+    },
+    {
+      "name": "gps_lon",
+      "unit": "°",
+      "min": -180,
+      "max": 180,
+      "description": "Długość geograficzna (WGS84); tylko przy fixie."
+    },
+    {
+      "name": "gps_speed",
+      "unit": "km/h",
+      "min": 0,
+      "max": 300,
+      "description": "Prędkość nad ziemią z GPS; tylko przy fixie."
+    },
+    {
+      "name": "gps_heading",
+      "unit": "°",
+      "min": 0,
+      "max": 360,
+      "description": "Kierunek jazdy z GPS, 0 = północ, zgodnie z zegarem; tylko przy fixie."
+    },
+    {
+      "name": "gps_alt",
+      "unit": "m",
+      "min": -500,
+      "max": 9000,
+      "description": "Wysokość nad poziomem morza; tylko przy fixie."
+    },
+    {
+      "name": "gps_sats",
+      "unit": "",
+      "min": 0,
+      "max": 40,
+      "description": "Liczba satelitów użytych do pozycji."
+    },
+    {
+      "name": "gps_pdop",
+      "unit": "",
+      "min": 0,
+      "max": 99.99,
+      "description": "PDOP: rozrzut satelitów na niebie, im mniej tym dokładniej (poniżej 2 dobrze)."
+    },
+    {
+      "name": "gps_fix",
+      "unit": "",
+      "min": 0,
+      "max": 3,
+      "description": "Jakość pozycji: 0 brak, 2 = 2D, 3 = 3D (pełna)."
     }
   ]
 }
