@@ -135,7 +135,7 @@ def test_layout_forms(value, payload):
     assert bus.delivered() == [("event/set_layout", dict(payload, source="car"))]
 
 
-@pytest.mark.parametrize("value", [5, -1, "+2", True, {"step": 2}, {"step": True}, {}, "config:", 2.0, "²",
+@pytest.mark.parametrize("value", [8, -1, "+2", True, {"step": 2}, {"step": True}, {}, "config:", 2.0, "²",
                                    pytest.param("9" * 5000, id="5000-digits")])
 def test_layout_rejects(value):
     cc, bus, _ = center()

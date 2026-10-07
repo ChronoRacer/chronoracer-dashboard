@@ -23,7 +23,7 @@ def test_new_keys():
     d = _ds(takeover={"id": "f1", "kind": "pit", "text": "Box", "state": "pending"})
     assert d["mode"] == "console" and d["view"] == "overview" and d["night"] is False
     assert d["verdict"]["text"] == "Wszystko w normie" and d["takeover"]["state"] == "pending"
-    assert d["cycleOrder"] == [1,2,3,4,5,6,7] and d["moduleRegistry"][1]["name"] == "jeden"
+    assert d["cycleOrder"] == [1,2,3,4,5,6,7,8] and d["moduleRegistry"][1]["name"] == "jeden"
     assert d["slots"][0]["config"]["style"] == 2 and d["slots"][0]["moduleName"] == "nadzor"
 
 def test_empty_slots_give_empty_panels():

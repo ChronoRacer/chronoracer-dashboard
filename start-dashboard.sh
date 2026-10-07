@@ -22,6 +22,8 @@ fi
 # until decided otherwise (CAR_PROFILE already defaults to corolla_hev).
 export MQTT_ENABLED="${MQTT_ENABLED:-0}"
 export SIM_SENSOR_ENABLED="${SIM_SENSOR_ENABLED:-0}"
+# Test drive 2026-10-07: record every sensor sample (obd_logs/sesja_*.csv). Set 0 when done.
+export RAW_SAMPLE_LOG="${RAW_SAMPLE_LOG:-1}"
 
 # Keep app.log bounded: at each (re)start, a log over 5 MB moves to app.log.1
 # (the previous app.log.1 to app.log.2; older ones are dropped).
