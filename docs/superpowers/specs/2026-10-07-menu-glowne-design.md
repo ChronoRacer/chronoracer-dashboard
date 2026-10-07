@@ -593,13 +593,13 @@ auta, GPS fix/satelity, OBD (świeże dane z auta < 5 s), alarm (tekst aktywnego
 `on_leave` (np. zamknięcie aplikacji) → `mode.end()` (idempotentne).
 
 **Jazda**: OK na kaflu → od razu `DriveMode` + `ModeScreen`. **Wyścig**: `RaceTrackPickScreen`
-(lista torów z podglądem; tytuł „Wyścig · <auto>”; pusto → „Brak torów. Dodaj tor w zakładce
-Tory.”) → OK → `replace` na `ModeScreen(RaceMode(tor))` (wyjście wraca od razu do menu).
+(lista torów z podglądem mapy; tytuł „Wyścig”, auto w panelu obok; pusto → „Brak torów.
+Dodaj tor w zakładce Tory.”) → OK → `replace` na `ModeScreen(RaceMode(tor))` (wyjście wraca od razu do menu).
 
 ### 6.3 Tory
-- `TrackListScreen` (`list`): na górze wiersze-akcje „+ Nagraj nowy tor”, „+ Wgraj z
-  pendrive’a” (tag `action`), potem tory: Nazwa, Długość, Sektory, Źródło
-  (nagrany/wgrany/ze starej wersji); podgląd mapy wybranego toru. OK → akcja albo
+- `TrackListScreen` (`list`): na górze wiersze-akcje „+ Nagraj nowy tor” i „+ Wgraj (<źródło>)”
+  — po jednym na `TrackSource`, dziś „+ Wgraj (pendrive)” (tag `action`), potem tory: Nazwa,
+  Długość, Sektory, Źródło (nagrany/wgrany/ze starej wersji); podgląd mapy wybranego toru. OK → akcja albo
   `TrackDetailScreen`.
 - `TrackDetailScreen` (`track_detail`): mapa + informacje + akcje „Zmień nazwę” (tekst),
   „Ustaw linie od nowa” (edytor na linii środka; nieaktywne bez linii środka), „Usuń tor”
