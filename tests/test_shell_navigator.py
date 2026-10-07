@@ -150,3 +150,35 @@ def test_tick_goes_to_top_only():
     nav.push(Page("Nagrywanie", log))
     nav.tick(5.0)
     assert ("tick", "Nagrywanie") in log and ("tick", "Menu") not in log
+
+
+def test_after_close_keys_and_ticks_do_nothing():
+    nav = Navigator(Page("Menu"))
+    nav.close()
+    nav.handle("OK")
+    nav.tick(1.0)                                 # the bridge's timer may still fire once
+    assert nav.snapshot()["base"] is None
+
+
+def test_static_screens_are_not_rerendered_on_tick():
+    class Counting(Page):
+        renders = 0
+
+        def view(self):
+            type(self).renders += 1
+            return {"n": self.n}
+
+    class Live(Counting):
+        live = True
+
+    nav = Navigator(Page("Menu"))
+    static = Counting("Statyczny")
+    nav.push(static)
+    before = Counting.renders
+    for i in range(8):
+        nav.tick(float(i))
+    assert Counting.renders == before and ("tick", "Statyczny") in static.log
+    nav.push(Live("Na żywo"))
+    before = Live.renders
+    nav.tick(9.0)
+    assert Live.renders > before

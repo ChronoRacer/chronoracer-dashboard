@@ -78,6 +78,8 @@ class Navigator:
 
     # ── input and time ──────────────────────────────────────────────────────
     def handle(self, action: str) -> None:
+        if not self._stack:                      # after close(): the app is shutting down
+            return
         with self._op():
             top = self.top
             routed = route(action, top.accepts_text)
@@ -85,8 +87,19 @@ class Navigator:
                 self._call(top, "handle", routed)
 
     def tick(self, now: Optional[float] = None) -> None:
+        """Time passing: the screen on top may update itself. Only a live
+        screen (or a toast about to expire) is re-rendered — a static page
+        isn't rebuilt four times a second for nothing."""
+        if not self._stack:
+            return
+        now = self._clock() if now is None else now
+        if not self.top.live and self._toast is None:
+            self._call(self.top, "tick", now)
+            return
         with self._op():
-            self._call(self.top, "tick", self._clock() if now is None else now)
+            self._call(self.top, "tick", now)
+            if self._toast is not None and now >= self._toast[2]:
+                self._toast = None
 
     def close(self) -> None:
         """App shutdown: every screen leaves, top first (a running mode ends
