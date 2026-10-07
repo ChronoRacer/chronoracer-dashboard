@@ -1,0 +1,8 @@
+module shell
+ShellView 1.0 ShellView.qml
+Header 1.0 Header.qml
+HintBar 1.0 HintBar.qml
+Toast 1.0 Toast.qml
+DataTable 1.0 DataTable.qml
+DetailPanel 1.0 DetailPanel.qml
+TrackMap 1.0 TrackMap.qml

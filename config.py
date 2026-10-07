@@ -61,8 +61,18 @@ RACEBOX_ADDRESS        = os.environ.get("RACEBOX_ADDRESS", "C4:31:08:6A:C9:B8")
 RACEBOX_NAME_PREFIX    = "RaceBox"
 RACEBOX_LOG_EVERY      = 300.0  # seconds between status lines (fix gained/lost is logged at once)
 
-# ── Track profiles ────────────────────────────────────────────────────────────
+# ── Tracks ────────────────────────────────────────────────────────────────────
+# The in-car track store (backend/tracks/repository.py); the same file still
+# holds the old track_profiles table, migrated once into the new one.
 TRACK_PROFILES_DB      = "tracks/track_profiles.db"
+# Length of the timing gates placed on a recorded track: wider than the track
+# plus GPS error, short enough not to catch a parallel pit lane.
+TRACK_GATE_LENGTH_M    = 30.0
+
+# ── Car choice ────────────────────────────────────────────────────────────────
+# The car picked on the car screen (backend/cars/selection.py). CAR_PROFILE in
+# the environment still wins over it; device state, not in git.
+CAR_SELECTION_PATH     = "car_selection.json"
 
 # ── Electra Racing MQTT integration ───────────────────────────────────────────
 # Synthetic "Symulowany" channel (SimSensorService). SIM_SENSOR_ENABLED=0 hides
