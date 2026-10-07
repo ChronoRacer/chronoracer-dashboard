@@ -377,7 +377,7 @@ Rectangle {
         anchors.top: sensorValueText.bottom
         anchors.horizontalCenter: sensorValueText.horizontalCenter
         anchors.topMargin: 5
-        color: "#CCCCCC"
+        color: "#FFFFFF"
         font.pixelSize: 33
         font.bold: true
 
@@ -393,8 +393,8 @@ Rectangle {
         anchors.top: sensorValueText.bottom
         anchors.horizontalCenter: sensorValueText.horizontalCenter
         anchors.topMargin: 42
-        color: "#666"
-        font.pixelSize: 14
+        color: "#FFFFFF"
+        font.pixelSize: 22
 
         text: {
             if (sensorProfiles.length === 0) return ""
