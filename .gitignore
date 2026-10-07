@@ -60,3 +60,7 @@ sensor_profiles.json
 sensor_profiles.json.migrated
 driver_profiles.json.pre-v*
 driver_profiles.json.bak-*
+
+# The driver's car choice (car screen); device state
+car_selection.json
+car_selection.json.tmp
