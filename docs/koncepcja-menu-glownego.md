@@ -84,6 +84,73 @@ Tor
 - **Wgraj tor**: dwa sposoby, za jednym interfejsem (patrz „Źródła torów” niżej): **pendrive**
   teraz, **API** (pit-wall / serwer) później.
 
+### Format toru (propozycja, 2026-10-07)
+
+Tor to **bramki do pomiaru czasu** i **linia środka do mapy**. Jazda to pełny strumień próbek GPS
+(zapisujemy go już dziś w nagraniach jazd).
+
+**Bramka** = odcinek w poprzek toru, dwa punkty `a` i `b` (zamiast dzisiejszego „punkt +
+kierunek + szerokość”). Umowa: **kolejność a→b wyznacza kierunek jazdy**, żeby przejazd pod
+prąd (np. cofanie w boksie) nie liczył okrążenia. Przejazd liczy się, gdy odcinek
+*poprzednia próbka → bieżąca* przecina bramkę; czas przecięcia interpolowany między próbkami.
+
+**Ile punktów potrzeba:**
+
+| do czego | minimum |
+|---|---|
+| czas okrążenia | 2 punkty: bramka start/meta |
+| czasy sektorów | + 2 punkty na każdą bramkę sektora (2 bramki = 3 sektory) |
+| mapa, pozycja na torze, delta | linia środka: ~200–1000 punktów |
+
+**Linia środka (centerline)**: ciąg punktów GPS środkiem toru przez całe okrążenie, zamknięta
+pętla. Służy do rysowania toru z kropką auta, pozycji na torze w metrach (rzutowanie pozycji na
+linię → np. 1250 m od startu, postęp okrążenia), delty do najlepszego okrążenia w tym samym
+miejscu toru i długości toru. Do samego czasu okrążenia niepotrzebna. Przy „nagraj tor” powstaje
+z nagranego okrążenia (RaceBox 25 Hz → ~3000 pkt na 2 min, upraszczane do kilkuset z dokładnością
+~1 m) — to linia jazdy, nie idealny środek, ale do mapy, pozycji i delty wystarcza. Przy
+wgrywaniu przychodzi gotowa w pliku.
+
+**Szerokość toru:**
+- Do pomiaru czasu niepotrzebna jako osobna wartość — kryje się w długości bramki (odległość
+  a–b). Bramka musi być **szersza niż tor**, z zapasem na błąd GPS (1–2 m) i jazdę po krawędzi:
+  np. tor 12 m → bramka ~25–30 m (dziś aplikacja domyślnie 50 m).
+- **Ale nie za długa**: jeśli obok startu biegnie aleja serwisowa albo inny fragment toru
+  (nawrót), za długa bramka złapie fałszywe okrążenie. Tor + kilkanaście metrów, nie „100 m na
+  zapas”.
+- Opcjonalne pole **`widthM`** (jedna liczba): ładniejsze rysowanie toru (pas zamiast linii); przy
+  nagrywaniu toru aplikacja może z niej proponować długość bramek.
+- **Krawędzie toru** (lewa/prawa linia punktów) — tylko do wykrywania wyjazdów poza tor (track
+  limits); na później, jeśli w ogóle.
+
+**Plik toru (JSON)** — format wymiany, ten sam dla pendrive'a i przyszłego API (`TrackFormat`);
+na pendrive katalog `tracks/`, jeden plik `.json` na tor:
+
+```json
+{
+  "format": "electra-track", "version": 1,
+  "id": "poznan", "name": "Tor Poznań",
+  "startFinish": { "a": [52.41700, 16.81050], "b": [52.41720, 16.81090] },
+  "sectors": [ { "a": [52.42010, 16.81500], "b": [52.42030, 16.81540] },
+               { "a": [52.41850, 16.80320], "b": [52.41880, 16.80350] } ],
+  "centerline": [[52.41710, 16.81070], [52.41760, 16.81150]],
+  "lengthM": 4083,
+  "widthM": 12
+}
+```
+(współrzędne przykładowe; `[szerokość, długość]` geograficzna, WGS84)
+
+- `origin` (punkt odniesienia do przeliczeń na metry) i `lengthM` dają się wyliczyć z linii
+  środka — mogą być w pliku dla wygody, aplikacja i tak je sprawdza.
+- `corners` (zakręty jako zakresy dystansu, np. `{"name": "T1", "fromM": 320, "toM": 410}`) —
+  opcjonalne, na później.
+- Import GPX/GeoJSON (np. ślad z innej aplikacji) — później, jako kolejny format za tym samym
+  interfejsem.
+
+**W aucie:** tory w SQLite (`TrackRepository`, dziś `tracks/track_profiles.db`). **Okrążenia**
+nie kopiują próbek — wskazują „od–do” w nagraniu jazdy (`drives.db`), które już ma każdą próbkę.
+**Czas próbek**: najlepiej czas z GPS (RaceBox go podaje, dziś jest odrzucany) — patrz rozmowa o
+znacznikach czasu.
+
 ### Źródła torów — interfejs z wieloma implementacjami
 
 Wymóg kierowcy: poprawnie obiektowo, zgodnie z SOLID — tak jak źródła danych auta
@@ -163,8 +230,7 @@ TrackFormat                (de)serializacja pliku toru; jeden format dla pendriv
 
 ## Do ustalenia (zanim zaczniemy)
 
-1. **Format pliku toru** na pendrive (własny JSON? czy też import GPX/KML jako sam ślad?) i
-   gdzie na pendrive go szukać (katalog, nazwa).
+1. **Format pliku toru** — propozycja wyżej („Format toru”); do potwierdzenia.
 2. **Ile sektorów** maksymalnie i czy „sektor” ma też nazwę (np. „Zakręt 1”)?
 3. **Tryb po starcie aplikacji** — od razu menu główne, czy ostatnio używany tryb (np. po
    restarcie w trakcie wyścigu wraca do wyścigu)?
