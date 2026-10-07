@@ -2,19 +2,32 @@
 DriveStore — every value the car produces, kept locally in SQLite, one drive at
 a time. The full-rate record for analysis (the 5-s CSV is only a trend log).
 
-  drives      (id, car, started_at, ended_at)          one row per drive
+  drives      (id, car, started_at, ended_at,            one row per drive (session)
+               kind, track_id, track_name)
   channels    (key, label, unit, source)                 from the channel registry
   samples     (drive_id, ts, key, value)                 bus "sensor/<key>" values
   raw_replies (drive_id, ts, module, request, hex)       every raw reply from the car
+  laps        (drive_id, lap_num, lap_time, sectors,     event/lap_completed of the drive
+               valid, ended_at)                          (sectors: JSON list, null = missed)
 
 Raw replies are kept next to the decoded values so a later calibration (wheel
 speed scale, pedal span, brake pressure units) can be re-applied to old drives.
+Laps don't copy any samples: their times point into the drive's samples.
 
-What a drive is: the time the car answers over OBD. A drive opens when the
-car's data link comes up (event/obd_status connected) and closes once it has
-been down for IDLE_SECS — so a brief adapter hiccup doesn't split a drive, and
-other sources talking while the car is off (a GPS logger reporting "no fix" 25
-times a second) never open one. Values arriving outside a drive are dropped.
+What a drive is: a session (backend/sessions/) — begin(info) when the driver
+enters a mode (kind "drive"/"race", the car, the track), end() when they leave
+it. Both go through the same queue as the values, so a value lands in the
+session it was published in. trigger_topic=None records those sessions only.
+With a trigger topic (the default — what the app did before sessions) drives
+also open on their own when the car's data link comes up (event/obd_status
+connected) and close once it has been down for IDLE_SECS — so a brief adapter
+hiccup doesn't split a drive, and other sources talking while the car is off
+(a GPS logger reporting "no fix" 25 times a second) never open one; an
+explicit session takes over from such a drive and outlives the link. Values
+arriving outside a drive are dropped.
+
+Files written before sessions existed are upgraded in place on the first open
+(the new columns are added, the laps table created; nothing is rewritten).
 
 Kept small and safe on an SD card:
   • a value that hasn't changed is stored at most once per HEARTBEAT_SECS
@@ -25,10 +38,13 @@ Kept small and safe on an SD card:
     and resumes by itself
   • a failed write (locked or full database) is logged and skipped; the writer
     thread never dies of it
-  • the in-memory queue is bounded; a stalled writer drops, it doesn't grow
+  • the in-memory queue is bounded; a stalled writer drops values, it doesn't
+    grow (a session's begin/end and its laps are never dropped)
   • drives left open by a crash or power cut are closed at the next start
 """
 
+import json
+import math
 import os
 import queue
 import shutil
@@ -36,6 +52,8 @@ import sqlite3
 import threading
 import time
 from typing import Optional
+
+from backend.sessions.model import SessionInfo
 
 IDLE_SECS = 120.0
 FLUSH_SECS = 1.0
@@ -49,7 +67,10 @@ CREATE TABLE IF NOT EXISTS drives (
     id         INTEGER PRIMARY KEY,
     car        TEXT NOT NULL,
     started_at REAL NOT NULL,
-    ended_at   REAL
+    ended_at   REAL,
+    kind       TEXT,
+    track_id   TEXT,
+    track_name TEXT
 );
 CREATE TABLE IF NOT EXISTS channels (
     key    TEXT PRIMARY KEY,
@@ -72,7 +93,18 @@ CREATE TABLE IF NOT EXISTS raw_replies (
     hex      TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS raw_drive_ts ON raw_replies(drive_id, ts);
+CREATE TABLE IF NOT EXISTS laps (
+    drive_id INTEGER NOT NULL REFERENCES drives(id),
+    lap_num  INTEGER NOT NULL,
+    lap_time REAL    NOT NULL,
+    sectors  TEXT    NOT NULL,
+    valid    INTEGER NOT NULL,
+    ended_at REAL    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS laps_drive ON laps(drive_id, lap_num);
 """
+# Session columns of `drives`, added to files from before sessions existed.
+_SESSION_COLUMNS = (("kind", "TEXT"), ("track_id", "TEXT"), ("track_name", "TEXT"))
 
 
 def connect(path: str) -> sqlite3.Connection:
@@ -80,7 +112,18 @@ def connect(path: str) -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA synchronous=NORMAL")
     con.executescript(_SCHEMA)
+    _add_session_columns(con)
     return con
+
+
+def _add_session_columns(con: sqlite3.Connection) -> None:
+    """ALTER TABLE … ADD COLUMN only edits the schema — old rows stay as they
+    are and read NULL there (an automatic drive, no track)."""
+    have = {row[1] for row in con.execute("PRAGMA table_info(drives)")}
+    for name, decl in _SESSION_COLUMNS:
+        if name not in have:
+            con.execute(f"ALTER TABLE drives ADD COLUMN {name} {decl}")
+    con.commit()
 
 
 def close_dangling(con: sqlite3.Connection) -> int:
@@ -91,6 +134,7 @@ def close_dangling(con: sqlite3.Connection) -> int:
             started,
             con.execute("SELECT MAX(ts) FROM samples WHERE drive_id=?", (did,)).fetchone()[0],
             con.execute("SELECT MAX(ts) FROM raw_replies WHERE drive_id=?", (did,)).fetchone()[0],
+            con.execute("SELECT MAX(ended_at) FROM laps WHERE drive_id=?", (did,)).fetchone()[0],
         ) if x is not None)
         con.execute("UPDATE drives SET ended_at=? WHERE id=?", (last, did))
     con.commit()
@@ -98,10 +142,13 @@ def close_dangling(con: sqlite3.Connection) -> int:
 
 
 class DriveStore:
+    """SessionRecorder (begin/end) for the full-rate record; with a trigger
+    topic also the automatic drives of before (see the module docstring)."""
+
     def __init__(self, bus, path: str, car: str, channels: Optional[list] = None,
                  idle_secs: float = IDLE_SECS, flush_secs: float = FLUSH_SECS,
                  heartbeat_secs: float = HEARTBEAT_SECS, min_free_mb: float = MIN_FREE_MB,
-                 trigger_topic: str = "event/obd_status", clock=time.time,
+                 trigger_topic: Optional[str] = "event/obd_status", clock=time.time,
                  free_bytes=None, queue_max: int = QUEUE_MAX):
         self._bus = bus
         self._path = path
@@ -114,10 +161,13 @@ class DriveStore:
         self._trigger = trigger_topic
         self._clock = clock
         self._free_bytes = free_bytes or self._disk_free
-        self._q: "queue.Queue[tuple]" = queue.Queue(maxsize=queue_max)
+        # Unbounded so session events always fit; values are bounded by _queue_max.
+        self._q: "queue.Queue[tuple]" = queue.Queue()
+        self._queue_max = queue_max
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self.drive_id: Optional[int] = None
+        self._explicit = False               # the open drive is a session begun with begin()
         self._last_ts = 0.0
         self._link_up = False
         self._down_since: Optional[float] = None
@@ -127,12 +177,21 @@ class DriveStore:
         self.dropped = 0                     # queue overflow count
         self._last_err_log = -1e9
 
+    # ── SessionRecorder (any thread): queued, so values keep their session ──
+    def begin(self, info: SessionInfo) -> None:
+        """Open a drive for this session (an open one is closed first)."""
+        self._q.put(("b", self._clock(), info))
+
+    def end(self) -> None:
+        """Close the session's drive (an automatic drive follows the link instead)."""
+        self._q.put(("e", self._clock()))
+
     # ── bus side (any thread): just enqueue ────────────────────────────────
     def _put(self, item) -> None:
-        try:
-            self._q.put_nowait(item)
-        except queue.Full:
+        if self._q.qsize() >= self._queue_max:
             self.dropped += 1
+        else:
+            self._q.put(item)
 
     def _on_sensor(self, topic: str, value) -> None:
         try:
@@ -147,19 +206,35 @@ class DriveStore:
 
     def _on_link(self, topic: str, data) -> None:
         if isinstance(data, dict) and isinstance(data.get("connected"), bool):
-            self._put(("l", self._clock(), data["connected"]))
+            self._q.put(("l", self._clock(), data["connected"]))
+
+    def _on_lap(self, topic: str, data) -> None:
+        lap = _lap_row(data)
+        if lap is not None:
+            self._q.put(("lap", self._clock()) + lap)
+
+    def _topics(self) -> list:
+        topics = [("obd/raw", self._on_raw), ("event/lap_completed", self._on_lap)]
+        if self._trigger:
+            topics.append((self._trigger, self._on_link))
+        return topics
 
     def start(self) -> None:
         os.makedirs(os.path.dirname(os.path.abspath(self._path)), exist_ok=True)
         self._running = True
         self._bus.subscribe_prefix("sensor/", self._on_sensor)
-        self._bus.subscribe("obd/raw", self._on_raw)
-        self._bus.subscribe(self._trigger, self._on_link)
+        for topic, callback in self._topics():
+            self._bus.subscribe(topic, callback)
         self._thread = threading.Thread(target=self._run, name="DriveStore", daemon=True)
         self._thread.start()
-        print(f"[drives] recording drives -> {self._path}")
+        what = f"drives (opened by {self._trigger})" if self._trigger else "sessions"
+        print(f"[drives] recording {what} -> {self._path}")
 
     def stop(self) -> None:
+        if self._thread is not None:
+            self._bus.unsubscribe_prefix("sensor/", self._on_sensor)
+            for topic, callback in self._topics():
+                self._bus.unsubscribe(topic, callback)
         self._running = False
         if self._thread is not None:
             self._thread.join(timeout=3.0)
@@ -183,7 +258,9 @@ class DriveStore:
                 self._safe_flush(con)
             self._safe_flush(con)
             try:
-                self._end_drive(con, self._last_ts)
+                # a session still open at shutdown ended now; an automatic
+                # drive at its last value, as always
+                self._end_drive(con, self._clock() if self._explicit else self._last_ts)
             except (sqlite3.Error, OSError) as e:
                 print(f"[drives] closing drive failed: {e}")
         finally:
@@ -227,7 +304,7 @@ class DriveStore:
             except queue.Empty:
                 break
         self._check_disk()
-        samples, raws = [], []
+        samples, raws, laps = [], [], []
         for it in items:
             kind, ts = it[0], it[1]
             if kind == "l":
@@ -238,6 +315,20 @@ class DriveStore:
                         self._open_drive(con, ts)
                 elif self._down_since is None:
                     self._down_since = ts
+                continue
+            if kind == "b":
+                # A session is a few rows: opened even on low disk space, so
+                # its start, end and laps are kept while the values pause.
+                self._end_drive(con, ts)
+                self._open_drive(con, ts, it[2])
+                continue
+            if kind == "e":
+                if self._explicit:
+                    self._end_drive(con, ts)
+                continue
+            if kind == "lap":
+                if self.drive_id is not None:
+                    laps.append((self.drive_id,) + it[2:] + (ts,))
                 continue
             if self.drive_id is None or self._paused:
                 continue                                  # outside a drive: not recorded
@@ -255,21 +346,31 @@ class DriveStore:
             con.executemany("INSERT INTO samples(drive_id, ts, key, value) VALUES (?,?,?,?)", samples)
         if raws:
             con.executemany("INSERT INTO raw_replies(drive_id, ts, module, request, hex) VALUES (?,?,?,?,?)", raws)
-        if samples or raws:
+        if laps:
+            con.executemany("INSERT INTO laps(drive_id, lap_num, lap_time, sectors, valid, ended_at) "
+                            "VALUES (?,?,?,?,?,?)", laps)
+        if samples or raws or laps:
             con.commit()
-        # the link has been down long enough → the drive is over
-        if (self.drive_id is not None and not self._link_up and self._down_since is not None
-                and self._clock() - self._down_since > self._idle):
+        # the link has been down long enough → the (automatic) drive is over
+        if (self.drive_id is not None and not self._explicit and not self._link_up
+                and self._down_since is not None and self._clock() - self._down_since > self._idle):
             self._end_drive(con, self._last_ts or self._down_since)
         return len(items)
 
-    def _open_drive(self, con, ts: float) -> None:
-        self.drive_id = con.execute("INSERT INTO drives(car, started_at) VALUES (?,?)",
-                                    (self._car, ts)).lastrowid
+    def _open_drive(self, con, ts: float, info: Optional[SessionInfo] = None) -> None:
+        if info is None:
+            row = (self._car, ts, None, None, None)
+        else:
+            row = (info.car or self._car, ts, info.kind, info.track_id, info.track_name)
+        self.drive_id = con.execute(
+            "INSERT INTO drives(car, started_at, kind, track_id, track_name) VALUES (?,?,?,?,?)",
+            row).lastrowid
         con.commit()
+        self._explicit = info is not None
         self._last_rec = {}
         self._last_ts = ts
-        print(f"[drives] drive {self.drive_id} started")
+        what = f"session {self.drive_id} ({info.kind})" if info else f"drive {self.drive_id}"
+        print(f"[drives] {what} started")
 
     def _end_drive(self, con, ended_at: float) -> None:
         if self.drive_id is None:
@@ -278,3 +379,22 @@ class DriveStore:
         con.commit()
         print(f"[drives] drive {self.drive_id} ended")
         self.drive_id = None
+        self._explicit = False
+
+
+def _lap_row(data) -> Optional[tuple]:
+    """event/lap_completed -> (lap_num, lap_time, sectors JSON, valid), or None
+    when the event is malformed. Sectors: numbers, null for a missed gate."""
+    if not isinstance(data, dict):
+        return None
+    try:
+        lap_num = int(data["lap_num"])
+        lap_time = float(data["lap_time"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    sectors = data.get("sectors", [])
+    if not math.isfinite(lap_time) or lap_time <= 0 or not isinstance(sectors, (list, tuple)):
+        return None
+    clean = [float(x) if isinstance(x, (int, float)) and not isinstance(x, bool)
+             and math.isfinite(x) else None for x in sectors]
+    return lap_num, lap_time, json.dumps(clean), int(bool(data.get("valid")))

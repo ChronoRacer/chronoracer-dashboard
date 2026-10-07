@@ -1,5 +1,5 @@
-"""Test-drive setup (2026-10-07): every sensor sample to CSV, a map slot module,
-room for 8 layouts per profile."""
+"""Test-drive setup (2026-10-07): every sensor sample of a session to CSV, a
+map slot module, room for 8 layouts per profile."""
 import csv
 
 from backend.data_bus.telemetry_bus import TelemetryBus
@@ -7,15 +7,19 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 
 def test_raw_recorder_writes_every_sample_name_timestamp_value(tmp_path):
     from backend.recording.raw_sample_recorder import RawSampleRecorder
+    from backend.sessions.model import SessionInfo
     bus = TelemetryBus()
-    path = tmp_path / "s.csv"
-    rec = RawSampleRecorder(bus, str(path), clock=iter([1.5, 1.6, 1.7]).__next__)
+    # first reading of the clock names the session's file, the rest stamp samples
+    rec = RawSampleRecorder(bus, str(tmp_path), clock=iter([0.0, 1.5, 1.6, 1.7]).__next__)
     rec.start()
+    rec.begin(SessionInfo(kind="drive", car="corolla_hev"))
     bus.publish("sensor/rpm", 900.0)
     bus.publish("sensor/rpm", 900.0)            # unchanged values are kept too
     bus.publish("event/gps_fix", {"fix": True}) # not a sensor
     bus.publish("sensor/coolant_temp", 61.0)
+    rec.end()
     rec.stop()
+    path, = tmp_path.glob("sesja_*_drive.csv")
     rows = list(csv.reader(open(path)))
     assert rows == [["sensor", "timestamp", "value"], ["rpm", "1.500", "900.0"],
                     ["rpm", "1.600", "900.0"], ["coolant_temp", "1.700", "61.0"]]

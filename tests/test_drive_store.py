@@ -1,14 +1,21 @@
 """
 Tests for backend/recording/drive_store.py and tools/drive_export.py — values
-go in through the bus callbacks, flush() writes them, drives follow the car's
-data link, export reshapes them. Fake clock, temp DB, no threads.
+go in through the bus callbacks, flush() writes them; drives follow the car's
+data link (trigger topic) or explicit sessions (begin/end, with their laps);
+old files upgrade in place; export reshapes them. Fake clock and temp DB —
+a few end-to-end tests run the real writer thread on a real bus.
 """
 import importlib.util
+import json
 import pathlib
+import sqlite3
 
 import pytest
 
+from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.recording.drive_store import DriveStore, close_dangling, connect
+from backend.sessions.model import SessionInfo, SessionSummary
+from backend.sessions.repository import SqliteSessionRepository
 
 _spec = importlib.util.spec_from_file_location(
     "drive_export", pathlib.Path(__file__).resolve().parents[1] / "tools" / "drive_export.py")
@@ -205,3 +212,275 @@ def test_prune_removes_only_drives_without_car_data(tmp_path):
     assert [d for (d,) in con.execute("SELECT id FROM drives ORDER BY id")] == [2, 3, 4]
     assert con.execute("SELECT COUNT(*) FROM samples WHERE drive_id=1").fetchone()[0] == 0
 
+
+
+# ── explicit sessions (SessionRecorder) ─────────────────────────────────────
+DRIVE = SessionInfo(kind="drive", car="corolla_hev")
+RACE = SessionInfo(kind="race", car="corolla_hev", track_id="poznan", track_name="Tor Poznań")
+
+
+@pytest.fixture
+def sessions(tmp_path):
+    """A store recording explicit sessions only (trigger_topic=None, as main() runs it)."""
+    clock = Clock()
+    free = {"bytes": 5 * GB}
+    s = DriveStore(bus=None, path=str(tmp_path / "drives.db"), car="corolla_hev",
+                   trigger_topic=None, clock=clock, free_bytes=lambda: free["bytes"])
+    con = connect(s._path)
+    return s, con, clock, free
+
+
+def lap_event(s, num, lap_time, sectors, valid=True):
+    s._on_lap("event/lap_completed", {
+        "lap_num": num, "lap_time": lap_time, "sectors": sectors,
+        "s1": sectors[0] if sectors else None, "valid": valid, "best_lap_time": lap_time})
+
+
+def session_rows(con):
+    return con.execute("SELECT id, car, started_at, ended_at, kind, track_id, track_name "
+                       "FROM drives ORDER BY id").fetchall()
+
+
+def test_begin_opens_a_session_with_kind_and_track_and_end_closes_it(sessions):
+    s, con, clock, _ = sessions
+    s.begin(RACE)
+    clock.t += 0.5
+    s._on_sensor("sensor/rpm", 2500)
+    clock.t += 600
+    s.end()
+    s.flush(con)
+    assert session_rows(con) == [(1, "corolla_hev", 1000.0, 1600.5, "race", "poznan", "Tor Poznań")]
+    assert con.execute("SELECT drive_id, ts, key, value FROM samples").fetchall() == [(1, 1000.5, "rpm", 2500.0)]
+    assert s.drive_id is None
+
+
+def test_laps_are_stored_with_their_session(sessions):
+    s, con, clock, _ = sessions
+    s.begin(RACE)
+    clock.t = 1101.5
+    lap_event(s, 1, 101.5, [30.1, 40.2, 31.2])
+    clock.t = 1201.25
+    lap_event(s, 2, 99.75, [29.9, None, 69.85], valid=False)
+    s.end()
+    s.flush(con)
+    rows = con.execute("SELECT drive_id, lap_num, lap_time, sectors, valid, ended_at FROM laps "
+                       "ORDER BY lap_num").fetchall()
+    assert rows == [(1, 1, 101.5, "[30.1, 40.2, 31.2]", 1, 1101.5),
+                    (1, 2, 99.75, "[29.9, null, 69.85]", 0, 1201.25)]
+    assert json.loads(rows[1][3]) == [29.9, None, 69.85]
+
+
+def test_laps_outside_a_session_and_malformed_laps_are_dropped(sessions):
+    s, con, clock, _ = sessions
+    lap_event(s, 1, 60.0, [60.0])                      # no session open
+    s.begin(DRIVE)
+    for bad in ("x", {"lap_num": 1}, {"lap_num": "one", "lap_time": 60.0, "sectors": [], "valid": True},
+                {"lap_num": 1, "lap_time": float("nan"), "sectors": [], "valid": True},
+                {"lap_num": 1, "lap_time": 60.0, "sectors": "fast", "valid": True}):
+        s._on_lap("event/lap_completed", bad)
+    s.flush(con)
+    assert con.execute("SELECT COUNT(*) FROM laps").fetchone()[0] == 0
+
+
+def test_begin_and_end_keep_their_place_among_the_samples(sessions):
+    """One flush holding a sample before the session, the session, and a
+    sample after it: only the middle one is the session's."""
+    s, con, clock, _ = sessions
+    s._on_sensor("sensor/rpm", 800)
+    clock.t += 1
+    s.begin(DRIVE)
+    clock.t += 1
+    s._on_sensor("sensor/rpm", 900)
+    clock.t += 1
+    s.end()
+    clock.t += 1
+    s._on_sensor("sensor/rpm", 1000)
+    s.flush(con)
+    assert session_rows(con) == [(1, "corolla_hev", 1001.0, 1003.0, "drive", None, None)]
+    assert con.execute("SELECT value FROM samples").fetchall() == [(900.0,)]
+
+
+def test_begin_while_a_session_is_open_closes_it_first(sessions):
+    s, con, clock, _ = sessions
+    s.begin(DRIVE)
+    s._on_sensor("sensor/rpm", 800)
+    clock.t += 300
+    s.begin(RACE)
+    s._on_sensor("sensor/rpm", 900)
+    s.flush(con)
+    assert [r[:5] for r in session_rows(con)] == [(1, "corolla_hev", 1000.0, 1300.0, "drive"),
+                                                  (2, "corolla_hev", 1300.0, None, "race")]
+    assert con.execute("SELECT drive_id, value FROM samples ORDER BY ts").fetchall() == [(1, 800.0), (2, 900.0)]
+
+
+def test_end_without_a_session_does_nothing(sessions):
+    s, con, clock, _ = sessions
+    s.end()
+    s.begin(DRIVE)
+    s.end()
+    s.end()
+    s.flush(con)
+    assert len(session_rows(con)) == 1
+
+
+def test_session_car_comes_from_the_session(sessions):
+    s, con, _, _ = sessions
+    s.begin(SessionInfo(kind="drive", car="sim"))
+    s.flush(con)
+    assert session_rows(con)[0][1] == "sim"
+
+
+def test_low_disk_still_records_the_session_and_its_laps_but_no_samples(sessions):
+    s, con, clock, free = sessions
+    free["bytes"] = 100 * 2 ** 20
+    s.begin(RACE)
+    s._on_sensor("sensor/rpm", 800)
+    lap_event(s, 1, 61.0, [61.0])
+    s.end()
+    s.flush(con)
+    assert len(session_rows(con)) == 1
+    assert con.execute("SELECT COUNT(*) FROM laps").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 0
+
+
+def test_session_events_are_never_dropped_by_a_full_queue(tmp_path):
+    s = DriveStore(bus=None, path=str(tmp_path / "d.db"), car="x", trigger_topic=None, queue_max=3)
+    for i in range(10):
+        s._on_sensor("sensor/a", i)
+    s.begin(DRIVE)
+    lap_event(s, 1, 60.0, [60.0])
+    s.end()
+    assert s.dropped == 7 and s._q.qsize() == 6
+
+
+def test_with_a_trigger_an_explicit_session_outlives_the_link(store):
+    """Automatic drives (trigger topic set) and explicit sessions together:
+    begin() takes over from the automatic drive, the link going down doesn't
+    end the session, end() does."""
+    s, con, clock, _ = store
+    link(s, True)
+    s._on_sensor("sensor/rpm", 800)
+    clock.t += 10
+    s.begin(RACE)
+    link(s, False)
+    s.flush(con)
+    clock.t += 500                                      # far beyond idle_secs
+    s.flush(con)
+    assert s.drive_id == 2
+    link(s, True)                                       # doesn't open another drive
+    s.end()
+    s.flush(con)
+    assert [r[2:5] for r in session_rows(con)] == [(1000.0, 1010.0, None), (1010.0, 1510.0, "race")]
+
+
+OLD_SCHEMA = """
+CREATE TABLE drives (id INTEGER PRIMARY KEY, car TEXT NOT NULL, started_at REAL NOT NULL, ended_at REAL);
+CREATE TABLE channels (key TEXT PRIMARY KEY, label TEXT, unit TEXT, source TEXT);
+CREATE TABLE samples (drive_id INTEGER NOT NULL REFERENCES drives(id), ts REAL NOT NULL,
+                      key TEXT NOT NULL, value REAL NOT NULL);
+CREATE INDEX samples_drive_key_ts ON samples(drive_id, key, ts);
+CREATE TABLE raw_replies (drive_id INTEGER NOT NULL REFERENCES drives(id), ts REAL NOT NULL,
+                          module TEXT NOT NULL, request TEXT NOT NULL, hex TEXT NOT NULL);
+CREATE INDEX raw_drive_ts ON raw_replies(drive_id, ts);
+"""
+
+
+def test_old_database_is_upgraded_in_place(tmp_path):
+    """A drives.db from before sessions: the new columns and the laps table
+    are added, a drive left open is closed, nothing is lost."""
+    path = str(tmp_path / "drives.db")
+    old = sqlite3.connect(path)
+    old.executescript(OLD_SCHEMA)
+    old.execute("INSERT INTO drives(id, car, started_at, ended_at) VALUES (1, 'mx5', 100.0, 150.0)")
+    old.execute("INSERT INTO drives(id, car, started_at) VALUES (2, 'corolla_hev', 200.0)")    # open
+    old.executemany("INSERT INTO samples VALUES (?, ?, ?, ?)",
+                    [(1, 120.0, "rpm", 800.0), (2, 210.0, "rpm", 900.0), (2, 250.0, "rpm", 950.0)])
+    old.execute("INSERT INTO raw_replies VALUES (2, 240.0, '7E8', '010C', '41 0C 0E 10')")
+    old.commit()
+    old.close()
+
+    s = DriveStore(TelemetryBus(), path, car="corolla_hev", trigger_topic=None, flush_secs=0.01)
+    s.start()
+    s.stop()
+
+    con = sqlite3.connect(path)
+    cols = [row[1] for row in con.execute("PRAGMA table_info(drives)")]
+    assert cols == ["id", "car", "started_at", "ended_at", "kind", "track_id", "track_name"]
+    assert con.execute("SELECT id, car, started_at, ended_at, kind FROM drives ORDER BY id").fetchall() == [
+        (1, "mx5", 100.0, 150.0, None), (2, "corolla_hev", 200.0, 250.0, None)]
+    assert con.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 3
+    assert con.execute("SELECT COUNT(*) FROM raw_replies").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM laps").fetchone()[0] == 0
+    assert SqliteSessionRepository(path).list()[0] == SessionSummary(
+        2, "drive", "corolla_hev", None, 200.0, 250.0, 0, None)
+
+
+def test_session_open_at_shutdown_ends_at_shutdown(tmp_path):
+    clock = Clock(1000.0)
+    path = str(tmp_path / "d.db")
+    s = DriveStore(TelemetryBus(), path, car="x", trigger_topic=None, flush_secs=0.01, clock=clock)
+    s.begin(RACE)
+    clock.t = 1900.0                                    # no samples; the app closes 15 min later
+    s.start()
+    s.stop()
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT started_at, ended_at FROM drives").fetchall() == [(1000.0, 1900.0)]
+
+
+def test_stop_without_start_is_harmless(tmp_path):
+    DriveStore(bus=None, path=str(tmp_path / "d.db"), car="x").stop()
+
+
+def test_dangling_session_closes_at_its_last_lap(tmp_path):
+    con = connect(str(tmp_path / "d.db"))
+    con.execute("INSERT INTO drives(id, car, started_at, kind) VALUES (1, 'x', 100.0, 'race')")
+    con.execute("INSERT INTO samples VALUES (1, 150.0, 'rpm', 800.0)")
+    con.execute("INSERT INTO laps VALUES (1, 1, 60.0, '[60.0]', 1, 170.0)")
+    assert close_dangling(con) == 1
+    assert con.execute("SELECT ended_at FROM drives").fetchone() == (170.0,)
+
+
+def test_sessions_on_the_bus_end_to_end(tmp_path):
+    """The real thread and bus: the OBD link opens nothing, a session records
+    samples and laps, and the Sessions screen's repository reads it back."""
+    bus = TelemetryBus()
+    path = str(tmp_path / "drives.db")
+    s = DriveStore(bus, path, car="corolla_hev", trigger_topic=None, flush_secs=0.01)
+    s.start()
+    bus.publish("event/obd_status", {"connected": True, "state": "x"})
+    bus.publish("sensor/rpm", 800.0)
+    s.begin(RACE)
+    bus.publish("sensor/rpm", 900.0)
+    bus.publish("event/lap_completed", {"lap_num": 1, "lap_time": 101.5, "sectors": [30.1, None, 71.4],
+                                        "s1": 30.1, "s2": None, "s3": 71.4, "valid": False,
+                                        "best_lap_time": 101.5})
+    bus.publish("event/lap_completed", {"lap_num": 2, "lap_time": 99.25, "sectors": [29.0, 40.0, 30.25],
+                                        "s1": 29.0, "s2": 40.0, "s3": 30.25, "valid": True,
+                                        "best_lap_time": 99.25})
+    s.end()
+    bus.publish("sensor/rpm", 1000.0)
+    s.stop()
+    repo = SqliteSessionRepository(path)
+    summary, = repo.list()
+    assert (summary.kind, summary.track_name, summary.lap_count, summary.best_lap) == (
+        "race", "Tor Poznań", 2, 99.25)
+    assert summary.ended_at is not None
+    laps = repo.laps(summary.id)
+    assert [(lap.lap_number, lap.sectors, lap.valid) for lap in laps] == [
+        (1, (30.1, None, 71.4), False), (2, (29.0, 40.0, 30.25), True)]
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT value FROM samples").fetchall() == [(900.0,)]
+
+
+def test_export_prune_keeps_sessions_with_laps_and_drops_their_laps_with_them(tmp_path):
+    con = connect(str(tmp_path / "d.db"))
+    for did in (1, 2):
+        con.execute("INSERT INTO drives(id, car, started_at, ended_at, kind) VALUES (?, 'x', 0, 1, 'race')", (did,))
+    con.execute("INSERT INTO samples VALUES (1, 0.5, 'gps_sats', 9)")          # GPS only …
+    con.execute("INSERT INTO laps VALUES (1, 1, 60.0, '[60.0]', 1, 0.9)")     # … but it has laps
+    con.execute("INSERT INTO samples VALUES (2, 0.5, 'gps_sats', 9)")          # GPS only, no laps
+    con.commit()
+    assert export.empty_drives(con) == [2]
+    con.execute("INSERT INTO laps VALUES (2, 1, 61.0, '[61.0]', 1, 0.9)")
+    export.prune(con, [2])
+    assert con.execute("SELECT drive_id FROM laps").fetchall() == [(1,)]

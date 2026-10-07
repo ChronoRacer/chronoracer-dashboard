@@ -30,22 +30,32 @@ def list_drives(con) -> list:
         FROM drives d ORDER BY d.id""").fetchall()
 
 
+def _has_table(con, name: str) -> bool:
+    return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                       (name,)).fetchone() is not None
+
+
 def empty_drives(con) -> list:
     """Drives with no car data at all: no raw OBD reply and no value other than
     GPS status — what a GPS logger reporting "no fix" left behind before drives
-    followed the OBD link."""
-    return [did for (did,) in con.execute("""
+    followed the OBD link. A session with laps is never empty (a race timed by
+    GPS alone has nothing else)."""
+    no_laps = ("AND NOT EXISTS (SELECT 1 FROM laps l WHERE l.drive_id = d.id)"
+               if _has_table(con, "laps") else "")
+    return [did for (did,) in con.execute(f"""
         SELECT d.id FROM drives d
         WHERE NOT EXISTS (SELECT 1 FROM raw_replies r WHERE r.drive_id = d.id)
           AND NOT EXISTS (SELECT 1 FROM samples s WHERE s.drive_id = d.id AND s.key NOT LIKE 'gps\\_%' ESCAPE '\\')
+          {no_laps}
         ORDER BY d.id""")]
 
 
 def prune(con, ids: list) -> None:
+    tables = ["samples", "raw_replies"] + (["laps"] if _has_table(con, "laps") else [])
     with con:
         for did in ids:
-            con.execute("DELETE FROM samples WHERE drive_id=?", (did,))
-            con.execute("DELETE FROM raw_replies WHERE drive_id=?", (did,))
+            for table in tables:
+                con.execute(f"DELETE FROM {table} WHERE drive_id=?", (did,))
             con.execute("DELETE FROM drives WHERE id=?", (did,))
     con.execute("VACUUM")
 
