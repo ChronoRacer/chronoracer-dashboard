@@ -199,6 +199,35 @@ def parse_reply(resp: str, req: str) -> Optional[list]:
     return [int(payload[j:j + 2], 16) for j in range(0, len(payload) - 1, 2)]
 
 
+# Mode 01 PIDs that several ECUs answer: whose reply counts. They mostly agree,
+# but not always — ambient read 34 °C from the engine ECU and 15 °C (true) from
+# the hybrid ECU, and the dash jumped between them depending on who answered
+# first (2026-10-07). Single-responder PIDs need no entry.
+ECU_FOR = {
+    "0104": "7E8", "0105": "7E8", "010C": "7E8", "010D": "7E8", "010F": "7E8",
+    "0111": "7E8", "0133": "7E8", "0142": "7E8",
+    "0146": "7EA",
+}
+
+
+def parse_mode01(resp: str, req: str, ecu: Optional[str]) -> Optional[list]:
+    """Mode-01 reply with headers on (ATH1, ATS0, CAF1): one line per ECU,
+    "7EA" + PCI length + data, e.g. "7EA03414637". → data bytes after the
+    echo from `ecu` (None: the first ECU that answered), or None."""
+    echo = f"{int(req[0:2], 16) + 0x40:02X}{req[2:].upper()}"
+    hexchars = set("0123456789ABCDEF")
+    for ln in resp.upper().replace("\n", "\r").split("\r"):
+        ln = ln.strip().replace(" ", "")
+        if len(ln) < 5 + len(echo) or not set(ln) <= hexchars:
+            continue
+        hdr, n = ln[:3], int(ln[3:5], 16)
+        data = ln[5:5 + 2 * n]
+        if data.startswith(echo) and (ecu is None or hdr == ecu):
+            payload = data[len(echo):]
+            return [int(payload[j:j + 2], 16) for j in range(0, len(payload) - 1, 2)]
+    return None
+
+
 class ToyotaPollService:
     def __init__(self, bus: TelemetryBus, port: str, baudrate: int = 115200):
         self._bus = bus
@@ -210,6 +239,7 @@ class ToyotaPollService:
         self._ser = None
         self._thread: Optional[threading.Thread] = None
         self._header: Optional[int] = None
+        self._h1 = False
         self._misses: dict[str, int] = {}
         self._cycle = 0
         self._slow_i = 0
@@ -286,6 +316,7 @@ class ToyotaPollService:
                 print(f"[ToyotaPoll] ATZ unexpected: {resp!r}")
                 return False
         self._header = None
+        self._h1 = False                 # _INIT_CMDS set ATH0
         for item in FAST + SLOW:
             reset = getattr(item[3], "reset", None)
             if reset:
@@ -296,8 +327,16 @@ class ToyotaPollService:
         mod, req, frames, _ = item
         if mod != self._header:
             self._send(f"ATSH{mod:03X}")
+            # Headers on only for functional requests: they tell which ECU
+            # answered (ECU_FOR); module requests stay headerless.
+            want_h1 = mod == 0x7DF
+            if want_h1 != self._h1:
+                self._send("ATH1" if want_h1 else "ATH0")
+                self._h1 = want_h1
             self._header = mod
-        data = parse_reply(self._send(f"{req}{frames}"), req)
+        resp = self._send(f"{req}{frames}")
+        data = (parse_mode01(resp, req, ECU_FOR.get(req)) if self._h1
+                else parse_reply(resp, req))
         if data is not None:
             # raw bytes for the drive store, so calibrations can be re-applied later
             self._bus.publish("obd/raw", {"module": f"{mod:03X}", "request": req,

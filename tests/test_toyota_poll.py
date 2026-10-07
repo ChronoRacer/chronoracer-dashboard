@@ -105,6 +105,7 @@ class FakeElm:
         self.out = b""
         self.header = None
         self.sent = []
+        self.h1 = False
 
     @property
     def in_waiting(self):
@@ -122,6 +123,8 @@ class FakeElm:
         self.sent.append(cmd)
         if cmd.startswith("ATSH"):
             self.header = cmd[4:]
+        if cmd in ("ATH1", "ATH0"):
+            self.h1 = cmd == "ATH1"
         if cmd == "ATZ":
             reply = "ELM327 v2.3"
         elif cmd.startswith("AT") or not cmd:
@@ -129,6 +132,8 @@ class FakeElm:
         else:
             req = cmd[:4]
             reply = self.REPLIES.get(req, "NO DATA")
+            if self.h1 and req.startswith("01") and reply != "NO DATA":
+                reply = "7EA" + f"{len(reply) // 2:02X}" + reply   # ATH1: header + PCI
         self.out += (reply + "\r\r>").encode()
 
     def close(self):
@@ -231,11 +236,14 @@ class MultiEcuElm(FakeElm):
     LATE — after the next command's reset_input_buffer — and look like the
     next reply."""
     REPLIES = {**FakeElm.REPLIES, "0105": "410556", "0111": "411132", "0142": "4142379E",
-               "015B": "415B7D"}
+               "015B": "415B7D", "0146": "414637"}
+    # Same PID, different value per ECU (seen on the car: ambient 34 °C engine, 15 °C hybrid).
+    PER_ECU = {("0146", "7E8"): "41464A"}
 
     def __init__(self):
         super().__init__()
         self.late = b""
+        self.turn = 0
 
     @property
     def in_waiting(self):
@@ -252,11 +260,17 @@ class MultiEcuElm(FakeElm):
         if cmd.startswith("01") and req in RESPONDERS:
             self.sent.append(cmd)
             want = int(cmd[4:] or 0) or RESPONDERS[req]
-            one = self.REPLIES.get(req, "NO DATA")
             n = RESPONDERS[req]
-            self.out += ("\r".join([one] * min(want, n)) + "\r\r>").encode()
+            ecus = ["7E8", "7EA", "7EE"][:n] if n > 1 else ["7EA" if req in ("0149", "015B") else "7E8"]
+            self.turn += 1
+            ecus = ecus[self.turn % len(ecus):] + ecus[:self.turn % len(ecus)]   # arrival order varies
+            lines = []
+            for ecu in ecus:
+                one = self.PER_ECU.get((req, ecu)) or self.REPLIES.get(req, "NO DATA")
+                lines.append(ecu + f"{len(one) // 2:02X}" + one if self.h1 else one)
+            self.out += ("\r".join(lines[:want]) + "\r\r>").encode()
             if want < n:
-                self.late = ("\r".join([one] * (n - want)) + "\r\r>").encode()
+                self.late = ("\r".join(lines[want:]) + "\r\r>").encode()
             return
         super().write(data)
 
@@ -282,3 +296,31 @@ def test_slow_channels_keep_coming_when_several_ecus_answer():
         assert f"sensor/{key}" in seen, key
     # no slow item ever read another request's reply
     assert not any(svc._misses.get(f"{r}@7DF") for r in ("0105", "0111", "0142", "015B")), svc._misses
+
+
+
+def test_each_channel_comes_from_one_fixed_ecu():
+    """Ambient answered 34 °C by the engine ECU and 15 °C by the hybrid ECU,
+    in varying order — the dash must always show the hybrid's 15 °C."""
+    bus = Bus()
+    svc = ToyotaPollService(bus, "/nonexistent")
+    svc._ser = MultiEcuElm()
+    assert svc._init_elm()
+    seen = []
+    orig_pub = bus.publish
+    bus.publish = lambda t, v: (seen.append(v) if t == "sensor/ambient_temp" else None, orig_pub(t, v))
+    item = next(i for i in SLOW if i[1] == "0146")
+    for _ in range(6):
+        data = svc._request(item)
+        assert data is not None
+        svc._publish(item, data)
+    assert seen == [15.0] * 6
+
+
+def test_parse_mode01_with_headers_picks_the_ecu():
+    resp = "7E80341464A\r7EA034146 37\r7EE03414637\r"
+    assert tps.parse_mode01(resp, "0146", "7EA") == [0x37]
+    assert tps.parse_mode01(resp, "0146", "7E8") == [0x4A]
+    assert tps.parse_mode01(resp, "0146", None) == [0x4A]          # first that answered
+    assert tps.parse_mode01("7EA03415B7D\r", "015B", "7E8") is None
+    assert tps.parse_mode01("NO DATA\r", "0146", "7EA") is None
