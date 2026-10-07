@@ -99,7 +99,7 @@ def test_race_config_path_is_repo_root():
 
 
 PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "channels", "cars",
-            "recording", "mqtt", "race", "dash", "tracks", "timing", "sessions", "app", "shell")
+            "recording", "mqtt", "race", "dash", "tracks", "timing", "sessions", "app", "shell", "modes")
 
 
 @pytest.mark.parametrize("package", PACKAGES)
