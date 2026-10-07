@@ -426,6 +426,8 @@ def main(argv=None):
     (out / "walk.json").write_text(json.dumps({"steps": steps, "qmlWarnings": sorted(set(warnings))},
                                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[walk] {len(steps)} screenshots in {out}; QML warnings: {len(set(warnings))}")
+    dashboard._appEngine = None                  # the scene before what it binds to, as main() does
+    del engine
     return 0
 
 

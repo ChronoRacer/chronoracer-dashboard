@@ -3001,6 +3001,11 @@ def main():
 
     ret = app.exec()
     _cleanup_services()
+    # The QML scene goes first: freed later, at interpreter exit, it would
+    # outlive the objects its bindings read (dashboard, shell, timing) and log
+    # a TypeError for every binding as they disappear.
+    dashboard._appEngine = None
+    del engine
     sys.exit(ret)
 
 
