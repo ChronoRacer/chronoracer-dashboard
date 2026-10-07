@@ -1,0 +1,19 @@
+{
+ "base": {
+  "prompt": "Nazwa toru",
+  "text": "Tor Poznań ",
+  "picker": "A",
+  "maxLength": 24,
+  "error": "Tor o tej nazwie już istnieje",
+  "kind": "text",
+  "title": "Nowy tor",
+  "hint": "pisz z klawiatury · ↑↓ znak · → dodaj · ← usuń · OK zapisz · ESC anuluj"
+ },
+ "overlay": null,
+ "toast": null,
+ "depth": 2,
+ "crumbs": [
+  "Menu",
+  "Nowy tor"
+ ]
+}

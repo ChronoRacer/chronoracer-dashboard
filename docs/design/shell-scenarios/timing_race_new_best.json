@@ -1,0 +1,38 @@
+{
+ "armed": true,
+ "trackName": "Tor Poznań",
+ "lap": 6,
+ "sectorCount": 5,
+ "lapTimeText": "0:04.1",
+ "lastLapText": "1:41.02",
+ "bestLapText": "1:41.02",
+ "deltaText": "—",
+ "newBest": true,
+ "sectors": [
+  {
+   "label": "S1",
+   "time": "20.11",
+   "state": "current"
+  },
+  {
+   "label": "S2",
+   "time": "20.00",
+   "state": "previous"
+  },
+  {
+   "label": "S3",
+   "time": "20.00",
+   "state": "previous"
+  },
+  {
+   "label": "S4",
+   "time": "20.00",
+   "state": "previous"
+  },
+  {
+   "label": "S5",
+   "time": "20.00",
+   "state": "previous"
+  }
+ ]
+}

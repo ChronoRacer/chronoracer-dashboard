@@ -1,0 +1,39 @@
+{
+ "base": {
+  "columns": [
+   {
+    "key": "name",
+    "label": "Tor",
+    "width": 0.6,
+    "align": "left"
+   },
+   {
+    "key": "length",
+    "label": "Długość",
+    "width": 0.2,
+    "align": "right"
+   },
+   {
+    "key": "sectors",
+    "label": "Sektory",
+    "width": 0.2,
+    "align": "right"
+   }
+  ],
+  "rows": [],
+  "index": -1,
+  "empty": "Na pendrivie nie ma katalogu tracks/",
+  "detail": null,
+  "preview": null,
+  "kind": "list",
+  "title": "Wgraj z pendrive’a",
+  "hint": "↑↓ wybierz · OK otwórz · ESC wróć"
+ },
+ "overlay": null,
+ "toast": null,
+ "depth": 2,
+ "crumbs": [
+  "Menu",
+  "Wgraj z pendrive’a"
+ ]
+}

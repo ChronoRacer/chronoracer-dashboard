@@ -1,0 +1,28 @@
+{
+ "base": {
+  "fields": [
+   {
+    "label": "Ostrzeżenie",
+    "value": "105",
+    "unit": "°C"
+   },
+   {
+    "label": "Alarm",
+    "value": "113",
+    "unit": "°C"
+   }
+  ],
+  "index": 0,
+  "error": "",
+  "kind": "value_edit",
+  "title": "Temp. płynu",
+  "hint": "↑↓ pole · ←→ zmień · OK zapisz · ESC anuluj"
+ },
+ "overlay": null,
+ "toast": null,
+ "depth": 2,
+ "crumbs": [
+  "Menu",
+  "Temp. płynu"
+ ]
+}

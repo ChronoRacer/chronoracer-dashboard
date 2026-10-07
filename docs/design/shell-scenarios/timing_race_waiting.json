@@ -1,0 +1,28 @@
+{
+ "armed": true,
+ "trackName": "Tor Poznań",
+ "lap": 0,
+ "sectorCount": 3,
+ "lapTimeText": "—",
+ "lastLapText": "—",
+ "bestLapText": "—",
+ "deltaText": "—",
+ "newBest": false,
+ "sectors": [
+  {
+   "label": "S1",
+   "time": "—",
+   "state": "pending"
+  },
+  {
+   "label": "S2",
+   "time": "—",
+   "state": "pending"
+  },
+  {
+   "label": "S3",
+   "time": "—",
+   "state": "pending"
+  }
+ ]
+}
