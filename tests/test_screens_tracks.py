@@ -65,6 +65,9 @@ class FakeSource:
     def status(self):
         return self._status
 
+    def describe(self):
+        return [("katalog", "tracks/"), ("pliki", "*.json (electra-track v1)")]
+
 
 def _track(name="Tor Poznań", tid="tor-poznan"):
     a, b = geo.gate_across((0.0, 0.0), (1.0, 0.0), 30.0)
@@ -142,8 +145,10 @@ def test_record_place_gates_name_and_save(app):
     for ch in "Owal":
         nav.handle(f"text:{ch}")
     nav.handle("OK")
-    assert _base(nav)["title"] == "Tory"                     # back on the list
+    assert _base(nav)["title"] == "Tory"                     # back on the list, on the new track
     assert nav.snapshot()["toast"] == {"text": "Zapisano tor: Owal", "level": "ok"}
+    page = _base(nav)
+    assert page["rows"][page["index"]]["cells"]["name"] == "Owal"
     [info] = repo.list()
     track = repo.get(info.id)
     assert track.name == "Owal" and track.sector_count() == 3 and track.source == "recorded"
@@ -267,6 +272,8 @@ def test_import_never_overwrites(app):
     nav.handle("OK")
     assert nav.snapshot()["toast"]["text"] == "Zaimportowano: Tor Poznań 2 (nazwa była zajęta)"
     assert sorted(t.name for t in repo.list()) == ["Tor Poznań", "Tor Poznań 2"]
+    page = _base(nav)
+    assert page["title"] == "Tory" and page["rows"][page["index"]]["cells"]["name"] == "Tor Poznań 2"
 
 
 def test_import_empty_shows_the_source_status_and_rescans(app):

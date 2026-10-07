@@ -19,6 +19,8 @@ from backend.tracks.model import MAX_NAME_LEN, Track, TrackError
 
 SOURCE_TEXT = {"recorded": "nagrany", "imported": "wgrany", "migrated": "ze starej wersji"}
 RECORD = "__record__"
+RECORD_STEPS = ("1. start nagrywania", "2. przejedź jedno okrążenie", "3. ustaw start/metę i sektory",
+                "4. nadaj nazwę")
 
 
 def track_facts(track: Track) -> list[dict]:
@@ -56,18 +58,22 @@ class TrackListScreen(ListScreen):
                       "source": SOURCE_TEXT.get(t.source, t.source)}, t.id) for t in self._repo.list()]
         return rows
 
+    def on_resume(self) -> None:
+        """Back from recording or importing: the track that appeared meanwhile
+        gets the cursor."""
+        before = {row.key for row in self.rows}
+        self.refresh()
+        new = [row.key for row in self.rows if isinstance(row.key, str) and row.key not in before]
+        if len(new) == 1:
+            self.select_key(new[0])
+
     def detail(self, row: Row) -> Optional[dict]:
         if row.key == RECORD:
-            return {"title": "Nagraj nowy tor", "lines": [
-                {"label": "1", "value": "start nagrywania"},
-                {"label": "2", "value": "przejedź jedno okrążenie"},
-                {"label": "3", "value": "ustaw start/metę i sektory"},
-                {"label": "4", "value": "nadaj nazwę"}]}
+            return {"title": "Nagraj nowy tor", "lines": [{"label": step, "value": ""} for step in RECORD_STEPS]}
         if isinstance(row.key, tuple):
             source = self._sources[row.key[1]]
-            return {"title": f"Wgraj tor: {source.label.lower()}", "lines": [
-                {"label": "katalog", "value": "tracks/"},
-                {"label": "pliki", "value": "*.json (electra-track)"}]}
+            return {"title": f"Wgraj tor: {source.label.lower()}",
+                    "lines": [{"label": label, "value": value} for label, value in source.describe()]}
         if row.key not in self._details:                 # a full decode per render is too much
             track = self._repo.get(row.key)
             self._details[row.key] = {"title": track.name, "lines": track_facts(track)} if track else None

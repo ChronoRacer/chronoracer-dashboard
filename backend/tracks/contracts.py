@@ -53,6 +53,10 @@ class TrackSource(Protocol):
     def status(self) -> str:
         """"" when the last available() went fine, else why (Polish)."""
 
+    def describe(self) -> list[tuple[str, str]]:
+        """Where its tracks come from, as (label, value) lines for the menu —
+        e.g. ("katalog", "tracks/"), ("pliki", "*.json (electra-track v1)")."""
+
 
 class MediaMounts(Protocol):
     def roots(self) -> list[str]:
