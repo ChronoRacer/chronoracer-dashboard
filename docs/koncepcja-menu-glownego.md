@@ -235,17 +235,16 @@ TrackFormat                (de)serializacja pliku toru; jeden format dla pendriv
 - **Po starcie aplikacji: menu główne.** Nic nie startuje samo (żaden tryb, żaden zapis sesji).
 - **Tryb Jazda**: te same zegary i układy co dotychczas (układy kierowcy z ustawień) + **mapa GPS**
   z pozycją auta; inne dodatki do ustalenia później.
+- **Sesje w aucie: wersja podstawowa** — lista sesji + liczby (data, czas trwania, okrążenia,
+  najlepszy czas, czasy sektorów). Dokładna analiza sesji **poza autem**. Eksport sesji na
+  pendrive — kiedyś później (na razie pomijamy).
 - **Auto nigdy nie zmienia się w locie**: wybór auta tylko z menu głównego, nigdy w trakcie Jazdy
   ani Wyścigu.
 
 ## Do ustalenia (zanim zaczniemy)
 
 1. **Format pliku toru** — propozycja wyżej („Format toru”); do potwierdzenia.
-2. **Przeglądanie sesji w aucie — jak głęboko?** Do wyboru: (a) lista sesji + liczby (czas
-   trwania, okrążenia, najlepszy czas, czasy sektorów); (b) jak (a) + ślad przejazdu na mapie;
-   (c) jak (b) + wykresy wybranych kanałów w czasie (prędkość, gaz, hamulec…). Reszta analizy
-   poza autem (eksport, przyszła aplikacja/serwer).
-3. Zmiana auta w menu — czy wystarczy przeładować źródła danych, czy aplikacja ma się
+2. Zmiana auta w menu — czy wystarczy przeładować źródła danych, czy aplikacja ma się
    uruchomić od nowa (szczegół wdrożenia, nie wpływa na kierowcę).
 
 Kolejność wdrażania (propozycja, do potwierdzenia): menu główne + tryby Jazda/Wyścig (bez
