@@ -22,7 +22,8 @@ HINT_VALUES = "↑↓ pole · ←→ zmień · OK zapisz · ESC anuluj"
 PICKER = "ABCDEFGHIJKLMNOPQRSTUVWXYZĄĆĘŁŃÓŚŹŻ0123456789 -_."
 
 
-def _step(index: int, count: int, action: str) -> int:
+def cycle(index: int, count: int, action: str) -> int:
+    """The cursor after Up/Down over `count` rows, wrapping around (-1 when empty)."""
     if count <= 0:
         return -1
     return (index + (-1 if action == "Up" else 1)) % count
@@ -56,7 +57,7 @@ class MenuScreen(Screen):
 
     def handle(self, action: str) -> bool:
         if action in ("Up", "Down"):
-            self.index = _step(self.index, len(self.items), action)
+            self.index = cycle(self.index, len(self.items), action)
             return True
         if action == "OK":
             if 0 <= self.index < len(self.items) and self.items[self.index].enabled:
@@ -162,7 +163,7 @@ class ListScreen(Screen):
     def handle(self, action: str) -> bool:
         if action in ("Up", "Down"):
             if self.rows:
-                self.index = _step(self.index, len(self.rows), action)
+                self.index = cycle(self.index, len(self.rows), action)
             return True
         if action == "OK":
             if self.current is not None:
@@ -221,7 +222,7 @@ class TextEntryScreen(Screen):
                 self._insert(key)
             return True
         if action in ("Up", "Down"):
-            self.picker = _step(self.picker, len(PICKER), action)
+            self.picker = cycle(self.picker, len(PICKER), action)
             return True
         if action == "Right":
             self._insert(PICKER[self.picker])
@@ -364,7 +365,7 @@ class ValueEditScreen(Screen):
 
     def handle(self, action: str) -> bool:
         if action in ("Up", "Down"):
-            self.index = _step(self.index, len(self.fields), action)
+            self.index = cycle(self.index, len(self.fields), action)
         elif action in ("Left", "Right") and self.fields:
             self._adjust(self.fields[self.index], action == "Right")
             self.error = ""
