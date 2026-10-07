@@ -1,5 +1,5 @@
 """
-Tests for backend/timing/feed.py — the RaceBox's event/gps_sample turned
+Tests for backend/gps/feed.py — the RaceBox's event/gps_sample turned
 into GpsSample values (GPS time of week, week rollover, malformed payloads)
 and fanned out to listeners. Plain TelemetryBus, no threads, no hardware.
 """
@@ -9,8 +9,8 @@ import pytest
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.racebox_service import bus_updates
-from backend.timing.feed import TOPIC, WEEK_MS, GpsFeed, GpsSampleAdapter
-from backend.timing.sample import GpsSample
+from backend.gps.feed import TOPIC, WEEK_MS, GpsFeed, GpsSampleAdapter
+from backend.gps.sample import GpsSample
 
 
 def _data(**overrides):

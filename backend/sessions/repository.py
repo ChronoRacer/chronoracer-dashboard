@@ -15,17 +15,9 @@ import json
 import os
 import pathlib
 import sqlite3
-from typing import Optional, Protocol
+from typing import Optional
 
 from backend.sessions.model import LapRecord, SessionSummary
-
-
-class SessionRepository(Protocol):
-    def list(self, limit: int = 200) -> list[SessionSummary]:
-        """Newest first."""
-
-    def laps(self, session_id: int) -> list[LapRecord]:
-        """In lap order."""
 
 
 class SqliteSessionRepository:

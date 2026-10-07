@@ -38,7 +38,7 @@ from typing import Optional
 
 from backend.timing.base import LapResult, TimingSink, TimingSinks
 from backend.timing.delta import LapProgress
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from backend.tracks import geo
 from backend.tracks.geo import XY, LocalProjection
 from backend.tracks.model import Track

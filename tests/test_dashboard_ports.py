@@ -22,7 +22,7 @@ from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 
 
 @pytest.fixture

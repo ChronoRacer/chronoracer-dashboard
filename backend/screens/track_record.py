@@ -18,9 +18,9 @@ from backend.shell import fmt
 from backend.shell.screen import Nav, Screen
 from backend.shell.widgets import ConfirmDialog, InfoDialog
 from backend.tracks.geo import LocalProjection, cumulative_lengths, direction_at, gate_across, point_at
-from backend.tracks.model import MAX_SECTOR_GATES
-from backend.tracks.recorder import (DEFAULT_GATE_LENGTH_M, MIN_SECTOR_SPACING_M, MIN_TRACE_M, RecordedTrace,
-                                     TrackRecorder, loop_xy, trace_xy)
+from backend.tracks.contracts import TraceRecorder
+from backend.tracks.model import MAX_SECTOR_GATES, RecordedTrace
+from backend.tracks.recorder import DEFAULT_GATE_LENGTH_M, MIN_SECTOR_SPACING_M, MIN_TRACE_M, loop_xy, trace_xy
 
 STEPS_M = (1.0, 5.0, 25.0, 100.0)
 NEXT_GATE_M = 100.0          # where the marker starts after a gate is set
@@ -30,7 +30,7 @@ class TrackRecordScreen(Screen):
     kind = "track_record"
     live = True                          # the trace grows, GPS state changes
 
-    def __init__(self, recorder: TrackRecorder, status: StatusProvider,
+    def __init__(self, recorder: TraceRecorder, status: StatusProvider,
                  make_editor: Callable[[RecordedTrace], Screen]):
         super().__init__("Nagraj tor")
         self._rec = recorder

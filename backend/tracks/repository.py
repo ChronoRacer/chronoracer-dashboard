@@ -22,7 +22,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from dataclasses import replace
-from typing import Callable, Iterator, Optional, Protocol, TypeVar
+from typing import Callable, Iterator, Optional, TypeVar
 
 from backend.tracks.format import ElectraTrackJson
 from backend.tracks.geo import LocalProjection, gate_across, simplify_latlon
@@ -54,30 +54,6 @@ _FALLBACK_NAME = "Tor"
 
 _FORMAT = ElectraTrackJson()
 _Row = TypeVar("_Row", Track, TrackInfo)
-
-
-class TrackRepository(Protocol):
-    def list(self) -> list[TrackInfo]:
-        """Every track, in Polish alphabetical order of the name."""
-
-    def get(self, track_id: str) -> Optional[Track]: ...
-
-    def save(self, track: Track) -> Track:
-        """Insert, or replace the track with the same id. A name already used
-        by another track gets " 2", " 3"… — a save never overwrites a
-        different track. Returns the track as stored."""
-
-    def rename(self, track_id: str, name: str) -> Track:
-        """TrackError (Polish) when there is no such track, the name is bad
-        or another track has it."""
-
-    def delete(self, track_id: str) -> bool: ...
-
-    def unique_name(self, base: str, exclude_id: Optional[str] = None) -> str:
-        """`base`, or "base 2", "base 3"… — the first one no other track has."""
-
-    def unique_id(self, base: str) -> str:
-        """slugify(base), or "slug-2", "slug-3"… — the first id not in use."""
 
 
 def name_key(name: str) -> str:

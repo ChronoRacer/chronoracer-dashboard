@@ -27,16 +27,16 @@ from backend.shell.screen import Nav, Screen
 from backend.shell.widgets import TextEntryScreen
 from backend.timing.base import LapTimer, TimingSink
 from backend.tracks.model import MAX_NAME_LEN, Track, TrackError, slugify
-from backend.tracks.recorder import RecordedTrace, TrackRecorder, build_track
-from backend.tracks.repository import TrackRepository
-from backend.tracks.sources import TrackSource
+from backend.tracks.contracts import TraceRecorder, TrackRepository, TrackSource
+from backend.tracks.model import RecordedTrace
+from backend.tracks.recorder import build_track
 
 if TYPE_CHECKING:
     from backend.app.restart import AppRestarter
     from backend.cars.catalog import CarCatalog
     from backend.cars.selection import CarSelectionStore
     from backend.sessions.model import SessionSummary
-    from backend.sessions.repository import SessionRepository
+    from backend.sessions.contracts import SessionRepository
 
 
 @dataclass
@@ -51,7 +51,7 @@ class AppDeps:
     gps: SampleFeed
     timing_sink: TimingSink
     track_sources: Sequence[TrackSource] = ()          # the pendrive today, the pit wall later
-    recorder: Optional[TrackRecorder] = None           # fed by the GPS feed; records only when started
+    recorder: Optional[TraceRecorder] = None           # fed by the GPS feed; records only when started
     session_repo: Optional[SessionRepository] = None
     cars: Optional[CarCatalog] = None
     car_selection: Optional[CarSelectionStore] = None

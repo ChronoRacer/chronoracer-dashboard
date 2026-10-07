@@ -235,6 +235,18 @@ def main(argv=None):
         for ch in text:
             press("text:space" if ch == " " else f"text:{ch}")
 
+    def select(text):
+        """Move the cursor to the menu item / list row whose label contains `text`."""
+        for _ in range(40):
+            base = shell.navigator.snapshot()["base"]
+            entries = base.get("items") or base.get("rows") or []
+            labels = [e.get("label") or " ".join(e.get("cells", {}).values()) for e in entries]
+            i = base.get("index", -1)
+            if 0 <= i < len(labels) and text.lower() in labels[i].lower():
+                return
+            press("Down")
+        raise RuntimeError(f"no item with {text!r} on {base.get('title')}")
+
     def home_tile(i):
         cur = shell.navigator.snapshot()["base"]["index"]
         press(*["Right"] * ((i - cur) % 6))
@@ -350,7 +362,7 @@ def main(argv=None):
     def car_screen():
         home_tile(3)
         shot("samochod", "Samochód: wybór auta tylko stąd, nigdy w trakcie jazdy")
-        press("Up")
+        select("Mazda")
         press("OK")
         shot("samochod_zmiana", "zmiana auta = ponowne uruchomienie aplikacji")
         press("Cancel", "Cancel")
@@ -358,10 +370,7 @@ def main(argv=None):
     def sessions():
         home_tile(4)
         shot("sesje", "Sesje: zapisane jazdy i wyścigi")
-        idx = next((i for i, r in enumerate(shell.navigator.snapshot()["base"]["rows"])
-                    if r["cells"].get("laps") not in ("—", "0", "")), 0)
-        for _ in range(idx):
-            press("Down")
+        select("Wyścig")
         press("OK")
         shot("sesja", "okrążenia i sektory sesji; najlepsze wyróżnione")
         press("Cancel", "Cancel")
@@ -369,27 +378,33 @@ def main(argv=None):
     def settings():
         home_tile(5)
         shot("ustawienia", "Ustawienia: profil, układy, progi, wiadomość")
+        select("Profil")
         press("OK")
         shot("profile", "profile kierowców")
-        press("Cancel", "Down", "OK")
+        press("Cancel")
+        select("Układy")
+        press("OK")
         shot("uklady", "układy zegarów aktywnego profilu")
         press("OK")
         shot("uklad_akcje", "akcje układu")
+        select("Edytuj")
         press("OK")
         shot("edycja_ukladu", "edycja zegarów — tylko tutaj, nie w trakcie jazdy")
         press("OK")
         shot("edycja_ukladu_slot", "OK: wybór slotu, ↑↓ zmienia moduł")
-        press("Cancel")
-        press("Cancel")
-        press("Cancel", "Cancel")
-        press("Down", "Down", "OK")
+        while shell.navigator.snapshot()["base"]["kind"] == "layout_editor":
+            press("Cancel")
+        while shell.navigator.snapshot()["base"]["title"] != "Ustawienia":
+            press("Cancel")
+        select("Progi")
+        press("OK")
         shot("progi", "progi alarmów kanałów")
-        while shell.navigator.snapshot()["base"]["rows"][shell.navigator.snapshot()["base"]["index"]]["cells"].get(
-                "name", "").lower().find("płyn") < 0 and shell.navigator.snapshot()["base"]["index"] < 30:
-            press("Down")
+        select("płyn")
         press("OK")
         shot("prog_edycja", "edycja progu: ←→ zmienia, OK zapisuje")
-        press("Cancel", "Cancel", "Down", "OK")
+        press("Cancel", "Cancel")
+        select("Wiadomość")
+        press("OK")
         shot("wiadomosc", "wiadomość do boksu")
         press("Cancel", "Cancel")
 

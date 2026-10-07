@@ -1,7 +1,7 @@
 """
 GpsSample — one GPS position as lap timing and track recording see it,
 whatever the receiver. (The bus adapter and the fan-out to listeners are in
-backend/timing/feed.py.)
+backend/gps/feed.py.)
 """
 from dataclasses import dataclass
 

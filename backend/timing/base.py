@@ -10,7 +10,7 @@ would not change.
 from dataclasses import dataclass
 from typing import Iterable, Optional, Protocol
 
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from backend.tracks.model import Track
 
 

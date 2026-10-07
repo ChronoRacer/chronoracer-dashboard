@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from backend.timing.sample import GpsSample
+from backend.gps.sample import GpsSample
 from backend.tracks.geo import (LocalProjection, cross, cumulative_lengths, distance_m, point_at, project,
                                 simplify)
 from backend.tracks.model import Track, TrackError
