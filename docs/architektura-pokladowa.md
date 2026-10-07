@@ -1,7 +1,9 @@
 # Aplikacja pokładowa: jak działa od auta do ekranu
 
-Stan na 2026-10-04, branch `feature/corolla-obd`, auto: Toyota Corolla 2.0 hybrid (2023).
-Dokument opisuje tylko część pokładową (`dashboard_app`) i to, co wystawia na zewnątrz.
+Stan na 2026-10-04, branch `feature/corolla-obd`, auto: Toyota Corolla 2.0 hybrid (2023);
+menu główne, tryby, tory i sesje: 2026-10-07, gałąź `feature/menu-glowne` (sekcja „Menu główne,
+tryby i sesje”). Dokument opisuje tylko część pokładową (`dashboard_app`) i to, co wystawia na
+zewnątrz.
 
 ## Mapa
 
@@ -129,14 +131,18 @@ engine.rootContext().setContextProperty("dashboard", dashboard)
 QML woła np. `dashboard.sensorValuesByKey()` i dostaje słownik ze StateStore. Wartości starsze
 niż 30 s nie są zwracane, więc ekran pokazuje wtedy „—”.
 
-Budowa ekranu (stary interfejs, działający w aucie):
+Budowa ekranu:
 ```
 DashWindow.qml        okno na HDMI-A-1, 1280×400
- └─ DashContent.qml   3 sekcje + nakładki (menu, alarmy, flagi)
-     ├─ loaderLeft    ──► np. single_gauge.qml  (okrągły zegar)
-     ├─ loaderMiddle  ──► np. four_gauges.qml   (4 kafle)
-     └─ loaderRight   ──► np. four_gauges.qml
+ ├─ DashContent.qml   zegary: 3 sekcje + alarmy i flagi — widoczne w trybie Jazda/Wyścig
+ │   ├─ loaderLeft    ──► np. single_gauge.qml  (okrągły zegar)       i w edycji układu
+ │   ├─ loaderMiddle  ──► np. four_gauges.qml   (4 kafle)
+ │   └─ loaderRight   ──► np. map_slot.qml      (mapa GPS)
+ ├─ RaceStrip.qml     pasek okrążeń nad zegarami (tylko Wyścig; zegary dostają 348 px)
+ └─ ShellView.qml     menu główne i jego strony, dialogi, komunikaty (car/shell/)
 ```
+Kontekst QML: `dashboard` (zegary), `admin` (czasy wyścigu z pit-wallu), `shell` (stan menu,
+`backend/shell/bridge.py`), `timing` (pasek okrążeń, `backend/app/timing_bridge.py`).
 `Loader` działa jak `<iframe>` z podmienianym `src`. Kafel co 50 ms pobiera słownik
 (`Timer` w `four_gauges.qml`), a napis jest z nim powiązany.
 
@@ -145,6 +151,50 @@ Zjazd, Diagnostyka), 7 modułów ze stylami, menu modułu w trzech krokach. Jest
 ale okno nie jest na niego przełączone. Projektowano go pod MX-5 (moduł opon, progi).
 Stary moduł sześciu kanałów (`six_data.qml`) wybiera kanały po numerze z listy czujników
 analogowych, więc nie pokaże kanałów OBD. Nowy `Szesc.qml` czyta po nazwie.
+
+## Menu główne, tryby i sesje (2026-10-07)
+
+Projekt: `docs/superpowers/specs/2026-10-07-menu-glowne-design.md` (wymagania kierowcy:
+`docs/koncepcja-menu-glownego.md`).
+
+Aplikacja startuje na **menu głównym** (Jazda, Wyścig, Tory, Samochód, Sesje, Ustawienia). Nic nie
+startuje samo: żaden tryb, żaden zapis sesji, pomiar okrążeń rozbrojony. Źródła danych auta
+(OBD, RaceBox) łączą się od razu — to nie tryb.
+
+```
+klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")      pit-wall ─► przycisk ─┐
+                                 ▼  (wątek GUI)                                                   │
+                     ShellBridge ─► Navigator ─► route() ─► ekran na wierzchu ◄───────────────────┘
+                                    stos ekranów (Python)      │ zależy tylko od kontraktów:
+                                                               ├─ Mode (DriveMode / RaceMode)
+                                                               │    ├─ SessionManager ─► SessionRecorder[]: DriveStore, RawSampleRecorder
+                                                               │    └─ LapTimer: GateLapTimer ◄─ GpsFeed ◄─ RaceBox event/gps_sample
+                                                               ├─ TrackRepository (SQLite) ◄─ TrackSource (pendrive) / TrackRecorder
+                                                               └─ porty do zegarów: DashPort, profile, układy, progi, wiadomości
+```
+
+- **Ekrany w Pythonie** (`backend/shell/` szkielet, `backend/screens/` ekrany aplikacji): każdy
+  ekran ma stan i obsługę klawiszy, a QML (`car/shell/`) rysuje tylko słownik `view()`. Testy bez Qt;
+  ten sam stan idzie do lustra pit-wallu (`display_state.ui.shell`).
+- **Tryb = tylko jazda**: w Jeździe i Wyścigu klawisze zmieniają układ (↑↓, 7/9, cyfry 1–8),
+  potwierdzają alarm (OK/ESC, gdy jest) albo pytają o koniec (ESC bez alarmu, +). Edycja zegarów jest
+  wyłącznie w Ustawienia › Układy zegarów (`Dashboard.set_editable`).
+- **Sesja = tryb**: wejście do trybu otwiera sesję (`kind` jazda/wyścig, auto, tor), wyjście —
+  albo zamknięcie aplikacji — ją zamyka. Wyścig uzbraja `GateLapTimer` torem wybranym na starcie.
+- **Tor = bramki a→b + linia środka** (`backend/tracks/`): start = meta, do 4 bramek sektorów
+  (S1…S5). Nagrywanie przejazdem (ślad → bramki strzałkami → nazwa), import z pendrive’a
+  (`tracks/*.json`, format `electra-track` v1), stara baza torów migruje się sama.
+- **Pomiar okrążeń** (`backend/timing/`): przecięcie odcinka ruchu z bramką, tylko do przodu, czas
+  interpolowany między próbkami 25 Hz (czas GPS z RaceBoxa), delta do najlepszego po linii środka.
+  Zdarzenia na szynie: `event/lap_started`, `event/sector_crossed`, `event/lap_completed`
+  (z listą `sectors`), `event/timing_reset`.
+- **Auto** wybiera się tylko z menu (`car_selection.json`); zmiana = ponowne uruchomienie procesu.
+  `CAR_PROFILE` w środowisku ma pierwszeństwo.
+- Złożenie wszystkiego: `backend/app/wiring.py` (`build_shell`), wołane z `main()`.
+
+Podgląd wszystkich ekranów bez auta: `tools/walk_shell.py OUT_DIR` (prawdziwe ekrany i zegary,
+symulowane okrążenia GPS, dane demo) albo `tools/render_shell.py STAN.json OUT.png`
+(stany przykładowe w `docs/design/shell-scenarios/`).
 
 ## Profile kierowców: `driver_profiles.json` + `backend/dash/driver_manager.py`
 
@@ -169,21 +219,28 @@ ostrzeżenia i alarmu z profilu auta (`cars/<auto>.json` + `car_limits.json`); �
 
 Każde źródło sterowania (dziś klawiatura USB, w przyszłości np. przyciski Zigbee albo na kierownicy)
 implementuje ten sam kontrakt `InputSource`: `start()`, `stop()` i wysyła akcje z jednego słownika:
-`Up`, `Down`, `Left`, `Right`, `OK`, `Cancel`, `Menu`, `config:+1`, `config:-1`, `config:<n>`.
-Dashboard dostaje tylko akcje (`Dashboard.input_action`) i nie wie, skąd przyszły. Akcje spoza słownika
-są odrzucane. Które źródła działają, ustala `INPUTS` w `config.py` (np. `INPUTS=keyboard`).
+`Up`, `Down`, `Left`, `Right`, `OK`, `Cancel`, `Menu`, `config:+1`, `config:-1`, `config:<n>`, a od
+2026-10-07 także **akcje tekstowe** `text:<znak>`, `text:space`, `text:backspace`. Akcje trafiają do
+ekranu na wierzchu menu (`ShellBridge.input`), nie wprost do zegarów; ekran nie wie, skąd przyszły.
+Litery dostaje tylko ekran z aktywnym polem tekstowym; gdzie indziej litery nic nie robią,
+Backspace działa jak ESC, a cyfry 1–8 wybierają układ (`backend/shell/router.py`). Akcje spoza
+słownika są odrzucane. Które źródła działają, ustala `INPUTS` w `config.py` (np. `INPUTS=keyboard`).
 Nowe źródło = klasa z `start/stop` + wpis w `SOURCES`.
 
-Klawiatura czyta klawisze bezpośrednio z `/dev/input` (blok numeryczny):
+Klawiatura czyta klawisze bezpośrednio z `/dev/input`, ze **wszystkich** podłączonych klawiatur naraz
+(blok numeryczny + pełna klawiatura do nazw):
 
 | klawisz | działanie |
 |---|---|
-| strzałki ↑ ↓ ← → | góra / dół / lewo / prawo (cyfry 8/2/4/6 nic nie robią); na zwykłym ekranie ↑ / ↓ = poprzedni / następny układ, ← → nic nie robią, dopóki konsola jest wyłączona (`CONSOLE_UI=0`) |
-| Enter, 5 | OK |
-| 0, Esc, Backspace | Cancel |
+| strzałki ↑ ↓ ← → | góra / dół / lewo / prawo (cyfry 8/2/4/6 bloku nic nie robią); w trybie ↑ / ↓ = poprzedni / następny układ |
+| Enter, 5 (blok) | OK |
+| 0 (blok), Esc | Cancel |
 | +, Tab | Menu |
-| 7 / 9 | poprzedni / następny układ |
-| 1-5 (górny rząd) | konkretny układ |
+| 7 / 9 (blok) | poprzedni / następny układ |
+| 1-8 (górny rząd) | w polu tekstowym cyfra; poza nim konkretny układ |
+| litery, Shift, CapsLock, spacja, `- _ . , ( )` … | w polu tekstowym znak; poza nim nic |
+| prawy Alt + a c e l n o s x z | ą ć ę ł ń ó ś ź ż |
+| Backspace | w polu tekstowym usuwa znak; poza nim Cancel |
 
 ## Ustawienia i akcje: `backend/controls/controls.py`
 
@@ -222,15 +279,23 @@ wymaga programowania.
 ## ⑤ Zapis lokalny
 
 **Baza jazd** (`backend/recording/drive_store.py` → `obd_logs/drives.db`, SQLite): każda wartość
-z busa (`sensor/...`) i każda surowa odpowiedź auta (`obd/raw`), z czasem. Jazda zaczyna się
-z pierwszą wartością i kończy po 120 s ciszy (auto zgaszone, adapter wypięty).
+z busa (`sensor/...`) i każda surowa odpowiedź auta (`obd/raw`), z czasem. Od 2026-10-07 wiersz w
+`drives` to **sesja**: otwiera ją wejście w tryb Jazda/Wyścig, zamyka wyjście z trybu albo zamknięcie
+aplikacji (`SessionManager` → `DriveStore.begin/end`, `trigger_topic=None`). Poza sesją nic się nie
+zapisuje. (Dawny tryb — jazda otwierana przez połączenie OBD i zamykana po 120 s ciszy — działa
+nadal, gdy `DriveStore` dostanie `trigger_topic`.)
 
 | tabela | co |
 |---|---|
-| `drives` | jedna jazda: auto, start, koniec |
+| `drives` | jedna sesja: auto, start, koniec, `kind` (drive/race), `track_id`, `track_name` |
+| `laps` | okrążenia sesji: numer, czas, sektory (JSON), ważne, koniec — wskazują zakres w `samples`, nie kopiują próbek |
 | `channels` | kanały auta z rejestru (`ChannelRegistry.catalog()`) |
 | `samples` | `drive_id, ts, key, value`: każda zdekodowana wartość |
 | `raw_replies` | `drive_id, ts, module, request, hex`: surowe bajty, żeby nowe skalowanie przeliczyć wstecz |
+
+Stary plik bazy (bez nowych kolumn i tabeli `laps`) uzupełnia się sam przy starcie. Ekran Sesje czyta
+bazę przez `SqliteSessionRepository` (tylko odczyt). `RAW_SAMPLE_LOG=1` dodaje drugi zapis sesji:
+każda próbka do `obd_logs/sesja_<data>_<rodzaj>.csv`, jeden plik na sesję.
 
 Zapis grupowany co sekundę w jedną transakcję (tryb WAL). Po zaniku zasilania ginie najwyżej
 ostatnia sekunda, a plik zostaje cały. Eksport:
@@ -279,7 +344,9 @@ to martwy szkic (usunięty 2026-10-05). MQTT jest domyślnie wyłączone; `MQTT_
 
 ## Profil auta i kanały
 
-`config.CAR_PROFILE` (domyślnie `corolla_hev`) wybiera plik `cars/<auto>.json`. Profil mówi,
+Auto wybiera kierowca w menu (Samochód; zapisane w `car_selection.json`, zmiana = ponowne
+uruchomienie). `CAR_PROFILE` w środowisku ma pierwszeństwo, a bez obu działa `corolla_hev`
+(`backend/cars/selection.py`). Plik `cars/<auto>.json` — profil — mówi,
 **jakie źródła danych uruchomić** (Corolla: `toyota_poll` + `racebox`) i **jakie są limity
 silnika** (RPM, temperatury, prędkość). Każde źródło ogłasza swoje kanały (`channels()`),
 `backend/cars/sources.py` je uruchamia i składa listę kanałów auta. Jeden kanał = jedno
@@ -306,9 +373,16 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `mqtt/
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
 | `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, werdyktu, diagnostyki, zapisu i MQTT |
 | `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `car_limits.json` |
-| `backend/recording/` | zapis lokalny: baza jazd (SQLite), log CSV |
+| `backend/recording/` | zapis lokalny: baza sesji (SQLite), surowy CSV sesji, log CSV trendu |
+| `backend/tracks/` | tory: model (bramki a→b, linia środka), geometria, format pliku `electra-track`, repozytorium SQLite z migracją starej bazy, źródła torów (pendrive), nagrywanie toru przejazdem |
+| `backend/timing/` | próbki GPS (`GpsFeed`), kontrakt `LapTimer` + `GateLapTimer` (do 5 sektorów), postęp i delta, zdarzenia okrążeń na szynę |
+| `backend/sessions/` | sesja (jazda/wyścig), kontrakt `SessionRecorder`, `SessionManager`, odczyt sesji dla ekranu |
+| `backend/modes/` | tryby Jazda i Wyścig: cykl życia sesji i uzbrojenie pomiaru okrążeń |
+| `backend/shell/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |
+| `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
+| `backend/app/` | porty do istniejącego `Dashboard`, `TimingBridge`, status menu, restart, `wiring.py` (złożenie) |
 | `backend/mqtt/` | łączność z pit-wallem przez broker MQTT + kolejka niewysłanych danych. To jeden z odbiorców `data_bus`, nie sama szyna |
-| `backend/race/` | okrążenia, profile torów, timery, statystyki stintu, wykrywanie postoju |
+| `backend/race/` | timery wyścigu i stintu (pit-wall), statystyki stintu, wykrywanie postoju |
 | `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów, wykresy, profile kierowców, diagnostyka, czcionki, tryb nocny |
 
 Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.
@@ -318,7 +392,9 @@ Pilnuje tego `tests/test_import_layout.py`.
 
 | plik | co |
 |---|---|
-| `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML), uruchomienie serwisów |
+| `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML zegarów), uruchomienie serwisów |
+| `backend/app/wiring.py`, `backend/screens/factory.py` | złożenie menu, trybów, torów i sesji; który ekran z czym |
+| `car/shell/ShellView.qml`, `car/DashWindow.qml` | strony menu i okno (menu albo zegary) |
 | `config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
 | `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
