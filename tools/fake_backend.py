@@ -1,7 +1,7 @@
 """Fake `dashboard` / `admin` QML context objects, driven by a JSON scenario
 file (see docs/design/scenarios/*.json).
 
-Lets any car/**/*.qml be rendered offscreen (tools/render_console.py) without
+Lets any frontend/**/*.qml be rendered offscreen (tools/render_console.py) without
 real hardware, OBD data or MQTT. `DASHBOARD_API` / `ADMIN_API` list every
 name QML is allowed to call on `dashboard` / `admin`; the contract test
 (tests/test_fake_backend_contract.py) keeps them honest against the real
@@ -14,7 +14,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from backend.controls.commands import menu_action, menu_payload
 
-# name -> "prop" | "slot" | "signal" — full surface QML in car/ may call on
+# name -> "prop" | "slot" | "signal" — full surface QML in frontend/ may call on
 # `dashboard`.
 DASHBOARD_API = {
     "dashboardLevel": "prop", "selectedSection": "prop", "sectionModuleIds": "prop", "moduleRegistry": "prop", "cycleOrder": "prop",
@@ -61,7 +61,7 @@ def _make_setter(name):
 # arguments either. `buttonPressed` is the one exception: the real
 # `buttonPressed = Signal(str)` (main.py) carries the button name, and QML
 # dev harnesses that drive a module's `Connections{onButtonPressed}` handler
-# directly (e.g. car/console/dev/NadzorOknoHarness.qml, task-8 fix round 3)
+# directly (e.g. frontend/console/dev/NadzorOknoHarness.qml, task-8 fix round 3)
 # call `dashboard.buttonPressed("OK")` — a no-arg fake signal silently drops
 # that argument ("Too many arguments, ignoring 1"), delivering `btn ===
 # undefined` to every listener instead.
@@ -234,8 +234,8 @@ def _named(public_name, func):
     dict), which is why tests calling the fake backend directly in Python
     (e.g. test_fake_backend_contract.py) never caught this. See
     task-1-report.md for how this was found (render_console.py --strict on
-    car/console/dev/BandGallery.qml, then reproduced on the pre-existing
-    car/four_gauges.qml too — this bug predates and is independent of Task 1).
+    frontend/console/dev/BandGallery.qml, then reproduced on the pre-existing
+    frontend/four_gauges.qml too — this bug predates and is independent of Task 1).
     """
     func.__name__ = public_name
     return func

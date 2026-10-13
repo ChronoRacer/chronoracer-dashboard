@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 make_shell_scenarios.py — sample states of every shell page, for building and
-reviewing the QML (car/shell/) without the car: docs/design/shell-scenarios/*.json.
+reviewing the QML (frontend/shell/) without the car: docs/design/shell-scenarios/*.json.
 
 Most states are snapshots of the REAL screens (backend/shell, backend/screens)
 driven with fake data, so the QML is built against exactly what Python sends;

@@ -33,7 +33,7 @@ class FakeShell(QObject):
 
 def _load(qapp, qml, context):
     engine = QQmlEngine()
-    engine.addImportPath(str(REPO / "car"))
+    engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     for name, obj in context.items():
@@ -50,7 +50,7 @@ def _load(qapp, qml, context):
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda p: p.stem)
 def test_shell_page_loads_without_warnings(qapp, scenario):
     shell = FakeShell(json.loads(scenario.read_text(encoding="utf-8")))
-    engine, item, warnings = _load(qapp, REPO / "car" / "shell" / "ShellView.qml", {"shell": shell})
+    engine, item, warnings = _load(qapp, REPO / "frontend" / "shell" / "ShellView.qml", {"shell": shell})
     assert warnings == []
     loader = [c for c in item.children() if c.metaObject().className().startswith("QQuickLoader")]
     kind = shell.state["base"]["kind"]
@@ -74,6 +74,6 @@ def test_race_strip_loads_with_timing(qapp):
         newBest = Property(bool, lambda s: s._d["newBest"], notify=changed)
         sectors = Property("QVariantList", lambda s: s._d["sectors"], notify=changed)
 
-    engine, item, warnings = _load(qapp, REPO / "car" / "shell" / "RaceStrip.qml", {"timing": Timing()})
+    engine, item, warnings = _load(qapp, REPO / "frontend" / "shell" / "RaceStrip.qml", {"timing": Timing()})
     assert warnings == []
     del item, engine

@@ -56,16 +56,16 @@ def test_registry_file_points_at_new_console_modules():
 
 
 def test_registry_files_exist_on_disk():
-    # `file` is car/-relative (SlotHost.qml lives in car/console/ and strips
+    # `file` is frontend/-relative (SlotHost.qml lives in frontend/console/ and strips
     # the leading "console/" itself — see SlotHost.qml — but the registry
-    # value is always meant to resolve under car/).
+    # value is always meant to resolve under frontend/).
     for m in M.MODULES:
-        assert (REPO_ROOT / "car" / m["file"]).is_file(), m["file"]
+        assert (REPO_ROOT / "frontend" / m["file"]).is_file(), m["file"]
 
 
 def test_legacy_files_still_referenced_for_production_safety():
     # legacyFile is what main.py._apply_profile actually sets on the
-    # DashContent.qml loaders (car/DashWindow.qml is still the production
+    # DashContent.qml loaders (frontend/DashWindow.qml is still the production
     # dash) — changing `file` to the new console path must never touch it.
     assert [m["legacyFile"] for m in M.MODULES] == [
         "single_gauge.qml", "single_gauge_v2.qml", "two_slot.qml",

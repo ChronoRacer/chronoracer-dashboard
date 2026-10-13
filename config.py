@@ -83,8 +83,8 @@ SIM_SENSOR_ENABLED     = os.environ.get("SIM_SENSOR_ENABLED", "1") == "1"
 CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", "controls_policy.json")
 # Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
-# The window shows the legacy dash (car/DashContent.qml). The console UI
-# (car/console/, views Przegląd/Boks/Stint/Zjazd/Diagnostyka) is not wired in;
+# The window shows the legacy dash (frontend/DashContent.qml). The console UI
+# (frontend/console/, views Przegląd/Boks/Stint/Zjazd/Diagnostyka) is not wired in;
 # until it is, view switching (← → on the plain dash, the "view" control) is
 # off, because nothing on screen would show the chosen view.
 CONSOLE_UI             = os.environ.get("CONSOLE_UI", "0") == "1"

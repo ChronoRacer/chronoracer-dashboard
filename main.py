@@ -396,7 +396,7 @@ class Dashboard(QObject):
     @Property(str, notify=gaugeMenuHintChanged)
     def gaugeMenuHint(self):
         """The open menu's keymap line, generated once by the card that
-        shows it (car/console/ModuleMenu.qml's `hintText`) and passed
+        shows it (frontend/console/ModuleMenu.qml's `hintText`) and passed
         through report_menu. Console.qml's rail renders this verbatim
         instead of re-deriving it: the line depends on the row under the
         cursor and on whether the level is the first one shown, and every
@@ -1189,8 +1189,8 @@ class Dashboard(QObject):
             module_id = slot_cfg.get("module", 1)
             try:
                 # legacyFile, not file: these loaders are DashContent.qml's
-                # (car/, legacy UI still live in production) — `file` now
-                # points at the new car/console/modules/*.qml the Console
+                # (frontend/, legacy UI still live in production) — `file` now
+                # points at the new frontend/console/modules/*.qml the Console
                 # shell's own SlotHost resolves (Task 8 registry switch).
                 module_file = module_by_id(module_id)["legacyFile"]
             except KeyError:
@@ -2911,17 +2911,17 @@ def main():
     dashboard.set_remote_router(shell_bridge.input_action)
 
     # Register context properties before loading any QML
-    engine.addImportPath(os.path.join(root, "car"))        # QML modules: car/console, car/shell
+    engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/console, frontend/shell
     engine.rootContext().setContextProperty("dashboard", dashboard)
     engine.rootContext().setContextProperty("admin", admin_backend)
     engine.rootContext().setContextProperty("shell", shell_bridge)
     engine.rootContext().setContextProperty("timing", timing_bridge)
 
     # Load the (only) window: the car dashboard.
-    dash_qml = os.path.abspath("car/DashWindow.qml")
+    dash_qml = os.path.abspath("frontend/DashWindow.qml")
     engine.load(dash_qml)
     if not engine.rootObjects():
-        print("Error: car/DashWindow.qml not loaded.")
+        print("Error: frontend/DashWindow.qml not loaded.")
         sys.exit(-1)
     dash_win = engine.rootObjects()[0]
 

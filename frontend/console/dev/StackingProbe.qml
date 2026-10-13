@@ -15,9 +15,9 @@ import QtQuick 6.8
 // (from the scenario, e.g. takeover_with_settings.json) and the "legacy
 // overlay" stacked correctly.
 //
-// Not part of car/console/qmldir (dev-only, not a reusable module type) —
+// Not part of frontend/console/qmldir (dev-only, not a reusable module type) —
 // rendered directly by path:
-//   tools/render_console.py car/console/dev/StackingProbe.qml \
+//   tools/render_console.py frontend/console/dev/StackingProbe.qml \
 //     docs/design/scenarios/takeover_with_settings.json OUT.png \
 //     --size 1280x400 --after-ms 600 --strict
 Item {
@@ -42,11 +42,11 @@ Item {
             item.showSplash = false
             var overlay = probe.findByObjectName(item, "loaderSettings")
             if (overlay) {
-                // Relative to Console.qml (car/console/), which is where
+                // Relative to Console.qml (frontend/console/), which is where
                 // `loaderSettings`'s `source` property is *declared* — a
                 // Loader's relative `source` always resolves against its
                 // own defining file, not whichever file happens to set the
-                // property at runtime (this one, car/console/dev/).
+                // property at runtime (this one, frontend/console/dev/).
                 overlay.source = "dev/FakeSettingsOverlay.qml"
                 overlay.visible = true
             } else {

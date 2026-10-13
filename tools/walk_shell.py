@@ -182,14 +182,14 @@ def main(argv=None):
     dashboard.set_remote_router(shell_bridge.input_action)
 
     engine = QQmlApplicationEngine()
-    engine.addImportPath(str(REPO / "car"))
+    engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     ctx = engine.rootContext()
     for name, obj in (("dashboard", dashboard), ("admin", admin), ("shell", shell_bridge), ("timing", timing)):
         ctx.setContextProperty(name, obj)
     dashboard._appEngine = engine
-    engine.load(str(REPO / "car" / "DashWindow.qml"))
+    engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     win = engine.rootObjects()[0]
     splash = win.findChild(QObject, "splash")
     if splash is not None:
