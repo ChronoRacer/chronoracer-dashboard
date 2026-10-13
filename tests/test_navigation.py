@@ -26,7 +26,7 @@ STYLE, POSITION, CHANNEL = MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHA
 
 # How the seven modules map onto the machine (backend/dash/modules.py knows
 # `styles` and `configKind`; `positions` is what each module's own
-# _positionRows() returns — see car/console/modules/*.qml).
+# _positionRows() returns — see frontend/console/modules/*.qml).
 MODULE_SHAPES = {
     "nadzor": (2, 1),   # + the "okno" row in style 2 → 2 positions there
     "jeden": (3, 1),
@@ -312,7 +312,7 @@ def test_takeover_ok_consumes_false_when_flag_overlay_already_active():
 
 def _level_after(level, action):
     """Where the module ends up after executing `action` — the QML side's
-    half of the same press (car/console/modules/*.qml)."""
+    half of the same press (frontend/console/modules/*.qml)."""
     return {"enter_positions": POSITION, "enter_channel": CHANNEL,
             "apply_channel": POSITION, "back_positions": POSITION,
             "back_style": STYLE}.get(action, level)

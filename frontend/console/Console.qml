@@ -4,7 +4,7 @@ import ".."
 
 // Console shell: verdict strip / current view / nav rail, plus the legacy
 // overlay Loaders (Settings, sensor list, driver profile/messages, GPS map)
-// carried over from car/DashContent.qml so main.py's `_set_overlay` keeps
+// carried over from frontend/DashContent.qml so main.py's `_set_overlay` keeps
 // working once this replaces it (Task 12). Only rendered through
 // tools/render_console.py for now — DashContent.qml stays the live UI.
 Item {

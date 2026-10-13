@@ -13,7 +13,7 @@ def test_every_fake_name_exists_on_real_admin():
 
 
 def test_console_qml_only_uses_declared_api():
-    root = pathlib.Path("car/console")
+    root = pathlib.Path("frontend/console")
     used_d, used_a = set(), set()
     for f in root.rglob("*.qml") if root.exists() else []:
         t = f.read_text()

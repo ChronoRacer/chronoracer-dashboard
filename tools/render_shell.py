@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 render_shell.py — render one app-shell state (docs/design/shell-scenarios/*.json,
-i.e. Navigator.snapshot()) to a PNG, offscreen: car/shell/ShellView.qml with a
+i.e. Navigator.snapshot()) to a PNG, offscreen: frontend/shell/ShellView.qml with a
 fake `shell` context property. No hardware, no main.py.
 
     ./venv/bin/python tools/render_shell.py STATE.json OUT.png [--size 1280x400]
                                             [--after-ms 400] [--strict]
     ./venv/bin/python tools/render_shell.py STATE.json OUT.png --window [--timing TIMING.json]
 
-`--window` renders the whole car/DashWindow.qml instead: the REAL gauge dash
+`--window` renders the whole frontend/DashWindow.qml instead: the REAL gauge dash
 (main.Dashboard with the Corolla's channels and a few sample values, in a
 throw-away directory so no device file is touched), the race strip fed from
 TIMING.json, and the shell on top — how a drive or a race looks.
@@ -31,7 +31,7 @@ def build_arg_parser():
     p.add_argument("--size", default="1280x400")
     p.add_argument("--after-ms", type=int, default=400, dest="after_ms")
     p.add_argument("--strict", action="store_true")
-    p.add_argument("--window", action="store_true", help="render car/DashWindow.qml with the real dash")
+    p.add_argument("--window", action="store_true", help="render frontend/DashWindow.qml with the real dash")
     p.add_argument("--timing", default=None, help="race-strip state JSON (with --window)")
     return p
 
@@ -106,7 +106,7 @@ def _render_window(args, state, width, height):
         "sectors": _prop("sectors", "QVariantList")})
 
     engine = QQmlApplicationEngine()
-    engine.addImportPath(str(REPO / "car"))
+    engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(errs))
     shell, timing = FakeShell(state), FakeTiming()
@@ -114,9 +114,9 @@ def _render_window(args, state, width, height):
     for name, obj in (("dashboard", dash), ("admin", admin), ("shell", shell), ("timing", timing)):
         ctx.setContextProperty(name, obj)
     dash._appEngine = engine
-    engine.load(str(REPO / "car" / "DashWindow.qml"))
+    engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     if not engine.rootObjects():
-        print("[render_shell] car/DashWindow.qml did not load", file=sys.stderr)
+        print("[render_shell] frontend/DashWindow.qml did not load", file=sys.stderr)
         return 1
     win = engine.rootObjects()[0]
     splash = win.findChild(QObject, "splash")
@@ -185,13 +185,13 @@ def main(argv=None):
 
     shell = FakeShell(state)
     view = QQuickView()
-    view.engine().addImportPath(str(REPO / "car"))
+    view.engine().addImportPath(str(REPO / "frontend"))
     view.setColor(QColor("#0A0E14"))
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
     view.rootContext().setContextProperty("shell", shell)
     warnings = []
     view.engine().warnings.connect(lambda errs: warnings.extend(errs))
-    view.setSource(QUrl.fromLocalFile(str(REPO / "car" / "shell" / "ShellView.qml")))
+    view.setSource(QUrl.fromLocalFile(str(REPO / "frontend" / "shell" / "ShellView.qml")))
     view.resize(width, height)
     if view.status() == QQuickView.Status.Error:
         for e in view.errors():

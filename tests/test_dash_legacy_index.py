@@ -11,7 +11,7 @@ import re
 import main
 from backend.dash.modules import MODULES
 
-DASH = pathlib.Path(__file__).resolve().parents[1] / "car" / "DashContent.qml"
+DASH = pathlib.Path(__file__).resolve().parents[1] / "frontend" / "DashContent.qml"
 
 
 def _legacy_files():

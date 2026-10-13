@@ -33,11 +33,11 @@ Item {
         for (var i = 0; i < reg.length; i++) if (reg[i].id === mid) return reg[i].file
         return ""
     }
-    // moduleRegistry.file is car/-relative ("console/modules/Nadzor.qml") —
+    // moduleRegistry.file is frontend/-relative ("console/modules/Nadzor.qml") —
     // that's what the *legacy* DashWindow loader would need if it ever read
     // `file` (it doesn't; main.py's _apply_profile uses legacyFile so the
     // production dash is unaffected by this registry switch). SlotHost
-    // itself lives in car/console/, so it resolves relative to *itself* —
+    // itself lives in frontend/console/, so it resolves relative to *itself* —
     // strip the leading "console/" to get there.
     function _localSource(file) { return file.replace(/^console\//, "") }
 

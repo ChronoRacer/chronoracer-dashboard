@@ -1,6 +1,6 @@
 """Offscreen QML render harness.
 
-Renders any car/**/*.qml file to a PNG, driven by a fake `dashboard`/`admin`
+Renders any frontend/**/*.qml file to a PNG, driven by a fake `dashboard`/`admin`
 backend seeded from a scenario JSON file (tools/fake_backend.py) — no real
 hardware, OBD data or MQTT needed. Meant for eyeballing QML changes (see
 docs/design/renders/) and for design review, not for automated pixel tests.
@@ -43,7 +43,7 @@ when a render needs more time to settle (an animation, a delayed splash
 dismissal) than the default window allows.
 
 `--bg` sets the QQuickView's window background colour (default `#0A0E14`, the
-dash's dark ground) — most car/*.qml roots are `color: "transparent"`, so
+dash's dark ground) — most frontend/*.qml roots are `color: "transparent"`, so
 without this every render would come out on a plain white background,
 misrepresenting the dark dash.
 
@@ -85,7 +85,7 @@ def _parse_set_value(raw):
 
 
 def build_arg_parser():
-    parser = argparse.ArgumentParser(description="Render a car/ QML file offscreen to a PNG.")
+    parser = argparse.ArgumentParser(description="Render a frontend/ QML file offscreen to a PNG.")
     parser.add_argument("qml_file")
     parser.add_argument("scenario_json")
     parser.add_argument("out_png")
@@ -151,9 +151,9 @@ def main(argv=None):
             return 1
 
     view = QQuickView()
-    # `import console 1.0` (car/console/qmldir) resolves via this import path.
-    view.engine().addImportPath(str(REPO_ROOT / "car"))
-    # Most car/*.qml roots are `color: "transparent"`; without an explicit
+    # `import console 1.0` (frontend/console/qmldir) resolves via this import path.
+    view.engine().addImportPath(str(REPO_ROOT / "frontend"))
+    # Most frontend/*.qml roots are `color: "transparent"`; without an explicit
     # window colour the offscreen grab comes out on Qt's default white
     # background, misrepresenting the dark dash. --bg (default #0A0E14).
     view.setColor(bg_color)

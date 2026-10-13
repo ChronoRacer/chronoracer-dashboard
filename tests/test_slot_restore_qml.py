@@ -1,6 +1,6 @@
 """
 Issue #2: after start a slot showed another slot's channel (middle gauge set to
-Fuel came up as RPM). Each real car/*.qml module is loaded the way
+Fuel came up as RPM). Each real frontend/*.qml module is loaded the way
 DashContent.qml loads it — Loader first, sectionIndex assigned in onLoaded,
 i.e. after the module's Component.onCompleted — against the real Dashboard.
 Offscreen, no window.
@@ -21,7 +21,7 @@ from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
 
-CAR = pathlib.Path(__file__).resolve().parents[1] / "car"
+FRONTEND = pathlib.Path(__file__).resolve().parents[1] / "frontend"
 
 # Slot i loads the module, then gets its index — as DashContent's loaders do.
 HARNESS = """
@@ -72,15 +72,15 @@ def _load(qapp, tmp_repo, module, configs):
     bus = TelemetryBus()
     dm = DriverManager(bus)
     dm.add_config(None, "Test", [{"module": 1, "config": c} for c in configs])
-    car = load_profile("corolla_hev", root=str(CAR.parent), limits_path=str(tmp_repo / "car_limits.json"))
+    car = load_profile("corolla_hev", root=str(FRONTEND.parent), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     d = main.Dashboard(bus, StateStore(bus), OverlayManager(bus, registry.thresholds()), dm,
                        ChartDataService(bus), registry=registry)
     engine = QQmlEngine()
     engine.rootContext().setContextProperty("dashboard", d)
     comp = QQmlComponent(engine)
-    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(CAR / module)).toString()}).encode(),
-                 QUrl.fromLocalFile(str(CAR / "harness.qml")))
+    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(FRONTEND / module)).toString()}).encode(),
+                 QUrl.fromLocalFile(str(FRONTEND / "harness.qml")))
     root = comp.create()
     assert root is not None, comp.errors()
     qapp.processEvents()

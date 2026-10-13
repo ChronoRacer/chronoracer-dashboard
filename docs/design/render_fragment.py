@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render one fragment of docs/design/console-mockup.html to a PNG via
-headless Chromium, so it can be eyeballed next to a car/console/*.qml render
+headless Chromium, so it can be eyeballed next to a frontend/console/*.qml render
 from tools/render_console.py (same mockup, cropped to the piece being built).
 
 Usage:

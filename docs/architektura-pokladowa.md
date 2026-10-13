@@ -139,14 +139,14 @@ DashWindow.qml        okno na HDMI-A-1, 1280×400
  │   ├─ loaderMiddle  ──► np. four_gauges.qml   (4 kafle)
  │   └─ loaderRight   ──► np. map_slot.qml      (mapa GPS)
  ├─ RaceStrip.qml     pasek okrążeń nad zegarami (tylko Wyścig; zegary dostają 348 px)
- └─ ShellView.qml     menu główne i jego strony, dialogi, komunikaty (car/shell/)
+ └─ ShellView.qml     menu główne i jego strony, dialogi, komunikaty (frontend/shell/)
 ```
 Kontekst QML: `dashboard` (zegary), `admin` (czasy wyścigu z pit-wallu), `shell` (stan menu,
 `backend/shell/bridge.py`), `timing` (pasek okrążeń, `backend/app/timing_bridge.py`).
 `Loader` działa jak `<iframe>` z podmienianym `src`. Kafel co 50 ms pobiera słownik
 (`Timer` w `four_gauges.qml`), a napis jest z nim powiązany.
 
-W repo jest też **nowy interfejs „konsola”** (`car/console/`): 5 widoków (Przegląd, Boks, Stint,
+W repo jest też **nowy interfejs „konsola”** (`frontend/console/`): 5 widoków (Przegląd, Boks, Stint,
 Zjazd, Diagnostyka), 7 modułów ze stylami, menu modułu w trzech krokach. Jest prawie skończony,
 ale okno nie jest na niego przełączone. Projektowano go pod MX-5 (moduł opon, progi).
 Stary moduł sześciu kanałów (`six_data.qml`) wybiera kanały po numerze z listy czujników
@@ -174,7 +174,7 @@ klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")  
 ```
 
 - **Ekrany w Pythonie** (`backend/shell/` szkielet, `backend/screens/` ekrany aplikacji): każdy
-  ekran ma stan i obsługę klawiszy, a QML (`car/shell/`) rysuje tylko słownik `view()`. Testy bez Qt;
+  ekran ma stan i obsługę klawiszy, a QML (`frontend/shell/`) rysuje tylko słownik `view()`. Testy bez Qt;
   ten sam stan idzie do lustra pit-wallu (`display_state.ui.shell`).
 - **Tryb = tylko jazda**: w Jeździe i Wyścigu klawisze zmieniają układ (↑↓, 7/9, cyfry 1–8),
   potwierdzają alarm (OK/ESC, gdy jest) albo pytają o koniec (ESC bez alarmu, +). Edycja zegarów jest
@@ -395,11 +395,11 @@ Pilnuje tego `tests/test_import_layout.py`.
 |---|---|
 | `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML zegarów), uruchomienie serwisów |
 | `backend/app/wiring.py`, `backend/screens/factory.py` | złożenie menu, trybów, torów i sesji; który ekran z czym |
-| `car/shell/ShellView.qml`, `car/DashWindow.qml` | strony menu i okno (menu albo zegary) |
+| `frontend/shell/ShellView.qml`, `frontend/DashWindow.qml` | strony menu i okno (menu albo zegary) |
 | `config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
 | `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
 | `backend/dash/modules.py` | numery modułów ekranu → pliki QML |
 | `driver_profiles.json` | profile kierowców i układy ekranu |
-| `car/DashContent.qml`, `car/four_gauges.qml`, `car/single_gauge.qml` | ekran |
+| `frontend/DashContent.qml`, `frontend/four_gauges.qml`, `frontend/single_gauge.qml` | ekran |
 | `obd_logs/corolla_2026-10-03/README.md` | co i jak rozkodowaliśmy w Corolli |

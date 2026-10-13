@@ -1,6 +1,6 @@
 """
 The app shell: a stack of screens written in plain Python (state + key
-handling), drawn by QML from each screen's view() dict (car/shell/).
+handling), drawn by QML from each screen's view() dict (frontend/shell/).
 
   screen.py     Screen, the Nav contract screens use to move around
   navigator.py  Navigator — the stack, input routing, the snapshot QML draws

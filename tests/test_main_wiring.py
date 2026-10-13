@@ -122,7 +122,7 @@ def test_a_race_arms_the_timer_with_the_track(app):
 
 
 def test_window_loads_the_way_main_loads_it(app, qapp):
-    """car/DashWindow.qml with the import path and the four context
+    """frontend/DashWindow.qml with the import path and the four context
     properties main() gives it (review 2026-10-07: without the import path
     the window doesn't load at all) — no QML warning, menu on screen."""
     from PySide6.QtCore import QObject
@@ -137,14 +137,14 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
                               fuel_provider=lambda: 0.0, lap_times_provider=lambda: [])
     bridge, timing = ShellBridge(shell.navigator, mirror=dashboard.report_ui), TimingBridge(bus)
     engine = QQmlApplicationEngine()
-    engine.addImportPath(str(REPO / "car"))
+    engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     for name, obj in (("dashboard", dashboard), ("admin", admin), ("shell", bridge), ("timing", timing)):
         engine.rootContext().setContextProperty(name, obj)
     dashboard._appEngine = engine
-    engine.load(str(REPO / "car" / "DashWindow.qml"))
-    assert engine.rootObjects(), "car/DashWindow.qml did not load"
+    engine.load(str(REPO / "frontend" / "DashWindow.qml"))
+    assert engine.rootObjects(), "frontend/DashWindow.qml did not load"
     window = engine.rootObjects()[0]
     dashboard._apply_profile()
     for _ in range(5):
