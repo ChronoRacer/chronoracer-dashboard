@@ -1,7 +1,6 @@
 """Fixes from the final review of the car-channels branch (2026-10-06)."""
 import json
 import pathlib
-import threading
 
 from backend.cars.profile import CarProfile, load_profile
 from backend.cars.sources import start_sources
@@ -94,19 +93,3 @@ def test_skipped_and_duplicate_channels_are_not_published(monkeypatch):
     seen.clear()
     start_sources(CarProfile("t", {"sources": [{"type": "a"}, {"type": "b"}]}, "/nonexistent"), bus, {})
     assert seen == ["x"]                                   # only the first owner
-
-
-# Important 5 — no empty definitions before the registry is known
-def test_definitions_wait_for_the_registry(tmp_path):
-    from backend.mqtt.mqtt_service import MqttTelemetryService
-    class Client:
-        def __init__(self): self.sent = []
-        def publish(self, topic, payload, qos=0): self.sent.append(payload)
-    s = MqttTelemetryService.__new__(MqttTelemetryService)
-    s._client, s._topic_comm, s._qos, s._car_key = Client(), "c", 1, "car"
-    s._lock, s._last_defs_ts, s._connected = threading.Lock(), 0.0, True
-    s._controls = type("C", (), {"describe": lambda self: []})()
-    s._publish_definitions()
-    assert s._client.sent == []
-    s.set_registry(ChannelRegistry(_car(tmp_path), poll_channels()))
-    assert json.loads(s._client.sent[-1])["sensors"]

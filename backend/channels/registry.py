@@ -2,7 +2,7 @@
 registry.py — the one list every consumer uses: channel descriptions
 (definitions.py) + this car's limits (CarProfile) + what the running sources
 publish. Dash menus, alarms, the status-strip verdict, diagnostics, the drive
-store and the MQTT definitions all read from here.
+store and the uplink all read from here.
 """
 import json
 import os

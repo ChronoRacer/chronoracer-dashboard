@@ -143,7 +143,7 @@ pre .n { color: var(--code-num); }
       <div class="it"><b>Zegary</b><small>menu = kanały z działających źródeł</small></div>
       <div class="it"><b>Alarmy</b><small>progi z profilu auta</small></div>
       <div class="it"><b>Zapis jazdy</b><small>SQLite + surowe odpowiedzi</small></div>
-      <div class="it"><b>MQTT</b><small>serwer, gdy włączone</small></div>
+      <div class="it"><b>Kafka</b><small>Chronoracer, gdy włączone</small></div>
     </div>
   </div>
   <p>Każda część wie tylko o swojej sąsiadce. Zegar nie wie, czy temperatura przyszła z OBD Corolli, czy z ramki CAN Mazdy. Źródło nie wie, jak wygląda ekran. Auto zmienia się w jednym miejscu: w pliku profilu.</p>
@@ -300,7 +300,7 @@ pre .n { color: var(--code-num); }
       <p style="font-size:14px">Progi z profilu auta. Corolla: żółty 105, czerwony 113. Mazda: 108 / 111. Kod alarmu jest jeden dla obu.</p>
     </div>
     <div class="card" style="align-content:start">
-      <h3>MQTT (serwer)</h3>
+      <h3>Serwer</h3>
 <pre style="font-size:12px"><span class="key">"coolantTempC"</span>: <span class="n">60</span></pre>
       <p style="font-size:14px">Dziś serwer dostaje to pole tylko z Mazdy. Corolla wysyła <code>obd_coolant_temp</code>, które ląduje w „extra”. Po ujednoliceniu obie dają <code>coolantTempC</code>.</p>
     </div>
@@ -344,7 +344,7 @@ pre .n { color: var(--code-num); }
     <div class="file"><code>backend/data_sources/toyota_poll_service.py</code><span>tabele pytań Corolli (moduł, pytanie, dekoder) + <code>channels()</code></span></div>
     <div class="file"><code>backend/data_sources/*</code><span>RaceBox, TPMS, symulator, Pico: każde z <code>channels()</code></span></div>
     <div class="file"><code>main.py · frontend/*.qml</code><span>ekran bierze jedną listę kanałów i progi z profilu</span></div>
-    <div class="file"><code>backend/mqtt/mqtt_service.py</code><span>pola serwera z nowych nazw; tylko kanały auta</span></div>
+    <div class="file"><code>backend/kafka/</code><span>klucz wiadomości z <code>kafka_id</code>; tylko opisane kanały</span></div>
     <div class="file"><code>driver_profiles.json · drives.db</code><span>jednorazowe przetłumaczenie starych nazw; stare nagrania zostają, eksport je tłumaczy</span></div>
   </div>
 </section>

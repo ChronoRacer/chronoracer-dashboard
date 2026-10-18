@@ -2,7 +2,7 @@
 
 Renders any frontend/**/*.qml file to a PNG, driven by a fake `dashboard`/`admin`
 backend seeded from a scenario JSON file (tools/fake_backend.py) — no real
-hardware, OBD data or MQTT needed. Meant for eyeballing QML changes (see
+hardware, OBD data or network needed. Meant for eyeballing QML changes (see
 docs/design/renders/) and for design review, not for automated pixel tests.
 
 Usage:

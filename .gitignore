@@ -12,7 +12,6 @@ venv/
 *.egg-info/
 
 # ── Runtime state / session (device-local) ────────────────────────────────
-mqtt_session.json
 timer_state.json
 race_config.json
 ui_settings.json

@@ -1,8 +1,8 @@
 """
 route_extra_command — routing for the five pit-wall commands added in Task 9
 (tire_targets, fuel_per_lap, pit_target, view, night). Kept separate from the
-big if/elif chain in mqtt_service._handle_command so it's trivially unit
-testable without an MQTT client / Qt event loop.
+big if/elif chain of the old uplink so it's trivially unit
+testable without a network client / Qt event loop.
 
 Each command maps `(ctype, body)` -> `(bus_topic, payload)` for
 TelemetryBus.publish, or None when the command/body isn't recognised (the

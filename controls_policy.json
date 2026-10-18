@@ -1,5 +1,5 @@
 {
-  "_opis": "Kto może zmieniać każde ustawienie/akcję: local = samochód (klawiatura, menu), remote = pit-wall (MQTT). true = wolno, false = odrzucone. Brak wpisu = wolno z obu stron. Lista ustawień: backend/controls.py (CONTROLS).",
+  "_opis": "Kto może zmieniać każde ustawienie/akcję: local = samochód (klawiatura, menu), remote = pit-wall (zdalnie). true = wolno, false = odrzucone. Brak wpisu = wolno z obu stron. Lista ustawień: backend/controls.py (CONTROLS).",
   "flag": {
     "local": true,
     "remote": true

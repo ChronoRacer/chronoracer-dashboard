@@ -28,7 +28,6 @@ LEGACY_TOP = {
     "telemetry_bus", "state_store",
     "sensor_catalog", "sensor_profiles", "thresholds",
     "drive_store", "local_csv_logger",
-    "mqtt_service", "mqtt_outbox",
     "lap_timing_service", "track_profile_service", "timers", "stintstats", "stopdetect",
     "verdict", "display_state", "overlay_manager", "inbox", "modules", "chart_service",
     "projection", "driver_manager", "diag", "ackflash", "fonts", "ui_settings",
@@ -93,13 +92,8 @@ def test_tool_scripts_still_start(tool):
     assert r.returncode == 0, r.stderr
 
 
-def test_race_config_path_is_repo_root():
-    from backend.mqtt import mqtt_service
-    assert pathlib.Path(mqtt_service.RACE_CONFIG_PATH).resolve() == REPO / "race_config.json"
-
-
 PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "channels", "cars",
-            "recording", "mqtt", "race", "dash", "tracks", "timing", "sessions", "app", "shell", "modes", "screens", "gps")
+            "recording", "kafka", "race", "dash", "tracks", "timing", "sessions", "app", "shell", "modes", "screens", "gps")
 
 
 @pytest.mark.parametrize("package", PACKAGES)

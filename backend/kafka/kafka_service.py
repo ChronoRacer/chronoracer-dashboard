@@ -15,9 +15,9 @@ Bridges the in-process TelemetryBus to the race Kafka's public listener:
     in-memory send queue so a 4G blip does not lose the last
     `message.timeout.ms` of data. Nothing is persisted to disk here.
 
-Unlike the MQTT uplink this sends every reading, not a 4 Hz snapshot of the
-last values: Core needs real sample times, and a repeated stale value would
-be a false reading in the race database.
+This sends every reading, not a periodic snapshot of the last values: Core
+needs real sample times, and a repeated stale value would be a false reading
+in the race database.
 """
 import threading
 import time
@@ -29,6 +29,7 @@ from backend.kafka import avro_codec
 from backend.kafka.batcher import MAX_WINDOW_NS, SensorBatcher
 
 _LOG_EVERY_S = 10.0
+_UNHEALTHY_AFTER_ERROR_S = 30.0   # link shown bad this long after a failure
 
 
 def build_producer_config(bootstrap: str, *, security: str, client_id: str, oauth: dict | None,
@@ -81,6 +82,7 @@ class KafkaTelemetryService:
         self._lock = threading.Lock()
         self._stats = {"batches": 0, "readings": 0, "skipped": 0, "dropped": 0, "delivery_errors": 0}
         self._last_log = 0.0
+        self._last_error = None            # monotonic of the last drop / delivery error
         self._running = False
         self._thread: threading.Thread | None = None
         self._bootstrap = bootstrap
@@ -118,6 +120,19 @@ class KafkaTelemetryService:
     def stats(self) -> dict:
         with self._lock:
             return dict(self._stats)
+
+    def link_state(self) -> dict:
+        """stats() plus `running` and `healthy` (running and no dropped batch or
+        delivery error in the last 30 s) — for the diag row and the dash's
+        server dot. librdkafka reconnects on its own; a failure is only
+        visible here once a batch is dropped or reported undelivered."""
+        with self._lock:
+            st = dict(self._stats)
+            last_err = self._last_error
+        st["running"] = self._running
+        st["healthy"] = self._running and (last_err is None or
+                                           time.monotonic() - last_err >= _UNHEALTHY_AFTER_ERROR_S)
+        return st
 
     # ── Bus → batcher ─────────────────────────────────────────────────────────
 
@@ -160,6 +175,8 @@ class KafkaTelemetryService:
             self._stats["batches"] += sent
             self._stats["readings"] += readings
             self._stats["dropped"] += dropped
+            if dropped:
+                self._last_error = time.monotonic()
         if dropped:
             self._log(f"{dropped} batches dropped, send queue full")
 
@@ -167,6 +184,7 @@ class KafkaTelemetryService:
         if err is not None:
             with self._lock:
                 self._stats["delivery_errors"] += 1
+                self._last_error = time.monotonic()
             self._log(f"delivery failed: {err}")
 
     def _loop(self) -> None:

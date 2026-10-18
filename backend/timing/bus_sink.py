@@ -1,6 +1,6 @@
 """
 BusTimingSink — the lap timer's results on the TelemetryBus, for everything
-that listens there: the dash's lap display, the MQTT uplink (lap number), the
+that listens there: the dash's lap display, the uplink (lap number), the
 session record (backend/recording/drive_store.py stores each lap) and the
 timing bridge of the race strip.
 
@@ -11,7 +11,7 @@ Topics (docs/superpowers/specs/2026-10-07-menu-glowne-design.md §2.5):
   event/sector_crossed  {lap_num, sector, sector_time}         sector 1-based
   event/lap_completed   {lap_num, lap_time, sectors: [...], s1, s2, s3, valid, certain, best_lap_time}
                         sectors: one per sector, None = gate missed; s1..s3 = the
-                        first three, as the old lap timer sent them (dash, MQTT)
+                        first three, as the old lap timer sent them (dash, uplink)
   sensor/gps_lap_distance   m from the start/finish
   sensor/gps_track_progress 0..1 of the lap (0 on a track without a centre line)
   sensor/gps_delta_best     s against the best lap (+ = slower) — only when known

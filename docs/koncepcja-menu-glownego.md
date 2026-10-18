@@ -2,9 +2,8 @@
 
 Data: 2026-10-07 · status: **zbudowane na gałęzi `feature/menu-glowne`** (worktree
 `~/dashboard_app_menu`), do przejrzenia przez kierowcę, **nie wdrożone w aucie** · projekt
-techniczny: `docs/superpowers/specs/2026-10-07-menu-glowne-design.md`, plan:
-`docs/superpowers/plans/2026-10-07-menu-glowne.md` · powiązane: issue #3 (nawigacja, menu, profile
-i układy)
+techniczny: `docs/superpowers/specs/2026-10-07-menu-glowne-design.md` · powiązane: issue #3
+(nawigacja, menu, profile i układy)
 
 > Co z tej koncepcji zbudowano i jakie założenia przyjęto bez kierowcy: projekt techniczny,
 > sekcja „Założenia podjęte samodzielnie”. Pytanie „zachować sesję?” przy wyjściu z trybu —

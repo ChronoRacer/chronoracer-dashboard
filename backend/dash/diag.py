@@ -95,17 +95,22 @@ def _modem_row(network_name, signal_strength) -> dict:
     return {"name": "Modem / Wi-Fi", "state": state, "detail": f"{network_name} · {bars} {word}"}
 
 
-def _link_row(server_connected, outbox_depth) -> dict:
-    state = "ok" if server_connected else "bad"
-    detail = "outbox pusty" if outbox_depth == 0 else f"outbox {outbox_depth}"
-    return {"name": "Łącze z boksem", "state": state, "detail": detail}
+def _link_row(link) -> dict:
+    """Chronoracer uplink: off when the producer is not running, bad while it
+    has had a delivery error or a dropped batch recently, else ok."""
+    if not link:
+        return {"name": "Łącze z boksem", "state": "off", "detail": "Kafka wyłączona"}
+    errors = link["dropped"] + link["delivery_errors"]
+    detail = f"{link['batches']} paczek" + (f", {errors} błędów" if errors else "")
+    return {"name": "Łącze z boksem", "state": "ok" if link["healthy"] else "bad", "detail": detail}
 
 
 def diag_rows(*, values, stamps, now, catalog, gps_enabled, network_name, signal_strength,
-              server_connected, outbox_depth, tpms_stale_secs=600.0) -> list[dict]:
+              link, tpms_stale_secs=600.0) -> list[dict]:
     """[{"name","state":"ok|off|bad","detail"}] — one row per data source, in
     display order: engine CAN, the slow diagnostic-PID poll, the two private-CAN
-    body nodes, TPMS, GPS, the cellular/Wi-Fi link, and the pit-wall MQTT link."""
+    body nodes, TPMS, GPS, the cellular/Wi-Fi link, and the Chronoracer Kafka link
+    (`link` = KafkaTelemetryService.link_state(), None when the producer is off)."""
     return [
         _obd_row(values, stamps, now, catalog),
         _poll_row(values, stamps, now, catalog),
@@ -114,5 +119,5 @@ def diag_rows(*, values, stamps, now, catalog, gps_enabled, network_name, signal
         _tpms_row(values, stamps, now, catalog, tpms_stale_secs),
         _gps_row(values, stamps, now, catalog, gps_enabled),
         _modem_row(network_name, signal_strength),
-        _link_row(server_connected, outbox_depth),
+        _link_row(link),
     ]

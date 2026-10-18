@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-toyota_poll_probe.py — run ToyotaPollService on its own (no dash, no MQTT) and
+toyota_poll_probe.py — run ToyotaPollService on its own (no dash, no uplink) and
 print what it publishes plus the real fast-cycle rate. The on-car check for the
 Corolla profile.
 
