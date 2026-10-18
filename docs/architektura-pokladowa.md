@@ -154,7 +154,7 @@ analogowych, więc nie pokaże kanałów OBD. Nowy `Szesc.qml` czyta po nazwie.
 
 ## Menu główne, tryby i sesje (2026-10-07)
 
-Projekt: `docs/superpowers/specs/2026-10-07-menu-glowne-design.md` (wymagania kierowcy:
+Projekt: `docs/specs/2026-10-07-menu-glowne-design.md` (wymagania kierowcy:
 `docs/koncepcja-menu-glownego.md`).
 
 Aplikacja startuje na **menu głównym** (Jazda, Wyścig, Tory, Samochód, Sesje, Ustawienia). Nic nie

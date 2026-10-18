@@ -83,7 +83,7 @@ def _migrate_v1_to_v2(data: dict) -> dict:
 
 
 def _migrate_v2_to_v3(data: dict) -> dict:
-    """Channel keys renamed to what they measure (docs/superpowers/specs/2026-10-06-kanaly-auta-design.md)."""
+    """Channel keys renamed to what they measure (docs/specs/2026-10-06-kanaly-auta-design.md)."""
     from backend.channels.definitions import rename
     for profile in data.get("profiles", {}).values():
         for cfg in profile.get("configs", []):

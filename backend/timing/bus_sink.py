@@ -4,7 +4,7 @@ that listens there: the dash's lap display, the uplink (lap number), the
 session record (backend/recording/drive_store.py stores each lap) and the
 timing bridge of the race strip.
 
-Topics (docs/superpowers/specs/2026-10-07-menu-glowne-design.md §2.5):
+Topics (docs/specs/2026-10-07-menu-glowne-design.md §2.5):
   event/timing_reset    {track: name | None, sectors: n}       armed (n sectors) / disarmed (0)
   event/lap_started     {lap_num, t}                           t = sample time (GPS time of
                                                                week, s) — not the wall clock

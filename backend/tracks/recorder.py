@@ -7,7 +7,7 @@ editor then places the start/finish and the sector gates along that line, and
 build_track() turns it into a Track: gates square to the direction of travel,
 the centre line = one lap from the start/finish, simplified. The editor sees
 the same metric frame build_track() works in, through trace_xy() and loop_xy().
-(docs/superpowers/specs/2026-10-07-menu-glowne-design.md §1.6)
+(docs/specs/2026-10-07-menu-glowne-design.md §1.6)
 
 "Ustaw linie od nowa" (re-place the gates of a saved track) runs the same
 editor on the track's centre line wrapped in a RecordedTrace.

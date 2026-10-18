@@ -11,7 +11,7 @@ The old `track_profiles` table (centre + heading + width per line, at most two
 sectors) is carried over once, the first time the file is opened; the table
 itself is left as it was. Edits are rare, so every call opens and closes its
 own connection — nothing is cached and nothing stays locked.
-(docs/superpowers/specs/2026-10-07-menu-glowne-design.md §1.4)
+(docs/specs/2026-10-07-menu-glowne-design.md §1.4)
 """
 from __future__ import annotations
 
