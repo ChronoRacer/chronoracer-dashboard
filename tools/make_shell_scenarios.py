@@ -6,7 +6,7 @@ reviewing the QML (frontend/shell/) without the car: docs/design/shell-scenarios
 Most states are snapshots of the REAL screens (backend/shell, backend/screens)
 driven with fake data, so the QML is built against exactly what Python sends;
 pages whose screens come later are written by hand to the spec
-(docs/superpowers/specs/2026-10-07-menu-glowne-design.md §5.5).
+(docs/specs/2026-10-07-menu-glowne-design.md §5.5).
 
     ./venv/bin/python tools/make_shell_scenarios.py          # rewrite the JSON files
 """

@@ -4,7 +4,7 @@ Track files: the "electra-track" JSON format, version 1.
 One format for every way a track travels — a pendrive today, the pit wall or
 the server later — and the same bytes are what the in-car repository stores,
 so there is exactly one (de)serialisation of a Track to get right
-(docs/superpowers/specs/2026-10-07-menu-glowne-design.md §1.3).
+(docs/specs/2026-10-07-menu-glowne-design.md §1.3).
 
 A file is foreign input: anything wrong with it becomes a TrackFormatError
 whose message the driver can read (Polish), never a crash. Other formats

@@ -1,6 +1,6 @@
 """
 GateLapTimer — laps and sectors from GPS samples crossing the track's gates
-(docs/superpowers/specs/2026-10-07-menu-glowne-design.md §2.3).
+(docs/specs/2026-10-07-menu-glowne-design.md §2.3).
 
 Each step between two fixes is a segment in the track's flat metres; a gate
 is crossed when that segment meets it going forward (cross(b − a, motion) > 0

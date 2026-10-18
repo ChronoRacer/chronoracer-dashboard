@@ -6,7 +6,7 @@ import pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from backend.channels.definitions import RENAMES  # noqa: E402
 
-SKIP_DIRS = {"venv", ".git", "__pycache__", "obd_logs", "superpowers", "node_modules", "fixtures", ".superpowers"}
+SKIP_DIRS = {"venv", ".git", "__pycache__", "obd_logs", "node_modules", "fixtures"}
 SKIP_FILES = {"definitions.py", "rename_channels.py", "driver_profiles.json", "sensor_profiles.json",
               "test_channel_definitions.py", "test_profile_migration_v3.py",
               "test_driver_profiles_migration.py", "car_limits.json"}
