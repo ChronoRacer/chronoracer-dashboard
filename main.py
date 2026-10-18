@@ -35,6 +35,7 @@ from backend.dash.chart_service import ChartDataService
 from backend.race.timers import RaceTimer, StintTimer
 from backend.data_sources.replay_service import ReplayService
 from backend.mqtt.mqtt_service import MqttTelemetryService
+from backend.kafka.kafka_service import KafkaTelemetryService
 
 # sensor key -> sensorIndex: the index-addressed value array (getSensorValues),
 # read by tire_pressure.qml and the legacy sensorList
@@ -2817,6 +2818,29 @@ def main():
         )
         mqtt_service.start()
 
+    # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
+    kafka_service = None
+    if getattr(config, "KAFKA_ENABLED", False):
+        try:
+            kafka_service = KafkaTelemetryService(
+                bus,
+                bootstrap=config.KAFKA_BOOTSTRAP,
+                topic=config.KAFKA_DATA_TOPIC,
+                security=config.KAFKA_SECURITY,
+                client_id=config.KAFKA_CLIENT_ID,
+                oauth={"client_id": config.KAFKA_OAUTH_CLIENT_ID,
+                       "client_secret": config.KAFKA_OAUTH_CLIENT_SECRET,
+                       "token_url": config.KAFKA_OAUTH_TOKEN_URL,
+                       "audience": config.KAFKA_OAUTH_AUDIENCE},
+                flush_interval=config.KAFKA_FLUSH_INTERVAL,
+            )
+            kafka_service.start()
+        except Exception as e:
+            # A missing secret or a bad setting must not take the dash down:
+            # the car still drives, it just does not report to Chronoracer.
+            print("[kafka] not started:", e)
+            kafka_service = None
+
     # ── Acquisition: the car profile (cars/<car>.json) says which data sources
     # run; each announces the channels it publishes. RaceBox (GPS) is a
     # profile source too, still switchable off with RACEBOX_ENABLED. Which
@@ -2980,7 +3004,7 @@ def main():
         for name, svc in (
             ("shell", shell), ("shell_bridge", shell_bridge), ("timing_bridge", timing_bridge),
             ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
-            ("mqtt", mqtt_service), ("sources", sources),
+            ("mqtt", mqtt_service), ("kafka", kafka_service), ("sources", sources),
             ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
         ):
             if svc is None:

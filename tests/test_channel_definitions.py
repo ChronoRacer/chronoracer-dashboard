@@ -19,3 +19,31 @@ def test_gauge_channels_have_a_scale():
     for c in CHANNELS:
         if c["gauge"]:
             assert c["min"] is not None and c["max"] is not None and c["min"] < c["max"], c["key"]
+
+
+# ── kafka_id: the sensor_id on the Chronoracer Kafka `data` topic ────────────
+# Contract (chronoracer/docs/component-kafka.md): the Kafka message key is the
+# sensor id, at most 12 ASCII characters; it also becomes the Influx table name,
+# so only line-protocol-safe characters are allowed.
+import re
+
+_KAFKA_ID = re.compile(r"^[A-Za-z0-9_-]{1,12}$")
+
+def test_every_channel_has_a_kafka_id_within_the_kafka_key_limit():
+    for c in CHANNELS:
+        assert "kafka_id" in c, c["key"]
+        assert _KAFKA_ID.match(c["kafka_id"]), (c["key"], c["kafka_id"])
+
+def test_kafka_ids_are_unique_and_indexed():
+    from backend.channels.definitions import BY_KAFKA_ID
+    ids = [c["kafka_id"] for c in CHANNELS]
+    assert len(ids) == len(set(ids))
+    assert set(BY_KAFKA_ID) == set(ids)
+    assert BY_KAFKA_ID["tire_prs_fl"]["key"] == "tire_pressure_fl"
+
+def test_short_keys_keep_their_key_as_kafka_id():
+    # A key that already fits the limit is its own kafka_id, so the two names
+    # only diverge where the limit forces it.
+    for c in CHANNELS:
+        if len(c["key"]) <= 12:
+            assert c["kafka_id"] == c["key"], c["key"]

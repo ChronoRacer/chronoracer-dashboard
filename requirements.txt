@@ -1,0 +1,14 @@
+# Direct dependencies of the dashboard (venv/ is not in git). Install with:
+#   venv/bin/pip install -r requirements.txt
+PySide6==6.11.2
+paho-mqtt==2.1.0
+pyserial==3.5
+python-can==4.6.1
+bleak==3.0.2
+# Chronoracer ingest: Kafka producer (SASL_SSL + OAUTHBEARER oidc, lz4) and the
+# Avro writer for chronoracer/core/avro/sensor_data.avsc. Same pins as
+# chronoracer/core/dev-only/dev-load-test/requirements.txt.
+confluent-kafka==2.15.0
+fastavro==1.12.2
+# tests
+pytest==9.1.1

@@ -123,3 +123,38 @@ MQTT_SESSION_ID        = "cmqf872iq0002y261ksraia95"
 # only telemetry the car stores locally — the server is the system of record.
 MQTT_BUFFER_MAX        = 5000
 MQTT_OUTBOX_DB         = os.environ.get("MQTT_OUTBOX_DB", "mqtt_outbox.db")
+
+# ── Chronoracer ingest (Kafka) ────────────────────────────────────────────────
+# Every sensor reading, Avro-encoded, to the race Kafka's public listener
+# (backend/kafka/kafka_service.py). Contract: chronoracer/docs/component-kafka.md.
+# OFF by default; KAFKA_ENABLED=1 turns it on.
+KAFKA_ENABLED          = os.environ.get("KAFKA_ENABLED", "0") == "1"
+# Public Kafka host:port. The hostname and certificate are fixed across races;
+# only the IP behind the name changes (Relay `status` reports both once the
+# race is ready). For the local dev broker use localhost:9092 + plaintext.
+KAFKA_BOOTSTRAP        = os.environ.get("KAFKA_BOOTSTRAP", "ingest.chronoracer.live:9094")
+# "sasl_ssl" = race Kafka (TLS + Auth0 client credentials); "plaintext" = the
+# dev docker Kafka from chronoracer/core/dev-only (no auth).
+KAFKA_SECURITY         = os.environ.get("KAFKA_SECURITY", "sasl_ssl")
+KAFKA_DATA_TOPIC       = "data"                 # platform.json kafka_data_topic
+KAFKA_CLIENT_ID        = os.environ.get("KAFKA_CLIENT_ID", "electra-" + MQTT_CAR_KEY)
+# Auth0 (Okta) application the track devices share — chronoracer/docs/component-okta.md.
+# Client id, token endpoint and audience are public contract values
+# (chronoracer/infra/contract/platform.json); only the secret is private.
+KAFKA_OAUTH_CLIENT_ID  = "QwcTbS7a6Tn70WZo58UIl57mDxaJZp0V"
+KAFKA_OAUTH_TOKEN_URL  = "https://chronoracer.eu.auth0.com/oauth/token"
+KAFKA_OAUTH_AUDIENCE   = "https://api.chronoracer.com"
+# The secret: OKTA_CLIENT_SECRET in the environment, else the gitignored
+# secrets_local.py (same file as MQTT_PASS). Never a literal here.
+KAFKA_OAUTH_CLIENT_SECRET = os.environ.get("OKTA_CLIENT_SECRET", "")
+if not KAFKA_OAUTH_CLIENT_SECRET:
+    for _mod in ("backend.secrets_local", "secrets_local"):
+        try:
+            KAFKA_OAUTH_CLIENT_SECRET = getattr(__import__(_mod, fromlist=["x"]), "OKTA_CLIENT_SECRET", "")
+        except ImportError:
+            continue
+        if KAFKA_OAUTH_CLIENT_SECRET:
+            break
+# Seconds between flushes: every tick sends one SensorBatch per sensor that
+# had readings. The Avro window caps a batch at 2 s regardless.
+KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
