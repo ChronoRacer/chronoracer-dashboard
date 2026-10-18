@@ -57,7 +57,9 @@ MAX_CONFIGS = 8
 # (sensor_profiles.DEFAULT_SENSOR_PROFILES, retired 2026-10-06), in this order.
 _LEGACY_INDEX_KEYS = ["oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl", "brake_temp_fr",
                       "brake_temp_rl", "brake_temp_rr", "tire_pressure_fl", "tire_pressure_fr",
-                      "tire_pressure_rl", "tire_pressure_rr", "ambient_temp", "simulated_temp"]
+                      "tire_pressure_rl", "tire_pressure_rr", "ambient_temp"]
+# Index 12 was the synthetic "simulated_temp" channel, removed 2026-10-18: a
+# v1 slot that showed it migrates to no sensor.
 
 
 def _migrate_v1_to_v2(data: dict) -> dict:
@@ -73,8 +75,9 @@ def _migrate_v1_to_v2(data: dict) -> dict:
                 conf = slot.setdefault("config", {})
                 conf.setdefault("style", style)
                 if isinstance(conf.get("sensors"), list):
-                    conf["sensors"] = [idx_to_key.get(s, str(s)) if isinstance(s, int) else s
-                                        for s in conf["sensors"]]
+                    conf["sensors"] = [idx_to_key[s] if isinstance(s, int) else s
+                                        for s in conf["sensors"]
+                                        if not isinstance(s, int) or s in idx_to_key]
     data["version"] = 2
     return data
 

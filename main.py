@@ -51,7 +51,6 @@ _KEY_TO_INDEX: dict[str, int] = {
     "tire_pressure_rl":     9,
     "tire_pressure_rr":     10,
     "ambient_temp":  11,
-    "simulated_temp":       12,   # synthetic channel (backend/data_sources/sim_sensor_service.py)
 }
 _N_SENSOR_SLOTS = 15
 
@@ -2819,9 +2818,9 @@ def main():
         mqtt_service.start()
 
     # ── Acquisition: the car profile (cars/<car>.json) says which data sources
-    # run; each announces the channels it publishes. RaceBox (GPS) and the
-    # simulator are profile sources too, still switchable off with
-    # RACEBOX_ENABLED / SIM_SENSOR_ENABLED. Which car: the driver's choice on
+    # run; each announces the channels it publishes. RaceBox (GPS) is a
+    # profile source too, still switchable off with RACEBOX_ENABLED. Which
+    # car: the driver's choice on
     # the car screen (car_selection.json), unless CAR_PROFILE says otherwise.
     from backend.cars.catalog import CarCatalog
     from backend.cars.profile import load_profile

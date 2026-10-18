@@ -1,9 +1,0 @@
-{
-    "name": "Symulator (test na biurku)",
-    "hidden": true,
-    "_note": "No hardware: only the synthetic channel. For desk and smoke runs (CAR_PROFILE=sim); not listed on the car screen.",
-    "sources": [
-        {"type": "sim"}
-    ],
-    "limits": {}
-}

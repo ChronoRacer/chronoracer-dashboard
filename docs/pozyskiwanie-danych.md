@@ -145,7 +145,7 @@ Jak przyspieszyć szybkie kanały:
 
 - **RaceBox Mini** przez Bluetooth: GPS, ~25 odczytów na sekundę;
 - **TPMS (ciśnienie w oponach)** przez osobną płytkę Pico;
-- **symulator**: dane udawane albo odtwarzane z zapisu, do testów.
+- **replay**: dane odtwarzane z zapisu, do testów.
 
 Ekran nie wie, skąd przychodzi wartość: każde źródło publikuje do wspólnej szyny (`TelemetryBus`).
 Zmiana auta to podmiana źródła danych, a ekran zostaje ten sam.

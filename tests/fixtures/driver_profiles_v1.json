@@ -39,7 +39,7 @@
                         {
                             "module": 0,
                             "config": {
-                                "sensorKey": "simulated_temp"
+                                "sensorKey": "water_temperature"
                             }
                         },
                         {
