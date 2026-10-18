@@ -1,7 +1,7 @@
 """
 Tests for backend/timing/bus_sink.py — BusTimingSink publishes exactly the
 topics and payloads of the spec (§2.5), including s1..s3 for the consumers
-of the old lap timer (dash, MQTT), and works end to end behind the timer.
+of the old lap timer (dash, uplink), and works end to end behind the timer.
 """
 import pytest
 

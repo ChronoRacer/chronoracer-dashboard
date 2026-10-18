@@ -19,7 +19,7 @@ actions as they are, and the screen router decides what they do elsewhere
 (e.g. "text:backspace" = Cancel, "text:3" = layout 3 —
 docs/superpowers/specs/2026-10-07-menu-glowne-design.md §5.2, §8).
 
-The pit-wall remote reaches the same handler over MQTT (`button` command) and is
+The pit-wall remote reaches the same handler (`button` command) and is
 not an input source here.
 """
 

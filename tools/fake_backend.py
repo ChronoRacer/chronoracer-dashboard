@@ -2,7 +2,7 @@
 file (see docs/design/scenarios/*.json).
 
 Lets any frontend/**/*.qml be rendered offscreen (tools/render_console.py) without
-real hardware, OBD data or MQTT. `DASHBOARD_API` / `ADMIN_API` list every
+real hardware, OBD data or network. `DASHBOARD_API` / `ADMIN_API` list every
 name QML is allowed to call on `dashboard` / `admin`; the contract test
 (tests/test_fake_backend_contract.py) keeps them honest against the real
 main.Dashboard / main.AdminBackend classes — a name only belongs here once it

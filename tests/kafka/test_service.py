@@ -75,6 +75,23 @@ def test_stop_flushes_what_is_pending_and_waits_for_the_producer():
     assert [k for _, k, _ in p.sent] == ["speed"] and p.flushed == 1
 
 
+def test_link_state_reports_running_and_turns_unhealthy_after_a_failure(monkeypatch):
+    import backend.kafka.kafka_service as ks
+    bus = TelemetryBus()
+    s, p = _svc(bus, lambda: 1)
+    assert s.link_state()["running"] is False and s.link_state()["healthy"] is False
+    s.start()
+    assert s.link_state()["healthy"] is True
+    now = [1000.0]
+    monkeypatch.setattr(ks.time, "monotonic", lambda: now[0])
+    s._on_delivery("broker down", None)
+    assert s.link_state()["healthy"] is False and s.link_state()["delivery_errors"] == 1
+    now[0] += ks._UNHEALTHY_AFTER_ERROR_S
+    assert s.link_state()["healthy"] is True
+    s.stop()
+    assert s.link_state()["running"] is False
+
+
 def test_delivery_failures_and_full_queue_are_counted_not_raised():
     class Failing(Producer):
         def produce(self, topic, value, key=None, on_delivery=None):

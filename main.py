@@ -34,7 +34,6 @@ from backend.dash.driver_manager import DriverManager
 from backend.dash.chart_service import ChartDataService
 from backend.race.timers import RaceTimer, StintTimer
 from backend.data_sources.replay_service import ReplayService
-from backend.mqtt.mqtt_service import MqttTelemetryService
 from backend.kafka.kafka_service import KafkaTelemetryService
 
 # sensor key -> sensorIndex: the index-addressed value array (getSensorValues),
@@ -251,7 +250,7 @@ class Dashboard(QObject):
         self._stop_entered_ts: float | None = None
 
         # ── Konsola diagnostics rows (backend/dash/diag.py) ────────────────────────
-        self._mqtt = None   # injected after construction, see set_mqtt_service()
+        self._kafka = None  # injected after construction, see set_kafka_service()
         self._diagRows: list = []
         self.diagTimer = QTimer()
         self.diagTimer.timeout.connect(self._refresh_diag)
@@ -333,11 +332,11 @@ class Dashboard(QObject):
         bus.subscribe("event/replay_progress",    self._on_replay_progress)
         bus.subscribe("event/replay_done",        self._on_replay_done)
         bus.subscribe("event/race_started",       self._on_race_started)
-        # Server-driven profile switch (delivered as an MQTT command, same inbound
+        # Server-driven profile switch (delivered as a pit-wall command, same inbound
         # path as flags/position). Marshalled onto the GUI thread.
         bus.subscribe("event/set_profile",        self._on_set_profile)
         # Server-driven remote control: a pit-wall button press injected as an
-        # MQTT command. Marshalled onto the GUI thread → handle_button (same as a
+        # pit-wall command. Marshalled onto the GUI thread → handle_button (same as a
         # physical Zigbee/keyboard press).
         bus.subscribe("event/remote_button",      self._on_remote_button)
         bus.subscribe("event/save_layout",        self._on_save_layout)
@@ -636,7 +635,7 @@ class Dashboard(QObject):
         self.gaugeChannelsChanged.emit()
         self.sensorListChanged.emit()
         # Push fresh sensor definitions (with new thresholds) to the server
-        # immediately, instead of waiting for the next MQTT reconnect.
+        # immediately, instead of waiting for the next pit-wall reconnect.
         self._bus.publish("event/sensor_defs_changed", {})
 
     @Slot("QVariantList", result="QVariantList")
@@ -931,8 +930,8 @@ class Dashboard(QObject):
             self._apply_profile()
 
     def _on_set_profile(self, topic, data):
-        """Bus callback for a server-pushed profile switch (runs on the MQTT
-        network thread). Marshal to the GUI thread before touching QML state.
+        """Bus callback for a server-pushed profile switch (runs on the pit-wall
+        link thread). Marshal to the GUI thread before touching QML state.
         data: profile name str, or {profile|name, config?}."""
         if isinstance(data, dict):
             name = data.get("profile") or data.get("name")
@@ -954,7 +953,7 @@ class Dashboard(QObject):
             )
 
     def _on_remote_button(self, topic, data):
-        """Bus callback for a pit-wall button press (runs on the MQTT network
+        """Bus callback for a pit-wall button press (runs on the pit-wall link
         thread). Marshal to the GUI thread so it goes through exactly the same
         handle_button path as a physical button. data: {key} (canonical name:
         Left/Right/Up/Down/OK/Cancel/Menu) or a bare button-name string."""
@@ -968,13 +967,13 @@ class Dashboard(QObject):
         )
 
     def _on_save_layout(self, topic, data):
-        """Bus callback (MQTT thread) for the pit wall's save-layout command:
+        """Bus callback (pit-wall link thread) for the pit wall's save-layout command:
         persist the current on-screen layout into the active profile's active
         config. Marshalled to the GUI thread (reads live QML slot state)."""
         QMetaObject.invokeMethod(self, "saveCurrentConfig", Qt.QueuedConnection)
 
     def _on_inbox_clear(self, topic, data):
-        """Bus callback (MQTT thread) for the pit wall's race-clear command:
+        """Bus callback (pit-wall link thread) for the pit wall's race-clear command:
         wipe the driver message inbox. Marshalled to the GUI thread."""
         QMetaObject.invokeMethod(self, "clear_inbox", Qt.QueuedConnection)
 
@@ -993,7 +992,7 @@ class Dashboard(QObject):
         self._schedule_display_publish()
 
     def _on_set_view(self, topic, data):
-        """Bus callback (MQTT thread) for the pit wall's view command (see
+        """Bus callback (pit-wall link thread) for the pit wall's view command (see
         backend/controls/commands.py: route_extra_command("view", ...)). Marshalled to
         the GUI thread. data: {view: str}."""
         view = data.get("view") if isinstance(data, dict) else data
@@ -1042,7 +1041,7 @@ class Dashboard(QObject):
         self._schedule_display_publish()
 
     def _on_night(self, topic, data):
-        """Bus callback (MQTT thread) for the pit wall's night command (see
+        """Bus callback (pit-wall link thread) for the pit wall's night command (see
         backend/controls/commands.py: route_extra_command("night", ...)). Marshalled to
         the GUI thread. data: {night: bool}."""
         night = data.get("night") if isinstance(data, dict) else data
@@ -1052,7 +1051,7 @@ class Dashboard(QObject):
         """Bus callback for the "layout" control: {index: n} or {step: ±1},
         plus source. AutoConnection: runs at once when the car's own input
         applied it on the GUI thread (so it keeps its place before the next
-        key), queued when it came from the MQTT thread."""
+        key), queued when it came from the pit-wall link thread."""
         if not isinstance(data, dict):
             return
         if data.get("step") in (1, -1) and not isinstance(data.get("step"), bool):
@@ -1111,11 +1110,11 @@ class Dashboard(QObject):
                                 None if getattr(config, "CONSOLE_UI", False) else "unavailable")
 
     # ---------- KONSOLA DIAGNOSTICS ----------
-    def set_mqtt_service(self, svc) -> None:
-        """Injected from main() once the MQTT service is constructed (it may
-        be None when MQTT_ENABLED=False) so diagRows can report the pit-wall
-        outbox backlog without Dashboard owning the service itself."""
-        self._mqtt = svc
+    def set_kafka_service(self, svc) -> None:
+        """Injected from main() once the Kafka producer is constructed (None
+        when KAFKA_ENABLED=0) so diagRows and serverConnected can report the
+        Chronoracer link without Dashboard owning the service itself."""
+        self._kafka = svc
 
     @Property("QVariantList", notify=diagChanged)
     def diagRows(self):
@@ -1130,12 +1129,15 @@ class Dashboard(QObject):
             gps_enabled=bool(getattr(config, "RACEBOX_ENABLED", False)),   # RaceBox is the car's GPS
             network_name=self._networkName,
             signal_strength=self._signalStrength,
-            server_connected=self._serverConnected,
-            outbox_depth=self._mqtt.outbox_depth() if self._mqtt else 0,
+            link=self._kafka.link_state() if self._kafka else None,
         )
         if rows != self._diagRows:
             self._diagRows = rows
             self.diagChanged.emit()
+        connected = bool(self._kafka) and self._kafka.link_state()["healthy"]
+        if connected != self._serverConnected:
+            self._serverConnected = connected
+            self.serverConnectedChanged.emit()
         # Piggyback the Zjazd pit-stop clock's live tick on this existing 2 s
         # timer rather than adding a dedicated one (task-11 tick-budget
         # ruling): `pitStopSecs` reads `time.time()` fresh on every access but
@@ -1148,7 +1150,7 @@ class Dashboard(QObject):
     def handle_remote_button(self, key: str, cid: str) -> None:
         """GUI-thread handler for a pit-wall press: apply it exactly like a
         physical button, make sure the resulting screen state has been published,
-        then report completion (→ MQTT ack carrying seqBefore/seq)."""
+        then report completion (→ pit-wall ack carrying seqBefore/seq)."""
         if self._uiPublishTimer.isActive():      # flush anything still coalescing
             self._publish_display_state()
         seq_before = self._display_seq
@@ -1292,7 +1294,7 @@ class Dashboard(QObject):
         )
 
     def _publish_display_state(self) -> None:
-        """Publish the current display snapshot on the bus (mqtt mirrors it)."""
+        """Publish the current display snapshot on the bus (for a pit-wall mirror)."""
         if not self._appEngine:
             return
         self._uiPublishTimer.stop()
@@ -2112,7 +2114,7 @@ def _parse_signed_seconds(data):
 class AdminBackend(QObject):
     """
     Race/stint/pit timers, flags, position and lap tracking for the driver dash
-    (race_info.qml) — driven by pit-wall commands over MQTT. Exposed to QML as
+    (race_info.qml) — driven by pit-wall commands. Exposed to QML as
     the `admin` context property (historical name; the admin window is gone).
 
     A 100 ms QTimer drives adminStateChanged so timer displays refresh smoothly
@@ -2132,7 +2134,7 @@ class AdminBackend(QObject):
         self._fuel_provider = fuel_provider
         self._lap_times_provider = lap_times_provider
 
-        # Race position from the server (delivered as an MQTT command, same inbound
+        # Race position from the server (delivered as a pit-wall command, same inbound
         # path as flags). Marshalled onto the GUI thread before touching QML state.
         bus.subscribe("event/race_position", self._on_race_position)
 
@@ -2149,7 +2151,7 @@ class AdminBackend(QObject):
         self._position_decay_duration: float = float(getattr(config, "POSITION_DECAY_SECS", 60))
 
         # Server-driven race clock. When the pit wall/server pushes the race time
-        # (event/race_time, from an MQTT `race_time` command), it becomes the
+        # (event/race_time, from a pit-wall `race_time` command), it becomes the
         # authoritative source for raceElapsed/raceRunning — the local monotonic
         # RaceTimer is bypassed for display. We extrapolate locally between
         # updates (sync_mono) so the clock ticks smoothly at 1 update/sec.
@@ -2159,7 +2161,7 @@ class AdminBackend(QObject):
         self._server_race_sync_mono = None   # monotonic ts at last server sync
         bus.subscribe("event/race_time", self._on_race_time)
 
-        # Target / best lap times (seconds), pushed by the server (MQTT
+        # Target / best lap times (seconds), pushed by the server (pit-wall
         # target_lap / best_lap commands) OR seeded in race_config.json. Shown on
         # the driver dash. Persisted in race_config.json so they survive a restart.
         bus.subscribe("event/target_lap", self._on_target_lap)
@@ -2196,7 +2198,7 @@ class AdminBackend(QObject):
         self.adminStateChanged.emit()
 
     def _on_race_time(self, topic, data):
-        """Bus callback for a server-pushed race time (runs on the MQTT network
+        """Bus callback for a server-pushed race time (runs on the pit-wall link
         thread). Marshal to the GUI thread before mutating QML-facing state.
         data: {elapsed_secs: float, running: bool}."""
         if not isinstance(data, dict):
@@ -2363,7 +2365,7 @@ class AdminBackend(QObject):
         self.adminStateChanged.emit()
 
     def _on_race_cmd(self, topic, data):
-        """Server-pushed race-countdown control (MQTT race_set / race_clear)."""
+        """Server-pushed race-countdown control (pit-wall race_set / race_clear)."""
         if not isinstance(data, dict):
             return
         action = str(data.get("action") or "").lower()
@@ -2420,7 +2422,7 @@ class AdminBackend(QObject):
         self.adminStateChanged.emit()
 
     def _on_target_lap(self, topic, data):
-        """Bus callback for a server-pushed target lap (MQTT network thread).
+        """Bus callback for a server-pushed target lap (pit-wall link thread).
         Accepts a number (seconds), {seconds|ms|time}, or a 'M:SS.t' string."""
         secs = _parse_lap_seconds(data)
         if secs is not None:
@@ -2429,7 +2431,7 @@ class AdminBackend(QObject):
             )
 
     def _on_best_lap(self, topic, data):
-        """Bus callback for a server-pushed best lap (MQTT network thread)."""
+        """Bus callback for a server-pushed best lap (pit-wall link thread)."""
         secs = _parse_lap_seconds(data)
         if secs is not None:
             QMetaObject.invokeMethod(
@@ -2460,7 +2462,7 @@ class AdminBackend(QObject):
             )
 
     # ── Car settings (tire targets / fuel per lap / pit target) ────────────────
-    # Pushed by the pit wall via MQTT (see backend/controls/commands.py: tire_targets,
+    # Pushed by the pit wall (see backend/controls/commands.py: tire_targets,
     # fuel_per_lap, pit_target) and persisted in race_config.json alongside the
     # other server-set values, same pattern as target/best lap above.
     _TIRE_CORNERS = ("fl", "fr", "rl", "rr")
@@ -2490,7 +2492,7 @@ class AdminBackend(QObject):
         self.adminStateChanged.emit()
 
     def _on_tire_targets(self, topic, data):
-        """Bus callback (MQTT thread) for a pit-wall tire_targets command.
+        """Bus callback (pit-wall link thread) for a pit-wall tire_targets command.
         data: {fl|fr|rl|rr: float} — one setTireTarget call per corner present
         (avoids marshalling a whole dict across the Qt thread boundary)."""
         if not isinstance(data, dict):
@@ -2522,7 +2524,7 @@ class AdminBackend(QObject):
         self.adminStateChanged.emit()
 
     def _on_fuel_per_lap(self, topic, data):
-        """Bus callback (MQTT thread) for a pit-wall fuel_per_lap command.
+        """Bus callback (pit-wall link thread) for a pit-wall fuel_per_lap command.
         data: {pct: float}."""
         if not isinstance(data, dict):
             return
@@ -2549,7 +2551,7 @@ class AdminBackend(QObject):
         self.adminStateChanged.emit()
 
     def _on_pit_target(self, topic, data):
-        """Bus callback (MQTT thread) for a pit-wall pit_target command.
+        """Bus callback (pit-wall link thread) for a pit-wall pit_target command.
         data: {seconds: float}."""
         if not isinstance(data, dict):
             return
@@ -2661,13 +2663,13 @@ class AdminBackend(QObject):
     def _on_refresh(self):
         """Drives the 100 ms QML refresh. The stint/countdown are NOT streamed as
         ticking values — the pit wall extrapolates them from the static anchors in
-        race_config.json that mqtt_service mirrors into telemetry `extra`."""
+        race_config.json, the static anchors a pit-wall mirror reads."""
         self.adminStateChanged.emit()
 
     def _on_stint_cmd(self, topic, data):
-        """Server-pushed stint control (MQTT `stint` / `stint_*` command).
+        """Server-pushed stint control (pit-wall `stint` / `stint_*` command).
         data: {action: "start"|"reset"|"correction", body: <for correction>}.
-        Runs on the MQTT network thread → marshal each call to the GUI thread."""
+        Runs on the pit-wall link thread → marshal each call to the GUI thread."""
         if not isinstance(data, dict):
             return
         action = str(data.get("action") or "").lower()
@@ -2739,7 +2741,7 @@ class AdminBackend(QObject):
         })
 
     def _on_race_position(self, topic, data):
-        """Bus callback for server-pushed race position (runs on the MQTT network
+        """Bus callback for server-pushed race position (runs on the pit-wall link
         thread). Marshal to the GUI thread before mutating QML-facing state."""
         try:
             pos = int(data.get("position")) if isinstance(data, dict) else int(data)
@@ -2796,27 +2798,6 @@ def main():
     chart_service = ChartDataService(bus)
     race_timer = RaceTimer(bus)
     stint_timer = StintTimer(bus)
-
-    # ── External MQTT integration (Electra Racing) ─────────────────────────────
-    mqtt_service = None
-    if getattr(config, "MQTT_ENABLED", False):
-        mqtt_service = MqttTelemetryService(
-            bus, state_store, overlay_manager,
-            host=config.MQTT_HOST,
-            port=config.MQTT_PORT,
-            user=config.MQTT_USER,
-            password=config.MQTT_PASS,
-            car_key=config.MQTT_CAR_KEY,
-            qos=config.MQTT_QOS,
-            publish_interval=config.MQTT_PUBLISH_INTERVAL,
-            heartbeat_interval=config.MQTT_HEARTBEAT_INTERVAL,
-            session_file=config.MQTT_SESSION_FILE,
-            fallback_session_id=config.MQTT_SESSION_ID,
-            buffer_max=config.MQTT_BUFFER_MAX,
-            outbox_path=config.MQTT_OUTBOX_DB,
-            controls=controls,
-        )
-        mqtt_service.start()
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
     kafka_service = None
@@ -2902,9 +2883,7 @@ def main():
     dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service,
                           registry=registry)
     dashboard.set_controls(controls)
-    if mqtt_service is not None:
-        mqtt_service.set_registry(registry)
-    dashboard.set_mqtt_service(mqtt_service)   # None when MQTT_ENABLED=False; diagRows falls back to 0
+    dashboard.set_kafka_service(kafka_service)   # None when KAFKA_ENABLED=0: link row "off"
     dashboard._appEngine = engine
     dashboard._replay_service        = ReplayService(bus)
     admin_backend = AdminBackend(race_timer, stint_timer, bus,
@@ -3004,7 +2983,7 @@ def main():
         for name, svc in (
             ("shell", shell), ("shell_bridge", shell_bridge), ("timing_bridge", timing_bridge),
             ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
-            ("mqtt", mqtt_service), ("kafka", kafka_service), ("sources", sources),
+            ("kafka", kafka_service), ("sources", sources),
             ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
         ):
             if svc is None:
@@ -3020,7 +2999,7 @@ def main():
 
     # SIGTERM (the launcher, `kill`, systemd) quits the event loop cleanly, so
     # services stop in order: the drive store flushes and closes its drive, the
-    # MQTT link says offline. Python runs the handler at the next Python call,
+    # Kafka producer flushes its queue. Python runs the handler at the next Python call,
     # and the dash's own timers call into Python many times a second.
     import signal
     signal.signal(signal.SIGTERM, lambda signum, frame: app.quit())

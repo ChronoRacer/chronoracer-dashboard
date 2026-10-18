@@ -3,7 +3,7 @@ RaceBoxService — 25 Hz GPS/IMU source from a RaceBox Mini over BLE.
 
 The car's GPS: a RaceBox Mini's own u-blox GNSS module, streamed over
 Bluetooth LE Nordic UART Service (NUS) notifications. Publishes the gps_* bus
-topics everything downstream reads (StateStore → mqtt_service._SCHEMA_MAP →
+topics everything downstream reads (StateStore → uplink →
 pit-wall GPS tab) and, per frame, event/gps_sample for lap timing and track
 recording (backend/gps/feed.py).
 

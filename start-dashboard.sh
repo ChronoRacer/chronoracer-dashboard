@@ -18,9 +18,9 @@ if pgrep -f "venv/bin/python -u main.py" > /dev/null 2>&1; then
     exit 0
 fi
 
-# Corolla build: keep the team server and the synthetic demo channel off
-# until decided otherwise (CAR_PROFILE already defaults to corolla_hev).
-export MQTT_ENABLED="${MQTT_ENABLED:-0}"
+# Corolla build: the Chronoracer uplink stays off until the race setup is
+# decided (CAR_PROFILE already defaults to corolla_hev).
+export KAFKA_ENABLED="${KAFKA_ENABLED:-0}"
 # Test drive 2026-10-07: record every sensor sample (obd_logs/sesja_*.csv). Set 0 when done.
 export RAW_SAMPLE_LOG="${RAW_SAMPLE_LOG:-1}"
 

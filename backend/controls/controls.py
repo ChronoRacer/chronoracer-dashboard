@@ -1,10 +1,10 @@
 """
 Controls — every setting and action the car accepts, declared once, applied
 through one entry point, whether the change comes from the car itself (driver
-input, menu) or from outside (pit wall over MQTT).
+input, menu) or from outside (pit wall).
 
     controls.apply("view", "pit", source="local")     # keyboard / menu
-    controls.apply("view", "pit", source="remote")    # MQTT command — same path
+    controls.apply("view", "pit", source="remote")    # pit-wall command — same path
 
 apply() resolves the name (aliases, any case), checks the policy for that
 source, validates and normalises the value with the control's parser, delivers

@@ -21,7 +21,7 @@ The extracted block is wrapped in a standalone HTML harness: the mockup's own
 `url(./...)` becomes an absolute `file://` path — the harness lives in a
 temp dir, not next to the fonts), and `.hold{width:437px;padding:6px}`
 around the fragment. It is then rendered with headless Chromium using the
-flags from the plan header (docs/superpowers/plans/2026-09-07-plan-2-car-ui.md).
+flags below.
 """
 import argparse
 import re

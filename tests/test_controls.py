@@ -3,7 +3,7 @@ Tests for backend/controls/controls.py — the single entry point for every sett
 action, from the car (local) or the pit wall (remote).
 
 The parity table pins every pit-wall command to exactly what the old
-mqtt_service if/elif chain delivered, so moving to the registry changes no
+old uplink's if/elif chain delivered, so moving to the registry changes no
 behaviour.
 """
 import json

@@ -16,13 +16,12 @@ auto (moduły ABS / silnik / hybryda)
 ③ StateStore          ostatnia wartość + czas jej przyjścia, w RAM
   ├─ ④ ekran (QML)    czyta co 42-50 ms
   ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s)
-  ├─ ⑥ MQTT           co 0,25 s → broker (w Corolli teraz wyłączone)
-  └─ ⑦ Kafka          każdy odczyt, batch co 0,5 s → Chronoracer (KAFKA_ENABLED=1)
+  └─ ⑥ Kafka          każdy odczyt, batch co 0,5 s → Chronoracer (KAFKA_ENABLED=1)
 ```
 
 Każdy etap ma własne tempo. Każdy czytelnik widzi najwyżej tyle, ile przyszło z auta, i najwyżej
 tyle, ile sam czyta. Ekran odświeża się 24 razy na sekundę, ale nowa liczba pojawia się tylko tyle
-razy, ile razy zapytano auto. Serwer dostaje 4 migawki na sekundę niezależnie od tempa odpytywania.
+razy, ile razy zapytano auto. Chronoracer dostaje każdy odczyt, w paczkach co pół sekundy.
 
 ## ① Odczyt z auta: `backend/data_sources/toyota_poll_service.py`
 
@@ -253,11 +252,11 @@ w tabeli `CONTROLS`: nazwa, aliasy, sprawdzenie wartości, dokąd ją dostarczy�
 Wszystko wchodzi jednym punktem, bez względu na źródło:
 ```python
 controls.apply("layout", "+1", source="local")    # klawiatura w aucie
-controls.apply("layout", "+1", source="remote")   # komenda MQTT z pit-wallu
+controls.apply("layout", "+1", source="remote")   # komenda z pit-wallu
 ```
 `apply` rozpoznaje nazwę, sprawdza politykę dla źródła (`controls_policy.json`), sprawdza wartość,
 dostarcza ją (zdarzenie na busie albo komunikat na ekranie) i ogłasza zmianę (`control/applied`,
-które serwis MQTT odsyła na zewnątrz). Nigdy nie rzuca wyjątku: zwraca wynik z powodem
+dla każdego, kto chce je odsyłać na zewnątrz). Nigdy nie rzuca wyjątku: zwraca wynik z powodem
 (`ok`, `unknown`, `invalid`, `not_allowed`, `busy`, `rate_limited`, `error`), który trafia do
 potwierdzenia.
 
@@ -311,27 +310,25 @@ ostatnia sekunda, a plik zostaje cały. Eksport:
 **Log CSV** (`backend/recording/local_csv_logger.py`): nadal co 5 s jeden wiersz do
 `obd_logs/obd_full_log.csv`. Zostaje jako prosty podgląd trendów.
 
-## ⑥ Interfejs na zewnątrz: MQTT (`backend/mqtt/mqtt_service.py`)
+## ⑥ Interfejs na zewnątrz: Kafka do Chronoracera (`backend/kafka/kafka_service.py`)
 
-Auto łączy się z brokerem MQTT, który działa jak poczta z tematami. Kontrakt ze wszystkimi polami:
-`docs/SERVER_INSTRUCTIONS.md`.
+Auto jest producentem na publicznym listenerze Kafki wyścigu (kontrakt:
+`chronoracer/docs/component-kafka.md`). Każda wartość z `sensor/*` dostaje znacznik czasu w chwili
+publikacji na szynie, trafia do batcha swojego czujnika (okno ≤ 2 s) i co 0,5 s wychodzi jako jeden
+rekord Avro `SensorBatch` na topic `data`. Klucz wiadomości to `kafka_id` kanału
+(`backend/channels/definitions.py`, maks. 12 znaków ASCII). TLS i token Auth0 (client credentials,
+sekret z `OKTA_CLIENT_SECRET` albo `secrets_local.py`) robi sama librdkafka.
 
-| temat | kierunek | co |
-|---|---|---|
-| `electra/racing/car-95/telemetry` | auto → | migawka kanałów co 0,25 s, tylko gdy jest `sessionId` |
-| `electra/racing/car-95/comm` | auto → | status co 10 s, definicje kanałów po połączeniu, wiadomości kierowcy, ack |
-| `electra/racing/car-95/command` | → auto | komendy `{"type", "body", "id"}` |
+Wysyłane są wszystkie odczyty, nie migawki: Core potrzebuje prawdziwych czasów próbek, a powtórzona
+stara wartość byłaby fałszywym odczytem w bazie wyścigu. Kanały bez opisu w `definitions.py` są
+pomijane. Przy braku brokera librdkafka trzyma kolejkę w pamięci (30 min), po restarcie aplikacji
+przepada. Stan łącza: wiersz „Łącze z boksem” w diagnostyce i kropka `serverConnected` na dashu.
 
-Komendy: `flag`, `box_now`, `message`, `position`, `race_time`, `target_lap`, `best_lap`, `gap`,
-`stint_*`, `profile`, `button`, a dla konsoli `view`, `tire_targets`, `fuel_per_lap`, `pit_target`,
-`night`. Ack znaczy „dotarło”. Efekt potwierdza lustro ekranu w telemetrii (`display_*`).
+Domyślnie wyłączone; `KAFKA_ENABLED=1` włącza. Do brokera z `chronoracer/core/dev-only/dev-docker`:
+`KAFKA_BOOTSTRAP=localhost:9092 KAFKA_SECURITY=plaintext`.
 
-Bez połączenia telemetria trafia do `mqtt_outbox.db` (max 5000 wiadomości) i jest dosyłana później.
-Rozłączenie zgłasza broker (LWT `offline`).
-
-Słabe punkty: klucz auta `car-95` i adres brokera na sztywno; brak TLS; większość kanałów w worku
-`extra` bez schematu; serwer dostaje 4 migawki na sekundę zamiast pełnych danych; `backend/api.py`
-to martwy szkic (usunięty 2026-10-05). MQTT jest domyślnie wyłączone; `MQTT_ENABLED=1` je włącza.
+Komend z pit-wallu dziś nic nie dowozi: `backend/controls/` przyjmuje je ze źródłem `remote`,
+ale nie ma dziś transportu, który by je dowoził.
 
 ## Uruchamianie w aucie
 
@@ -364,16 +361,16 @@ Obrazki: `docs/design/struktura-aut.html`, `docs/design/kanaly-corolli.html`.
 
 ## Struktura `backend/`
 
-Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `mqtt/`, `race/`, `dash/`).
+Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka/`, `race/`, `dash/`).
 
 | Katalog | Co tam jest |
 |---|---|
-| `config.py` (korzeń repo) | ustawienia startowe: adresy sprzętu, włączniki (`RACEBOX_ENABLED`, `MQTT_ENABLED`, …), dane MQTT. Czyta go tylko `main.py` |
+| `config.py` (korzeń repo) | ustawienia startowe: adresy sprzętu, włączniki (`RACEBOX_ENABLED`, `KAFKA_ENABLED`, …), dane Kafki. Czyta go tylko `main.py` |
 | `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py`) |
 | `backend/controls/` | co akcje robią: menu i nawigacja (`commands.py`), ustawienia z uprawnieniami local/remote (`controls.py`) |
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, replay |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
-| `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, werdyktu, diagnostyki, zapisu i MQTT |
+| `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, werdyktu, diagnostyki i zapisu |
 | `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `car_limits.json` |
 | `backend/recording/` | zapis lokalny: baza sesji (SQLite), surowy CSV sesji, log CSV trendu |
 | `backend/tracks/` | tory: model (bramki a→b, linia środka), geometria, format pliku `electra-track`, repozytorium SQLite z migracją starej bazy, źródła torów (pendrive), nagrywanie toru przejazdem |
@@ -383,7 +380,6 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `mqtt/
 | `backend/shell/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |
 | `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
 | `backend/app/` | porty do istniejącego `Dashboard`, `TimingBridge`, status menu, restart, `wiring.py` (złożenie) |
-| `backend/mqtt/` | łączność z pit-wallem przez broker MQTT + kolejka niewysłanych danych. To jeden z odbiorców `data_bus`, nie sama szyna |
 | `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
 | `backend/race/` | timery wyścigu i stintu (pit-wall), statystyki stintu, wykrywanie postoju |
 | `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów, wykresy, profile kierowców, diagnostyka, czcionki, tryb nocny |
@@ -398,7 +394,7 @@ Pilnuje tego `tests/test_import_layout.py`.
 | `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML zegarów), uruchomienie serwisów |
 | `backend/app/wiring.py`, `backend/screens/factory.py` | złożenie menu, trybów, torów i sesji; który ekran z czym |
 | `frontend/shell/ShellView.qml`, `frontend/DashWindow.qml` | strony menu i okno (menu albo zegary) |
-| `config.py` | ustawienia: `CAR_PROFILE`, porty, MQTT |
+| `config.py` | ustawienia: `CAR_PROFILE`, porty, Kafka |
 | `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
 | `backend/dash/modules.py` | numery modułów ekranu → pliki QML |

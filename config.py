@@ -74,7 +74,7 @@ TRACK_GATE_LENGTH_M    = 30.0
 # the environment still wins over it; device state, not in git.
 CAR_SELECTION_PATH     = "car_selection.json"
 
-# ── Electra Racing MQTT integration ───────────────────────────────────────────
+# ── Controls, UI, local recording ─────────────────────────────────────────────
 # Who may change which setting/action — the car itself ("local") or the pit
 # wall ("remote"). See backend/controls/controls.py; missing file = everything allowed.
 CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", "controls_policy.json")
@@ -89,40 +89,8 @@ CONSOLE_UI             = os.environ.get("CONSOLE_UI", "0") == "1"
 # (backend/recording/drive_store.py). Export with tools/drive_export.py.
 DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "1") == "1"
 DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
-# MQTT to the team server is OFF by default; MQTT_ENABLED=1 turns it on.
-MQTT_ENABLED           = os.environ.get("MQTT_ENABLED", "0") == "1"   # off unless explicitly enabled
-MQTT_HOST              = os.environ.get("MQTT_HOST", "23.88.63.245")
-MQTT_PORT              = int(os.environ.get("MQTT_PORT", "1883"))
-# Credentials: prefer environment variables so the secret isn't pinned in source
-# (and can be rotated without code changes). The literal fallbacks keep existing
-# deployments working — set MQTT_USER / MQTT_PASS in the environment and rotate
-# the broker password to fully remove the secret from this file.
-MQTT_USER              = os.environ.get("MQTT_USER", "ingest")
-MQTT_PASS              = os.environ.get("MQTT_PASS", "")
-if not MQTT_PASS:
-    # Fallback to a gitignored local secrets file so the broker password is not
-    # pinned in version-controlled source. Set MQTT_PASS env to override.
-    # backend/secrets_local.py first, then secrets_local.py next to this file.
-    try:
-        from backend.secrets_local import MQTT_PASS  # noqa: F811
-    except ImportError:
-        try:
-            from secrets_local import MQTT_PASS  # noqa: F811
-        except ImportError:
-            MQTT_PASS = ""
-MQTT_QOS               = 1
-MQTT_CAR_KEY           = "car-95"
-MQTT_PUBLISH_INTERVAL  = 0.25   # seconds between telemetry publishes (4 Hz)
-MQTT_HEARTBEAT_INTERVAL = 10.0  # seconds between liveness heartbeats on …/comm
-# sessionId is read from this JSON file ({"sessionId": "..."}) so the strategist
-# can update it live without editing code. Falls back to MQTT_SESSION_ID below.
-MQTT_SESSION_FILE      = "mqtt_session.json"
-MQTT_SESSION_ID        = "cmqf872iq0002y261ksraia95"
-# Offline outbox: persist up to this many unsent telemetry samples to disk while
-# disconnected, then replay them (with original ts) on reconnect. This is the
-# only telemetry the car stores locally — the server is the system of record.
-MQTT_BUFFER_MAX        = 5000
-MQTT_OUTBOX_DB         = os.environ.get("MQTT_OUTBOX_DB", "mqtt_outbox.db")
+# The car's name towards the outside (Kafka client id).
+CAR_KEY                = "car-95"
 
 # ── Chronoracer ingest (Kafka) ────────────────────────────────────────────────
 # Every sensor reading, Avro-encoded, to the race Kafka's public listener
@@ -137,7 +105,7 @@ KAFKA_BOOTSTRAP        = os.environ.get("KAFKA_BOOTSTRAP", "ingest.chronoracer.l
 # dev docker Kafka from chronoracer/core/dev-only (no auth).
 KAFKA_SECURITY         = os.environ.get("KAFKA_SECURITY", "sasl_ssl")
 KAFKA_DATA_TOPIC       = "data"                 # platform.json kafka_data_topic
-KAFKA_CLIENT_ID        = os.environ.get("KAFKA_CLIENT_ID", "electra-" + MQTT_CAR_KEY)
+KAFKA_CLIENT_ID        = os.environ.get("KAFKA_CLIENT_ID", "electra-" + CAR_KEY)
 # Auth0 (Okta) application the track devices share — chronoracer/docs/component-okta.md.
 # Client id, token endpoint and audience are public contract values
 # (chronoracer/infra/contract/platform.json); only the secret is private.
@@ -145,7 +113,8 @@ KAFKA_OAUTH_CLIENT_ID  = "QwcTbS7a6Tn70WZo58UIl57mDxaJZp0V"
 KAFKA_OAUTH_TOKEN_URL  = "https://chronoracer.eu.auth0.com/oauth/token"
 KAFKA_OAUTH_AUDIENCE   = "https://api.chronoracer.com"
 # The secret: OKTA_CLIENT_SECRET in the environment, else the gitignored
-# secrets_local.py (same file as MQTT_PASS). Never a literal here.
+# secrets_local.py (backend/secrets_local.py or next to this file). Never a
+# literal here.
 KAFKA_OAUTH_CLIENT_SECRET = os.environ.get("OKTA_CLIENT_SECRET", "")
 if not KAFKA_OAUTH_CLIENT_SECRET:
     for _mod in ("backend.secrets_local", "secrets_local"):
