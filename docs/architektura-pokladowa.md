@@ -16,7 +16,8 @@ auto (moduły ABS / silnik / hybryda)
 ③ StateStore          ostatnia wartość + czas jej przyjścia, w RAM
   ├─ ④ ekran (QML)    czyta co 42-50 ms
   ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s)
-  └─ ⑥ MQTT           co 0,25 s → broker (w Corolli teraz wyłączone)
+  ├─ ⑥ MQTT           co 0,25 s → broker (w Corolli teraz wyłączone)
+  └─ ⑦ Kafka          każdy odczyt, batch co 0,5 s → Chronoracer (KAFKA_ENABLED=1)
 ```
 
 Każdy etap ma własne tempo. Każdy czytelnik widzi najwyżej tyle, ile przyszło z auta, i najwyżej
@@ -383,6 +384,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `mqtt/
 | `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
 | `backend/app/` | porty do istniejącego `Dashboard`, `TimingBridge`, status menu, restart, `wiring.py` (złożenie) |
 | `backend/mqtt/` | łączność z pit-wallem przez broker MQTT + kolejka niewysłanych danych. To jeden z odbiorców `data_bus`, nie sama szyna |
+| `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
 | `backend/race/` | timery wyścigu i stintu (pit-wall), statystyki stintu, wykrywanie postoju |
 | `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów, wykresy, profile kierowców, diagnostyka, czcionki, tryb nocny |
 
