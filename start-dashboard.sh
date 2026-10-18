@@ -21,7 +21,6 @@ fi
 # Corolla build: keep the team server and the synthetic demo channel off
 # until decided otherwise (CAR_PROFILE already defaults to corolla_hev).
 export MQTT_ENABLED="${MQTT_ENABLED:-0}"
-export SIM_SENSOR_ENABLED="${SIM_SENSOR_ENABLED:-0}"
 # Test drive 2026-10-07: record every sensor sample (obd_logs/sesja_*.csv). Set 0 when done.
 export RAW_SAMPLE_LOG="${RAW_SAMPLE_LOG:-1}"
 

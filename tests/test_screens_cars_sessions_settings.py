@@ -320,7 +320,7 @@ def test_car_list_marks_the_car_in_use_and_shows_its_sources(app):
 
 
 @pytest.mark.parametrize("source", ["toyota_poll", "pico_can", "mx5_can_sniff", "analog_addons",
-                                    "tpms_rtl433", "sim", "future_source"])
+                                    "tpms_rtl433", "future_source"])
 def test_each_source_says_whether_it_delivers(source):
     """Per source, from the status provider: with several car-data sources
     (the MX-5's CAN sniffer, add-ons, TPMS) one talking says nothing about

@@ -75,9 +75,6 @@ TRACK_GATE_LENGTH_M    = 30.0
 CAR_SELECTION_PATH     = "car_selection.json"
 
 # ── Electra Racing MQTT integration ───────────────────────────────────────────
-# Synthetic "Symulowany" channel (SimSensorService). SIM_SENSOR_ENABLED=0 hides
-# it — on a real car its alarm banner covers the top row of tiles.
-SIM_SENSOR_ENABLED     = os.environ.get("SIM_SENSOR_ENABLED", "1") == "1"
 # Who may change which setting/action — the car itself ("local") or the pit
 # wall ("remote"). See backend/controls/controls.py; missing file = everything allowed.
 CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", "controls_policy.json")

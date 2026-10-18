@@ -5,7 +5,7 @@ belong to the car (cars/<car>.json + car_limits.json). Order of CHANNELS is
 the menu order inside a group.
 
 `source`/`category` name the KIND of source that usually provides a channel
-(obd, front/rear Pico, tpms, main = RaceBox, analog add-on, sim); diagnostics
+(obd, front/rear Pico, tpms, main = RaceBox, analog add-on); diagnostics
 and the drive store group by them. Which car really provides what is decided
 at runtime by the running sources (backend/cars/profile.py).
 """
@@ -14,11 +14,11 @@ at runtime by the running sources (backend/cars/profile.py).
 # server's labels for them.
 SOURCE_LABELS = {
     "obd": "OBD / Engine CAN", "front": "Front Module", "rear": "Rear Module",
-    "main": "Main Computer", "tpms": "TPMS", "analog": "Analog Senders", "sim": "Simulated",
+    "main": "Main Computer", "tpms": "TPMS", "analog": "Analog Senders",
 }
 
 GROUPS = ["Kierowca", "Prędkość i dynamika", "Temperatury", "Silnik", "Hybryda i paliwo",
-          "Opony", "GPS", "Pico", "Testy"]
+          "Opony", "GPS", "Pico"]
 
 
 def _c(key, label, short, unit, group, lo=None, hi=None, *, direction="high", gauge=True,
@@ -28,7 +28,7 @@ def _c(key, label, short, unit, group, lo=None, hi=None, *, direction="high", ga
             "source": source, "category": category}
 
 
-K, P, T, S, H, O, G, PI, X = GROUPS
+K, P, T, S, H, O, G, PI = GROUPS
 
 CHANNELS = [
     # Kierowca
@@ -101,8 +101,6 @@ CHANNELS = [
     _c("trunk_humidity",      "Trunk Humidity",          "Trunk RH",   "%",    PI, 0, 100, source="rear", category="humidity"),
     _c("gearbox_temperature", "Gearbox Temp",            "Gearbox",    "°C",   PI, 0, 150, source="rear", category="temperature"),
     _c("diff_temperature",    "Diff Temp",               "Diff",       "°C",   PI, 0, 150, source="rear", category="temperature"),
-    # Testy
-    _c("simulated_temp",      "Symulowany",              "Symulowany", "°C",   X, 0, 120, source="sim", category="temperature"),
 ]
 
 BY_KEY = {c["key"]: c for c in CHANNELS}

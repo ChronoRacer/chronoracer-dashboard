@@ -16,7 +16,7 @@ _OLD_DEFAULTS = {   # sensor_profiles.DEFAULT_SENSOR_PROFILES (warning, alarm) b
     "brake_temp_fl": (200, 280), "brake_temp_fr": (200, 280), "brake_temp_rl": (200, 280),
     "brake_temp_rr": (200, 280), "tire_pressure_fl": (1.8, 1.5), "tire_pressure_fr": (1.8, 1.5),
     "tire_pressure_rl": (1.7, 1.4), "tire_pressure_rr": (1.7, 1.4),
-    "ambient_temperature": (35, 40), "simulated_temp": (95, 105),
+    "ambient_temperature": (35, 40),
 }
 _ORDER = {c["key"]: i for i, c in enumerate(CHANNELS)}
 
@@ -108,8 +108,8 @@ def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> No
         if not isinstance(p, dict):
             continue
         pair = (p.get("warning"), p.get("alarm"))
-        if None in pair or _OLD_DEFAULTS.get(key) == pair:
-            continue
+        if None in pair or _OLD_DEFAULTS.get(key) == pair or rename(key) not in BY_KEY:
+            continue                      # default, incomplete, or a channel that no longer exists
         vals = {"warning": pair[0], "alarm": pair[1]}
         for f in ("warningHi", "alarmHi"):
             if p.get(f) is not None:

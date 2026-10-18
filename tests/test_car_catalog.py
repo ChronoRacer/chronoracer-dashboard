@@ -37,8 +37,7 @@ def test_catalog_lists_sorted_skips_broken_and_hidden(tmp_path):
 def test_repo_cars():
     cat = CarCatalog(str(REPO))
     ids = [c.id for c in cat.list()]
-    assert "corolla_hev" in ids and "sim" not in ids
-    assert cat.get("sim").sources == ("sim",)
+    assert "corolla_hev" in ids
 
 
 def test_selection_round_trip_and_bad_file(tmp_path):
@@ -91,7 +90,7 @@ def test_exec_restarter_survives_a_failing_cleanup():
     assert calls == [["py", "main.py"]]
 
 
-@pytest.mark.parametrize("source, role", [("racebox", "gps"), ("sim", "sim"), ("toyota_poll", "car"),
+@pytest.mark.parametrize("source, role", [("racebox", "gps"), ("toyota_poll", "car"),
                                           ("tpms_rtl433", "car"), ("obdlink_ble", "car")])
 def test_source_role_new_types_count_as_car_data(source, role):
     """One place says what a source type delivers: the car screen's status
