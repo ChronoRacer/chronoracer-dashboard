@@ -13,7 +13,7 @@ from backend.app.ports import ChannelLimit, LayoutInfo
 from backend.dash.driver_manager import MAX_CONFIGS
 from backend.dash.modules import module_by_id
 
-# The pit-wall messages the driver can send (the old driver_messages.qml list).
+# The pit-wall messages the driver can send.
 MESSAGE_PRESETS = ("Fuel low box soon", "Box full", "Driver change", "Box for fuel", "Problem", "Update")
 
 
