@@ -1,8 +1,7 @@
 # Dopasowanie okrążeń do telemetrii — Most, 2026-09-03 (sesja `cmtl8rj3x001k77lez04hn3wf`)
 
-Skrypty w tym katalogu liczą wszystko z API produkcyjnego (`https://racing.23.88.63.245.sslip.io/api`),
-dane robocze lądują w scratchpadzie sesji (`tlm.json`, `tlm.pkl`, `laps.json`, `fit.pkl`, `top.pkl`).
-Kolejność: `extract.py` → `align_fit.py` → `align_fit2.py` → `verify.py` → `phase.py` (`profile.py` = przegląd sesji).
+Analiza jednorazowa (2026-09-08) na pełnej telemetrii 4 Hz z serwera zespołu (68 680 próbek), której nie ma
+w tym repo; skrypty robocze zostały usunięte. Poniżej wnioski.
 
 ## Co już wiadomo (stan 2026-09-08, praca wstrzymana na prośbę użytkownika)
 - Telemetria: 68 680 próbek 4 Hz, 08:06:48–13:31:09 UTC (10:06–15:31 CEST); **brak GPS i brak licznika okrążeń**;

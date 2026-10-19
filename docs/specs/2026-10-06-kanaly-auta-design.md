@@ -1,8 +1,8 @@
 # Profile aut i kanały
 
-Data: 2026-10-06 · gałąź `refactor/backend-layout` · zaakceptowane przez kierowcę:
-- menu i układy: `docs/design/kanaly-corolli.html` (https://claude.ai/artifact/2kHpvUc88r9U5bJj9QoJhb)
-- struktura (wariant A): `docs/design/struktura-aut.html` (https://claude.ai/artifact/BrVmKVy8i8nrQHHUwTS46z)
+Data: 2026-10-06 · wdrożone (`master`) · zaakceptowane przez kierowcę:
+- menu i układy: https://claude.ai/artifact/2kHpvUc88r9U5bJj9QoJhb
+- struktura (wariant A): https://claude.ai/artifact/BrVmKVy8i8nrQHHUwTS46z
 
 Zastępuje wcześniejszą wersję tej specyfikacji (z `EQUIVALENTS`, `GAUGE_GROUPS`,
 `CAR_GAUGE_OVERRIDES`), odrzuconą przez kierowcę: tabele odpowiedników i „poprawki na wierzch
@@ -46,7 +46,7 @@ bez Mazdy i bez powtórek; zapisany kanał, którego auto nie ma, pokazuje „br
 Bez zmian: `steering_angle`, `steering_torque_raw`, `wheel_speed_*`, `accel_long`, `accel_lat`,
 `brake_switch`, `brake_pressure` (bary, Mazda), `brake_pressure_raw` (Corolla, bez jednostki, do
 kalibracji), `hv_battery_soc`, `fuel_litres`, `fuel_level` (Pico, %), `oil_pressure`,
-`brake_temp_*`, `tire_pressure_*`, `gps_*`, `simulated_temp`, kanały Pico (`cabin_temperature` …).
+`brake_temp_*`, `tire_pressure_*`, `gps_*`, kanały Pico (`cabin_temperature` …).
 
 Kanały, których dziś nie ma w żadnym źródle ani opisie (`obd_map`, `obd_fuel_status`), znikają.
 
@@ -68,9 +68,9 @@ Channel = {"key", "label", "short", "unit", "group", "min", "max", "direction", 
   tekstowych) — tylko `gauge=True` trafiają do menu zegarów.
 - Bez progów: progi należą do auta.
 
-`CATALOG`, `OBD_GAUGE_PROFILES`, `BY_KEY`, `DEFAULT_SENSOR_PROFILES` i `sensor_profiles.json` znikają;
-ich czytelnicy przechodzą na `definitions` + profil auta. Indeksy tablicy wartości
-(`_KEY_TO_INDEX`, `getSensorValues`) zostają dla `tire_pressure.qml`, z nowymi nazwami.
+`CATALOG`, `OBD_GAUGE_PROFILES`, `DEFAULT_SENSOR_PROFILES` i `sensor_profiles.json` znikają;
+ich czytelnicy przechodzą na `definitions` (`CHANNELS`, `BY_KEY`) + profil auta. Indeksy tablicy
+wartości (`_KEY_TO_INDEX`, `getSensorValues`) zostają dla `TirePressure.qml`, z nowymi nazwami.
 
 ## Profil auta: `cars/<auto>.json` + `backend/cars/profile.py`
 
@@ -88,7 +88,7 @@ ich czytelnicy przechodzą na `definitions` + profil auta. Indeksy tablicy warto
   }
 }
 ```
-- `sources[].type`: `toyota_poll`, `racebox`, `tpms_rtl433`, `pico_can`, `sim`. Typ nieznany
+- `sources[].type`: `toyota_poll`, `racebox`, `tpms_rtl433`, `pico_can`. Typ nieznany
   (np. `mx5_can_sniff`, `analog_addons` w `cars/mx5_nc.json`) → wpis w logu, źródło pominięte,
   aplikacja działa dalej. `"skip": [klucze]` wyłącza kanały danego źródła.
 - Każda usługa źródła ma `channels() -> set[str]`. Profil sumuje kanały uruchomionych źródeł
@@ -98,10 +98,10 @@ ich czytelnicy przechodzą na `definitions` + profil auta. Indeksy tablicy warto
   nakładane na opis kanału. Brak `warning`/`alarm` = brak alarmu.
 - Zmiany progów z ekranu albo zdalnie zapisywane w `car_limits.json` (plik stanu, w
   `.gitignore`, klucz = nazwa auta), nakładanym na `limits` z pliku profilu.
-- `config.CAR_PROFILE` wybiera plik (`corolla_hev` → `cars/corolla_hev.json`); brak pliku →
-  błąd startu z jasnym komunikatem w logu (bez cichego zgadywania auta).
-- `RACEBOX_ENABLED=0` / `SIM_SENSOR_ENABLED=0` dalej wyłączają odpowiednie źródło niezależnie
-  od profilu (przełączniki na czas testów).
+- Auto wybiera kierowca w menu (`car_selection.json`, `backend/cars/selection.py`); `CAR_PROFILE`
+  w środowisku ma pierwszeństwo (`corolla_hev` → `cars/corolla_hev.json`); brak pliku → błąd
+  startu z jasnym komunikatem w logu (bez cichego zgadywania auta).
+- `RACEBOX_ENABLED=0` dalej wyłącza RaceBoxa niezależnie od profilu (przełącznik na czas testów).
 
 ## Lista kanałów dla odbiorców: `backend/channels/registry.py`
 
@@ -123,13 +123,12 @@ ich czytelnicy przechodzą na `definitions` + profil auta. Indeksy tablicy warto
 - **Moduły:** `single_gauge`, `single_gauge_v2`, `two_slot`, `four_gauges`, `six_data` budują menu
   wyłącznie z `gaugeChannelsWith`; wartości po kluczu (`sensorValuesByKey`); `available: False`
   → nazwa kanału i „brak w tym aucie”. `six_data` przechodzi z indeksów na klucze.
-- **Ustawienia (`sensor_list.qml`):** lista = `entries()`; edycja progu → `controls.apply("limit", …)`.
+- **Ustawienia › Progi alarmów (`ChannelLimitsScreen`):** lista = `entries()`; edycja progu → `controls.apply("limit", …)`.
 - **Alarmy (`OverlayManager`):** progi z `thresholds()` — od teraz alarmują też kanały OBD
   (np. płyn chłodzący Corolli 113 °C), czego dziś nie robią.
 - **Werdykt na pasku:** tylko `available`, progi z rejestru.
-- **MQTT:** `definitions` = kanały `available` z opisem i limitami; `_SCHEMA_MAP` na nowe nazwy
-  (`coolant_temp→coolantTempC`, `oil_temp→oilTempC`, `oil_pressure→oilPressureBar`,
-  `fuel_level→fuelPct`, `gps_*` bez zmian). MQTT pozostaje wyłączone.
+- **Kafka** (`backend/kafka/`): wysyłane tylko kanały z opisem w `definitions` (klucz wiadomości =
+  `kafka_id`); kanały bez opisu pomijane. (MQTT usunięte 2026-10-18.)
 - **Sterowanie:** nowa kontrolka `limit` (`{"key", "warning", "alarm"}`, lokalnie i zdalnie,
   polityka jak inne ustawienia) zamiast bezpośredniego `update_sensor_thresholds`.
 - **Zapis jazdy:** nowe nagrania z nowymi nazwami; stare zostają bez zmian, `drive_export.py`
@@ -157,7 +156,6 @@ ich czytelnicy przechodzą na `definitions` + profil auta. Indeksy tablicy warto
 - QML (harness `tests/test_slot_restore_qml.py`): menu każdego z 5 modułów = lista rejestru;
   zapisany `oil_pressure` → „brak w tym aucie”; `six_data` po kluczach i ze starego zapisu indeksów.
 - Alarm: `coolant_temp = 114` w Corolli → alarm krytyczny.
-- MQTT: `definitions` tylko z kanałami Corolli, `coolant_temp` → `coolantTempC` w telemetrii.
 - Kontrolka `limit`: lokalnie i zdalnie zapisuje próg, zły klucz → `invalid`.
 - Cały zestaw zielony; zrzuty ekranu „Jazdy” i „Dynamiki” na Pi.
 

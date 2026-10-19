@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """
-render_menu.py — render one app-menu state (docs/design/menu-scenarios/*.json,
-i.e. Navigator.snapshot()) to a PNG, offscreen: frontend/menu/MenuView.qml with a
-fake `menu` context property. No hardware, no main.py.
+render_menu.py — render one app-menu state (a scenario from
+tools/make_menu_scenarios.py, i.e. Navigator.snapshot()) to a PNG, offscreen:
+frontend/menu/MenuView.qml with a fake `menu` context property. No hardware, no main.py.
 
-    ./venv/bin/python tools/render_menu.py STATE.json OUT.png [--size 1280x400]
+    ./venv/bin/python tools/render_menu.py SCENARIO OUT.png [--size 1280x400]
                                             [--after-ms 400] [--strict]
-    ./venv/bin/python tools/render_menu.py STATE.json OUT.png --window [--timing TIMING.json]
+    ./venv/bin/python tools/render_menu.py SCENARIO OUT.png --window [--timing race]
+
+SCENARIO is a key of make_menu_scenarios.scenarios() (`home`, `track_detail`, …;
+run that tool with no arguments for the list); --timing is a key of its TIMING
+(`race`, `race_waiting`, `race_new_best`).
 
 `--window` renders the whole frontend/DashWindow.qml instead: the REAL gauge dash
 (main.Dashboard with the Corolla's channels and a few sample values, in a
 throw-away directory so no device file is touched), the race strip fed from
-TIMING.json, and the menu on top — how a drive or a race looks.
+the --timing state, and the menu on top — how a drive or a race looks.
 `--strict` exits 2 when QML reported any warning (the PNG is still written).
 """
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -26,13 +29,13 @@ if str(REPO) not in sys.path:
 
 def build_arg_parser():
     p = argparse.ArgumentParser(description="Render an app-menu state to a PNG, offscreen.")
-    p.add_argument("state_json")
+    p.add_argument("scenario", help="a key of make_menu_scenarios.scenarios()")
     p.add_argument("out_png")
     p.add_argument("--size", default="1280x400")
     p.add_argument("--after-ms", type=int, default=400, dest="after_ms")
     p.add_argument("--strict", action="store_true")
     p.add_argument("--window", action="store_true", help="render frontend/DashWindow.qml with the real dash")
-    p.add_argument("--timing", default=None, help="race-strip state JSON (with --window)")
+    p.add_argument("--timing", default=None, help="race-strip state, a key of make_menu_scenarios.TIMING (with --window)")
     return p
 
 
@@ -93,7 +96,8 @@ def _render_window(args, state, width, height):
         def input(self, action):
             pass
 
-    timing_state = json.loads(Path(args.timing).read_text(encoding="utf-8")) if args.timing else {}
+    from tools.make_menu_scenarios import TIMING
+    timing_state = TIMING[args.timing] if args.timing else {}
 
     def _prop(name, kind):
         return Property(kind, lambda self: timing_state.get(name), constant=True)
@@ -153,10 +157,9 @@ def main(argv=None):
     args = build_arg_parser().parse_args(argv)
     width, _, height = args.size.lower().partition("x")
     width, height = int(width), int(height)
-    state = json.loads(Path(args.state_json).read_text(encoding="utf-8"))
+    from tools.make_menu_scenarios import scenarios
+    state = scenarios()[args.scenario]
     args.out_png = str(Path(args.out_png).resolve())
-    if args.timing:
-        args.timing = str(Path(args.timing).resolve())
     if args.window:
         return _render_window(args, state, width, height)
 

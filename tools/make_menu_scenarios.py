@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """
 make_menu_scenarios.py — sample states of every menu page, for building and
-reviewing the QML (frontend/menu/) without the car: docs/design/menu-scenarios/*.json.
+reviewing the QML (frontend/menu/) without the car: scenarios() and TIMING,
+used by tests/test_menu_qml.py and tools/render_menu.py.
 
 Most states are snapshots of the REAL screens (backend/menu, backend/screens)
 driven with fake data, so the QML is built against exactly what Python sends;
 pages whose screens come later are written by hand to the spec
 (docs/specs/2026-10-07-menu-glowne-design.md §5.5).
 
-    ./venv/bin/python tools/make_menu_scenarios.py          # rewrite the JSON files
+    ./venv/bin/python tools/make_menu_scenarios.py          # list the scenario names
+    ./venv/bin/python tools/make_menu_scenarios.py home     # print one state as JSON
 """
 import json
 import math
@@ -26,7 +28,6 @@ from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen,
 from backend.tracks import geo  # noqa: E402
 from backend.tracks.model import Gate, Track  # noqa: E402
 
-OUT = ROOT / "docs" / "design" / "menu-scenarios"
 ORIGIN = (52.4170, 16.8105)
 
 
@@ -321,14 +322,14 @@ TIMING = {
 }
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name, state in scenarios().items():
-        (OUT / f"{name}.json").write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    for name, state in TIMING.items():
-        (OUT / f"timing_{name}.json").write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n",
-                                                 encoding="utf-8")
-    print(f"wrote {OUT}")
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    states = {**scenarios(), **{f"timing_{k}": v for k, v in TIMING.items()}}
+    if not argv:
+        print("\n".join(states))
+        return 0
+    print(json.dumps(states[argv[0]], ensure_ascii=False, indent=1))
+    return 0
 
 
 if __name__ == "__main__":
