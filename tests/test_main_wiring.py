@@ -129,7 +129,7 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickWindow  # noqa: F401
     from backend.app.timing_bridge import TimingBridge
-    from backend.race.timers import RaceTimer, StintTimer
+    from backend.stint.timers import RaceTimer, StintTimer
     from backend.menu.bridge import MenuBridge
     menu, drives, con, dashboard = app
     bus = dashboard._bus
@@ -163,7 +163,7 @@ def test_fuel_lap_average_leaves_uncertain_laps_out(qapp):
     """The laps-to-flag estimate averages recent laps; a lap whose start/finish
     crossing was missed (two laps long, certain false) would skew it."""
     from backend.data_bus.telemetry_bus import TelemetryBus as Bus
-    from backend.race.timers import RaceTimer, StintTimer
+    from backend.stint.timers import RaceTimer, StintTimer
     bus = Bus()
     laps = [{"lap_num": 4, "lap_time": 121.0, "certain": False}, {"lap_num": 3, "lap_time": 61.0},
             {"lap_num": 2, "lap_time": 59.0, "certain": True}, {"lap_num": 1, "lap_time": 60.0}]

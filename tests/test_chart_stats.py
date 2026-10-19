@@ -53,3 +53,12 @@ def test_stats_bounded_time_on_full_ring():
     assert s["min"] == min(90.0 + (i % 100) * 0.01 for i in range(43200 - 1201, 43200))
     assert s["max"] == max(90.0 + (i % 100) * 0.01 for i in range(43200 - 1201, 43200))
     assert elapsed_ms < 30.0
+
+
+def test_median_slope_damps_single_spike():
+    from backend.dash.chart_service import median_slope
+    now = time.time()
+    pts = [(now - 1200 + i * 60, 92.0) for i in range(20)] + [(now, 99.0)]
+    # Median of the full/half/quarter-window slopes: 0.0909, 0.3182, 1.0 on
+    # this data -> 0.3182, strongly damped vs. the naive last-two-point 7.0/min.
+    assert median_slope(pts, 1200) < 0.35

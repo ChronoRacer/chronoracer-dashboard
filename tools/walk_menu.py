@@ -107,7 +107,7 @@ def main(argv=None):
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.racebox_service import RaceBoxService
     from backend.data_sources.toyota_poll_service import poll_channels
-    from backend.race.timers import RaceTimer, StintTimer
+    from backend.stint.timers import RaceTimer, StintTimer
     from backend.recording.drive_store import DriveStore
     from backend.sessions.model import SessionInfo
     from backend.menu.bridge import MenuBridge

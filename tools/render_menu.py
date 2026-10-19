@@ -68,7 +68,7 @@ def _render_window(args, state, width, height):
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.toyota_poll_service import poll_channels
-    from backend.race.timers import RaceTimer, StintTimer
+    from backend.stint.timers import RaceTimer, StintTimer
 
     bus = TelemetryBus()
     store = StateStore(bus)

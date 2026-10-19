@@ -18,7 +18,7 @@ from functools import partial
 from typing import Callable, Optional, Sequence
 
 from backend.app.ports import ChannelLimit, DashPort, LayoutsPort, LimitsPort, MessagesPort, ProfilesPort
-from backend.menu import fmt
+from backend.menu import formatting
 from backend.menu.screen import Screen
 from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem, MenuScreen, Row,
                                    TextEntryScreen, ValueEditScreen, ValueField)
@@ -65,12 +65,12 @@ def profiles_entry(profiles: Optional[ProfilesPort]) -> SettingsEntry:
 
 
 def layouts_entry(layouts: Optional[LayoutsPort], make_editor: Callable[[int, str], Screen]) -> SettingsEntry:
-    return SettingsEntry("Układy zegarów", lambda: fmt.plural(len(layouts.layouts()), LAYOUTS),
+    return SettingsEntry("Układy zegarów", lambda: formatting.plural(len(layouts.layouts()), LAYOUTS),
                          (lambda: LayoutsScreen(layouts, make_editor)) if layouts is not None else None)
 
 
 def limits_entry(limits: Optional[LimitsPort]) -> SettingsEntry:
-    return SettingsEntry("Progi alarmów", lambda: fmt.plural(len(limits.channels()), CHANNELS),
+    return SettingsEntry("Progi alarmów", lambda: formatting.plural(len(limits.channels()), CHANNELS),
                          (lambda: ChannelLimitsScreen(limits)) if limits is not None else None)
 
 

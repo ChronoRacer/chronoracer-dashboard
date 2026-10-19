@@ -12,7 +12,7 @@ from typing import Callable, Optional, Protocol
 from backend.app.ports import DashPort
 from backend.modes.base import Mode, ModeResult
 from backend.screens import maps
-from backend.menu import fmt
+from backend.menu import formatting
 from backend.menu.widgets import Column, ConfirmDialog, ListScreen, Row
 from backend.menu.screen import Screen
 from backend.tracks.model import Track, TrackInfo
@@ -23,11 +23,11 @@ LAPS = ("okrążenie", "okrążenia", "okrążeń")
 def summary_text(result: ModeResult) -> str:
     """The toast after a mode ends: "Zapisano wyścig · 23:41 · 12 okrążeń · najlepsze 1:42.31"."""
     if result.kind == "race":
-        text = f"Zapisano wyścig · {fmt.duration(result.duration_s)} · {fmt.plural(result.laps, LAPS)}"
+        text = f"Zapisano wyścig · {formatting.duration(result.duration_s)} · {formatting.plural(result.laps, LAPS)}"
         if result.best_lap is not None:
-            text += f" · najlepsze {fmt.lap_time(result.best_lap)}"
+            text += f" · najlepsze {formatting.lap_time(result.best_lap)}"
         return text
-    return f"Zapisano jazdę · {fmt.duration(result.duration_s)}"
+    return f"Zapisano jazdę · {formatting.duration(result.duration_s)}"
 
 
 class ModeScreen(Screen):
@@ -102,7 +102,7 @@ class RaceTrackPickScreen(ListScreen):
                 Column("sectors", "Sektory", 0.2, "right")]
 
     def load_rows(self) -> list[Row]:
-        return [Row({"name": t.name, "length": fmt.distance(t.length_m), "sectors": str(t.sector_count)},
+        return [Row({"name": t.name, "length": formatting.distance(t.length_m), "sectors": str(t.sector_count)},
                     key=t.id) for t in self._tracks.list()]
 
     def empty_text(self) -> str:

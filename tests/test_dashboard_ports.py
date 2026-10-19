@@ -175,14 +175,13 @@ def test_with_several_car_sources_each_answers_for_itself():
     assert status.status()["sources"] == {"mx5_can_sniff": True, "analog_addons": False, "tpms_rtl433": False}
 
 
-def test_diag_link_row_and_server_dot_follow_the_kafka_producer(app):
-    """The "Łącze z boksem" row and the dash's serverConnected dot come from
-    KafkaTelemetryService.link_state(); with no producer the row is off."""
+def test_server_dot_follows_the_kafka_producer(app):
+    """The dash's serverConnected dot comes from KafkaTelemetryService.link_state();
+    with no producer it is off."""
     d = app["d"]
     d.set_kafka_service(None)
-    d._refresh_diag()
-    link = next(r for r in d.diagRows if r["name"] == "Łącze z boksem")
-    assert link["state"] == "off" and d.serverConnected is False
+    d._refresh_link()
+    assert d.serverConnected is False
 
     class Kafka:
         def __init__(self): self.state = {"running": True, "healthy": True, "batches": 7, "readings": 50,
@@ -191,10 +190,8 @@ def test_diag_link_row_and_server_dot_follow_the_kafka_producer(app):
 
     k = Kafka()
     d.set_kafka_service(k)
-    d._refresh_diag()
-    link = next(r for r in d.diagRows if r["name"] == "Łącze z boksem")
-    assert link == {"name": "Łącze z boksem", "state": "ok", "detail": "7 paczek"} and d.serverConnected is True
+    d._refresh_link()
+    assert d.serverConnected is True
     k.state.update(healthy=False, delivery_errors=2)
-    d._refresh_diag()
+    d._refresh_link()
     assert d.serverConnected is False
-    assert next(r for r in d.diagRows if r["name"] == "Łącze z boksem")["detail"] == "7 paczek, 2 błędów"

@@ -297,8 +297,8 @@ def scenarios() -> dict:
 
 
 def maps_distance(m):
-    from backend.menu import fmt
-    return fmt.distance(m)
+    from backend.menu import formatting
+    return formatting.distance(m)
 
 
 def _page(nav, page: dict) -> dict:

@@ -6,6 +6,7 @@ Default ring size: 14 400 samples (10 min @ 24 Hz).
 get_chart_data(sensor_key, n_points=200) → list of [timestamp, value].
 """
 import itertools
+import statistics
 import threading
 import time
 from collections import deque
@@ -123,7 +124,6 @@ class ChartDataService:
             pts.reverse()
         if len(pts) < 2:
             return None
-        from backend.dash.projection import median_slope
         vals = [v for _, v in pts]
         n = len(pts)
         # first/last/min/max are computed on every in-window point above;
@@ -139,6 +139,39 @@ class ChartDataService:
         return {"first": pts[0][1], "last": pts[-1][1], "min": min(vals), "max": max(vals),
                 "n": n, "span_secs": pts[-1][0] - pts[0][0],
                 "slope_per_min": median_slope(sampled, window_secs)}
+
+
+def slope_per_min(points):
+    """Least-squares linear regression slope over (timestamp, value) points,
+    in units/min. 0.0 if fewer than 2 points or the time span is under 1 s."""
+    if len(points) < 2:
+        return 0.0
+    t0 = points[0][0]
+    xs = [(t - t0) / 60.0 for t, _ in points]
+    ys = [v for _, v in points]
+    if xs[-1] - xs[0] < 1 / 60:
+        return 0.0
+    n = len(xs)
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    return 0.0 if sxx == 0 else sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
+
+
+def median_slope(points, window_secs):
+    """Median of slope_per_min() over three sub-windows counted back from the
+    newest point (full window, /2, /4), damping single-sample spikes. Falls
+    back to the plain slope over all points if no sub-window has >= 4 samples."""
+    if len(points) < 2:
+        return 0.0
+    t_end = points[-1][0]
+    slopes = []
+    for div in (1, 2, 4):
+        cut = t_end - window_secs / div
+        sub = [p for p in points if p[0] >= cut]
+        if len(sub) >= 4:
+            slopes.append(slope_per_min(sub))
+    return statistics.median(slopes) if slopes else slope_per_min(points)
 
 
 def _lttb(data: list[tuple[float, float]], n_out: int) -> list:
