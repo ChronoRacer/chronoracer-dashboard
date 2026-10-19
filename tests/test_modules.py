@@ -35,7 +35,7 @@ def test_module_id_for_file_accepts_legacy_names():
 
 def test_registry_for_qml_is_plain_dicts():
     r = M.registry_for_qml()
-    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "styles": 2, "file": "console/modules/Nadzor.qml"}
+    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "styles": 2, "file": "single_gauge.qml"}
 
 
 def test_registry_labels_are_polish_display_names():
@@ -47,30 +47,14 @@ def test_registry_labels_are_polish_display_names():
     ]
 
 
-def test_registry_file_points_at_new_console_modules():
+def test_registry_file_is_the_dash_module_loaded_for_each_slot():
+    # main.py._apply_profile sets `file` on the DashContent.qml loaders.
     assert [m["file"] for m in M.MODULES] == [
-        "console/modules/Nadzor.qml", "console/modules/Jeden.qml", "console/modules/Dwa.qml",
-        "console/modules/Cztery.qml", "console/modules/Szesc.qml", "console/modules/Opony.qml",
-        "console/modules/Wyscig.qml", "map_slot.qml",
-    ]
-
-
-def test_registry_files_exist_on_disk():
-    # `file` is frontend/-relative (SlotHost.qml lives in frontend/console/ and strips
-    # the leading "console/" itself — see SlotHost.qml — but the registry
-    # value is always meant to resolve under frontend/).
-    for m in M.MODULES:
-        assert (REPO_ROOT / "frontend" / m["file"]).is_file(), m["file"]
-
-
-def test_legacy_files_still_referenced_for_production_safety():
-    # legacyFile is what main.py._apply_profile actually sets on the
-    # DashContent.qml loaders (frontend/DashWindow.qml is still the production
-    # dash) — changing `file` to the new console path must never touch it.
-    assert [m["legacyFile"] for m in M.MODULES] == [
         "single_gauge.qml", "single_gauge_v2.qml", "two_slot.qml",
         "four_gauges.qml", "six_data.qml", "tire_pressure.qml", "race_info.qml", "map_slot.qml",
     ]
+    for m in M.MODULES:
+        assert (REPO_ROOT / "frontend" / m["file"]).is_file(), m["file"]
 
 
 @pytest.mark.parametrize("name,expected_id", [

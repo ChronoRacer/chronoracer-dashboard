@@ -1,6 +1,6 @@
 """
-Adapters from the shell's ports (backend/app/ports.py) to the parts of the
-app that predate the shell: main.Dashboard (the gauge dash, its driver
+Adapters from the menu's ports (backend/app/ports.py) to the parts of the
+app that predate the menu: main.Dashboard (the gauge dash, its driver
 profiles and layouts), the channel registry and the control center.
 
 They are thin on purpose: every change still goes through the same code the

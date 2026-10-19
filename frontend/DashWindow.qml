@@ -1,9 +1,9 @@
 import QtQuick 6.8
-import shell 1.0
+import menu 1.0
 
-// The one window. The app shell (`shell`, backend/shell/) decides what is on
-// screen: the main menu and its pages (ShellView), or — in a drive, a race
-// or the layout editor — the gauge dash (DashContent) with the shell's
+// The one window. The app menu (`menu`, backend/menu/) decides what is on
+// screen: the main menu and its pages (MenuView), or — in a drive, a race
+// or the layout editor — the gauge dash (DashContent) with the menu's
 // strips and dialogs over it. In a race the race strip takes the top 52 px
 // and the dash gets the rest; in the layout editor the key hints take the
 // bottom 26 px.
@@ -17,7 +17,7 @@ Window {
     title: "Racing Dashboard"
     color: "#09090e"
 
-    readonly property var base: (typeof shell !== "undefined" && shell && shell.state) ? shell.state.base : null
+    readonly property var base: (typeof menu !== "undefined" && menu && menu.state) ? menu.state.base : null
     readonly property string kind: base ? base.kind : ""
     readonly property bool race: kind === "mode" && base.mode === "race"
     readonly property bool editor: kind === "layout_editor"
@@ -39,7 +39,7 @@ Window {
         visible: root.race
     }
 
-    ShellView {
+    MenuView {
         anchors.fill: parent
     }
 

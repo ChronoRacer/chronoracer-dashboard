@@ -139,18 +139,18 @@ DashWindow.qml        okno na HDMI-A-1, 1280×400
  │   ├─ loaderMiddle  ──► np. four_gauges.qml   (4 kafle)
  │   └─ loaderRight   ──► np. map_slot.qml      (mapa GPS)
  ├─ RaceStrip.qml     pasek okrążeń nad zegarami (tylko Wyścig; zegary dostają 348 px)
- └─ ShellView.qml     menu główne i jego strony, dialogi, komunikaty (frontend/shell/)
+ └─ MenuView.qml     menu główne i jego strony, dialogi, komunikaty (frontend/menu/)
 ```
-Kontekst QML: `dashboard` (zegary), `admin` (czasy wyścigu z pit-wallu), `shell` (stan menu,
-`backend/shell/bridge.py`), `timing` (pasek okrążeń, `backend/app/timing_bridge.py`).
+Kontekst QML: `dashboard` (zegary), `admin` (czasy wyścigu z pit-wallu), `menu` (stan menu,
+`backend/menu/bridge.py`), `timing` (pasek okrążeń, `backend/app/timing_bridge.py`).
 `Loader` działa jak `<iframe>` z podmienianym `src`. Kafel co 50 ms pobiera słownik
 (`Timer` w `four_gauges.qml`), a napis jest z nim powiązany.
 
-W repo jest też **nowy interfejs „konsola”** (`frontend/console/`): 5 widoków (Przegląd, Boks, Stint,
-Zjazd, Diagnostyka), 7 modułów ze stylami, menu modułu w trzech krokach. Jest prawie skończony,
-ale okno nie jest na niego przełączone. Projektowano go pod MX-5 (moduł opon, progi).
+Drugi, nowszy projekt zegarów („konsola”: 5 widoków, 7 modułów ze stylami, menu modułu w trzech
+krokach) leży w `archive/console/` i nie jest wpięty. Jego elementy będą przenoszone do działającego
+dashu po jednym. Z konsoli w użyciu został `Theme.qml` (dziś w `frontend/menu/`).
 Stary moduł sześciu kanałów (`six_data.qml`) wybiera kanały po numerze z listy czujników
-analogowych, więc nie pokaże kanałów OBD. Nowy `Szesc.qml` czyta po nazwie.
+analogowych, więc nie pokaże kanałów OBD.
 
 ## Menu główne, tryby i sesje (2026-10-07)
 
@@ -164,7 +164,7 @@ startuje samo: żaden tryb, żaden zapis sesji, pomiar okrążeń rozbrojony. Ź
 ```
 klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")      pit-wall ─► przycisk ─┐
                                  ▼  (wątek GUI)                                                   │
-                     ShellBridge ─► Navigator ─► route() ─► ekran na wierzchu ◄───────────────────┘
+                     MenuBridge ─► Navigator ─► route() ─► ekran na wierzchu ◄───────────────────┘
                                     stos ekranów (Python)      │ zależy tylko od kontraktów:
                                                                ├─ Mode (DriveMode / RaceMode)
                                                                │    ├─ SessionManager ─► SessionRecorder[]: DriveStore, RawSampleRecorder
@@ -173,9 +173,9 @@ klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")  
                                                                └─ porty do zegarów: DashPort, profile, układy, progi, wiadomości
 ```
 
-- **Ekrany w Pythonie** (`backend/shell/` szkielet, `backend/screens/` ekrany aplikacji): każdy
-  ekran ma stan i obsługę klawiszy, a QML (`frontend/shell/`) rysuje tylko słownik `view()`. Testy bez Qt;
-  ten sam stan idzie do lustra pit-wallu (`display_state.ui.shell`).
+- **Ekrany w Pythonie** (`backend/menu/` szkielet, `backend/screens/` ekrany aplikacji): każdy
+  ekran ma stan i obsługę klawiszy, a QML (`frontend/menu/`) rysuje tylko słownik `view()`. Testy bez Qt;
+  ten sam stan idzie do lustra pit-wallu (`display_state.ui.menu`).
 - **Tryb = tylko jazda**: w Jeździe i Wyścigu klawisze zmieniają układ (↑↓, 7/9, cyfry 1–8),
   potwierdzają alarm (OK/ESC, gdy jest) albo pytają o koniec (ESC bez alarmu, +). Edycja zegarów jest
   wyłącznie w Ustawienia › Układy zegarów (`Dashboard.set_editable`).
@@ -191,11 +191,11 @@ klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")  
   sektor dwa razy, > 1,5 długości toru) nigdy nie jest najlepsze — ani na pasku, ani w Sesjach.
 - **Auto** wybiera się tylko z menu (`car_selection.json`); zmiana = ponowne uruchomienie procesu.
   `CAR_PROFILE` w środowisku ma pierwszeństwo.
-- Złożenie wszystkiego: `backend/app/wiring.py` (`build_shell`), wołane z `main()`.
+- Złożenie wszystkiego: `backend/app/wiring.py` (`build_menu`), wołane z `main()`.
 
-Podgląd wszystkich ekranów bez auta: `tools/walk_shell.py OUT_DIR` (prawdziwe ekrany i zegary,
-symulowane okrążenia GPS, dane demo) albo `tools/render_shell.py STAN.json OUT.png`
-(stany przykładowe w `docs/design/shell-scenarios/`).
+Podgląd wszystkich ekranów bez auta: `tools/walk_menu.py OUT_DIR` (prawdziwe ekrany i zegary,
+symulowane okrążenia GPS, dane demo) albo `tools/render_menu.py STAN.json OUT.png`
+(stany przykładowe w `docs/design/menu-scenarios/`).
 
 ## Profile kierowców: `driver_profiles.json` + `backend/dash/driver_manager.py`
 
@@ -222,9 +222,9 @@ Każde źródło sterowania (dziś klawiatura USB, w przyszłości np. przyciski
 implementuje ten sam kontrakt `InputSource`: `start()`, `stop()` i wysyła akcje z jednego słownika:
 `Up`, `Down`, `Left`, `Right`, `OK`, `Cancel`, `Menu`, `config:+1`, `config:-1`, `config:<n>`, a od
 2026-10-07 także **akcje tekstowe** `text:<znak>`, `text:space`, `text:backspace`. Akcje trafiają do
-ekranu na wierzchu menu (`ShellBridge.input`), nie wprost do zegarów; ekran nie wie, skąd przyszły.
+ekranu na wierzchu menu (`MenuBridge.input`), nie wprost do zegarów; ekran nie wie, skąd przyszły.
 Litery dostaje tylko ekran z aktywnym polem tekstowym; gdzie indziej litery nic nie robią,
-Backspace działa jak ESC, a cyfry 1–8 wybierają układ (`backend/shell/router.py`). Akcje spoza
+Backspace działa jak ESC, a cyfry 1–8 wybierają układ (`backend/menu/router.py`). Akcje spoza
 słownika są odrzucane. Które źródła działają, ustala `INPUTS` w `config.py` (np. `INPUTS=keyboard`).
 Nowe źródło = klasa z `start/stop` + wpis w `SOURCES`.
 
@@ -377,7 +377,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/timing/` | próbki GPS (`GpsFeed`), kontrakt `LapTimer` + `GateLapTimer` (do 5 sektorów), postęp i delta, zdarzenia okrążeń na szynę |
 | `backend/sessions/` | sesja (jazda/wyścig), kontrakt `SessionRecorder`, `SessionManager`, odczyt sesji dla ekranu |
 | `backend/modes/` | tryby Jazda i Wyścig: cykl życia sesji i uzbrojenie pomiaru okrążeń |
-| `backend/shell/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |
+| `backend/menu/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |
 | `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
 | `backend/app/` | porty do istniejącego `Dashboard`, `TimingBridge`, status menu, restart, `wiring.py` (złożenie) |
 | `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
@@ -393,7 +393,7 @@ Pilnuje tego `tests/test_import_layout.py`.
 |---|---|
 | `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML zegarów), uruchomienie serwisów |
 | `backend/app/wiring.py`, `backend/screens/factory.py` | złożenie menu, trybów, torów i sesji; który ekran z czym |
-| `frontend/shell/ShellView.qml`, `frontend/DashWindow.qml` | strony menu i okno (menu albo zegary) |
+| `frontend/menu/MenuView.qml`, `frontend/DashWindow.qml` | strony menu i okno (menu albo zegary) |
 | `config.py` | ustawienia: `CAR_PROFILE`, porty, Kafka |
 | `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |

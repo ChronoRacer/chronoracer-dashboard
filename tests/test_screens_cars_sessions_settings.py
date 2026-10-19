@@ -18,7 +18,7 @@ from backend.cars.catalog import CarCatalog
 from backend.screens.cars import source_state
 from backend.screens.factory import AppDeps, AppScreens
 from backend.sessions.model import LapRecord, SessionSummary
-from backend.shell.navigator import Navigator
+from backend.menu.navigator import Navigator
 
 TILES = ["drive", "race", "tracks", "car", "sessions", "settings"]
 COROLLA = "Toyota Corolla 2.0 Hybrid 2023"

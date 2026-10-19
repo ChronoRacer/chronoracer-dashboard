@@ -17,7 +17,7 @@ from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_pos
 from backend.dash.verdict import CALM
 from backend.dash.inbox import Inbox
 from backend.dash.ackflash import AckFlash
-from backend.controls.commands import (VIEWS, next_view, gauge_menu_should_close, takeover_ok_consumes,
+from backend.controls.commands import (VIEWS, gauge_menu_should_close, takeover_ok_consumes,
                                        menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the Dashboard slot below is also called menu_action (QML calls it
 # by that name), and the alias keeps the two visibly distinct.
@@ -200,10 +200,10 @@ class Dashboard(QObject):
         self._selectedSection = -1
         self._sectionSensorSelection = [1, 1, 1]  # module ids (1-7), default "nadzor"
         # Slot editing (OK selects a slot, module menus, Menu) — only in the
-        # shell's layout editor; in a drive or race the dash only switches
+        # menu's layout editor; in a drive or race the dash only switches
         # layouts (backend/app/dashboard_ports.py, set_editable()).
         self._editable = True
-        # Pit-wall button presses go through the app shell like the car's own
+        # Pit-wall button presses go through the app menu like the car's own
         # keys once main() hands it in (set_remote_router()).
         self._remote_router = None
 
@@ -395,8 +395,8 @@ class Dashboard(QObject):
     @Property(str, notify=gaugeMenuHintChanged)
     def gaugeMenuHint(self):
         """The open menu's keymap line, generated once by the card that
-        shows it (frontend/console/ModuleMenu.qml's `hintText`) and passed
-        through report_menu. Console.qml's rail renders this verbatim
+        shows it (the archived console's ModuleMenu `hintText`) and passed
+        through report_menu. The console's rail rendered this verbatim
         instead of re-deriving it: the line depends on the row under the
         cursor and on whether the level is the first one shown, and every
         place that tried to recompute it from the level number alone has
@@ -1106,8 +1106,10 @@ class Dashboard(QObject):
         controls.register_guard("driver_profile", self._guard_profile)
         controls.register_guard("limit", lambda payload, source:
                                 None if self._registry.entry(payload["key"]) else "invalid")
-        controls.register_guard("view", lambda payload, source:
-                                None if getattr(config, "CONSOLE_UI", False) else "unavailable")
+        # Views (Przegląd/Boks/Stint/Zjazd/Diagnostyka) belong to the console
+        # UI, which is archived (archive/console/); nothing on screen would
+        # show a chosen view, so the control is refused.
+        controls.register_guard("view", lambda payload, source: "unavailable")
 
     # ---------- KONSOLA DIAGNOSTICS ----------
     def set_kafka_service(self, svc) -> None:
@@ -1190,14 +1192,10 @@ class Dashboard(QObject):
                 break
             module_id = slot_cfg.get("module", 1)
             try:
-                # legacyFile, not file: these loaders are DashContent.qml's
-                # (frontend/, legacy UI still live in production) — `file` now
-                # points at the new frontend/console/modules/*.qml the Console
-                # shell's own SlotHost resolves (Task 8 registry switch).
-                module_file = module_by_id(module_id)["legacyFile"]
+                module_file = module_by_id(module_id)["file"]
             except KeyError:
                 module_id = 1
-                module_file = module_by_id(1)["legacyFile"]
+                module_file = module_by_id(1)["file"]
             self._sectionSensorSelection[i] = module_id
             # Update the named loader in every root window
             for root_obj in self._appEngine.rootObjects():
@@ -1534,10 +1532,8 @@ class Dashboard(QObject):
                 self.warningStatusChanged.emit()
                 return
             if button in ("Left", "Right"):
-                # Views exist only in the console UI; on the legacy dash a hidden
-                # view change would only stop OK from opening the slot menu.
-                if getattr(config, "CONSOLE_UI", False):
-                    self.set_view(next_view(self._currentView, button))
+                # Views exist only in the archived console UI; a hidden view
+                # change here would only stop OK from opening the slot menu.
                 return
             # Zjazd (task-11, spec R38): Cancel manually ends the stop —
             # OK is handled entirely in StopView.qml (inbox_mark_done on the
@@ -1693,9 +1689,9 @@ class Dashboard(QObject):
             "ts":      time.time(),
         })
 
-    # ---------- APP SHELL PORT (backend/app/dashboard_ports.py) ----------
+    # ---------- APP MENU PORT (backend/app/dashboard_ports.py) ----------
     def set_editable(self, editable: bool) -> None:
-        """Whether OK may select a slot and open module menus — the shell's
+        """Whether OK may select a slot and open module menus — the menu's
         layout editor only; in a drive or race the dash only switches layouts.
         Turning editing off puts the dash back at rest."""
         self._editable = bool(editable)
@@ -1724,7 +1720,7 @@ class Dashboard(QObject):
                     or self.takeoverState.get("state") == "pending")
 
     def set_remote_router(self, route) -> None:
-        """Pit-wall button presses go to `route(key)` (the app shell) instead
+        """Pit-wall button presses go to `route(key)` (the app menu) instead
         of straight to handle_button, so the remote drives the same screens."""
         self._remote_router = route
 
@@ -2894,29 +2890,29 @@ def main():
     # fuel/lap-times providers are injected into AdminBackend above, just the
     # other direction), so wire it in now that both objects exist.
     dashboard._stint_started_provider = lambda: admin_backend.stintStarted
-    # The app shell: main menu, drive/race modes, tracks, car, sessions,
+    # The app menu: main menu, drive/race modes, tracks, car, sessions,
     # settings (backend/app/wiring.py). Starts on the main menu; nothing runs
     # or records until the driver enters a mode.
     from backend.app.restart import ExecRestarter
     from backend.app.timing_bridge import TimingBridge
-    from backend.app.wiring import build_shell
-    from backend.shell.bridge import ShellBridge
+    from backend.app.wiring import build_menu
+    from backend.menu.bridge import MenuBridge
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
-    shell = build_shell(bus=bus, dashboard=dashboard, driver_manager=driver_manager, registry=registry,
+    menu = build_menu(bus=bus, dashboard=dashboard, driver_manager=driver_manager, registry=registry,
                         controls=controls, state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
                         restarter=restarter, car_pinned=car_pinned)
-    shell_bridge = ShellBridge(shell.navigator, mirror=dashboard.report_ui)
+    menu_bridge = MenuBridge(menu.navigator, mirror=dashboard.report_ui)
     timing_bridge = TimingBridge(bus)
     dashboard.set_editable(False)
-    dashboard.set_remote_router(shell_bridge.input_action)
+    dashboard.set_remote_router(menu_bridge.input_action)
 
     # Register context properties before loading any QML
-    engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/console, frontend/shell
+    engine.addImportPath(os.path.join(root, "frontend"))        # QML module: frontend/menu
     engine.rootContext().setContextProperty("dashboard", dashboard)
     engine.rootContext().setContextProperty("admin", admin_backend)
-    engine.rootContext().setContextProperty("shell", shell_bridge)
+    engine.rootContext().setContextProperty("menu", menu_bridge)
     engine.rootContext().setContextProperty("timing", timing_bridge)
 
     # Load the (only) window: the car dashboard.
@@ -2961,10 +2957,10 @@ def main():
 
     # Driver controls (backend/inputs/): each configured input emits
     # actions; they're marshalled to the GUI thread and go to the screen on
-    # top (the app shell decides what a key may do there).
+    # top (the app menu decides what a key may do there).
     from backend.inputs import make_inputs
     inputs = make_inputs([n for n in getattr(config, "INPUTS", ["keyboard"]) if n.strip()],
-                         lambda a: QMetaObject.invokeMethod(shell_bridge, "input", Qt.QueuedConnection,
+                         lambda a: QMetaObject.invokeMethod(menu_bridge, "input", Qt.QueuedConnection,
                                                             Q_ARG(str, a)))
     for inp in inputs:
         inp.start()
@@ -2978,10 +2974,10 @@ def main():
         if _cleaned["done"]:
             return
         _cleaned["done"] = True
-        # The shell first: leaving a running drive/race ends its session, so
+        # The menu first: leaving a running drive/race ends its session, so
         # the drive store below flushes it with its end time.
         for name, svc in (
-            ("shell", shell), ("shell_bridge", shell_bridge), ("timing_bridge", timing_bridge),
+            ("menu", menu), ("menu_bridge", menu_bridge), ("timing_bridge", timing_bridge),
             ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
             ("kafka", kafka_service), ("sources", sources),
             ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
@@ -3007,7 +3003,7 @@ def main():
     ret = app.exec()
     _cleanup_services()
     # The QML scene goes first: freed later, at interpreter exit, it would
-    # outlive the objects its bindings read (dashboard, shell, timing) and log
+    # outlive the objects its bindings read (dashboard, menu, timing) and log
     # a TypeError for every binding as they disappear.
     dashboard._appEngine = None
     del engine

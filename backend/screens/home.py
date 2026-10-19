@@ -6,7 +6,7 @@ bottom of the screen stack and never leaves; ESC and + do nothing here.
 from typing import Callable
 
 from backend.app.ports import StatusProvider
-from backend.shell.screen import Screen
+from backend.menu.screen import Screen
 
 TILES = (
     ("drive", "Jazda", "Zegary i mapa, zapis jazdy"),

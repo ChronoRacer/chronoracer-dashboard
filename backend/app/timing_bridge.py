@@ -15,7 +15,7 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from backend.shell import fmt
+from backend.menu import fmt
 
 TOPICS = ("event/timing_reset", "event/lap_started", "event/sector_crossed",
           "event/lap_completed", "sensor/gps_delta_best")

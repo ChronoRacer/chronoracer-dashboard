@@ -28,7 +28,7 @@ def test_raw_recorder_writes_every_sample_name_timestamp_value(tmp_path):
 def test_map_is_a_slot_module():
     from backend.dash.modules import module_by_id
     m = module_by_id(8)
-    assert (m["name"], m["legacyFile"]) == ("mapa", "map_slot.qml")
+    assert (m["name"], m["file"]) == ("mapa", "map_slot.qml")
 
 
 def test_a_profile_holds_eight_layouts(tmp_repo):

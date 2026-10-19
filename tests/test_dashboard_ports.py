@@ -1,5 +1,5 @@
 """
-The shell's ports over the real Dashboard (offscreen, no QML window): a mode
+The menu's ports over the real Dashboard (offscreen, no QML window): a mode
 only switches layouts, the layout editor may edit, alarms still get their
 OK, and layouts/profiles/limits/messages go through the same code the old
 screens used.

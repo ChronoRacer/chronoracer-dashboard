@@ -10,7 +10,7 @@ from dataclasses import replace
 import pytest
 
 from backend.screens.factory import AppDeps, AppScreens
-from backend.shell.navigator import Navigator
+from backend.menu.navigator import Navigator
 from backend.gps.sample import GpsSample
 from backend.tracks import geo
 from backend.tracks.model import Gate, Track, TrackError

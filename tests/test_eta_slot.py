@@ -1,7 +1,7 @@
 """TDD for Dashboard.etaMinutes(key) (task-4-brief.md Step 1). The slot
 itself needs a live Dashboard/StateStore/ChartDataService, so it is not
 exercised directly here (and FakeDashboard.etaMinutes() is a plain scenario
-lookup, not a call into this logic — see tools/fake_backend.py). Instead
+lookup, not a call into this logic — see archive/console/tools/fake_backend.py). Instead
 this tests the pure helper the slot delegates to,
 backend.dash.projection.eta_for_channel(value, stats, thr) -> float, which
 mirrors backend.dash.projection.eta_minutes() but returns -1.0 (QML has no None

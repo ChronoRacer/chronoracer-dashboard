@@ -85,7 +85,7 @@ def test_main_imports_cleanly_without_backend_on_sys_path():
 
 
 @pytest.mark.parametrize("tool", ["drive_record", "toyota_poll_probe",
-                                  "toyota_speed_bench", "render_console"])
+                                  "toyota_speed_bench", "render_menu"])
 def test_tool_scripts_still_start(tool):
     r = subprocess.run([sys.executable, str(REPO / "tools" / f"{tool}.py"), "--help"],
                        cwd=REPO, env=ENV, capture_output=True, text=True, timeout=60)
@@ -93,7 +93,7 @@ def test_tool_scripts_still_start(tool):
 
 
 PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "channels", "cars",
-            "recording", "kafka", "race", "dash", "tracks", "timing", "sessions", "app", "shell", "modes", "screens", "gps")
+            "recording", "kafka", "race", "dash", "tracks", "timing", "sessions", "app", "menu", "modes", "screens", "gps")
 
 
 @pytest.mark.parametrize("package", PACKAGES)
