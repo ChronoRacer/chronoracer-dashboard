@@ -87,24 +87,12 @@ _ID_TO_LEGACY_INDEX = {1: 0, 2: 7, 3: 8, 4: 6, 5: 3, 6: 1, 7: 5, 8: 9}
 LEVEL_NORMAL          = 1   # live dashboard, no menu
 LEVEL_SECTION         = 2   # choosing a section / cycling its sensor
 LEVEL_GAUGE_MENU      = 3   # a slot's module menu is open
-LEVEL_SENSOR_LIST     = 5   # sensor list overlay
-LEVEL_SETTINGS        = 25  # settings menu overlay
-LEVEL_DRIVER_PROFILE  = 26  # driver profile menu overlay
-LEVEL_DRIVER_MESSAGES = 27  # driver messages overlay
 
-# Levels whose overlay owns navigation entirely (Menu button is ignored there).
-_OVERLAY_LEVELS = (
-    LEVEL_SETTINGS, LEVEL_SENSOR_LIST, LEVEL_DRIVER_PROFILE,
-    LEVEL_DRIVER_MESSAGES,
-)
-
-# Levels where a still-pending takeover is NOT the visible top layer (task-9
-# fix round 2) — every _OVERLAY_LEVELS (those Loaders paint above Takeover,
-# fix round 1's z-order fix) plus LEVEL_SECTION/LEVEL_GAUGE_MENU (the driver
-# is actively navigating a slot). Only outside all of these does
+# Levels where a still-pending takeover is NOT the visible top layer: the
+# driver is actively navigating a slot. Only outside these does
 # takeover_ok_consumes() let OK/Cancel fall to _ack_expired_takeover()
 # instead of whatever's actually focused.
-_TAKEOVER_BLOCKING_LEVELS = _OVERLAY_LEVELS + (LEVEL_SECTION, LEVEL_GAUGE_MENU)
+_TAKEOVER_BLOCKING_LEVELS = (LEVEL_SECTION, LEVEL_GAUGE_MENU)
 
 
 class Dashboard(QObject):
@@ -113,8 +101,6 @@ class Dashboard(QObject):
       NORMAL     => no section selected
       SECTION    => section selected
       GAUGE_MENU => module main menu open
-      plus overlay levels: SENSOR_LIST, SETTINGS, DRIVER_PROFILE,
-      DRIVER_MESSAGES
     """
     sensorValuesChanged = Signal()
     fuelChanged = Signal()
@@ -179,7 +165,7 @@ class Dashboard(QObject):
         self._activeWarnings = []
         self._warningAcknowledged = False
         self._acknowledged_sensor_keys: set = set()  # keys suppressed by last ACK
-        # Driver-UI mirror: overlays/module menus report their cursor + mode here
+        # Driver-UI mirror: module menus report their cursor + mode here
         # (via report_ui) so the pit wall can draw exactly what the driver sees.
         self._ui_state: dict = {}
         self._display_seq = 0            # bumps on every display_state publish
@@ -1307,14 +1293,6 @@ class Dashboard(QObject):
         if self._appEngine:
             self._uiPublishTimer.start()
 
-    # Overlay loader → ui-state key, so closing an overlay also clears its mirror entry.
-    _UI_KEY_BY_LOADER = {
-        "loaderSettings":       "settings",
-        "loaderSensorList":     "sensor_list",
-        "loaderDriverProfile":  "driver_profile",
-        "loaderDriverMessages": "driver_messages",
-    }
-
     def _current_ui_state(self) -> dict:
         """ui entries that are actually on screen: module-menu entries (slot0..2)
         only while that slot's menu is open; overlay entries as reported."""
@@ -1515,15 +1493,8 @@ class Dashboard(QObject):
         self.buttonPressed.emit(button)
 
         if button == "Menu":
-            if level in _OVERLAY_LEVELS or not self._editable:
-                return
-            for i in range(_N_SECTIONS):
-                self._gaugeMenuActive[i] = False
-                self._gaugeAdjusting[i] = False
-            self.gaugeMenuActiveChanged.emit()
-            self.gaugeAdjustingChanged.emit()
-            self.selectedSection = -1
-            self.open_settings_menu()
+            # The app menu (backend/menu) owns the Menu key; the dash itself
+            # has nothing to open.
             return
 
         if level == LEVEL_NORMAL:
@@ -1606,79 +1577,7 @@ class Dashboard(QObject):
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_SECTION
 
-        elif level == LEVEL_SETTINGS:
-            if button == "Cancel":
-                self.close_settings_menu()
-
-        elif level == LEVEL_DRIVER_PROFILE:
-            if button == "Cancel":
-                self.close_driver_profile_menu()
-
-        elif level == LEVEL_DRIVER_MESSAGES:
-            if button == "Cancel":
-                self.close_driver_messages()
-
-        elif level == LEVEL_SENSOR_LIST:
-            # Overlay owns all navigation (incl. Cancel) via buttonPressed.
-            pass
-
-    def _set_overlay(self, loader_name: str, source: str, visible: bool) -> None:
-        """Set source + visible on a named overlay loader in every root window."""
-        if not self._appEngine:
-            return
-        for root_obj in self._appEngine.rootObjects():
-            loader = root_obj.findChild(QObject, loader_name)
-            if loader:
-                loader.setProperty("source", source)
-                loader.setProperty("visible", visible)
-        if not visible:
-            key = self._UI_KEY_BY_LOADER.get(loader_name)
-            if key and self._ui_state.pop(key, None) is not None:
-                self._schedule_display_publish()
-
-    @Slot()
-    def open_settings_menu(self):
-        # Overlay first (its report_ui lands synchronously), level last: the
-        # level setter publishes display_state, so one publish carries it all.
-        self._set_overlay("loaderSettings", "settings_menu.qml", True)
-        self.dashboardLevel = LEVEL_SETTINGS
-
-    @Slot()
-    def open_sensor_list(self):
-        self._set_overlay("loaderSensorList", "sensor_list.qml", True)
-        self.dashboardLevel = LEVEL_SENSOR_LIST
-
-    @Slot()
-    def close_sensor_list(self):
-        self._set_overlay("loaderSensorList", "", False)
-        self.dashboardLevel = LEVEL_SETTINGS
-
-    @Slot()
-    def open_driver_profile_menu(self):
-        self._set_overlay("loaderDriverProfile", "driver_profile_menu.qml", True)
-        self.dashboardLevel = LEVEL_DRIVER_PROFILE
-
-    @Slot()
-    def close_driver_profile_menu(self):
-        self._set_overlay("loaderDriverProfile", "", False)
-        self.dashboardLevel = LEVEL_SETTINGS
-
     # ---------- DRIVER MESSAGES ----------
-    @Slot()
-    def open_driver_messages(self):
-        self._set_overlay("loaderDriverMessages", "driver_messages.qml", True)
-        self.dashboardLevel = LEVEL_DRIVER_MESSAGES
-
-    @Slot()
-    def close_driver_messages(self):
-        self._set_overlay("loaderDriverMessages", "", False)
-        self.dashboardLevel = LEVEL_SETTINGS
-
-    @Slot(str)
-    def send_driver_message(self, message: str):
-        self.post_driver_message(message)
-        self.close_driver_messages()
-
     def post_driver_message(self, message: str) -> None:
         """A driver → pit-wall message: into the inbox and onto the bus."""
         self._inbox.add_outgoing(message)
@@ -1710,9 +1609,9 @@ class Dashboard(QObject):
 
     def level_name(self) -> str:
         """"rest" (plain layout), "section" (a slot selected), "module" (a
-        module's menu open), "overlay" (an old overlay screen)."""
+        module's menu open)."""
         return {LEVEL_NORMAL: "rest", LEVEL_SECTION: "section",
-                LEVEL_GAUGE_MENU: "module"}.get(self._dashboardLevel, "overlay")
+                LEVEL_GAUGE_MENU: "module"}[self._dashboardLevel]
 
     def ack_pending(self) -> bool:
         """An alarm, flag or pit message is on screen waiting for OK/Cancel."""
@@ -1723,15 +1622,6 @@ class Dashboard(QObject):
         """Pit-wall button presses go to `route(key)` (the app menu) instead
         of straight to handle_button, so the remote drives the same screens."""
         self._remote_router = route
-
-    @Slot()
-    def close_settings_menu(self):
-        self._set_overlay("loaderSettings", "", False)
-        # Reset the level so the dash returns to normal — consistent with every
-        # other close_*. Without this, tapping the close "X" (which calls this
-        # directly) would leave the dash stuck at LEVEL_SETTINGS.
-        self.dashboardLevel = LEVEL_NORMAL
-
 
     # ---------- GPS PROPERTIES ----------
     @Property(float, notify=currentLatChanged)

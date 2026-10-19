@@ -184,21 +184,6 @@ Item {
             color: dashboard.serverConnected ? "#2ECC71" : "#E74C3C"
             anchors.verticalCenter: parent.verticalCenter
         }
-
-        // Settings gear button
-        Text {
-            text: "⚙"
-            color: "#555"
-            font.pixelSize: 16
-            anchors.verticalCenter: parent.verticalCenter
-            visible: dashboard.dashboardLevel === 1 || dashboard.dashboardLevel === 2
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -6
-                onClicked: dashboard.open_settings_menu()
-            }
-        }
     }
 
     //----------------------------------------
@@ -407,28 +392,6 @@ Item {
                 loaderMiddleAnim._pendingAnim    = true
                 loaderMiddleAnim.z = 0
                 loaderMiddleAnim.source = newSrc
-            }
-
-            // Overlay loaders
-            Loader {
-                id: loaderSettings
-                objectName: "loaderSettings"
-                anchors.fill: parent; visible: false; z: 9999; source: ""
-            }
-            Loader {
-                id: loaderSensorList
-                objectName: "loaderSensorList"
-                anchors.fill: parent; visible: false; z: 10000; source: ""
-            }
-            Loader {
-                id: loaderDriverProfile
-                objectName: "loaderDriverProfile"
-                anchors.fill: parent; visible: false; z: 10001; source: ""
-            }
-            Loader {
-                id: loaderDriverMessages
-                objectName: "loaderDriverMessages"
-                anchors.fill: parent; visible: false; z: 10002; source: ""
             }
         }
 
