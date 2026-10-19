@@ -14,9 +14,9 @@ from typing import Callable, Optional
 
 from backend.app.ports import StatusProvider
 from backend.screens import maps
-from backend.shell import fmt
-from backend.shell.screen import Nav, Screen
-from backend.shell.widgets import ConfirmDialog, InfoDialog
+from backend.menu import fmt
+from backend.menu.screen import Nav, Screen
+from backend.menu.widgets import ConfirmDialog, InfoDialog
 from backend.tracks.contracts import TraceRecorder
 from backend.tracks.geo import LocalProjection, cumulative_lengths, direction_at, gate_across, point_at
 from backend.tracks.model import MAX_SECTOR_GATES, RecordedTrace

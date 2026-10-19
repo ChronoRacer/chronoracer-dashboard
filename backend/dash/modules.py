@@ -1,24 +1,24 @@
-"""Rejestr modułów slotów: jedna tablica zamiast czterech zduplikowanych list."""
+"""Rejestr modułów slotów: jedna tablica zamiast czterech zduplikowanych list.
+`file` to plik QML modułu w frontend/ (ładowany przez DashContent.qml)."""
 
 MODULES = [
-    {"id": 1, "name": "nadzor", "label": "Nadzór",        "file": "console/modules/Nadzor.qml", "legacyFile": "single_gauge.qml",    "styles": 2, "configKind": "single"},
-    {"id": 2, "name": "jeden",  "label": "Jeden kanał",   "file": "console/modules/Jeden.qml",  "legacyFile": "single_gauge_v2.qml", "styles": 3, "configKind": "single"},
-    {"id": 3, "name": "dwa",    "label": "Dwa kanały",    "file": "console/modules/Dwa.qml",    "legacyFile": "two_slot.qml",        "styles": 2, "configKind": "pair"},
-    {"id": 4, "name": "cztery", "label": "Cztery kanały", "file": "console/modules/Cztery.qml", "legacyFile": "four_gauges.qml",     "styles": 1, "configKind": "multi4"},
-    {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "console/modules/Szesc.qml",  "legacyFile": "six_data.qml",        "styles": 2, "configKind": "multi6"},
-    {"id": 6, "name": "opony",  "label": "Opony",         "file": "console/modules/Opony.qml",  "legacyFile": "tire_pressure.qml",   "styles": 1, "configKind": "none"},
-    {"id": 7, "name": "wyscig", "label": "Wyścig",        "file": "console/modules/Wyscig.qml", "legacyFile": "race_info.qml",       "styles": 1, "configKind": "none"},
-    # Map with the car's live GPS position (legacy dash only; the console UI has no map module).
-    {"id": 8, "name": "mapa",   "label": "Mapa",          "file": "map_slot.qml",               "legacyFile": "map_slot.qml",        "styles": 1, "configKind": "none"},
+    {"id": 1, "name": "nadzor", "label": "Nadzór",        "file": "single_gauge.qml", "styles": 2, "configKind": "single"},
+    {"id": 2, "name": "jeden",  "label": "Jeden kanał",   "file": "single_gauge_v2.qml", "styles": 3, "configKind": "single"},
+    {"id": 3, "name": "dwa",    "label": "Dwa kanały",    "file": "two_slot.qml", "styles": 2, "configKind": "pair"},
+    {"id": 4, "name": "cztery", "label": "Cztery kanały", "file": "four_gauges.qml", "styles": 1, "configKind": "multi4"},
+    {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "six_data.qml", "styles": 2, "configKind": "multi6"},
+    {"id": 6, "name": "opony",  "label": "Opony",         "file": "tire_pressure.qml", "styles": 1, "configKind": "none"},
+    {"id": 7, "name": "wyscig", "label": "Wyścig",        "file": "race_info.qml", "styles": 1, "configKind": "none"},
+    # Map with the car's live GPS position.
+    {"id": 8, "name": "mapa",   "label": "Mapa",          "file": "map_slot.qml", "styles": 1, "configKind": "none"},
 ]
 CYCLE_ORDER = [m["id"] for m in MODULES]
 
 _LEGACY = {0: (1, 1), 4: (1, 2), 7: (2, 1), 8: (3, 1), 6: (4, 1), 3: (5, 1), 2: (5, 2), 1: (6, 1), 5: (7, 1)}
 # Every historical filename that has ever named a module slot, keyed to the
-# new 1-7 id — module_id_for_file() also matches m["file"]/m["legacyFile"]
-# directly, so most of these are redundant with `legacyFile` today, but this
-# table is the one place that stays correct if `legacyFile` is ever dropped
-# (Task 12) or a name is reused across two historical schemes.
+# new 1-7 id — module_id_for_file() also matches m["file"] directly, so most
+# of these are redundant today, but this table is the one place that stays
+# correct if a name is reused across two historical schemes.
 LEGACY_FILE_TO_ID = {
     "single_gauge.qml": 1, "QML/LiveChart.qml": 1, "LiveChart.qml": 1,
     "single_gauge_v2.qml": 2,
@@ -52,7 +52,7 @@ def module_position_count(mid: int) -> int:
 def module_id_for_file(basename: str) -> int:
     name = basename.rsplit("/", 1)[-1]
     for m in MODULES:
-        if m["file"].rsplit("/", 1)[-1] == name or m["legacyFile"].rsplit("/", 1)[-1] == name:
+        if m["file"].rsplit("/", 1)[-1] == name:
             return m["id"]
     return LEGACY_FILE_TO_ID.get(name, 0)
 

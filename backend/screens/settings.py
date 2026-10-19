@@ -18,9 +18,9 @@ from functools import partial
 from typing import Callable, Optional, Sequence
 
 from backend.app.ports import ChannelLimit, DashPort, LayoutsPort, LimitsPort, MessagesPort, ProfilesPort
-from backend.shell import fmt
-from backend.shell.screen import Screen
-from backend.shell.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem, MenuScreen, Row,
+from backend.menu import fmt
+from backend.menu.screen import Screen
+from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem, MenuScreen, Row,
                                    TextEntryScreen, ValueEditScreen, ValueField)
 
 NAME_LEN = 20                    # profile and layout names

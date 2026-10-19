@@ -13,7 +13,7 @@ from backend.app.ports import StatusProvider
 from backend.app.restart import AppRestarter
 from backend.cars.catalog import CarInfo, source_role
 from backend.cars.contracts import CarDirectory, CarSelectionStore
-from backend.shell.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row
+from backend.menu.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row
 
 def source_state(source_type: str, status: dict) -> str:
     """How a source of the car in use is doing, for the side panel, from the

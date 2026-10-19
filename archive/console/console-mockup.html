@@ -1,0 +1,2037 @@
+<title>Konsola środkowa car-95</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@300;400;500;600;700&family=Saira:wght@300;400;500;600;700&display=swap">
+<style>
+:root{
+  --asphalt:#0A0E14; --page:#06080C; --panel:#141922; --panel-2:#161C26;
+  --bone:#E8EDF2; --slate:#5A6B7A; --slate-hi:#7C8C99;
+  --amber:#FFA51F; --amber-dim:#8A5200; --redline:#D5261C; --fresh:#35D07F;
+  --ink:var(--bone); --rule:rgba(232,237,242,.10); --rule-hi:rgba(232,237,242,.16);
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font-family:"Saira","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1160px;margin:0 auto;padding:clamp(28px,5vw,64px) clamp(18px,4vw,40px) 96px}
+
+.masthead{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 22px;
+  padding-bottom:20px;border-bottom:1px solid var(--rule)}
+.masthead h1{font-family:"Saira Condensed",Arial,sans-serif;font-weight:600;
+  font-size:clamp(30px,4.6vw,46px);line-height:.95;margin:0;text-wrap:balance}
+.masthead .spec{color:var(--slate);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+.lede{max-width:64ch;margin:22px 0 0;color:#9AA9B6;font-size:16.5px;line-height:1.62}
+.lede b{color:var(--bone);font-weight:500}
+.lede a{color:var(--amber);text-decoration:none;border-bottom:1px solid rgba(255,165,31,.4)}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+
+section{margin-top:clamp(46px,7vw,80px)}
+.sec-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:6px}
+.sec-head h2{font-family:"Saira Condensed",Arial,sans-serif;font-weight:600;
+  font-size:26px;line-height:1.1;margin:0}
+.sec-head .state{font-size:13px;letter-spacing:.06em;color:var(--slate)}
+.sec-note{max-width:66ch;margin:0 0 22px;color:#8D9CA9;font-size:15px;line-height:1.6}
+.sec-note b{color:var(--bone);font-weight:500}
+.sec-note .amber{color:var(--amber)}
+.subhead{font-family:"Saira Condensed",Arial,sans-serif;font-size:19px;font-weight:600;
+  color:var(--bone);margin:34px 0 10px}
+
+.dims{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--rule);margin-top:22px}
+.dims div{flex:1 1 150px;padding:15px 18px;border-right:1px solid var(--rule)}
+.dims div:last-child{border-right:0}
+.dims dt{font-family:"Saira",Arial,sans-serif;font-size:13px;color:var(--slate);margin-bottom:4px}
+.dims dd{margin:0;font-family:"Saira Condensed",Arial,sans-serif;font-size:23px;
+  font-weight:600;color:var(--bone);font-variant-numeric:tabular-nums}
+
+/* ── Screen menu ───────────────────────────────────────────────────────── */
+.screen-wrap{container-type:inline-size;border-radius:6px;padding:6px;background:#000;
+  box-shadow:0 0 0 1px #1a1f28, 0 24px 60px -30px #000;overflow:hidden}
+.screen{--u:0.078125cqw;aspect-ratio:1280/400;background:var(--asphalt);
+  display:grid;grid-template-rows:calc(44 * var(--u)) 1fr calc(22 * var(--u));
+  position:relative;overflow:hidden;
+  font-family:"Saira Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+
+.strip{display:flex;align-items:center;justify-content:space-between;
+  gap:calc(24 * var(--u));padding:0 calc(20 * var(--u));border-bottom:1px solid var(--rule-hi)}
+.verdict{display:flex;align-items:center;gap:calc(12 * var(--u));min-width:0}
+.verdict .mark{width:calc(9 * var(--u));height:calc(20 * var(--u));flex:none}
+.verdict .txt{font-family:"Saira",Arial,sans-serif;font-weight:400;font-size:calc(22 * var(--u));
+  line-height:1.05;color:var(--bone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.verdict.watch .mark{background:var(--amber)} .verdict.watch .txt{color:var(--amber)}
+.verdict.crit .mark{background:var(--redline)} .verdict.crit .txt{color:var(--redline);font-weight:600}
+.verdict.call .mark{background:var(--fresh)} .verdict.call .txt{color:var(--fresh)}
+.ctx{display:flex;align-items:center;gap:calc(18 * var(--u));flex:none}
+.ctx .pair{display:flex;align-items:baseline;gap:calc(6 * var(--u))}
+.ctx .num{font-size:calc(20 * var(--u));font-weight:500;line-height:1}
+
+.body{min-height:0;display:flex;padding:calc(8 * var(--u)) 0 calc(6 * var(--u))}
+.rail{display:flex;align-items:center;justify-content:space-between;
+  padding:0 calc(20 * var(--u));border-top:1px solid var(--rule-hi)}
+.tabs{display:flex;gap:calc(24 * var(--u))}
+.tabs span{font-family:"Saira",Arial,sans-serif;font-size:calc(12 * var(--u));
+  color:var(--slate);letter-spacing:.03em;position:relative;padding-bottom:calc(3 * var(--u))}
+.tabs span.on{color:var(--bone)}
+.tabs span.on::after{content:"";position:absolute;left:0;right:0;bottom:0;
+  height:calc(2 * var(--u));background:var(--bone)}
+.screen.nonav .tabs{visibility:hidden}
+.hints{font-family:"Saira",Arial,sans-serif;font-size:calc(11 * var(--u));color:#4A5762}
+
+/* ── Shared roles ───────────────────────────────────────────────────────── */
+.lbl{font-family:"Saira",Arial,sans-serif;font-weight:400;font-size:calc(16 * var(--u));
+  letter-spacing:.03em;color:var(--slate-hi);line-height:1}
+.lbl.sm{font-size:calc(14 * var(--u));color:var(--slate)}
+.num{font-weight:500;line-height:.9;letter-spacing:-.01em}
+.num i{font-style:normal;font-weight:400;color:var(--slate-hi);
+  font-size:.44em;letter-spacing:.03em;margin-left:.2em}
+
+/* Wstęga — trzy warstwy, każda z jednym zadaniem.
+   1. pasek  : wypełnienie od zera do wartości; JEGO KOLOR niesie werdykt
+   2. bramka : próg alarmowy jako nacięcie przez całą wysokość — stały punkt odniesienia
+   3. dryf   : osobny pasek NAD słupkiem, rysowany tylko gdy ruch jest znaczący */
+.band{position:relative;height:calc(19 * var(--u));width:100%}
+.band .track{position:absolute;bottom:0;height:calc(10 * var(--u));left:0;right:0;
+  background:rgba(232,237,242,.13)}
+.band .fill{position:absolute;bottom:0;height:calc(10 * var(--u));left:0;
+  width:calc(var(--pos) * 1%);background:rgba(232,237,242,.62)}
+.band .gw,.band .ga,.band .gate{position:absolute;bottom:calc(-2 * var(--u));height:calc(14 * var(--u));
+  width:calc(2 * var(--u));transform:translateX(-50%)}
+.band .gw{left:calc(var(--warn) * 1%);background:var(--amber)}
+.band .ga{left:calc(var(--alarm) * 1%);background:var(--redline)}
+.band .gw.lo{left:calc(var(--wlo) * 1%)} .band .ga.lo{left:calc(var(--alo) * 1%)}
+.band .gw.hi{left:calc(var(--whi) * 1%)} .band .ga.hi{left:calc(var(--ahi) * 1%)}
+.band .tgt{position:absolute;top:calc(1 * var(--u));left:calc(var(--tgt) * 1%);width:0;height:0;
+  border-left:calc(4 * var(--u)) solid transparent;border-right:calc(4 * var(--u)) solid transparent;
+  border-top:calc(5 * var(--u)) solid var(--bone);transform:translateX(-50%)}
+.band .gate{left:calc(var(--gate) * 1%);background:var(--slate-hi)}
+.band .drift{position:absolute;top:0;height:calc(7 * var(--u));
+  left:calc(var(--dfrom) * 1%);width:calc((var(--dto) - var(--dfrom)) * 1%);
+  border-bottom:calc(2 * var(--u)) solid rgba(232,237,242,.5)}
+.band .drift.rose{border-left:calc(2 * var(--u)) solid rgba(232,237,242,.5)}
+.band .drift.fell{border-right:calc(2 * var(--u)) solid rgba(232,237,242,.5)}
+.warn .band .fill{background:var(--amber)}
+.warn .band .drift{border-color:var(--amber)}
+.crit .band .fill{background:var(--redline)}
+.crit .band .drift{border-color:var(--redline)}
+.ch{display:flex;flex-direction:column;gap:calc(7 * var(--u))}
+.ch-top{display:flex;justify-content:space-between;align-items:baseline;gap:calc(10 * var(--u))}
+.ch .num{font-size:calc(30 * var(--u))}
+.ch.warn .num,.ch.warn .lbl{color:var(--amber)}
+.ch.crit .num,.ch.crit .lbl{color:var(--redline)}
+
+/* ── MESSAGE TAKEOVER — the loud part ───────────────────────────────────── */
+.tk{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:calc(16 * var(--u));padding:0 calc(40 * var(--u))}
+.tk .kicker{font-family:"Saira",Arial,sans-serif;font-weight:600;
+  font-size:calc(20 * var(--u));letter-spacing:.24em}
+.tk .msg{font-family:"Saira",Arial,sans-serif;font-weight:600;font-size:calc(66 * var(--u));
+  line-height:1.08;text-align:center;text-wrap:balance;max-width:26ch}
+.tk .foot{font-family:"Saira",Arial,sans-serif;font-size:calc(19 * var(--u));letter-spacing:.05em}
+
+.tk.flash{background:#FFF3DC}
+.tk.flash .kicker,.tk.flash .msg,.tk.flash .foot{color:#0A0E14;opacity:.16}
+
+.tk.day{background:var(--amber)}
+.tk.day .kicker{color:rgba(10,14,20,.62)}
+.tk.day .msg{color:#0A0E14}
+.tk.day .foot{color:rgba(10,14,20,.62)}
+
+.tk.night{background:#150E02;box-shadow:inset 0 0 0 calc(9 * var(--u)) var(--amber)}
+.tk.night .kicker{color:var(--amber)}
+.tk.night .msg{color:var(--amber)}
+.tk.night .foot{color:#7A5A22}
+
+.tk.flag{background:var(--redline)}
+.tk.flag .kicker{color:rgba(255,255,255,.7)}
+.tk.flag .msg{color:#fff}
+.tk.flag .foot{color:rgba(255,255,255,.7)}
+
+.tk.acked{background:var(--fresh)}
+.tk.acked .kicker{color:rgba(6,20,12,.6)}
+.tk.acked .msg{color:#04140B}
+.tk.acked .foot{color:rgba(6,20,12,.6)}
+
+.breathe{animation:breathe 1.15s ease-in-out infinite}
+@keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(.62)}}
+@media (prefers-reduced-motion:reduce){.breathe{animation:none}}
+
+/* sequence strip */
+.seq{display:grid;gap:14px}
+.seq-item .cap{display:flex;align-items:baseline;gap:12px;margin:9px 2px 0}
+.seq-item .t{font-family:"Saira Condensed",Arial,sans-serif;font-weight:600;font-size:16px;
+  color:var(--amber);font-variant-numeric:tabular-nums;flex:none;min-width:74px}
+.seq-item .d{color:var(--slate-hi);font-size:14.5px;line-height:1.45}
+@media (min-width:760px){.seq{grid-template-columns:1fr 1fr}}
+
+/* ── Boks view ──────────────────────────────────────────────────────────── */
+.boks{flex:1;display:flex;flex-direction:column;min-height:0}
+.boks .now{padding:calc(20 * var(--u)) calc(24 * var(--u)) calc(16 * var(--u));
+  display:flex;flex-direction:column;gap:calc(12 * var(--u));
+  border-left:calc(7 * var(--u)) solid var(--amber)}
+.boks .now .big{font-family:"Saira",Arial,sans-serif;font-weight:600;
+  font-size:calc(52 * var(--u));line-height:1.1;color:var(--bone);max-width:30ch;text-wrap:balance}
+.boks .now .meta{display:flex;align-items:center;gap:calc(18 * var(--u))}
+.ackbtn{display:inline-flex;align-items:center;border:calc(2 * var(--u)) solid var(--amber);
+  color:var(--amber);font-family:"Saira",Arial,sans-serif;font-size:calc(18 * var(--u));
+  padding:calc(7 * var(--u)) calc(16 * var(--u));letter-spacing:.04em}
+.boks .hist{border-top:1px solid var(--rule-hi);padding:calc(13 * var(--u)) calc(24 * var(--u));
+  display:flex;flex-direction:column;gap:calc(11 * var(--u));flex:1;justify-content:center}
+.boks .item{display:flex;gap:calc(16 * var(--u));align-items:baseline}
+.boks .item .t{font-size:calc(21 * var(--u));color:var(--slate);flex:none;width:calc(62 * var(--u))}
+.boks .item .m{font-family:"Saira",Arial,sans-serif;font-size:calc(24 * var(--u));
+  color:#B8C4CE;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boks .item.sent .m{color:var(--slate-hi);font-style:italic}
+
+/* ── Slot grid ──────────────────────────────────────────────────────────── */
+.slots{flex:1;display:grid;grid-template-columns:1fr calc(10 * var(--u)) 1fr calc(10 * var(--u)) 1fr;min-height:0;margin:0 calc(6 * var(--u))}
+.gap{background:var(--asphalt)}
+.slot-live{background:var(--panel);padding:0;container-type:inline-size;border-radius:calc(8 * var(--u));box-shadow:inset 0 0 0 1px rgba(232,237,242,.07);
+  display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.slot-live.picked{box-shadow:inset 0 0 0 calc(3 * var(--u)) var(--amber)}
+.slotc{--u:0.235111cqw;flex:1;min-height:0;display:flex;flex-direction:column;padding:calc(16 * var(--u)) calc(18 * var(--u))}
+.slotc.tiled{padding:calc(3 * var(--u))}
+.slotc.ri-pad{padding:calc(8 * var(--u)) calc(6 * var(--u))}
+.slotc.bare{padding:0}
+
+/* ── Standalone module cards (real slot size 425 × 310) ─────────────────── */
+.modgrid{display:grid;gap:26px 20px}
+@media (min-width:720px){.modgrid{grid-template-columns:1fr 1fr}}
+.slot-wrap{container-type:inline-size;background:#000;padding:5px;border-radius:5px;
+  box-shadow:0 0 0 1px #171c24}
+.slot{--u:0.235111cqw;aspect-ratio:425.33/334;background:var(--panel);
+  padding:calc(16 * var(--u)) calc(18 * var(--u));display:flex;flex-direction:column;
+  font-family:"Saira Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:calc(14 * var(--u));flex:none}
+.mcap{margin:11px 2px 0}
+.mcap .nm{font-family:"Saira Condensed",Arial,sans-serif;font-weight:600;font-size:17px;color:var(--bone)}
+.mcap .fl{font-family:"Saira",Arial,sans-serif;font-size:12.5px;color:var(--slate);margin-left:9px}
+.mcap p{margin:5px 0 0;color:#8D9CA9;font-size:14px;line-height:1.5}
+.mcap p b{color:#C4CDD6;font-weight:500}
+
+.mrows{display:flex;flex-direction:column;gap:calc(12 * var(--u));flex:1;justify-content:center;padding:calc(6 * var(--u)) calc(14 * var(--u))}
+.mgrid2{display:grid;grid-template-columns:1fr 1fr;gap:calc(14 * var(--u)) calc(20 * var(--u));
+  flex:1;align-content:center;padding:calc(6 * var(--u)) calc(14 * var(--u))}
+.mgrid3{display:grid;grid-template-columns:1fr 1fr;gap:calc(11 * var(--u)) calc(20 * var(--u));
+  flex:1;align-content:center}
+.hero{flex:1;display:flex;flex-direction:column;justify-content:center;gap:calc(12 * var(--u))}
+.hero .v{font-size:calc(122 * var(--u));font-weight:600;line-height:.84}
+.foot2{display:flex;justify-content:space-between;margin-top:calc(9 * var(--u))}
+.plot{flex:1;min-height:0;position:relative;margin:calc(6 * var(--u)) calc(10 * var(--u)) 0}
+.plot svg{width:100%;height:100%;display:block}
+.arcbox{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0}
+.arcbox svg{height:100%;width:auto;display:block}
+.arcval{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:calc(4 * var(--u))}
+.arcval .v{font-size:calc(74 * var(--u));font-weight:600;line-height:.84}
+.half{flex:1;display:flex;flex-direction:column;justify-content:center;gap:calc(9 * var(--u))}
+.half .v{font-size:calc(62 * var(--u));font-weight:600;line-height:.86}
+.half .v i{font-size:.3em}
+.hrow{display:flex;justify-content:space-between;align-items:flex-end;gap:calc(12 * var(--u))}
+.half .hrow .v{font-size:calc(84 * var(--u))}
+.hstats{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:calc(6 * var(--u));padding-bottom:calc(6 * var(--u));min-width:0}
+.hstats .hn{font-family:"Saira",Arial,sans-serif;font-size:calc(21 * var(--u));font-weight:500;color:var(--bone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hstats .hs{font-size:calc(17 * var(--u));color:var(--slate-hi);white-space:nowrap}
+.hstats .hs b{font-family:"Saira",Arial,sans-serif;font-weight:400;font-size:calc(13 * var(--u));color:var(--slate);margin-right:.5em;letter-spacing:.03em}
+.pair2{flex:1;display:flex;flex-direction:column;justify-content:center;gap:calc(18 * var(--u))}
+.pair2 .cols{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:calc(12 * var(--u))}
+.pair2 .c{display:flex;flex-direction:column;gap:calc(6 * var(--u))}
+.pair2 .c.r{align-items:flex-end;text-align:right}
+.pair2 .c .v{font-size:calc(64 * var(--u));font-weight:600;line-height:.86}
+.pair2 .c .v i{font-size:.3em}
+.pair2 .d{display:flex;flex-direction:column;align-items:center;gap:calc(4 * var(--u));padding-bottom:calc(4 * var(--u))}
+.pair2 .d .dv{font-size:calc(34 * var(--u));font-weight:500;color:var(--slate-hi);line-height:.9}
+.pair3{flex:1;display:grid;grid-template-columns:1fr 1px 1fr;gap:calc(14 * var(--u));min-height:0}
+.lcol{display:flex;flex-direction:column;gap:calc(6 * var(--u));min-height:0;align-items:flex-start}
+.lcol .v{font-size:calc(64 * var(--u));font-weight:600;line-height:.86}
+.lcol .v i{font-size:.3em}
+.lcol.warn .v{color:var(--amber)}
+.lcol .cn{font-family:"Saira",Arial,sans-serif;font-size:calc(19 * var(--u));font-weight:500;color:var(--bone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.vstack{position:relative;flex:1;min-height:0;width:100%;margin-top:calc(8 * var(--u))}
+.vstack .track{position:absolute;inset:0;background:rgba(232,237,242,.10)}
+.vstack .fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--pos) * 1%);background:rgba(232,237,242,.62)}
+.lcol.warn .vstack .fill{background:var(--amber)}
+.vstack .seg{position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 calc(9 * var(--u)),var(--panel) calc(9 * var(--u)) calc(12 * var(--u)))}
+.vstack .gw,.vstack .ga{position:absolute;left:0;right:0;height:calc(2 * var(--u))}
+.vstack .gw{bottom:calc(var(--warn) * 1%);background:var(--amber)}
+.vstack .ga{bottom:calc(var(--alarm) * 1%);background:var(--redline)}
+.vstack .gw i,.vstack .ga i{position:absolute;right:calc(6 * var(--u));bottom:calc(4 * var(--u));font-style:normal;font-size:calc(15 * var(--u));font-weight:500;line-height:1}
+.vstack .gw i{color:var(--amber)} .vstack .ga i{color:var(--redline)}
+.vbar{position:relative;flex:1;min-height:0;width:calc(54 * var(--u));margin:calc(6 * var(--u)) 0 0 calc(4 * var(--u))}
+.vbar .track{position:absolute;inset:0;background:rgba(232,237,242,.10)}
+.vbar .fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--pos) * 1%);background:rgba(232,237,242,.62)}
+.lcol.warn .vbar .fill{background:var(--amber)}
+.vbar .seg{position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 calc(8 * var(--u)),var(--panel) calc(8 * var(--u)) calc(10 * var(--u)))}
+.vbar .gw,.vbar .ga{position:absolute;left:calc(-4 * var(--u));right:calc(-4 * var(--u));height:calc(2 * var(--u))}
+.vbar .gw{bottom:calc(var(--warn) * 1%);background:var(--amber)}
+.vbar .ga{bottom:calc(var(--alarm) * 1%);background:var(--redline)}
+.vbar .gw i,.vbar .ga i{position:absolute;left:calc(100% + 6 * var(--u));top:50%;transform:translateY(-50%);font-style:normal;font-size:calc(14 * var(--u));white-space:nowrap}
+.vbar .gw i{color:var(--amber)} .vbar .ga i{color:var(--redline)}
+.band.shared{height:calc(30 * var(--u))}
+.band.shared .track{height:calc(10 * var(--u))}
+.band.shared .mk{position:absolute;bottom:calc(-2 * var(--u));height:calc(14 * var(--u));width:calc(4 * var(--u));background:var(--bone);transform:translateX(-50%)}
+.band.shared .mk.b{background:var(--amber)}
+.band.shared .mk i{position:absolute;top:calc(-16 * var(--u));left:50%;transform:translateX(-50%);font-style:normal;font-family:"Saira",Arial,sans-serif;font-size:calc(12 * var(--u));color:var(--slate-hi);white-space:nowrap}
+.band.shared .gw,.band.shared .ga{bottom:calc(-2 * var(--u));height:calc(14 * var(--u))}
+.hrule{height:1px;background:var(--rule);margin:calc(14 * var(--u)) 0}
+
+
+
+/* ── Kafle: tapetują slot rynnami 3 px, dokładnie jak dziś four_gauges ──── */
+.tiles{display:grid;gap:calc(3 * var(--u));flex:1;min-height:0}
+.tiles.g4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.tiles.g6{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+.tile{background:#0E1219;padding:calc(7 * var(--u)) calc(9 * var(--u)) calc(6 * var(--u));
+  display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.tile .tname{font-family:"Saira",Arial,sans-serif;font-size:calc(15 * var(--u));font-weight:500;
+  letter-spacing:.04em;color:var(--slate-hi);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;flex:none}
+.tile .tval{font-weight:600;line-height:.84;flex:1;display:flex;align-items:center;
+  font-size:calc(66 * var(--u))}
+.tile .tval i{font-style:normal;font-weight:400;color:var(--slate);
+  font-size:.32em;letter-spacing:.03em;margin-left:.2em;align-self:center;
+  transform:translateY(.5em)}
+.tiles.g6 .tile .tval{font-size:calc(42 * var(--u))}
+.tiles.g6 .tile .tname{font-size:calc(13 * var(--u))}
+.tile.warn{box-shadow:inset 0 0 0 calc(2 * var(--u)) var(--amber)}
+.tile.warn .tval{color:var(--amber)}
+.tile.crit{box-shadow:inset 0 0 0 calc(2 * var(--u)) var(--redline)}
+.tile.crit .tval{color:var(--redline)}
+
+/* Wstęga zwarta — bez warstwy dryfu; przy 6 kanałach nie ma na nią miejsca
+   i obecny six_data też jej nie ma (ma za to dwa znaczniki progów). */
+.band.dense{height:calc(12 * var(--u))}
+.band.dense .track,.band.dense .fill{height:calc(9 * var(--u))}
+.band.dense .gate,.band.dense .gw,.band.dense .ga{bottom:calc(-1 * var(--u));height:calc(11 * var(--u))}
+.band.dense .tgt{top:calc(-2 * var(--u))}
+
+/* Półkole (moduł 0) — wartość w pustce łuku, nie pod nim */
+.ghalf{position:relative;flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center}
+.ghalf svg{width:100%;height:auto;display:block}
+.ghval{position:absolute;left:0;right:0;bottom:calc(2 * var(--u));text-align:center;
+  font-size:calc(78 * var(--u));font-weight:600;line-height:.84}
+.ghname{position:absolute;left:0;right:0;bottom:calc(72 * var(--u));text-align:center;
+  font-family:"Saira",Arial,sans-serif;font-size:calc(17 * var(--u));font-weight:500;
+  letter-spacing:.05em;color:var(--slate-hi)}
+.arcname{font-family:"Saira",Arial,sans-serif;font-size:calc(16 * var(--u));font-weight:500;
+  letter-spacing:.03em;color:var(--slate-hi)}
+.ghcorner{position:absolute;bottom:calc(6 * var(--u));display:flex;flex-direction:column;gap:calc(3 * var(--u))}
+.ghcorner.l{left:calc(2 * var(--u))}
+.ghcorner.r{right:calc(2 * var(--u));align-items:flex-end}
+.ghcorner .num{font-size:calc(26 * var(--u));color:var(--slate-hi)}
+.ghval i{font-style:normal;font-weight:400;color:var(--slate);font-size:.3em;margin-left:.16em}
+
+/* Wiersze pełnej szerokości (temp_bars, six_data w wariancie listy) */
+.lrows{display:flex;flex-direction:column;gap:calc(4 * var(--u));flex:1;justify-content:space-between}
+.lrow{display:flex;flex-direction:column;gap:calc(4 * var(--u));flex:1;justify-content:center}
+.lrow .top{display:flex;justify-content:space-between;align-items:baseline}
+.lrow .nm{font-family:"Saira",Arial,sans-serif;font-size:calc(16 * var(--u));color:var(--slate-hi)}
+.lrow .vl{font-size:calc(38 * var(--u));font-weight:600;line-height:.86}
+.lrows.six{gap:calc(2 * var(--u))}
+.lrows.six .lrow{gap:calc(3 * var(--u))}
+.lrows.six .lrow .vl{font-size:calc(32 * var(--u))}
+.lrows.six .lrow .nm{font-size:calc(15 * var(--u))}
+.lrow.warn .vl{color:var(--amber)} .lrow.crit .vl{color:var(--redline)}
+
+
+/* Opony — sylwetka auta w środku, wartości przy kołach (jak dziś) */
+.tp{flex:1;display:grid;grid-template-columns:1fr calc(118 * var(--u)) 1fr;
+  grid-template-rows:1fr 1fr;gap:calc(6 * var(--u)) calc(10 * var(--u));min-height:0}
+.tp .car{grid-row:1 / span 2;grid-column:2;display:flex;align-items:center;justify-content:center}
+.tp .car svg{height:100%;width:100%;display:block}
+.tp .cnr{display:flex;flex-direction:column;justify-content:center;gap:calc(5 * var(--u));min-width:0}
+.tp .cnr .top{display:flex;justify-content:space-between;align-items:baseline}
+.tp .cnr .nm{font-family:"Saira",Arial,sans-serif;font-size:calc(14 * var(--u));color:var(--slate)}
+.tp .cnr .vl{font-size:calc(50 * var(--u));font-weight:600;line-height:.86}
+.tp .cnr .vl i{font-size:.3em}
+.tp .cnr.warn .vl{color:var(--amber)}
+
+/* race_info — sześć sekcji rozdzielonych włosem, jak dziś */
+.ri{flex:1;display:flex;flex-direction:column;min-height:0;justify-content:space-between;
+  padding:calc(2 * var(--u)) calc(12 * var(--u))}
+.ri .sec{flex:none;display:flex;flex-direction:column;justify-content:center;gap:calc(3 * var(--u))}
+.ri .sec.big{flex:none}
+.ri .hr{height:1px;background:var(--rule);flex:none}
+.ri .k{font-family:"Saira",Arial,sans-serif;font-size:calc(14 * var(--u));line-height:1.1;white-space:nowrap;
+  letter-spacing:.03em;color:var(--slate-hi)}
+.ri .v{font-size:calc(40 * var(--u));font-weight:600;line-height:.86}
+.ri .v.sm{font-size:calc(30 * var(--u))}
+.ri .two{display:grid;grid-template-columns:1fr 1px 1fr;gap:calc(10 * var(--u));flex:none}
+.ri .two .half{display:flex;flex-direction:column;justify-content:center;gap:calc(3 * var(--u))}
+.ri .posrow{display:flex;align-items:center;gap:calc(12 * var(--u))}
+.ri .fresh{flex:1;height:calc(9 * var(--u));background:#1A1F27;position:relative}
+.ri .fresh span{position:absolute;inset-block:0;left:0;width:72%;background:rgba(232,237,242,.45)}
+.ri .ontgt{width:calc(26 * var(--u));height:calc(26 * var(--u));border-radius:50%;flex:none;
+  border:calc(2 * var(--u)) solid var(--slate-hi);color:var(--bone);display:flex;
+  align-items:center;justify-content:center;font-size:calc(15 * var(--u))}
+
+/* LiveChart — wykres dostaje 85 % slotu, tak jak dziś */
+.lc{flex:1;position:relative;min-height:0;padding-top:calc(40 * var(--u));margin-top:calc(4 * var(--u))}
+.lc svg{width:100%;height:100%;display:block}
+.lc .hd{position:absolute;top:0;left:0;right:0;display:flex;
+  justify-content:space-between;align-items:baseline}
+.lc .ylab{position:absolute;left:0;font-family:"Saira Condensed",Arial,sans-serif;font-size:calc(14 * var(--u));color:var(--slate);background:var(--panel);padding-right:calc(4 * var(--u))}
+.lc .hd .now{font-size:calc(40 * var(--u));font-weight:600;line-height:.86;color:var(--amber)}
+
+
+/* ── Zasady z położenia + tabela kolorów + stany werdyktu ───────────────── */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1px;
+  background:var(--rule);border:1px solid var(--rule)}
+.rule-card{background:var(--page);padding:22px 20px}
+.rule-card h3{font-family:"Saira Condensed",Arial,sans-serif;font-size:18px;font-weight:600;
+  margin:0 0 7px;color:var(--bone)}
+.rule-card p{margin:0;color:#8D9CA9;font-size:14.5px;line-height:1.58}
+.rule-card p b{color:#C4CDD6;font-weight:500}
+.ctable{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.5}
+.ctable th{text-align:left;font-family:"Saira Condensed",Arial,sans-serif;font-weight:600;font-size:15px;
+  color:var(--slate-hi);padding:8px 10px;border-bottom:1px solid var(--rule-hi)}
+.ctable td{padding:9px 10px;border-bottom:1px solid var(--rule);color:#9AA9B6;vertical-align:top}
+.ctable td:first-child{white-space:nowrap;color:var(--bone);font-weight:500}
+.ctable .sw{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:8px;border:1px solid rgba(232,237,242,.15)}
+.ctable td b{color:#C4CDD6;font-weight:500}
+.ctable td.no{color:#7A8794}
+.vstates{display:flex;flex-direction:column;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.vrow{container-type:inline-size;background:var(--asphalt)}
+.vrow .inner{--u:0.078125cqw;display:flex;align-items:center;gap:calc(24 * var(--u));
+  padding:calc(12 * var(--u)) calc(20 * var(--u));
+  font-family:"Saira Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.vrow .why{margin-left:auto;font-family:"Saira",Arial,sans-serif;font-size:calc(14 * var(--u));
+  color:var(--slate);text-align:right;flex:none}
+.audit{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.audit .row{background:var(--page);display:grid;grid-template-columns:minmax(150px,200px) 1fr 1fr;gap:6px 22px;padding:14px 16px}
+.audit .row.h{background:transparent;padding:8px 16px}
+.audit .row.h span{font-family:"Saira Condensed",Arial,sans-serif;font-weight:600;font-size:15px;color:var(--slate-hi)}
+.audit .k{font-family:"Saira Condensed",Arial,sans-serif;font-weight:600;font-size:16px;color:var(--bone)}
+.audit .was{color:#8D9CA9;font-size:14.5px;line-height:1.5}
+.audit .now{color:#C4CDD6;font-size:14.5px;line-height:1.5}
+@media (max-width:720px){.audit .row{grid-template-columns:1fr}.audit .row.h{display:none}}
+
+
+/* ── Nadzór jednego kanału (moduł 0/7 od zera) ─────────────────────────── */
+.sg{flex:1;display:flex;flex-direction:column;min-height:0;gap:calc(8 * var(--u))}
+.sg .gname{margin-bottom:calc(2 * var(--u))}
+.sg .gname .u{font-size:calc(16 * var(--u))}
+.sg .head{display:flex;justify-content:space-between;align-items:baseline;flex:none}
+.sg .hero{display:grid;grid-template-columns:auto 1fr;gap:calc(18 * var(--u));align-items:end;flex:none}
+.sg .big{font-size:calc(118 * var(--u));font-weight:600;line-height:.8;letter-spacing:-.02em}
+.sg .big i{font-style:normal;font-weight:400;color:var(--slate);font-size:.26em;margin-left:.14em}
+.sg .stats{display:flex;flex-direction:column;gap:calc(9 * var(--u));padding-bottom:calc(4 * var(--u));min-width:0}
+.sg .stat{display:flex;flex-direction:column;gap:calc(3 * var(--u))}
+.sg .stat .sv{font-size:calc(28 * var(--u));font-weight:500;line-height:.9;white-space:nowrap}
+.sg .stat .sv i{font-style:normal;font-weight:400;color:var(--slate);font-size:.55em;margin-left:.15em}
+.sg .stat .sv b{font-weight:500;color:var(--slate-hi);margin-right:.2em}
+.sg .trace{flex:1;min-height:calc(80 * var(--u));position:relative;border-bottom:1px solid var(--rule)}
+.sg .trace svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sg .thr{position:absolute;right:0;transform:translateY(-50%);font-size:calc(14 * var(--u));
+  color:var(--slate-hi);background:var(--panel);padding-left:calc(6 * var(--u));white-space:nowrap}
+.sg .thr b{font-weight:500;color:var(--slate-hi)}
+.sg .thr.l{right:auto;left:0;padding-left:0;padding-right:calc(6 * var(--u))}
+.sg .thr.eta{transform:translateY(calc(30 * var(--u)));color:var(--amber);background:transparent;font-family:"Saira",Arial,sans-serif;font-size:calc(14 * var(--u));padding-right:calc(8 * var(--u))}
+.sg .axis{display:flex;justify-content:space-between;flex:none;position:relative}
+.sg .axis .now{position:absolute;left:70%;transform:translateX(-50%);color:var(--slate-hi)}
+.sg.warn .big,.sg.warn .stat .sv{color:var(--amber)}
+.sg.warn .stat .sv b{color:var(--amber);opacity:.8}
+
+
+.slot.dial{padding:calc(6 * var(--u)) calc(10 * var(--u));align-items:center;justify-content:center}
+.slot.digi{padding:calc(10 * var(--u)) calc(14 * var(--u)) calc(6 * var(--u));gap:calc(4 * var(--u))}
+.slot.digi svg{flex:1;min-height:0;width:100%;height:auto;display:block}
+.gname{display:flex;justify-content:space-between;align-items:baseline;flex:none;
+  border-bottom:1px solid var(--rule);padding-bottom:calc(6 * var(--u))}
+.gname .n{font-family:"Saira",Arial,sans-serif;font-size:calc(28 * var(--u));font-weight:500;color:var(--bone);
+  letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gname .u{font-size:calc(20 * var(--u));color:var(--slate-hi);flex:none;margin-left:calc(10 * var(--u))}
+.slot.dial svg{height:100%;width:auto;max-width:100%;display:block}
+
+/* ── Restored views ─────────────────────────────────────────────────────── */
+.cols{display:grid;grid-template-columns:1fr 1px 1fr 1px 1fr;flex:1;min-height:0}
+.vrule{background:var(--rule)}
+.col{padding:0 calc(22 * var(--u));display:flex;flex-direction:column;min-width:0}
+.col > .lbl{margin-bottom:calc(15 * var(--u))}
+.chs{display:flex;flex-direction:column;gap:calc(11 * var(--u));flex:1;justify-content:center}
+.rows{display:flex;flex-direction:column;gap:calc(13 * var(--u));flex:1;justify-content:center}
+.rows .row{display:flex;justify-content:space-between;align-items:baseline;gap:calc(10 * var(--u))}
+.rows .num{font-size:calc(30 * var(--u))}
+.rows .row.dim .num{color:var(--slate-hi)}
+.rows .row.lead .num{font-size:calc(44 * var(--u));font-weight:600}
+.stint{flex:1;display:grid;grid-template-columns:.82fr 1px 1fr 1px 1fr;min-height:0}
+.arr{display:inline-block;font-family:system-ui,"DejaVu Sans",sans-serif;font-size:.62em;color:var(--slate);margin:0 .28em;vertical-align:.12em}
+
+.pit{display:grid;grid-template-columns:1.1fr 1px 1fr;flex:1;min-height:0}
+.clockcol{padding:0 calc(26 * var(--u));display:flex;flex-direction:column;
+  justify-content:center;gap:calc(7 * var(--u))}
+.stopclock{font-size:calc(118 * var(--u));font-weight:600;line-height:.86;color:var(--bone)}
+.stopclock.over{color:var(--amber)}
+.checks{padding:0 calc(26 * var(--u));display:flex;flex-direction:column;
+  justify-content:center;gap:calc(13 * var(--u))}
+.check{display:flex;align-items:center;gap:calc(14 * var(--u))}
+.check .box{width:calc(21 * var(--u));height:calc(21 * var(--u));flex:none;
+  border:calc(2 * var(--u)) solid var(--slate)}
+.check.done .box{background:var(--fresh);border-color:var(--fresh)}
+.check .t{font-family:"Saira",Arial,sans-serif;font-size:calc(23 * var(--u));color:var(--bone)}
+.check.done .t{color:var(--slate-hi)}
+
+.diag{flex:1;display:grid;grid-template-columns:1fr 1px 1fr;min-height:0}
+.dlist{padding:0 calc(24 * var(--u));display:flex;flex-direction:column;
+  gap:calc(13 * var(--u));justify-content:center}
+.drow{display:grid;grid-template-columns:calc(13 * var(--u)) 1fr auto;
+  gap:calc(14 * var(--u));align-items:baseline}
+.drow .pip{width:calc(13 * var(--u));height:calc(13 * var(--u));background:var(--fresh);
+  transform:translateY(calc(-2 * var(--u)))}
+.drow.off .pip{background:#3A434E} .drow.bad .pip{background:var(--redline)}
+.drow .nm{font-family:"Saira",Arial,sans-serif;font-size:calc(20 * var(--u));color:var(--bone)}
+.drow.off .nm{color:var(--slate-hi)}
+.drow .det{font-size:calc(18 * var(--u));color:var(--slate-hi);text-align:right;white-space:nowrap}
+.drow.off .det{color:var(--slate)}
+
+.menu{flex:1;display:grid;grid-template-columns:1.15fr 1px 1fr;min-height:0}
+.mlist{padding:0 calc(10 * var(--u)) 0 calc(16 * var(--u));display:flex;
+  flex-direction:column;gap:calc(1 * var(--u));justify-content:center}
+.mrow{display:flex;justify-content:space-between;align-items:center;
+  gap:calc(16 * var(--u));padding:calc(4 * var(--u)) calc(14 * var(--u))}
+.mrow .t{font-family:"Saira",Arial,sans-serif;font-size:calc(18 * var(--u));color:var(--slate-hi)}
+.mrow .v{font-size:calc(17 * var(--u));color:var(--slate)}
+.mrow.on{background:rgba(232,237,242,.09)}
+.mrow.on .t{color:var(--bone);font-weight:500} .mrow.on .v{color:var(--amber)}
+.mpane{padding:0 calc(26 * var(--u));display:flex;flex-direction:column;
+  justify-content:center;gap:calc(13 * var(--u))}
+.opt{display:flex;gap:calc(15 * var(--u));align-items:flex-start;padding:calc(10 * var(--u)) 0}
+.opt .radio{width:calc(17 * var(--u));height:calc(17 * var(--u));border-radius:50%;flex:none;
+  border:calc(2 * var(--u)) solid var(--slate);margin-top:calc(4 * var(--u))}
+.opt.sel .radio{border-color:var(--amber);
+  background:radial-gradient(circle,var(--amber) 0 42%,transparent 44%)}
+.opt .ot{font-family:"Saira",Arial,sans-serif;font-size:calc(22 * var(--u));color:var(--bone);line-height:1.15}
+.opt.sel .ot{font-weight:500}
+.opt .od{font-family:"Saira",Arial,sans-serif;font-size:calc(15 * var(--u));color:var(--slate-hi);
+  line-height:1.4;margin-top:calc(5 * var(--u));max-width:40ch;display:block}
+
+/* ── Grammar figure (page scale, not screen scale) ──────────────────────── */
+.gsteps{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule)}
+@media (min-width:780px){.gsteps{grid-template-columns:repeat(3,1fr)}}
+.gstep{background:var(--page);padding:24px 22px}
+.gstep h3{font-family:"Saira Condensed",Arial,sans-serif;font-size:18px;font-weight:600;
+  margin:0 0 6px;color:var(--bone)}
+.gstep p{margin:0;color:#8D9CA9;font-size:14.5px;line-height:1.55}
+.gstep p b{color:#C4CDD6;font-weight:500}
+.gb{position:relative;height:44px;width:100%;margin-bottom:18px}
+.gb .track{position:absolute;bottom:0;height:22px;left:0;right:0;background:rgba(232,237,242,.13)}
+.gb .fill{position:absolute;bottom:0;height:22px;left:0;width:calc(var(--pos) * 1%);background:rgba(232,237,242,.62)}
+.gb .gw,.gb .ga{position:absolute;bottom:-5px;height:32px;width:4px;transform:translateX(-50%)}
+.gb .gw{left:calc(var(--warn) * 1%);background:var(--amber)}
+.gb .ga{left:calc(var(--alarm) * 1%);background:var(--redline)}
+.gb .drift{position:absolute;top:0;height:16px;left:calc(var(--dfrom) * 1%);
+  width:calc((var(--dto) - var(--dfrom)) * 1%);border-bottom:4px solid rgba(232,237,242,.5)}
+.gb .drift.rose{border-left:4px solid rgba(232,237,242,.5)}
+.gb .drift.fell{border-right:4px solid rgba(232,237,242,.5)}
+.gb.warn .fill{background:var(--amber)} .gb.warn .drift{border-color:var(--amber)}
+.gb.crit .fill{background:var(--redline)} .gb.crit .drift{border-color:var(--redline)}
+.gcases{display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:20px}
+@media (min-width:640px){.gcases{grid-template-columns:1fr 1fr}}
+.gcase{background:var(--page);padding:22px}
+.gcase .ttl{display:flex;justify-content:space-between;align-items:baseline;
+  margin-bottom:12px;gap:14px}
+.gcase .ttl .k{font-family:"Saira Condensed",Arial,sans-serif;font-size:17px;
+  font-weight:600;color:var(--bone)}
+.gcase .ttl .val{font-family:"Saira Condensed",Arial,sans-serif;font-size:22px;
+  font-weight:600;font-variant-numeric:tabular-nums;color:var(--bone)}
+.gcase.w .ttl .val{color:var(--amber)}
+.gcase p{margin:0;color:#8D9CA9;font-size:14.5px;line-height:1.55}
+.gcase p b{color:#C4CDD6;font-weight:500}
+
+/* ── Config flow ────────────────────────────────────────────────────────── */
+.pcard{flex:1;background:var(--panel-2);padding:calc(10 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
+  display:flex;flex-direction:column;gap:calc(6 * var(--u));min-height:0}
+.pcard .ttl{font-family:"Saira",Arial,sans-serif;font-size:calc(13 * var(--u));color:var(--slate);
+  letter-spacing:.04em;padding:0 calc(8 * var(--u)) calc(4 * var(--u));border-bottom:1px solid var(--rule)}
+.plist{display:flex;flex-direction:column;gap:calc(2 * var(--u));flex:1;justify-content:flex-start}
+.pitem{display:flex;justify-content:space-between;align-items:center;gap:calc(12 * var(--u));
+  padding:calc(7 * var(--u)) calc(10 * var(--u))}
+.pitem .t{font-family:"Saira",Arial,sans-serif;font-size:calc(19 * var(--u));color:var(--slate-hi);line-height:1.15}
+.pitem .s{font-size:calc(17 * var(--u));color:var(--slate);line-height:1.15}
+.pitem.on{background:var(--amber)}
+.pitem.on .t{color:#0A0E14;font-weight:600} .pitem.on .s{color:rgba(10,14,20,.66)}
+
+/* ── Prose blocks ───────────────────────────────────────────────────────── */
+.decisions{display:grid;gap:1px;background:var(--rule);border-top:1px solid var(--rule);
+  border-bottom:1px solid var(--rule)}
+.dec{background:var(--page);display:grid;grid-template-columns:minmax(140px,190px) 1fr;
+  gap:6px 26px;padding:18px 2px}
+.dec dt{font-family:"Saira Condensed",Arial,sans-serif;font-size:17px;font-weight:600;color:var(--bone)}
+.dec dd{margin:0;color:#8D9CA9;font-size:15px;line-height:1.6}
+.dec dd b{color:#C4CDD6;font-weight:500}
+@media (max-width:560px){.dec{grid-template-columns:1fr}}
+.open{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.open li{padding-left:20px;position:relative;color:#8D9CA9;font-size:15.5px;line-height:1.6}
+.open li::before{content:"";position:absolute;left:0;top:.62em;width:9px;height:2px;background:var(--amber)}
+.open li b{color:var(--bone);font-weight:500}
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <h1>Konsola środkowa car-95</h1>
+    <div class="spec">1280 × 400 · ekran pomocniczy · MX-5 NC · wrzesień 2026</div>
+  </header>
+
+  <p class="lede">Ten sam panel, inne miejsce — a więc inny przyrząd. W konsoli środkowej każde
+  spojrzenie kosztuje <b>odwrócenie głowy od drogi</b>, nie zerknięcie. Nie ma tu obrotomierza ani
+  prędkości: to zostaje na fabrycznych zegarach. Ten ekran jest <b>pilotem rajdowym</b> — mówi, co
+  auto robiło i czego chce boks. Pięć widoków — <b>Przegląd, Boks, Stint, Zjazd, Diagnostyka</b> — a Przegląd jest w całości
+  <b>konfigurowalny na trzech slotach</b>, osobno dla każdego kierowcy.
+  Każdy ekran i moduł w tym dokumencie jest <b>wyrenderowany 1:1 i obejrzany</b> przed publikacją.
+  Zaprojektowany wcześniej wariant zostaje jako
+  <a href="https://claude.ai/code/artifact/a182154d-2498-4453-962e-b57b18b50317">tryb „główny zegar"</a>.</p>
+
+  <div class="dims">
+    <div><dt>panel</dt><dd>1280 × 400</dd></div>
+    <div><dt>górny pas</dt><dd>44 px</dd></div>
+    <div><dt>obszar slotów</dt><dd>1280 × 334</dd></div>
+    <div><dt>jeden slot</dt><dd>425 × 334</dd></div>
+    <div><dt>belka dolna</dt><dd>22 px</dd></div>
+  </div>
+
+  <!-- ══ RULES FROM POSITION ════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head"><h2>Co wynika z położenia</h2></div>
+    <p class="sec-note">Trzy rzeczy zmieniają się względem projektu na zegary. Reszta systemu —
+    paleta, krój, gramatyka wstęgi — zostaje bez zmian, bo to ma być jedno auto, nie dwa.</p>
+    <div class="rules">
+      <div class="rule-card"><h3>Budżet spojrzenia rośnie</h3>
+        <p>Nie 300 ms, tylko <b>1,5–2,5 s</b>. To wystarcza na zdanie, małą tabelę, trend.
+        Wolno tu być gęstszym — ale wciąż nie wolno wymagać składania wniosku z liczb.</p></div>
+      <div class="rule-card"><h3>Werdykt przed dowodem</h3>
+        <p>Pierwsze 300 ms nadal się liczy: kierowca musi móc <b>przerwać spojrzenie</b>, jeśli
+        jest dobrze. Górny pas zawsze mówi jednym zdaniem, co się dzieje. Reszta ekranu to dowód.</p></div>
+      <div class="rule-card"><h3>Grubsza kreska</h3>
+        <p>Patrzymy skośnie, przez inny odblask niż na szybie. Włoskowate linie znikają pod kątem,
+        więc wstęgi, znaczniki i progi są <b>grubsze niż na zegarach</b>, a etykiety jaśniejsze.</p></div>
+    </div>
+
+    <h3 class="subhead">Kolor — co komu wolno</h3>
+    <p class="sec-note">Ta tabela istnieje, bo sam ją złamałem: w pierwszej wersji <b>race_info</b>
+    przepisałem zielony zegar, niebieski target i pomarańczową stratę z obecnej apki, a w Zjeździe
+    i Diagnostyce rozsypałem zieleń na wszystko, co „działa”. Zasada jest prosta i od teraz
+    egzekwowalna: <b>w widokach czytanych w jeździe spokój nie ma koloru</b>. Na postoju — Zjazd,
+    Diagnostyka — widzenie peryferyjne nie ma nic do ochrony i wraca zwykła konwencja zielony/czerwony;
+    w pierwszej poprawce zabrałem ją i to była przesada.</p>
+    <table class="ctable">
+      <thead><tr><th>kolor</th><th>wolno</th><th>nie wolno</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sw" style="background:#E8EDF2"></span>kość</td>
+            <td>cyfry, tekst, wskazówka, pip „działa” w diagnostyce, odhaczona pozycja listy; pasek w normie <b>na 62 %</b>, żeby nie konkurował z cyfrą</td>
+            <td class="no">—</td></tr>
+        <tr><td><span class="sw" style="background:#7C8C99"></span>łupek</td>
+            <td>etykiety, jednostki, odniesienia bez progu: linia progu na wykresie, pasek świeżości, poziom paliwa, znacznik celu</td>
+            <td class="no">wartości, które kierowca ma czytać</td></tr>
+        <tr><td><span class="sw" style="background:#FFA51F"></span>bursztyn</td>
+            <td>kanał w stanie <b>obserwuj</b> (cyfra + pasek + obwódka kafla), przejęcie ekranu przez wiadomość, zaznaczony slot <b>tylko w trybie układania</b>, zegar postoju <b>po przekroczeniu celu</b></td>
+            <td class="no">poziom paliwa, strata do rywala, cokolwiek „dla uwagi”. <b>Wyjątek (stały, nie stan):</b> bramki progów na wstędze i strefy na skali zegara — bursztyn na progu ostrzegawczym, czerwień na alarmowym.</td></tr>
+        <tr><td><span class="sw" style="background:#D5261C"></span>czerwień</td>
+            <td>alarm, flaga, brak sygnału z podsystemu, który powinien nadawać; <b>stały wyjątek:</b> bramka i strefa progu alarmowego</td>
+            <td class="no">cokolwiek innego</td></tr>
+        <tr><td><span class="sw" style="background:#35D07F"></span>zieleń</td>
+            <td><b>w jeździe</b>: potwierdzenie, ≤ 2 s (ekran po OK, ack z boksu). <b>Na postoju</b> (Zjazd, Diagnostyka): „działa”, „zrobione” — tam obowiązuje uniwersalna konwencja, bo nikt nie patrzy kątem oka</td>
+            <td class="no">w jeździe: „w normie”, zegar wyścigu, best lap, pasek świeżości</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ══ 1. MESSAGE ALERT ═══════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Wiadomość z boksu musi uderzyć</h2>
+      <span class="state">sekwencja ~4 s, potem czeka na OK</span>
+    </div>
+    <p class="sec-note">Miałeś rację i to był realny błąd w poprzedniej wersji: na szaro-białym
+    ekranie <b>podmiana treści jest niewidzialna</b>. Peryferyjne widzenie nie czyta liter — łapie
+    trzy rzeczy: <b>dużą zmianę jasności, ruch i zmianę koloru całej powierzchni</b>. Bursztynowy
+    napis nie robi żadnej z nich. Więc wiadomość nie „pojawia się" — ona <b>przejmuje cały ekran</b>
+    i odwraca go na negatyw: ciemny tekst na bursztynowym polu. Konsola świeci jak lampa, a układ,
+    do którego kierowca przywykł, znika. Tego nie da się nie zauważyć nawet patrząc na apex.</p>
+
+    <div class="seq">
+      <div class="seq-item">
+        <div class="screen-wrap"><div class="screen">
+          <div class="tk flash"><div class="kicker">BOKS</div>
+            <div class="msg">Box za 2 okrążenia, zmiana na Michała</div>
+            <div class="foot">OK — potwierdź</div></div>
+        </div></div>
+        <div class="cap"><span class="t">0–180 ms</span><span class="d">Błysk. Cała powierzchnia
+        skacze do prawie białego. To jest zdarzenie jasnościowe, nie komunikat — nikt tego nie czyta,
+        wszyscy to widzą.</span></div>
+      </div>
+
+      <div class="seq-item">
+        <div class="screen-wrap"><div class="screen">
+          <div class="tk day"><div class="kicker">BOKS</div>
+            <div class="msg">Box za 2 okrążenia, zmiana na Michała</div>
+            <div class="foot">OK — potwierdź</div></div>
+        </div></div>
+        <div class="cap"><span class="t">180 ms +</span><span class="d">Negatyw. Ciemny tekst na
+        bursztynie — stan wizualnie niemożliwy do pomylenia z czymkolwiek innym w systemie.
+        Treść jest duża, bo i tak zajęła cały ekran.</span></div>
+      </div>
+
+      <div class="seq-item">
+        <div class="screen-wrap"><div class="screen">
+          <div class="tk day breathe"><div class="kicker">BOKS · NIEPOTWIERDZONE</div>
+            <div class="msg">Box za 2 okrążenia, zmiana na Michała</div>
+            <div class="foot">OK — potwierdź</div></div>
+        </div></div>
+        <div class="cap"><span class="t">do OK</span><span class="d">Oddech ~1 Hz: tło pulsuje
+        jasnością. Ruch trzyma wykrywalność peryferyjną, dopóki kierowca nie ma sekundy, żeby
+        spojrzeć. Nie miga twardo — to męczy i wygląda na usterkę.</span></div>
+      </div>
+
+      <div class="seq-item">
+        <div class="screen-wrap"><div class="screen">
+          <div class="tk acked"><div class="kicker">POTWIERDZONE</div>
+            <div class="msg">Boks wie, że dotarło</div>
+            <div class="foot">wracam do widoku</div></div>
+        </div></div>
+        <div class="cap"><span class="t">po OK, 1,2 s</span><span class="d">Zieleń — jedyne jej
+        użycie w systemie. Kierowca dostaje potwierdzenie, że pit-wall to zobaczył, i ekran wraca
+        tam, gdzie był.</span></div>
+      </div>
+    </div>
+
+    <h3 class="subhead">Dwa warianty jasności — to jest kwestia bezpieczeństwa, nie stylu</h3>
+    <p class="sec-note">1280 × 400 pełnego bursztynu w nocy, tuż obok prawego uda kierowcy, oślepia
+    na kilka sekund. Więc pole zalewowe jest <b>tylko dzienne</b>. W nocy ten sam komunikat robi
+    grubą pulsującą ramkę na ciemnym tle: ta sama sekwencja, ta sama nieuchronność, ułamek luminancji.
+    Przełącznik dzień/noc idzie do menu obok trybu ekranu.</p>
+
+    <div class="seq">
+      <div class="seq-item">
+        <div class="screen-wrap"><div class="screen">
+          <div class="tk night breathe"><div class="kicker">BOKS · NIEPOTWIERDZONE</div>
+            <div class="msg">Box za 2 okrążenia, zmiana na Michała</div>
+            <div class="foot">OK — potwierdź</div></div>
+        </div></div>
+        <div class="cap"><span class="t">noc</span><span class="d">Ramka 9 px zamiast pola.
+        Pulsuje tak samo. Błysk otwierający też jest — ale do bursztynu, nie do bieli.</span></div>
+      </div>
+      <div class="seq-item">
+        <div class="screen-wrap"><div class="screen">
+          <div class="tk flag breathe"><div class="kicker">FLAGA</div>
+            <div class="msg">Czerwona — zjedź do boksu</div>
+            <div class="foot">OK — potwierdź</div></div>
+        </div></div>
+        <div class="cap"><span class="t">flaga</span><span class="d">Ten sam mechanizm, czerwone
+        pole. Flaga nie ma wariantu nocnego — jeśli wyścig jest przerwany, oślepienie na sekundę
+        jest mniejszym problemem niż niezauważona flaga.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ VERDICT STATES ═════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head"><h2>Górny pas, cztery stany</h2></div>
+    <p class="sec-note">Jedno zdanie, zawsze w tym samym miejscu. <b>Spokój nie ma koloru ani
+    znacznika</b> — brak markera <em>jest</em> informacją „nic się nie dzieje”. Dzięki temu bursztyn
+    dalej działa peryferyjnie, a zielony nie zużywa się na tło: pojawia się wyłącznie w momencie
+    potwierdzenia i po dwóch sekundach gaśnie.</p>
+    <div class="vstates">
+      <div class="vrow"><div class="inner">
+        <div class="verdict"><div class="mark"></div><div class="txt">Wszystko w normie</div></div>
+        <div class="why">spokój — zero koloru, spojrzenie można przerwać</div></div></div>
+      <div class="vrow"><div class="inner">
+        <div class="verdict watch"><div class="mark"></div><div class="txt">Tył P traci ciśnienie — 1.71 bar, −0.35 w 20 min</div></div>
+        <div class="why">obserwuj — dowód jest na ekranie niżej</div></div></div>
+      <div class="vrow"><div class="inner">
+        <div class="verdict crit"><div class="mark"></div><div class="txt">Mieszanka uciekła — zjeżdżaj</div></div>
+        <div class="why">alarm — jedno działanie, bez liczb</div></div></div>
+      <div class="vrow"><div class="inner">
+        <div class="verdict call"><div class="mark"></div><div class="txt">Boks potwierdził — zmiana za 2 okrążenia</div></div>
+        <div class="why">potwierdzenie — jedyne użycie zieleni, gaśnie po 2 s</div></div></div>
+    </div>
+  </section>
+
+  <!-- ══ 2. BOKS VIEW ═══════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Boks</h2>
+      <span class="state">po potwierdzeniu · widok stały</span>
+    </div>
+    <p class="sec-note">Przejęcie ekranu gaśnie, ale wiadomość zostaje — i zostaje <b>duża</b>,
+    bo dopóki nie została wykonana, jest najważniejszą rzeczą w aucie. Historia urosła z 17 do
+    <b>24 px</b>: skoro w ogóle ją pokazujemy, musi być czytelna pod kątem, inaczej jest dekoracją.
+    Bursztynowa krawędź po lewej zostaje, dopóki polecenie nie zostanie wykonane.</p>
+
+    <div class="screen-wrap"><div class="screen">
+      <div class="strip">
+        <div class="verdict watch"><div class="mark"></div><div class="txt">Polecenie z boksu czeka na wykonanie</div></div>
+        <div class="ctx">
+          <div class="pair"><span class="lbl sm">stint</span><span class="num">52:04</span></div>
+          <div class="pair"><span class="lbl sm">okr.</span><span class="num">132</span></div>
+        </div>
+      </div>
+      <div class="body"><div class="boks">
+        <div class="now">
+          <div class="big">Box za 2 okrążenia, zmiana na Michała</div>
+          <div class="meta">
+            <span class="lbl sm">14:22 · potwierdzone o 14:22</span>
+          </div>
+        </div>
+        <div class="hist">
+          <div class="item"><span class="t">14:05</span><span class="m">Oszczędzaj paliwo, −0.3 l/okr</span></div>
+          <div class="item sent"><span class="t">14:02</span><span class="m">→ wysłane: przednie koła ślizgają</span></div>
+          <div class="item"><span class="t">13:58</span><span class="m">Żółta w sektorze 2</span></div>
+          <div class="item"><span class="t">13:41</span><span class="m">Dobre tempo, trzymaj 2:11</span></div>
+        </div>
+      </div></div>
+      <div class="rail">
+        <div class="tabs"><span>Przegląd</span><span class="on">Boks</span><span>Stint</span><span>Zjazd</span><span>Diagnostyka</span></div>
+        <div class="hints">▲ ▼ historia · OK wykonane</div>
+      </div>
+    </div></div>
+  </section>
+
+
+  <!-- ══ BAND GRAMMAR ═══════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Wstęga — przebudowana</h2>
+      <span class="state">trzy warstwy zamiast czterech znaczeń na jednej linii</span>
+    </div>
+    <p class="sec-note">Poprzednia wersja miała na pasku wysokim na 10 px cztery rzeczy naraz:
+    zakres, historię, wartość i próg — rozróżniane <b>poziomem jasności</b>. Stąd wrażenie, że
+    „coś nagle zaczyna się od środka": to była historia, narysowana jako jaśniejszy odcinek kończący
+    się przy znaczniku. Wypełnienie, które nie zaczyna się od zera, nie znaczy nic. Rozbiłem to na
+    trzy warstwy, każda z jednym zadaniem i własnym miejscem.</p>
+
+    <div class="gsteps">
+      <div class="gstep">
+        <div class="gb" style="--pos:53"><div class="track"></div><div class="fill"></div></div>
+        <h3>Pasek — ile</h3>
+        <p>Wypełnienie <b>od zera do wartości</b>, jak każdy pasek na świecie. Jego długość to
+        wartość, jego <b>kolor to werdykt</b>: kość w normie, bursztyn gdy obserwujemy, czerwony
+        przy alarmie. Jedyny element, który zmienia kolor.</p>
+      </div>
+      <div class="gstep">
+        <div class="gb" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div>
+        <h3>Bramki — dwa progi</h3>
+        <p>Dwa nacięcia przez całą wysokość: <b>bursztynowe</b> na progu ostrzegawczym,
+        <b>czerwone</b> na alarmowym — te same dwa progi, które ma Settings i które zegary
+        pokazują strefami. Odległość paska od bramek mówi, ile zapasu zostało — to jest ta
+        informacja, której sama liczba nigdy nie da.</p>
+      </div>
+      <div class="gstep">
+        <div class="gb" style="--pos:73;--warn:80;--alarm:89;--dfrom:53;--dto:73"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div>
+        <h3>Dryf — dokąd idzie</h3>
+        <p>Osobny pasek <b>nad</b> słupkiem: skąd dokąd wartość przeszła w 6 minut. Pionowa nóżka
+        stoi tam, gdzie było. Rysowany <b>tylko gdy ruch przekracza 4 % skali</b> — więc na spokojnym
+        kanale go po prostu nie ma i nic nie zaśmieca.</p>
+      </div>
+    </div>
+
+    <h3 class="subhead">Cztery realne przypadki</h3>
+    <div class="gcases">
+      <div class="gcase">
+        <div class="ttl"><span class="k">Ciecz — spokój</span><span class="val">92 °C</span></div>
+        <div class="gb" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div>
+        <p>Pasek do połowy, obie bramki daleko z prawej, <b>żadnego dryfu</b>. Nic się nie dzieje i widać
+        to bez czytania liczby.</p>
+      </div>
+      <div class="gcase w">
+        <div class="ttl"><span class="k">Ciecz — rośnie</span><span class="val">104 °C</span></div>
+        <div class="gb warn" style="--pos:73;--warn:80;--alarm:89;--dfrom:53;--dto:73"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div>
+        <p>Pasek zbursztyniał i dobija do bursztynowej bramki, czerwona tuż za nią, a nad nim widać, że przyszedł <b>z połowy skali
+        w sześć minut</b>. Ta odległość do bramki to czas, jaki został.</p>
+      </div>
+      <div class="gcase w">
+        <div class="ttl"><span class="k">Opona tył P — spada</span><span class="val">1.71 bar</span></div>
+        <div class="gb warn" style="--pos:31;--warn:40;--alarm:28;--dfrom:31;--dto:45"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift fell"></div></div>
+        <p>Tu progi są <b>dolne</b> — pasek zszedł poniżej bursztynowej bramki, czerwona czeka niżej. Nóżka
+        dryfu stoi z prawej, bo tam było. Ten sam zapis, odwrócony kierunek.</p>
+      </div>
+      <div class="gcase w">
+        <div class="ttl"><span class="k">Paliwo</span><span class="val">28 / 31 okr.</span></div>
+        <div class="gb warn" style="--pos:56;--warn:62;--alarm:50;--dfrom:56;--dto:74"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift fell"></div></div>
+        <p>Bramka stoi na „ile trzeba do mety". Pasek jej <b>nie sięga</b> — nie dojedziesz.
+        Nie ma tu żadnego odejmowania w głowie.</p>
+      </div>
+    </div>
+
+    <p class="sec-note" style="margin-top:22px">Podział pracy jest teraz jednoznaczny:
+    <b>pozycja niesie ilość, kolor niesie werdykt, górna warstwa niesie kierunek</b>. Bramki mają
+    stałe kolory progów, pasek nigdy nie zaczyna się w innym miejscu niż zero, a dryf nigdy nie
+    dotyka słupka — więc nie da się ich pomylić.</p>
+  </section>
+
+  <!-- ══ 3. SLOT GRID ═══════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Przegląd — trzy sloty, układ kierowcy</h2>
+      <span class="state">425 × 334 na slot</span>
+    </div>
+    <p class="sec-note">Werdykt w górnym pasie <b>nazywa najgorszy kanał na ekranie</b> — tu oponę; dlatego przykład nie jest „wszystko w normie”, bo w slotach jest bursztyn. To, co pokazałem poprzednio jako sztywne trzy kolumny, jest teraz
+    <b>trzema slotami do obsadzenia</b> — dokładnie jak dziś w <b>driver_profiles.json</b>: każdy
+    kierowca ma swoje konfiguracje, każda konfiguracja ma trzy sloty, każdy slot ma moduł i jego
+    ustawienia. Poniżej przykładowy układ złożony <b>wyłącznie z modułów z biblioteki</b>: 5 (sześć, styl lista) · 7 (wyścig) · 6 (opony) — żeby ekran i biblioteka nie rozjeżdżały się w szczegółach.</p>
+
+    <div class="screen-wrap"><div class="screen">
+      <div class="strip">
+        <div class="verdict watch"><div class="mark"></div><div class="txt">Tył P pod celem — 1.71 bar, −0.35 w 20 min</div></div>
+        <div class="ctx">
+          <div class="pair"><span class="lbl sm">profil</span><span class="num">Miłosz</span></div>
+          <div class="pair"><span class="lbl sm">okr.</span><span class="num">84</span></div>
+        </div>
+      </div>
+      <div class="body"><div class="slots">
+          <div class="slot-live"><div class="slotc"><div class="slot">
+          <div class="lrows">
+            <div class="lrow"><div class="top"><span class="nm">ciecz</span><span class="num vl">92<i>°C</i></span></div>
+              <div class="band dense" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">olej</span><span class="num vl">104<i>°C</i></span></div>
+              <div class="band dense" style="--pos:58;--warn:84;--alarm:93"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">dolot</span><span class="num vl">41<i>°C</i></span></div>
+              <div class="band dense" style="--pos:38;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">skrzynia</span><span class="num vl">86<i>°C</i></span></div>
+              <div class="band dense" style="--pos:44;--warn:82;--alarm:91"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">dyfer</span><span class="num vl">78<i>°C</i></span></div>
+              <div class="band dense" style="--pos:39;--warn:82;--alarm:91"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+          </div>
+        </div></div></div>
+          <div class="gap"></div>
+          <div class="slot-live"><div class="slotc ri-pad"><div class="slot" style="padding:calc(8 * var(--u)) calc(6 * var(--u))">
+          <div class="ri">
+            <div class="sec big"><span class="k">do mety</span><span class="num v">3:41:07</span></div>
+            <div class="hr"></div>
+            <div class="two">
+              <div class="half" style="gap:calc(3 * var(--u))"><span class="k">cel</span><span class="num v sm" style="color:var(--slate-hi)">2:10.000</span></div>
+              <div class="vrule"></div>
+              <div class="half" style="gap:calc(3 * var(--u))"><span class="k">najlepsze · −0.19 s</span>
+                <span style="display:flex;align-items:center;gap:calc(9 * var(--u))">
+                  <span class="num v sm">2:09.812</span>
+                  <span class="ontgt">✓</span></span></div>
+            </div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">pozycja w klasie</span>
+              <div class="posrow"><span class="num v sm">P4</span>
+                <span class="fresh"><span></span></span></div></div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">strata do P3</span><span class="num v sm">+12 s</span></div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">stint</span><span class="num v sm">0:41:20</span></div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">paliwo · 28 z 31 okr. do mety</span>
+              <div class="bandNone" style="--pos:56;--warn:62;--alarm:53;--dfrom:56;--dto:74"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift fell"></div></div></div>
+          </div>
+        </div></div></div>
+          <div class="gap"></div>
+          <div class="slot-live"><div class="slotc"><div class="slot">
+          <div class="tp">
+            <div class="cnr"><div class="top"><span class="nm">przód L</span></div>
+              <span class="num vl">2.06<i>bar</i></span>
+              <div class="band dense two" style="--pos:47.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="car">
+              <svg viewBox="-4 -2 108 236" aria-label="Mazda MX-5 NC widziana z góry w proporcjach 1720 na 3990 mm; wartości ciśnień stoją przy odpowiadających im kołach">
+<rect x="-0.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="-0.5" y="169" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="169" width="13" height="28" rx="2.5" fill="#FFA51F" opacity=".9"/>
+<path d="M50,2
+      C64,2 76,5 84,12 C90,18 93,24 94,30
+      C97,36 98,44 98,50 C98,58 96,64 93,70
+      C91,90 90,120 90,150
+      C91,162 94,170 97,178 C98,186 97,194 94,202
+      C91,214 82,224 68,229 C60,231 40,231 32,229
+      C18,224 9,214 6,202 C3,194 2,186 3,178
+      C6,170 9,162 10,150 C10,120 9,90 7,70
+      C4,64 2,58 2,50 C2,44 3,36 6,30
+      C7,24 10,18 16,12 C24,5 36,2 50,2 Z" fill="#13181F" stroke="#2E3641" stroke-width="1.4"/>
+<path d="M38,14 C40,40 40,70 41,92 M62,14 C60,40 60,70 59,92" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M14,20 C30,14 70,14 86,20" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M16,14 C20,9 30,7 36,8 C34,12 26,16 18,18 Z" fill="#1F2630"/><path d="M84,14 C80,9 70,7 64,8 C66,12 74,16 82,18 Z" fill="#1F2630"/>
+<path d="M34,6 C42,3 58,3 66,6" fill="none" stroke="#0A0E14" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M20,96 L80,96 L86,118 L14,118 Z" fill="#0A0E14" stroke="#2E3641" stroke-width=".8"/>
+<path d="M14,118 L86,118 L86,158 L14,158 Z" fill="#0E1219" stroke="#2E3641" stroke-width=".8"/>
+<rect x="20" y="126" width="24" height="26" rx="5" fill="#13181F"/><rect x="56" y="126" width="24" height="26" rx="5" fill="#13181F"/>
+<circle cx="32" cy="132" r="5" fill="#1F2630"/><circle cx="68" cy="132" r="5" fill="#1F2630"/>
+<path d="M22,158 C22,153 42,153 42,158 M58,158 C58,153 78,153 78,158" fill="none" stroke="#2E3641" stroke-width="1.6"/>
+<path d="M18,170 L82,170 M20,214 C35,220 65,220 80,214" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M8,100 L1,103 L1,110 L9,108 Z M92,100 L99,103 L99,110 L91,108 Z" fill="#13181F" stroke="#2E3641" stroke-width=".8"/>
+<path d="M12,208 C16,214 24,218 32,219 M88,208 C84,214 76,218 68,219" fill="none" stroke="#3A1512" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
+            </div>
+            <div class="cnr"><div class="top"><span class="nm">przód P</span></div>
+              <span class="num vl">2.11<i>bar</i></span>
+              <div class="band dense two" style="--pos:50.7;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr"><div class="top"><span class="nm">tył L</span></div>
+              <span class="num vl">1.94<i>bar</i></span>
+              <div class="band dense two" style="--pos:38.6;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr warn"><div class="top"><span class="nm">tył P</span></div>
+              <span class="num vl">1.71<i>bar</i></span>
+              <div class="band dense two" style="--pos:22.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+          </div>
+        </div></div></div>
+        </div></div>
+      <div class="rail">
+        <div class="tabs"><span class="on">Przegląd</span><span>Boks</span><span>Stint</span><span>Zjazd</span><span>Diagnostyka</span></div>
+        <div class="hints">OK — zmień układ</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ══ DENSITY AUDIT ══════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Pomiar obecnych modułów</h2>
+      <span class="state">skąd wzięły się liczby poniżej</span>
+    </div>
+    <p class="sec-note">Zanim przerysowałem bibliotekę, zmierzyłem wszystkie dziewięć modułów
+    w kodzie QML — podział slotu co do piksela, <b>pixelSize</b> każdego elementu, pokrycie treścią.
+    Pierwsza wersja mojego <b>four_gauges</b> była rzadsza od obecnej i to nie było wrażenie:</p>
+
+    <div class="dims" style="margin-bottom:26px">
+      <div><dt>komórka dziś</dt><dd>206 × 195</dd></div>
+      <div><dt>komórka u mnie</dt><dd>184 × 117</dd></div>
+      <div><dt>cyfra dziś</dt><dd>70,4 px</dd></div>
+      <div><dt>cyfra u mnie</dt><dd>46 px</dd></div>
+      <div><dt>rynny dziś</dt><dd>3 px</dd></div>
+      <div><dt>rynny u mnie</dt><dd>14–20 px</dd></div>
+    </div>
+
+    <p class="sec-note">Trzy niezależne straty, które się skumulowały: <b>chrom zabrał 90 px</b>
+    wysokości, <b>pasek tytułowy modułu kolejne 30</b>, a <b>rynny 34 px zamiast 6</b>. Obecny
+    <b>four_gauges</b> nie jest gęsty przez wielość elementów — jest gęsty, bo kafle tapetują
+    <b>95,7 % slotu</b> i wypełniają 400 px co do piksela, a wartość skaluje się formułą
+    <b>min(w,h) × 0,36</b>. Zjada przestrzeń jedna wielka liczba plus dwa elementy pełnej
+    szerokości. Wszystkie trzy straty są naprawione poniżej.</p>
+
+    <div class="decisions">
+      <div class="dec">
+        <dt>Chrom na dieta</dt>
+        <dd>Górny pas <b>64 → 44 px</b>, belka <b>26 → 22 px</b>. Werdykt schodzi z 28 na 22 px —
+        wciąż większy niż jakakolwiek etykieta w obecnej apce (największa ma 18 px). Slot rośnie
+        z 310 na <b>334 px</b>.</dd>
+      </div>
+      <div class="dec">
+        <dt>Zero pasków tytułowych</dt>
+        <dd>Moduły nie mają tytułu — bo obecne też nie mają i nie potrzebują. Nazwa kanału stoi
+        przy swojej wartości, w kafelku albo w pustce wskaźnika. Odzyskane <b>30 px</b> idą
+        w cyfry.</dd>
+      </div>
+      <div class="dec">
+        <dt>Kafle zamiast siatki z odstępami</dt>
+        <dd><b>four_gauges</b> i <b>six_data</b> tapetują slot rynnami 3 px, tak jak dziś.
+        Cyfra wraca na <b>66 px</b> przy czterech kanałach i 42 px przy sześciu. Alarm rysuje
+        obwódkę kafla — to też jest obecne rozwiązanie i jest dobre.</dd>
+      </div>
+      <div class="dec">
+        <dt>Dwa błędy do naprawy w kodzie</dt>
+        <dd>Niezależne od projektu, wyszły przy pomiarze. <b>single_gauge.qml</b>: nazwa (33 px,
+        <b>topMargin 5</b>) i jednostka (14 px, <b>topMargin 42</b>) wiszą na tym samym
+        <b>sensorValueText.bottom</b> i tym samym <b>horizontalCenter</b> — nachodzą na siebie.
+        <b>temp_bars.qml</b>: <b>height: parent.height / 8</b> przy sześciu elementach zostawia
+        ~30 px martwego dna, a kolor paska bierze się z palety <b>po indeksie wiersza</b>,
+        nie ze stanu — czyli próg nie jest w ogóle widoczny.</dd>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 4. MODULE LIBRARY ══════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Biblioteka modułów</h2>
+      <span class="state">w kolejności przewijania ▲▼, w skali slotu 425 × 334</span>
+    </div>
+    <p class="sec-note">Każdy istniejący moduł przerysowany w nowym języku — ta sama wstęga, ta sama
+    typografia, ten sam sposób pokazywania progu. Moduły są ponumerowane <b>1–7 w kolejności przewijania ▲▼</b> i tak mają być numerowane w kodzie i w <b>driver_profiles.json</b>. Stare indeksy 0–8 z <b>_MODULE_FILES</b> znikają; przy pierwszym wczytaniu starego profilu działa mapowanie: 0→1, 4→1/styl 2, 7→2, 8→3, 6→4, 3→5, 2→5/styl 2, 1→6, 5→7. Zmiany merytoryczne: Nadzór jest
+    <b>zaprojektowany od zera</b>, Cyfrowy ma trzy style, a dawne <b>temp_bars</b> i <b>LiveChart</b>
+    znikają jako osobne moduły — stają się stylem 2 modułów Sześć wartości i Nadzór.</p>
+
+    <div class="modgrid">
+
+      <div style="grid-column:1 / -1;margin-top:14px">
+        <h3 class="subhead" style="margin:6px 0 2px">Jeden kanał</h3>
+        <p class="sec-note" style="margin-bottom:0">Moduły, które oddają cały slot jednemu czujnikowi. <b>1 · Nadzór</b> ma dwa style: liczby z prognozą (styl 1) albo cały slot na przebieg (styl 2, dawny Wykres) — ◀▶ w menu modułu. <b>2 · Jeden kanał</b> — gdy wystarczy jedno spojrzenie.</p>
+      </div>
+
+<!-- 0 single_gauge -->
+      <div>
+        <div class="slot-wrap"><div class="slot">
+          <div class="sg warn">
+            <div class="gname"><span class="n">temperatura cieczy</span><span class="u">°C · rośnie od 14:09</span></div>
+            <div class="hero">
+              <div class="num big">104<i>°C</i></div>
+              <div class="stats">
+                <div class="stat"><span class="lbl sm">tempo zmiany</span><span class="num sv"><b>▲</b>1.3<i>°C / min</i></span></div>
+                <div class="stat"><span class="lbl sm">do progu</span><span class="num sv">4<i>°C</i> · ≈3<i>min</i></span></div>
+              </div>
+            </div>
+            <div class="trace">
+              <svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-label="Ślad temperatury cieczy z ostatnich 20 minut z linią progu 108 i kropkowaną prognozą przecięcia progu">
+                <line x1="0" y1="18" x2="300" y2="18" stroke="rgba(124,140,153,.9)" stroke-width="1.5" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
+                <path d="M0,42 L20,43 L40,41 L60,43 L80,42 L100,40 L120,37 L140,34 L160,31 L180,28 L210,24 L210,90 L0,90 Z" fill="rgba(255,165,31,.10)"/>
+                <path d="M0,42 L20,43 L40,41 L60,43 L80,42 L100,40 L120,37 L140,34 L160,31 L180,28 L210,24" fill="none" stroke="#FFA51F" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                <path d="M210,24 L300,18" fill="none" stroke="#FFA51F" stroke-width="2.5" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/><line x1="299" y1="8" x2="299" y2="30" stroke="#FFA51F" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="210" cy="24" r="2" fill="#FFA51F" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <span class="thr l" style="top:20%"><b>108</b></span><span class="thr eta" style="top:20%">próg za ≈3 min</span>
+            </div>
+            <div class="axis"><span class="lbl sm">20 min temu</span><span class="lbl sm now">teraz</span><span class="lbl sm">+8 min</span></div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">1 · Nadzór — styl 1</span><span class="fl">single_gauge.qml</span>
+          <p><b>Co pokazuje:</b> jeden kanał, ale nie jako wskaźnik — jako <b>nadzór</b>. Cztery odpowiedzi zamiast jednej: ile jest (cyfra 118 px), <b>jak szybko się zmienia</b> (°C na minutę, z dryfu z ostatnich 6 min), <b>ile zapasu do progu</b>, i <b>kiedy go dotknie</b>, jeśli tak dalej pójdzie. Ślad z 20 minut jest dowodem pod spodem, a kropkowana kontynuacja do linii progu to ta prognoza narysowana. Żaden zegar ze wskazówką nie odpowie na trzy ostatnie pytania — a to one decydują, czy zjeżdżać. <b>Kiedy:</b> „pilnuj cieczy” z boksu; znany słaby punkt auta. <b>Konfiguracja:</b> <b>sensorKey</b> + <b>style: 1–2</b>.</p></div>
+      </div>
+
+      <!-- 0b single_gauge calm -->
+      <div>
+        <div class="slot-wrap"><div class="slot">
+          <div class="sg">
+            <div class="gname"><span class="n">temperatura cieczy</span><span class="u">°C · stabilnie od 13:41</span></div>
+            <div class="hero">
+              <div class="num big">92<i>°C</i></div>
+              <div class="stats">
+                <div class="stat"><span class="lbl sm">tempo zmiany</span><span class="num sv"><b>—</b>0.0<i>°C / min</i></span></div>
+                <div class="stat"><span class="lbl sm">do progu</span><span class="num sv">16<i>°C</i> · stabilnie</span></div>
+              </div>
+            </div>
+            <div class="trace">
+              <svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-label="Ślad temperatury cieczy z ostatnich 20 minut z linią progu 108 i kropkowaną prognozą przecięcia progu">
+                <line x1="0" y1="18" x2="300" y2="18" stroke="rgba(124,140,153,.9)" stroke-width="1.5" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
+                <path d="M0,42 L25,43 L50,41 L75,43 L100,42 L125,43 L150,41 L175,42 L200,43 L225,42 L255,42 L255,90 L0,90 Z" fill="rgba(232,237,242,.06)"/>
+                <path d="M0,42 L25,43 L50,41 L75,43 L100,42 L125,43 L150,41 L175,42 L200,43 L225,42 L255,42" fill="none" stroke="rgba(232,237,242,.62)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                <circle cx="255" cy="42" r="1.7" fill="#E8EDF2" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <span class="thr l" style="top:20%"><b>108</b></span>
+            </div>
+            <div class="axis"><span class="lbl sm">20 min temu</span><span class="lbl sm now">teraz</span><span class="lbl sm">+8 min</span></div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">1 · Nadzór — styl 1, stan spokoju</span><span class="fl">single_gauge.qml</span>
+          <p><b>Ten sam moduł w spokoju</b>: tempo 0,0, „stabilnie od 13:41”, zero prognozy, zero koloru — ślad płaski w 62 % kości. Pokazany osobno, bo to jest stan, w którym ten moduł będzie przez 95 % wyścigu, i ma wtedy nie przyciągać oka.</p></div>
+      </div>
+
+            <!-- 0c single_gauge chart -->
+      <div>
+        <div class="slot-wrap"><div class="slot">
+          <div class="gname"><span class="n">temperatura cieczy</span><span class="u">°C</span></div>
+          <div class="lc">
+            <svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-label="Temperatura cieczy przez 20 minut: stabilnie 91–93 °C, od 12. minuty wzrost do 104 °C przy progu 108">
+              <line x1="0" y1="18" x2="300" y2="18" stroke="rgba(124,140,153,.9)" stroke-width="1.5" stroke-dasharray="4 5"/>
+              <line x1="0" y1="75" x2="300" y2="75" stroke="rgba(232,237,242,.09)" stroke-width="1"/>
+              <line x1="0" y1="132" x2="300" y2="132" stroke="rgba(232,237,242,.09)" stroke-width="1"/>
+              <path d="M0,120 L26,118 L52,121 L78,116 L104,118 L130,113 L156,103 L182,91 L208,76 L234,62 L260,48 L286,33 L300,26
+                       L300,150 L0,150 Z" fill="rgba(255,165,31,.13)"/>
+              <path d="M0,120 L26,118 L52,121 L78,116 L104,118 L130,113 L156,103 L182,91 L208,76 L234,62 L260,48 L286,33 L300,26"
+                    fill="none" stroke="#FFA51F" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="296" cy="27" r="5.5" fill="#FFA51F"/>
+            </svg>
+            <div class="hd"><span class="lbl">okno <b style="color:var(--bone);font-weight:500">20 min</b> <span style="color:var(--slate)">· 5 · 60</span></span><span class="num now">104<i>°C</i></span></div>
+            <span class="ylab" style="top:calc(40 * var(--u) + 12% - 4 * var(--u))">108</span>
+            <span class="ylab" style="bottom:calc(6 * var(--u))">80</span>
+          </div>
+          <div class="foot2"><span class="lbl sm">20 min temu</span><span class="lbl sm">przerywana = próg</span><span class="lbl sm">teraz</span></div>
+        </div></div>
+        <div class="mcap"><span class="nm">1 · Nadzór — styl 2, wykres</span><span class="fl">single_gauge.qml (dawny LiveChart.qml)</span>
+          <p><b>Co pokazuje:</b> ten sam kanał co w Nadzorze, ale <b>cały slot oddany przebiegowi</b> — gdy liczy się kształt zmiany, nie liczby. Dawny osobny moduł Wykres wchłonięty jako styl 2. Okno <b>5 / 20 / 60 min</b> do wyboru (dziś sztywne 5 min), etykiety osi przy progu i podłodze, próg przerywany w łupku, wypełnienie pod krzywą, żeby przebieg czytał się z kąta. <b>Kiedy:</b> gdy boks każe obserwować konkretną rzecz do końca stintu. <b>Konfiguracja:</b> <b>sensorKey</b> + okno + <b>style: 1–2</b>.</p></div>
+      </div>
+
+      <div style="grid-column:1 / -1;margin-top:14px">
+        <h3 class="subhead" style="margin:6px 0 2px">Jeden kanał — trzy style</h3>
+        <p class="sec-note" style="margin-bottom:0">Jeden moduł, trzy geometrie. W ustawieniach slotu ▲▼ wybiera czujnik, ◀▶ styl 1 / 2 / 3. Każdy ma ten sam pasek nazwy czujnika u góry, 28 px — przy trzech zegarach obok siebie oko uczy się jednego miejsca. Niezmiennik: wielkie cyfry w kolorze progu, oba progi podpisane.</p>
+      </div>
+
+<!-- 7C digital -->
+      <div>
+        <div class="slot-wrap"><div class="slot digi"><div class="gname"><span class="n">temperatura cieczy</span><span class="u">°C</span></div>
+          <svg viewBox="0 0 400 270" aria-label="Łuk segmentowy: 104 °C, progi 102 i 111 podpisane, trend pod cyfrą">
+<path d="M93.5,189.5 A123,123 0 1 1 306.5,189.5" fill="none" stroke="rgba(232,237,242,.08)" stroke-width="1.5"/>
+<path d="M105.9,181.0 A108,108 0 0 1 102.6,174.7" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M101.6,172.6 A108,108 0 0 1 98.9,166.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M98.1,163.9 A108,108 0 0 1 96.0,157.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M95.4,154.9 A108,108 0 0 1 93.8,147.9" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M93.5,145.6 A108,108 0 0 1 92.5,138.5" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M92.3,136.3 A108,108 0 0 1 92.0,129.1" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M92.0,126.9 A108,108 0 0 1 92.3,119.7" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M92.5,117.5 A108,108 0 0 1 93.5,110.4" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M93.8,108.1 A108,108 0 0 1 95.4,101.1" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M96.0,99.0 A108,108 0 0 1 98.1,92.1" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M98.9,90.0 A108,108 0 0 1 101.6,83.4" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M102.6,81.3 A108,108 0 0 1 105.9,75.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M107.0,73.0 A108,108 0 0 1 110.9,67.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M112.2,65.1 A108,108 0 0 1 116.5,59.4" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M118.0,57.7 A108,108 0 0 1 122.8,52.4" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M124.4,50.8 A108,108 0 0 1 129.7,46.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M131.4,44.5 A108,108 0 0 1 137.1,40.2" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M139.0,38.9 A108,108 0 0 1 145.0,35.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M147.0,33.9 A108,108 0 0 1 153.3,30.6" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M155.4,29.6 A108,108 0 0 1 162.0,26.9" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M164.1,26.1 A108,108 0 0 1 171.0,24.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M173.1,23.4 A108,108 0 0 1 180.1,21.8" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M182.4,21.5 A108,108 0 0 1 189.5,20.5" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M191.7,20.3 A108,108 0 0 1 198.9,20.0" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M201.1,20.0 A108,108 0 0 1 208.3,20.3" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M210.5,20.5 A108,108 0 0 1 217.6,21.5" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M219.9,21.8 A108,108 0 0 1 226.9,23.4" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M229.0,24.0 A108,108 0 0 1 235.9,26.1" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M238.0,26.9 A108,108 0 0 1 244.6,29.6" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M246.7,30.6 A108,108 0 0 1 253.0,33.9" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M255.0,35.0 A108,108 0 0 1 261.0,38.9" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M262.9,40.2 A108,108 0 0 1 268.6,44.5" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M270.3,46.0 A108,108 0 0 1 275.6,50.8" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M277.2,52.4 A108,108 0 0 1 282.0,57.7" fill="none" stroke="#E8EDF2" stroke-width="13" opacity="1"/>
+<path d="M283.5,59.4 A108,108 0 0 1 287.8,65.1" fill="none" stroke="#FFA51F" stroke-width="13" opacity="1"/>
+<path d="M289.1,67.0 A108,108 0 0 1 293.0,73.0" fill="none" stroke="#FFA51F" stroke-width="13" opacity="0.28"/>
+<path d="M294.1,75.0 A108,108 0 0 1 297.4,81.3" fill="none" stroke="#FFA51F" stroke-width="13" opacity="0.28"/>
+<path d="M298.4,83.4 A108,108 0 0 1 301.1,90.0" fill="none" stroke="#FFA51F" stroke-width="13" opacity="0.28"/>
+<path d="M301.9,92.1 A108,108 0 0 1 304.0,99.0" fill="none" stroke="#FFA51F" stroke-width="13" opacity="0.28"/>
+<path d="M304.6,101.1 A108,108 0 0 1 306.2,108.1" fill="none" stroke="#FFA51F" stroke-width="13" opacity="0.28"/>
+<path d="M306.5,110.4 A108,108 0 0 1 307.5,117.5" fill="none" stroke="#FFA51F" stroke-width="13" opacity="0.28"/>
+<path d="M307.7,119.7 A108,108 0 0 1 308.0,126.9" fill="none" stroke="#D5261C" stroke-width="13" opacity="0.28"/>
+<path d="M308.0,129.1 A108,108 0 0 1 307.7,136.3" fill="none" stroke="#D5261C" stroke-width="13" opacity="0.28"/>
+<path d="M307.5,138.5 A108,108 0 0 1 306.5,145.6" fill="none" stroke="#D5261C" stroke-width="13" opacity="0.28"/>
+<path d="M306.2,147.9 A108,108 0 0 1 304.6,154.9" fill="none" stroke="#D5261C" stroke-width="13" opacity="0.28"/>
+<path d="M304.0,157.0 A108,108 0 0 1 301.9,163.9" fill="none" stroke="#D5261C" stroke-width="13" opacity="0.28"/>
+<path d="M301.1,166.0 A108,108 0 0 1 298.4,172.6" fill="none" stroke="#D5261C" stroke-width="13" opacity="0.28"/>
+<path d="M297.4,174.7 A108,108 0 0 1 294.1,181.0" fill="none" stroke="#D5261C" stroke-width="13" opacity="0.28"/>
+<text x="78.8" y="198.0" font-family="Saira Condensed, Arial, sans-serif" font-size="15" font-weight="500" fill="#7C8C99" text-anchor="middle" dominant-baseline="central">60</text>
+<text x="321.2" y="198.0" font-family="Saira Condensed, Arial, sans-serif" font-size="15" font-weight="500" fill="#7C8C99" text-anchor="middle" dominant-baseline="central">120</text>
+<text x="310.0" y="29.0" font-family="Saira Condensed, Arial, sans-serif" font-size="15" font-weight="500" fill="#FFA51F" text-anchor="middle" dominant-baseline="central">102</text>
+<line x1="286.9" y1="49.7" x2="295.1" y2="42.4" stroke="#FFA51F" stroke-width="2"/>
+<text x="347.2" y="112.5" font-family="Saira Condensed, Arial, sans-serif" font-size="15" font-weight="500" fill="#D5261C" text-anchor="middle" dominant-baseline="central">111</text>
+<line x1="316.4" y1="115.8" x2="327.3" y2="114.6" stroke="#D5261C" stroke-width="2"/>
+<line x1="297.0" y1="62.6" x2="307.8" y2="55.3" stroke="#FFA51F" stroke-width="4" stroke-linecap="round"/>
+<text x="200" y="132" font-family="Saira Condensed, Arial, sans-serif" font-size="86" font-weight="600" fill="#FFA51F" text-anchor="middle" dominant-baseline="central" letter-spacing="-2">104</text>
+<rect x="146" y="193" width="108" height="26" rx="13" fill="none" stroke="#FFA51F" stroke-opacity=".55" stroke-width="1.5"/><text x="200.0" y="206.0" font-family="Saira Condensed, Arial, sans-serif" font-size="15" font-weight="500" fill="#FFA51F" text-anchor="middle" dominant-baseline="central">▲ 1.3 °C / min</text>
+</svg>
+        </div></div>
+        <div class="mcap"><span class="nm">2 · Jeden kanał — styl 1, łuk</span><span class="fl">single_gauge_v2.qml</span>
+          <p>Wzór: dzisiejsze zestawy cyfrowe — Virtual Cockpit, Cupra. <b>Bez igły</b>: łuk z 48 segmentów zapala się do wartości, a mały jasny znacznik na zewnątrz łuku pokazuje jej koniec. Skala oszczędna — liczby tylko na końcach i na progach. Strefy to <b>wygaszone segmenty w swoim kolorze</b>, które rozświetlają się dopiero, gdy wartość w nie wejdzie: tu 104 zapaliło dwa bursztynowe, czerwone czekają. Cyfra 92 px w środku bierze kolor stanu, pod nią jednostka i kanał, a niżej <b>mikroinformacja trendu</b> w pastylce — °C na minutę z bufora dryfu, jak podpowiedź w nowoczesnym zestawie. Styl 1. Nazwa czujnika na pasku u góry; łuk lekko mniejszy niż wcześniej, żeby zrobić jej miejsce.</p></div>
+      </div>
+
+      <!-- 7D ladder -->
+      <div>
+        <div class="slot-wrap"><div class="slot digi"><div class="gname"><span class="n">temperatura cieczy</span><span class="u">°C</span></div>
+          <svg viewBox="0 0 400 270" aria-label="Drabina: pionowy słupek segmentowy, 104 °C, progi 102 i 111 jako podpisane kreski, wielka cyfra po prawej">
+<rect x="34" y="243.2" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="235.4" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="227.5" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="219.6" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="211.8" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="203.9" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="196.0" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="188.2" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="180.3" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="172.4" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="164.6" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="156.7" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="148.8" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="141.0" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="133.1" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="125.2" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="117.4" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="109.5" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="101.6" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="93.8" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="85.9" width="54" height="5.7" fill="#E8EDF2" opacity="1"/>
+<rect x="34" y="78.0" width="54" height="5.7" fill="#FFA51F" opacity="1"/>
+<rect x="34" y="70.2" width="54" height="5.7" fill="#FFA51F" opacity="0.28"/>
+<rect x="34" y="62.3" width="54" height="5.7" fill="#FFA51F" opacity="0.28"/>
+<rect x="34" y="54.4" width="54" height="5.7" fill="#FFA51F" opacity="0.28"/>
+<rect x="34" y="46.6" width="54" height="5.7" fill="#D5261C" opacity="0.28"/>
+<rect x="34" y="38.7" width="54" height="5.7" fill="#D5261C" opacity="0.28"/>
+<rect x="34" y="30.8" width="54" height="5.7" fill="#D5261C" opacity="0.28"/>
+<rect x="34" y="23.0" width="54" height="5.7" fill="#D5261C" opacity="0.28"/>
+<rect x="34" y="15.1" width="54" height="5.7" fill="#D5261C" opacity="0.28"/>
+<line x1="92" y1="84.8" x2="112" y2="84.8" stroke="#FFA51F" stroke-width="2.5"/>
+<text x="118.0" y="84.8" font-family="Saira Condensed, Arial, sans-serif" font-size="16" font-weight="500" fill="#FFA51F" text-anchor="start" dominant-baseline="central">102</text>
+<line x1="92" y1="49.4" x2="112" y2="49.4" stroke="#D5261C" stroke-width="2.5"/>
+<text x="118.0" y="49.4" font-family="Saira Condensed, Arial, sans-serif" font-size="16" font-weight="500" fill="#D5261C" text-anchor="start" dominant-baseline="central">111</text>
+<text x="30.0" y="250.0" font-family="Saira Condensed, Arial, sans-serif" font-size="14" font-weight="500" fill="#5A6B7A" text-anchor="end" dominant-baseline="central">60</text>
+<text x="30.0" y="14.0" font-family="Saira Condensed, Arial, sans-serif" font-size="14" font-weight="500" fill="#5A6B7A" text-anchor="end" dominant-baseline="central">120</text>
+<line x1="24" y1="76.9" x2="32" y2="76.9" stroke="#FFA51F" stroke-width="4" stroke-linecap="round"/>
+<text x="255" y="104" font-family="Saira Condensed, Arial, sans-serif" font-size="136" font-weight="600" fill="#FFA51F" text-anchor="middle" dominant-baseline="central" letter-spacing="-4">104</text>
+<rect x="201" y="183" width="108" height="26" rx="13" fill="none" stroke="#FFA51F" stroke-opacity=".55" stroke-width="1.5"/><text x="255.0" y="196.0" font-family="Saira Condensed, Arial, sans-serif" font-size="15" font-weight="500" fill="#FFA51F" text-anchor="middle" dominant-baseline="central">▲ 1.3 °C / min</text>
+</svg>
+        </div></div>
+        <div class="mcap"><span class="nm">2 · Jeden kanał — styl 2, drabina</span><span class="fl">single_gauge_v2.qml</span>
+          <p>Wzór: wskaźniki mocy i baterii w zestawach EV. Ta sama logika co w C — <b>segmenty zapalają się do wartości</b>, strefy czekają wygaszone w swoim kolorze — ale postawiona pionowo przy lewej krawędzi, więc <b>cała reszta szerokości należy do cyfry</b> (150 px, największa w bibliotece). Progi jako <b>poziome kreski z podpisem</b> wychodzące ze słupka: nie trzeba szukać ich na łuku, stoją tam, gdzie oko i tak wędruje między słupkiem a cyfrą. Znacznik wartości po lewej stronie słupka, trend w pastylce pod cyfrą. Najlepszy stosunek wielkości cyfry do czytelności progów. Styl 2.</p></div>
+      </div>
+
+      <!-- 7E typo -->
+      <div>
+        <div class="slot-wrap"><div class="slot digi"><div class="gname"><span class="n">temperatura cieczy</span><span class="u">°C</span></div>
+          <svg viewBox="0 0 400 270" aria-label="Typograficzny: cyfra 104 z poświatą w kolorze stanu, szyna skali z zapaloną częścią i podpisanymi progami 102 i 111">
+<defs><filter id="glow2" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+<text x="188" y="86" font-family="Saira Condensed, Arial, sans-serif" font-size="158" font-weight="600" fill="#FFA51F" opacity="0.32" filter="url(#glow2)" text-anchor="middle" dominant-baseline="central" letter-spacing="-5">104</text>
+<text x="188" y="86" font-family="Saira Condensed, Arial, sans-serif" font-size="158" font-weight="600" fill="#FFA51F" opacity="1" text-anchor="middle" dominant-baseline="central" letter-spacing="-5">104</text>
+<rect x="30" y="190" width="340" height="8" rx="4" fill="rgba(232,237,242,.10)"/>
+<rect x="268.0" y="190" width="51.0" height="8" fill="#FFA51F" opacity=".28"/>
+<rect x="319.0" y="190" width="51.0" height="8" rx="4" fill="#D5261C" opacity=".28"/>
+<rect x="30" y="190" width="249.3" height="8" rx="4" fill="#FFA51F"/>
+<rect x="30" y="190" width="249.3" height="8" rx="4" fill="#FFA51F" opacity=".45" filter="url(#glow2)"/>
+<line x1="268.0" y1="176" x2="268.0" y2="202" stroke="#FFA51F" stroke-width="2.5"/>
+<text x="268.0" y="166.0" font-family="Saira Condensed, Arial, sans-serif" font-size="16" font-weight="500" fill="#FFA51F" text-anchor="middle" dominant-baseline="central">102</text>
+<line x1="319.0" y1="176" x2="319.0" y2="202" stroke="#D5261C" stroke-width="2.5"/>
+<text x="319.0" y="166.0" font-family="Saira Condensed, Arial, sans-serif" font-size="16" font-weight="500" fill="#D5261C" text-anchor="middle" dominant-baseline="central">111</text>
+<line x1="279.3" y1="182" x2="279.3" y2="206" stroke="#E8EDF2" stroke-width="3" stroke-linecap="round"/>
+<text x="30.0" y="216.0" font-family="Saira Condensed, Arial, sans-serif" font-size="14" font-weight="500" fill="#5A6B7A" text-anchor="start" dominant-baseline="central">60</text>
+<text x="370.0" y="216.0" font-family="Saira Condensed, Arial, sans-serif" font-size="14" font-weight="500" fill="#5A6B7A" text-anchor="end" dominant-baseline="central">120</text>
+<rect x="146" y="211" width="108" height="26" rx="13" fill="none" stroke="#FFA51F" stroke-opacity=".55" stroke-width="1.5"/><text x="200.0" y="224.0" font-family="Saira Condensed, Arial, sans-serif" font-size="15" font-weight="500" fill="#FFA51F" text-anchor="middle" dominant-baseline="central">▲ 1.3 °C / min</text>
+</svg>
+        </div></div>
+        <div class="mcap"><span class="nm">2 · Jeden kanał — styl 3, typograficzny</span><span class="fl">single_gauge_v2.qml</span>
+          <p>Wzór: minimalizm w stylu Tesli — <b>cyfra jest przyrządem</b>. 182 px na całą szerokość, z miękką <b>poświatą w kolorze stanu</b>: z kąta, przez odblask, sam blask mówi „bursztyn” zanim odczytasz liczbę. Pod nią jedna <b>szyna skali</b>: zapalona część do wartości (z poświatą), strefy w tle, <b>dwa progi jako pionowe kreski z podpisem nad szyną</b>, końce 60 i 120 pod nią. Wszystko, co nie jest cyfrą, jest jednym wierszem. Najprostszy z trzech i najbardziej bezkompromisowy — jeśli slot ma mówić jedno słowo, mówi je najgłośniej. Styl 3; poświata do sprawdzenia kosztem na Pi.</p></div>
+      </div>
+
+      <div style="grid-column:1 / -1;margin-top:14px">
+        <h3 class="subhead" style="margin:6px 0 2px">Dwa kanały</h3>
+        <p class="sec-note" style="margin-bottom:0">Para czytana razem: w wierszach (styl 1) albo w kolumnach z pionowymi drabinami (styl 2, ◀▶).</p>
+      </div>
+
+<!-- 8 two_slot -->
+      <div>
+        <div class="slot-wrap"><div class="slot">
+          <div style="display:flex;flex-direction:column;flex:1;min-height:0">
+            <div class="half">
+              <div class="hrow">
+                <div class="num v">92<i>°C</i></div>
+                <div class="hstats">
+                  <span class="hn">temperatura cieczy</span>
+                  <span class="hs"><b>do progu</b>10 °C</span>
+                  <span class="hs"><b>tempo</b>— 0.0 / min</span>
+                </div>
+              </div>
+              <div class="band" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div>
+            </div>
+            <div class="hrule"></div>
+            <div class="half warn">
+              <div class="hrow">
+                <div class="num v" style="color:var(--amber)">+22<i>%</i></div>
+                <div class="hstats">
+                  <span class="hn">korekta długa</span>
+                  <span class="hs"><b>do progu</b>3 %</span>
+                  <span class="hs" style="color:var(--amber)"><b>tempo</b>▲ 1.1 / min</span>
+                </div>
+              </div>
+              <div class="band" style="--pos:76;--warn:82;--alarm:91;--dfrom:52;--dto:76"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">3 · Dwa kanały — styl 1, wiersze</span><span class="fl">two_slot.qml</span>
+          <p><b>Co pokazuje:</b> slot dzielony poziomo 50/50; w każdym wierszu cyfra 84 px po lewej, a po prawej — tam, gdzie wcześniej było pusto — <b>pełna nazwa czujnika, zapas do progu i tempo zmiany</b>, czyli to samo trio co w Nadzorze. Pod spodem wstęga na całą szerokość z dwiema bramkami. <b>Kiedy:</b> pary czytane razem — ciecz i olej, lambda i korekta długa. <b>Konfiguracja:</b> <b>sensorKeyA</b>, <b>sensorKeyB</b> + <b>style: 1–2</b>.</p></div>
+      </div>
+
+            <!-- 3b two_slot columns -->
+      <div>
+        <div class="slot-wrap"><div class="slot">
+          <div class="pair3">
+            <div class="lcol">
+              <span class="cn">temperatura cieczy</span>
+              <span class="num v">92<i>°C</i></span>
+              <div class="vstack" style="--pos:53;--warn:80;--alarm:89">
+                <div class="track"></div><div class="fill"></div><div class="seg"></div>
+                <div class="gw"><i>102</i></div><div class="ga"><i>111</i></div>
+              </div>
+            </div>
+            <div class="vrule"></div>
+            <div class="lcol warn">
+              <span class="cn">temperatura oleju</span>
+              <span class="num v">124<i>°C</i></span>
+              <div class="vstack" style="--pos:80;--warn:75;--alarm:85">
+                <div class="track"></div><div class="fill"></div><div class="seg"></div>
+                <div class="gw"><i>120</i></div><div class="ga"><i>128</i></div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">3 · Dwa kanały — styl 2, kolumny</span><span class="fl">two_slot.qml</span>
+          <p><b>Co pokazuje:</b> te same dwa niezależne odczyty, ale <b>w dwóch kolumnach</b>: nazwa, cyfra 64 px i pod nią <b>słupek segmentowy na całą szerokość kolumny</b> — jak wskaźnik baterii w EV — z dwiema bramkami jako liniami przez cały słupek i wartościami progów wpisanymi w prawy brzeg. Nic nie stoi puste: kolumna to cyfra i słupek, słupek to zapas widziany w pionie. <b>Konfiguracja:</b> <b>sensorKeyA</b>, <b>sensorKeyB</b> + <b>style: 1–2</b>.</p></div>
+      </div>
+
+      <div style="grid-column:1 / -1;margin-top:14px">
+        <h3 class="subhead" style="margin:6px 0 2px">Wiele kanałów</h3>
+        <p class="sec-note" style="margin-bottom:0">Przegląd silnika. Cztery kanały — gdy liczy się cyfra; Sześć — gdy chcesz cały silnik, w kaflach (styl 1) albo w liście do porównywania (styl 2, ◀▶).</p>
+      </div>
+
+<!-- 6 four_gauges -->
+      <div>
+        <div class="slot-wrap"><div class="slot tiled">
+          <div class="tiles g4">
+            <div class="tile"><span class="tname">ciecz</span><span class="num tval">92<i>°C</i></span>
+              <div class="bandNone" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile"><span class="tname">dolot</span><span class="num tval">41<i>°C</i></span>
+              <div class="bandNone" style="--pos:38;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile"><span class="tname">MAP</span><span class="num tval">63<i>kPa</i></span>
+              <div class="bandNone" style="--pos:58;--warn:90;--alarm:99"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile warn"><span class="tname">korekta</span><span class="num tval">+22<i>%</i></span>
+              <div class="bandNone" style="--pos:76;--warn:82;--alarm:91;--dfrom:52;--dto:76"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div></div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">4 · Cztery kanały</span><span class="fl">four_gauges.qml</span>
+          <p><b>Co pokazuje:</b> cztery kanały w kafelkach 2 × 2 z <b>pełną wstęgą</b> — przy czterech kanałach jest miejsce na warstwę dryfu, więc jest. Kafle tapetują slot rynnami 3 px i wypełniają całą wysokość, cyfra ma 66 px (dziś 70,4). Alarm rysuje obwódkę kafla, jak dziś. <b>Kiedy:</b> podstawowy moduł przeglądowy. <b>Konfiguracja:</b> <b>sensors</b> (4 klucze).</p></div>
+      </div>
+
+      <!-- 3 six_data -->
+      <div>
+        <div class="slot-wrap"><div class="slot tiled">
+          <div class="tiles g6">
+            <div class="tile"><span class="tname">ciecz</span><span class="num tval">92<i>°C</i></span>
+              <div class="band dense" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile"><span class="tname">dolot</span><span class="num tval">41<i>°C</i></span>
+              <div class="band dense" style="--pos:38;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile"><span class="tname">MAP</span><span class="num tval">63<i>kPa</i></span>
+              <div class="band dense" style="--pos:58;--warn:90;--alarm:99"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile"><span class="tname">MAF</span><span class="num tval">18<i>g/s</i></span>
+              <div class="band dense" style="--pos:41;--warn:92;--alarm:101"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile"><span class="tname">lambda</span><span class="num tval">0.99<i>λ</i></span>
+              <div class="band dense" style="--pos:50;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="tile"><span class="tname">napięcie</span><span class="num tval">13.9<i>V</i></span>
+              <div class="band dense" style="--pos:64;--warn:16;--alarm:7"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">5 · Sześć kanałów — styl 1, kafle</span><span class="fl">six_data.qml</span>
+          <p><b>Co pokazuje:</b> sześć kanałów w kafelkach 2 × 3, cyfra 42 px. Wstęga jest tu <b>zwarta</b> — bez warstwy dryfu, bo przy sześciu kanałach nie ma na nią miejsca i obecna wersja też jej nie ma. Zostaje pasek i bramka progu — czyli dokładnie to, co dziś robią dwa znaczniki 2 px na pasku. <b>Kiedy:</b> cały silnik w jednym slocie, gdy liczy się cyfra. <b>Konfiguracja:</b> <b>sensors</b> (6 kluczy) + <b>style: 1–2</b>.</p></div>
+      </div>
+
+      <!-- 3b six_data list -->
+      <div>
+        <div class="slot-wrap"><div class="slot">
+          <div class="lrows six">
+            <div class="lrow"><div class="top"><span class="nm">ciecz</span><span class="num vl">92<i>°C</i></span></div>
+              <div class="band dense" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">dolot</span><span class="num vl">41<i>°C</i></span></div>
+              <div class="band dense" style="--pos:38;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">MAP</span><span class="num vl">63<i>kPa</i></span></div>
+              <div class="band dense" style="--pos:58;--warn:90;--alarm:99"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">MAF</span><span class="num vl">18<i>g/s</i></span></div>
+              <div class="band dense" style="--pos:41;--warn:92;--alarm:101"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">lambda</span><span class="num vl">0.99<i>λ</i></span></div>
+              <div class="band dense" style="--pos:50;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">napięcie</span><span class="num vl">13.9<i>V</i></span></div>
+              <div class="band dense" style="--pos:64;--warn:16;--alarm:7"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">5 · Sześć kanałów — styl 2, lista</span><span class="fl">six_data.qml</span>
+          <p><b>Co pokazuje:</b> te same sześć kanałów jako <b>sześć wierszy na pełną szerokość</b> — nazwa i wartość w jednej linii, wstęga pod spodem na całe 390 px, więc pozycje względem bramek <b>porównuje się wzrokiem w pionie</b>, jednym ruchem oka. To dawny moduł temp_bars wchłonięty jako styl: kafle są lepsze, gdy liczy się cyfra; lista — gdy liczy się porównanie. <b>Konfiguracja:</b> <b>sensors</b> (6 kluczy) + <b>style: 1–2</b>.</p></div>
+      </div>
+
+            <div style="grid-column:1 / -1;margin-top:14px">
+        <h3 class="subhead" style="margin:6px 0 2px">Specjalne</h3>
+        <p class="sec-note" style="margin-bottom:0">Moduły o stałym zestawie kanałów.</p>
+      </div>
+
+<!-- 1 tire_pressure -->
+      <div>
+        <div class="slot-wrap"><div class="slot">
+          <div class="tp">
+            <div class="cnr"><div class="top"><span class="nm">przód L</span></div>
+              <span class="num vl">2.06<i>bar</i></span>
+              <div class="band dense two" style="--pos:47.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="car">
+              <svg viewBox="-4 -2 108 236" aria-label="Mazda MX-5 NC widziana z góry w proporcjach 1720 na 3990 mm; wartości ciśnień stoją przy odpowiadających im kołach">
+<rect x="-0.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="-0.5" y="169" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="169" width="13" height="28" rx="2.5" fill="#FFA51F" opacity=".9"/>
+<path d="M50,2
+      C64,2 76,5 84,12 C90,18 93,24 94,30
+      C97,36 98,44 98,50 C98,58 96,64 93,70
+      C91,90 90,120 90,150
+      C91,162 94,170 97,178 C98,186 97,194 94,202
+      C91,214 82,224 68,229 C60,231 40,231 32,229
+      C18,224 9,214 6,202 C3,194 2,186 3,178
+      C6,170 9,162 10,150 C10,120 9,90 7,70
+      C4,64 2,58 2,50 C2,44 3,36 6,30
+      C7,24 10,18 16,12 C24,5 36,2 50,2 Z" fill="#13181F" stroke="#2E3641" stroke-width="1.4"/>
+<path d="M38,14 C40,40 40,70 41,92 M62,14 C60,40 60,70 59,92" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M14,20 C30,14 70,14 86,20" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M16,14 C20,9 30,7 36,8 C34,12 26,16 18,18 Z" fill="#1F2630"/><path d="M84,14 C80,9 70,7 64,8 C66,12 74,16 82,18 Z" fill="#1F2630"/>
+<path d="M34,6 C42,3 58,3 66,6" fill="none" stroke="#0A0E14" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M20,96 L80,96 L86,118 L14,118 Z" fill="#0A0E14" stroke="#2E3641" stroke-width=".8"/>
+<path d="M14,118 L86,118 L86,158 L14,158 Z" fill="#0E1219" stroke="#2E3641" stroke-width=".8"/>
+<rect x="20" y="126" width="24" height="26" rx="5" fill="#13181F"/><rect x="56" y="126" width="24" height="26" rx="5" fill="#13181F"/>
+<circle cx="32" cy="132" r="5" fill="#1F2630"/><circle cx="68" cy="132" r="5" fill="#1F2630"/>
+<path d="M22,158 C22,153 42,153 42,158 M58,158 C58,153 78,153 78,158" fill="none" stroke="#2E3641" stroke-width="1.6"/>
+<path d="M18,170 L82,170 M20,214 C35,220 65,220 80,214" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M8,100 L1,103 L1,110 L9,108 Z M92,100 L99,103 L99,110 L91,108 Z" fill="#13181F" stroke="#2E3641" stroke-width=".8"/>
+<path d="M12,208 C16,214 24,218 32,219 M88,208 C84,214 76,218 68,219" fill="none" stroke="#3A1512" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
+            </div>
+            <div class="cnr"><div class="top"><span class="nm">przód P</span></div>
+              <span class="num vl">2.11<i>bar</i></span>
+              <div class="band dense two" style="--pos:50.7;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr"><div class="top"><span class="nm">tył L</span></div>
+              <span class="num vl">1.94<i>bar</i></span>
+              <div class="band dense two" style="--pos:38.6;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr warn"><div class="top"><span class="nm">tył P</span></div>
+              <span class="num vl">1.71<i>bar</i></span>
+              <div class="band dense two" style="--pos:22.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">6 · Opony</span><span class="fl">tire_pressure.qml</span>
+          <p><b>Co pokazuje:</b> cztery ciśnienia wokół <b>sylwetki auta z góry</b> — sylwetka to <b>MX-5 NC w proporcjach 1720 × 3990 mm</b> z rozstawem osi 2330 — wybrzuszone nadkola, długa maska, dwa pałąki za fotelami, uśmiech NC1 z przodu — więc liczba stoi przy swoim kole, a chore koło świeci na właściwym aucie. Skala jest <b>dwustronna</b>: za mało powietrza i za dużo (gorąca opona po długim stincie) to oba stany alarmowe, więc każdy wiersz ma <b>cztery bramki</b> — czerwoną i bursztynową od dołu, bursztynową i czerwoną od góry — a między nimi bezpieczne okno. Biały trójkącik nad paskiem to <b>cel z pit-wallu</b> (zakładka Pit, „tyre targets”): kierowca widzi, ile brakuje do tego, o co prosił inżynier. Tył P 1.71 siedzi między dolnym alarmem a dolnym ostrzeżeniem — stąd bursztyn. <b>Konfiguracja:</b> brak, kanały stałe.</p></div>
+      </div>
+
+      <!-- 5 race_info -->
+      <div>
+        <div class="slot-wrap"><div class="slot" style="padding:calc(8 * var(--u)) calc(6 * var(--u))">
+          <div class="ri">
+            <div class="sec big"><span class="k">do mety</span><span class="num v">3:41:07</span></div>
+            <div class="hr"></div>
+            <div class="two">
+              <div class="half" style="gap:calc(3 * var(--u))"><span class="k">cel</span><span class="num v sm" style="color:var(--slate-hi)">2:10.000</span></div>
+              <div class="vrule"></div>
+              <div class="half" style="gap:calc(3 * var(--u))"><span class="k">najlepsze · −0.19 s</span>
+                <span style="display:flex;align-items:center;gap:calc(9 * var(--u))">
+                  <span class="num v sm">2:09.812</span>
+                  <span class="ontgt">✓</span></span></div>
+            </div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">pozycja w klasie</span>
+              <div class="posrow"><span class="num v sm">P4</span>
+                <span class="fresh"><span></span></span></div></div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">strata do P3</span><span class="num v sm">+12 s</span></div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">stint</span><span class="num v sm">0:41:20</span></div>
+            <div class="hr"></div>
+            <div class="sec"><span class="k">paliwo · 28 z 31 okr. do mety</span>
+              <div class="bandNone" style="--pos:56;--warn:62;--alarm:53;--dfrom:56;--dto:74"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift fell"></div></div></div>
+          </div>
+        </div></div>
+        <div class="mcap"><span class="nm">7 · Wyścig</span><span class="fl">race_info.qml</span>
+          <p><b>Co pokazuje:</b> najbogatszy informacyjnie moduł — <b>dziewięć pól</b>: odliczanie do końca wyścigu, cel i najlepsze okrążenie — z <b>różnicą do celu wypisaną wprost</b>, bo to ona jest odpowiedzią, nie dwie liczby — odznaka „✓” gdy mieścisz się w 0,3 s, pozycja w klasie z paskiem świeżości danych z pit-wallu, strata do auta przed, czas stintu i zapas paliwa jako wstęga. <b>Konfiguracja:</b> brak, dane z pit-wallu.</p></div>
+      </div>
+
+          </div>
+  </section>
+
+  <!-- ══ MODULE CRITIQUE ════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Czy każdy moduł ma sens</h2>
+      <span class="state">rola · co zmieniłem w tej rundzie · co wciąż jest wątpliwe</span>
+    </div>
+    <p class="sec-note">Poprawki wizualne to za mało — pytanie jest o to, czy każdy z dziewięciu
+    modułów ma <b>własną robotę</b> na ekranie w konsoli, czy tylko inny wygląd. Tam, gdzie
+    odpowiedź jest „nie jestem pewien”, piszę to wprost, bo to decyzje zespołu, nie projektanta.</p>
+    <div class="audit">
+      <div class="row h"><span>moduł</span><span>rola i zmiana</span><span>wątpliwość</span></div>
+<div class="row"><span class="k">1 · Nadzór</span><span class="was"><b>Rola:</b> jeden kanał pod obserwacją. <b>Zmiana:</b> zaprojektowany od zera — cyfra, tempo zmiany, zapas i <b>prognoza przecięcia progu</b>, ślad 20 min jako dowód. <b>Styl 2</b> to dawny Wykres: cały slot na przebieg, okno 5/20/60 min.</span><span class="now">Prognoza wymaga liniowego dopasowania na buforze 6 min z tłumieniem — bez tego będzie migać przy każdym szumie. Progi w Settings dają kierunek (górny/dolny); dla kanałów bez progu moduł pokazuje tylko tempo.</span></div>
+<div class="row"><span class="k">2 · Jeden kanał</span><span class="was"><b>Rola:</b> jeden kanał „na jedno spojrzenie” — obok Nadzoru, nie zamiast. <b>Zmiana:</b> klasyczne zegary odrzucone; zostaje cyfrowy C i dwie wariacje D/E z tym samym niezmiennikiem: wielka cyfra w kolorze stanu, dwa podpisane progi.</span><span class="now">Decyzja: wszystkie trzy jako style jednego modułu (◀▶ w menu modułu), z jednolitym paskiem nazwy czujnika 28 px. Konfiguracja slotu dostaje klucz <b>style: 1–3</b> obok <b>sensorKey</b>. Numer 2 w kolejności przewijania. Poświata w stylu 3 to MultiEffect w QML — sprawdzić koszt na Pi 5 przy 20 Hz.</span></div>
+<div class="row"><span class="k">3 · Dwa kanały</span><span class="was"><b>Rola:</b> para czytana razem. <b>Zmiana:</b> dwa style — wiersze z poziomymi wstęgami (styl 1) albo kolumny z pionowymi drabinami (styl 2); oba to osobne odczyty.</span><span class="now">Słupek w stylu 2 to 62 % kości na dużej powierzchni — sprawdzić na fizycznym ekranie, czy nie konkuruje z cyfrą; jeśli tak, przyciemnić wypełnienie do 45 %.</span></div>
+<div class="row"><span class="k">4 · Cztery kanały</span><span class="was"><b>Rola:</b> podstawowy przegląd. <b>Zmiana:</b> kafle z rynnami 3 px, cyfra 66 px, <b>pełna wstęga z dryfem</b> — przy czterech kanałach jest na nią miejsce.</span><span class="now">Żadnej. To moduł, który obecna apka zrobiła dobrze; moja pierwsza wersja była gorsza i to była lekcja tej rundy.</span></div>
+<div class="row"><span class="k">5 · Sześć kanałów</span><span class="was"><b>Rola:</b> cały silnik w jednym slocie. <b>Zmiana:</b> dwa style — kafle (cyfra) i lista (porównanie); lista wchłania dawny moduł 2. Zwarta wstęga bez dryfu w obu.</span><span class="now">42 px w kaflach pod kątem z fotela — do sprawdzenia na fizycznym ekranie; jeśli nieczytelne, zostaje sama lista; moduł 4 (Cztery) pozostaje wtedy jedynym kaflowym. Stare profile: indeks 2 → „5, styl 2”.</span></div>
+<div class="row"><span class="k">6 · Opony</span><span class="was"><b>Rola:</b> ciśnienia na sylwetce auta. <b>Zmiana:</b> bramka = cel z pit-wallu, nie próg alarmu; kolor ze stanu alarmowego.</span><span class="now">TPMS nie nadaje (<em>planned</em>). Czujniki TPMS raportują też temperaturę opony — warto dopisać do katalogu i pokazać małą liczbą przy kole; to ważniejsze dla stintu niż samo ciśnienie.</span></div>
+<div class="row"><span class="k">7 · Wyścig</span><span class="was"><b>Rola:</b> „czy jadę dobrze”. <b>Zmiana:</b> różnica do celu wypisana wprost; zero koloru dekoracyjnego; pasek świeżości w łupku.</span><span class="now">Dziewięć pól na 2 s spojrzenia to dużo. Kandydaci do wycięcia: „stint” i „pozycja”, bo są w górnym pasie. Zostawiam — moduł ma być samowystarczalny, bo pas zależy od widoku.</span></div>
+                                                    </div>
+  </section>
+
+  <!-- ══ 5. CONFIG FLOW ═════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Jak kierowca układa sobie ekran</h2>
+      <span class="state">bez zmian w przyciskach — LEVEL_SECTION i LEVEL_GAUGE_MENU</span>
+    </div>
+    <p class="sec-note">Przepływ zostaje dokładnie taki, jak działa dziś: <b>OK</b> wchodzi w tryb
+    układania, <b>◀ ▶</b> wybiera slot, <b>▲ ▼</b> przewija moduły, <b>OK</b> otwiera ustawienia
+    modułu — a w nich ▲▼ to czujnik, <b>◀▶ to styl</b> (dotyczy modułu 7, który ma trzy). Zmienia się to, że wybór modułu <b>widać na żywo w slocie</b>, a nie jako nazwę na
+    liście — kierowca ocenia układ, nie nazwę pliku.</p>
+
+    <div class="screen-wrap"><div class="screen">
+      <div class="strip">
+        <div class="verdict"><div class="mark"></div><div class="txt">Układ — slot środkowy</div></div>
+        <div class="ctx"><div class="pair"><span class="lbl sm">profil</span><span class="num">Miłosz</span></div>
+          <div class="pair"><span class="lbl sm">układ</span><span class="num">yy</span></div></div>
+      </div>
+      <div class="body"><div class="slots">
+          <div class="slot-live"><div class="slotc"><div class="slot">
+          <div class="lrows">
+            <div class="lrow"><div class="top"><span class="nm">ciecz</span><span class="num vl">92<i>°C</i></span></div>
+              <div class="band dense" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">olej</span><span class="num vl">104<i>°C</i></span></div>
+              <div class="band dense" style="--pos:58;--warn:84;--alarm:93"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">dolot</span><span class="num vl">41<i>°C</i></span></div>
+              <div class="band dense" style="--pos:38;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">skrzynia</span><span class="num vl">86<i>°C</i></span></div>
+              <div class="band dense" style="--pos:44;--warn:82;--alarm:91"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">dyfer</span><span class="num vl">78<i>°C</i></span></div>
+              <div class="band dense" style="--pos:39;--warn:82;--alarm:91"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+          </div>
+        </div></div></div>
+          <div class="gap"></div>
+          <div class="slot-live picked"><div class="slotc"><div class="slot">
+          <div class="lc">
+            <svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-label="Temperatura cieczy przez 20 minut: stabilnie 91–93 °C, od 12. minuty wzrost do 104 °C przy progu 108">
+              <line x1="0" y1="18" x2="300" y2="18" stroke="rgba(124,140,153,.9)" stroke-width="1.5" stroke-dasharray="4 5"/>
+              <line x1="0" y1="75" x2="300" y2="75" stroke="rgba(232,237,242,.09)" stroke-width="1"/>
+              <line x1="0" y1="132" x2="300" y2="132" stroke="rgba(232,237,242,.09)" stroke-width="1"/>
+              <path d="M0,120 L26,118 L52,121 L78,116 L104,118 L130,113 L156,103 L182,91 L208,76 L234,62 L260,48 L286,33 L300,26
+                       L300,150 L0,150 Z" fill="rgba(255,165,31,.13)"/>
+              <path d="M0,120 L26,118 L52,121 L78,116 L104,118 L130,113 L156,103 L182,91 L208,76 L234,62 L260,48 L286,33 L300,26"
+                    fill="none" stroke="#FFA51F" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="296" cy="27" r="5.5" fill="#FFA51F"/>
+            </svg>
+            <div class="hd"><span class="lbl">ciecz · <b style="color:var(--bone);font-weight:500">20 min</b> <span style="color:var(--slate)">· 5 · 60</span></span><span class="num now">104<i>°C</i></span></div>
+            <span class="ylab" style="top:calc(40 * var(--u) + 12% - 4 * var(--u))">108</span>
+            <span class="ylab" style="bottom:calc(6 * var(--u))">80</span>
+          </div>
+          <div class="foot2"><span class="lbl sm">20 min temu</span><span class="lbl sm">przerywana = próg</span><span class="lbl sm">teraz</span></div>
+        </div></div></div>
+          <div class="gap"></div>
+          <div class="slot-live"><div class="slotc"><div class="slot">
+          <div class="tp">
+            <div class="cnr"><div class="top"><span class="nm">przód L</span></div>
+              <span class="num vl">2.06<i>bar</i></span>
+              <div class="band dense two" style="--pos:47.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="car">
+              <svg viewBox="-4 -2 108 236" aria-label="Mazda MX-5 NC widziana z góry w proporcjach 1720 na 3990 mm; wartości ciśnień stoją przy odpowiadających im kołach">
+<rect x="-0.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="-0.5" y="169" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="169" width="13" height="28" rx="2.5" fill="#FFA51F" opacity=".9"/>
+<path d="M50,2
+      C64,2 76,5 84,12 C90,18 93,24 94,30
+      C97,36 98,44 98,50 C98,58 96,64 93,70
+      C91,90 90,120 90,150
+      C91,162 94,170 97,178 C98,186 97,194 94,202
+      C91,214 82,224 68,229 C60,231 40,231 32,229
+      C18,224 9,214 6,202 C3,194 2,186 3,178
+      C6,170 9,162 10,150 C10,120 9,90 7,70
+      C4,64 2,58 2,50 C2,44 3,36 6,30
+      C7,24 10,18 16,12 C24,5 36,2 50,2 Z" fill="#13181F" stroke="#2E3641" stroke-width="1.4"/>
+<path d="M38,14 C40,40 40,70 41,92 M62,14 C60,40 60,70 59,92" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M14,20 C30,14 70,14 86,20" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M16,14 C20,9 30,7 36,8 C34,12 26,16 18,18 Z" fill="#1F2630"/><path d="M84,14 C80,9 70,7 64,8 C66,12 74,16 82,18 Z" fill="#1F2630"/>
+<path d="M34,6 C42,3 58,3 66,6" fill="none" stroke="#0A0E14" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M20,96 L80,96 L86,118 L14,118 Z" fill="#0A0E14" stroke="#2E3641" stroke-width=".8"/>
+<path d="M14,118 L86,118 L86,158 L14,158 Z" fill="#0E1219" stroke="#2E3641" stroke-width=".8"/>
+<rect x="20" y="126" width="24" height="26" rx="5" fill="#13181F"/><rect x="56" y="126" width="24" height="26" rx="5" fill="#13181F"/>
+<circle cx="32" cy="132" r="5" fill="#1F2630"/><circle cx="68" cy="132" r="5" fill="#1F2630"/>
+<path d="M22,158 C22,153 42,153 42,158 M58,158 C58,153 78,153 78,158" fill="none" stroke="#2E3641" stroke-width="1.6"/>
+<path d="M18,170 L82,170 M20,214 C35,220 65,220 80,214" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M8,100 L1,103 L1,110 L9,108 Z M92,100 L99,103 L99,110 L91,108 Z" fill="#13181F" stroke="#2E3641" stroke-width=".8"/>
+<path d="M12,208 C16,214 24,218 32,219 M88,208 C84,214 76,218 68,219" fill="none" stroke="#3A1512" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
+            </div>
+            <div class="cnr"><div class="top"><span class="nm">przód P</span></div>
+              <span class="num vl">2.11<i>bar</i></span>
+              <div class="band dense two" style="--pos:50.7;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr"><div class="top"><span class="nm">tył L</span></div>
+              <span class="num vl">1.94<i>bar</i></span>
+              <div class="band dense two" style="--pos:38.6;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr warn"><div class="top"><span class="nm">tył P</span></div>
+              <span class="num vl">1.71<i>bar</i></span>
+              <div class="band dense two" style="--pos:22.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+          </div>
+        </div></div></div>
+        </div></div>
+      <div class="rail">
+        <div class="tabs"><span class="on">Przegląd</span><span>Boks</span><span>Stint</span><span>Zjazd</span><span>Diagnostyka</span></div>
+        <div class="hints">◀ ▶ slot · ▲ ▼ moduł · OK ustawienia · Cancel zapisz</div>
+      </div>
+    </div></div>
+
+    <h3 class="subhead">Ustawienia modułu — wybór kanału</h3>
+    <p class="sec-note">Drugi poziom: moduł jest wybrany, teraz idzie do niego kanał. Lista jest
+    krótka, bo pokazuje tylko kanały <b>faktycznie nadające</b> — martwe są niżej i wyszarzone,
+    żeby kierowca nie ustawił sobie pustego slotu i nie dowiedział się o tym na torze.</p>
+
+    <div class="screen-wrap"><div class="screen nonav">
+      <div class="strip">
+        <div class="verdict"><div class="mark"></div><div class="txt">Wykres — wybierz kanał</div></div>
+        <div class="ctx"><div class="pair"><span class="lbl sm">slot</span><span class="num">2</span></div></div>
+      </div>
+      <div class="body"><div class="slots">
+          <div class="slot-live" style="opacity:.35"><div class="slotc"><div class="slot">
+          <div class="lrows">
+            <div class="lrow"><div class="top"><span class="nm">ciecz</span><span class="num vl">92<i>°C</i></span></div>
+              <div class="band dense" style="--pos:53;--warn:80;--alarm:89"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">olej</span><span class="num vl">104<i>°C</i></span></div>
+              <div class="band dense" style="--pos:58;--warn:84;--alarm:93"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">dolot</span><span class="num vl">41<i>°C</i></span></div>
+              <div class="band dense" style="--pos:38;--warn:78;--alarm:87"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">skrzynia</span><span class="num vl">86<i>°C</i></span></div>
+              <div class="band dense" style="--pos:44;--warn:82;--alarm:91"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+            <div class="lrow"><div class="top"><span class="nm">dyfer</span><span class="num vl">78<i>°C</i></span></div>
+              <div class="band dense" style="--pos:39;--warn:82;--alarm:91"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div></div></div>
+          </div>
+        </div></div></div>
+          <div class="gap"></div>
+          <div class="slot-live picked"><div class="slotc bare"><div class="pcard">
+              <div class="ttl">kanał dla modułu Wykres</div>
+              <div class="plist">
+                <div class="pitem"><span class="t">Temperatura cieczy</span><span class="s">92 °C</span></div>
+                <div class="pitem on"><span class="t">Korekta długa</span><span class="s">+22 %</span></div>
+                <div class="pitem"><span class="t">Lambda zmierzona</span><span class="s">1.14 λ</span></div>
+                <div class="pitem"><span class="t">Ciśnienie doładowania</span><span class="s">63 kPa</span></div>
+                <div class="pitem"><span class="t">Temperatura dolotu</span><span class="s">41 °C</span></div>
+                <div class="pitem"><span class="t">Napięcie modułu</span><span class="s">13.9 V</span></div>
+                <div class="pitem" style="opacity:.42"><span class="t">Ciśnienie oleju</span><span class="s">brak czujnika</span></div>
+              </div>
+            </div></div></div>
+          <div class="gap"></div>
+          <div class="slot-live" style="opacity:.35"><div class="slotc"><div class="slot">
+          <div class="tp">
+            <div class="cnr"><div class="top"><span class="nm">przód L</span></div>
+              <span class="num vl">2.06<i>bar</i></span>
+              <div class="band dense two" style="--pos:47.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="car">
+              <svg viewBox="-4 -2 108 236" aria-label="Mazda MX-5 NC widziana z góry w proporcjach 1720 na 3990 mm; wartości ciśnień stoją przy odpowiadających im kołach">
+<rect x="-0.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="34" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="-0.5" y="169" width="13" height="28" rx="2.5" fill="#05070A"/>
+<rect x="87.5" y="169" width="13" height="28" rx="2.5" fill="#FFA51F" opacity=".9"/>
+<path d="M50,2
+      C64,2 76,5 84,12 C90,18 93,24 94,30
+      C97,36 98,44 98,50 C98,58 96,64 93,70
+      C91,90 90,120 90,150
+      C91,162 94,170 97,178 C98,186 97,194 94,202
+      C91,214 82,224 68,229 C60,231 40,231 32,229
+      C18,224 9,214 6,202 C3,194 2,186 3,178
+      C6,170 9,162 10,150 C10,120 9,90 7,70
+      C4,64 2,58 2,50 C2,44 3,36 6,30
+      C7,24 10,18 16,12 C24,5 36,2 50,2 Z" fill="#13181F" stroke="#2E3641" stroke-width="1.4"/>
+<path d="M38,14 C40,40 40,70 41,92 M62,14 C60,40 60,70 59,92" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M14,20 C30,14 70,14 86,20" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M16,14 C20,9 30,7 36,8 C34,12 26,16 18,18 Z" fill="#1F2630"/><path d="M84,14 C80,9 70,7 64,8 C66,12 74,16 82,18 Z" fill="#1F2630"/>
+<path d="M34,6 C42,3 58,3 66,6" fill="none" stroke="#0A0E14" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M20,96 L80,96 L86,118 L14,118 Z" fill="#0A0E14" stroke="#2E3641" stroke-width=".8"/>
+<path d="M14,118 L86,118 L86,158 L14,158 Z" fill="#0E1219" stroke="#2E3641" stroke-width=".8"/>
+<rect x="20" y="126" width="24" height="26" rx="5" fill="#13181F"/><rect x="56" y="126" width="24" height="26" rx="5" fill="#13181F"/>
+<circle cx="32" cy="132" r="5" fill="#1F2630"/><circle cx="68" cy="132" r="5" fill="#1F2630"/>
+<path d="M22,158 C22,153 42,153 42,158 M58,158 C58,153 78,153 78,158" fill="none" stroke="#2E3641" stroke-width="1.6"/>
+<path d="M18,170 L82,170 M20,214 C35,220 65,220 80,214" fill="none" stroke="#2E3641" stroke-width=".9"/>
+<path d="M8,100 L1,103 L1,110 L9,108 Z M92,100 L99,103 L99,110 L91,108 Z" fill="#13181F" stroke="#2E3641" stroke-width=".8"/>
+<path d="M12,208 C16,214 24,218 32,219 M88,208 C84,214 76,218 68,219" fill="none" stroke="#3A1512" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
+            </div>
+            <div class="cnr"><div class="top"><span class="nm">przód P</span></div>
+              <span class="num vl">2.11<i>bar</i></span>
+              <div class="band dense two" style="--pos:50.7;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr"><div class="top"><span class="nm">tył L</span></div>
+              <span class="num vl">1.94<i>bar</i></span>
+              <div class="band dense two" style="--pos:38.6;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+            <div class="cnr warn"><div class="top"><span class="nm">tył P</span></div>
+              <span class="num vl">1.71<i>bar</i></span>
+              <div class="band dense two" style="--pos:22.1;--alo:14.3;--wlo:28.6;--whi:71.4;--ahi:85.7;--tgt:50"><div class="track"></div><div class="fill"></div><div class="ga lo"></div><div class="gw lo"></div><div class="gw hi"></div><div class="ga hi"></div><div class="tgt"></div></div></div>
+          </div>
+        </div></div></div>
+        </div></div>
+      <div class="rail">
+        <div class="tabs"><span class="on">Przegląd</span><span>Boks</span><span>Stint</span><span>Zjazd</span><span>Diagnostyka</span></div>
+        <div class="hints">▲ ▼ kanał · OK zatwierdź · Cancel anuluj</div>
+      </div>
+    </div></div>
+  </section>
+
+
+  <!-- ══ STINT ══════════════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Stint</h2>
+      <span class="state">księga pokładowa · czytane pod żółtą albo w boksie</span>
+    </div>
+    <p class="sec-note">Tu warstwa dryfu zmienia horyzont: zamiast sześciu minut pokazuje
+    <b>zakres, w jakim kanał chodził przez cały stint</b> — nóżki stoją na minimum i maksimum,
+    pasek pod spodem mówi, gdzie jest teraz. Ten sam zapis, dłuższe okno. Kierowca oddający auto
+    widzi jednym rzutem, co powiedzieć mechanikowi; przejmujący widzi, czego się spodziewać.</p>
+
+    <div class="screen-wrap"><div class="screen">
+      <div class="strip">
+        <div class="verdict"><div class="mark"></div><div class="txt">Stint 3 · Miłosz · 52 minuty</div></div>
+        <div class="ctx">
+          <div class="pair"><span class="lbl sm">okrążeń</span><span class="num">24</span></div>
+          <div class="pair"><span class="lbl sm">paliwo</span><span class="num">31.4<i>l</i></span></div>
+        </div>
+      </div>
+      <div class="body"><div class="stint">
+        <div class="col">
+          <div class="lbl">tempo</div>
+          <div class="rows">
+            <div class="row lead"><span class="lbl">średnia</span><span class="num">2:12.6</span></div>
+            <div class="row"><span class="lbl">najlepsze</span><span class="num">2:09.8</span></div>
+            <div class="row dim"><span class="lbl">rozrzut</span><span class="num">±1.9<i>s</i></span></div>
+            <div class="row dim"><span class="lbl">l / okr.</span><span class="num">1.31</span></div>
+          </div>
+        </div>
+        <div class="vrule"></div>
+        <div class="col">
+          <div class="lbl">zakres w stincie</div>
+          <div class="chs">
+            <div class="ch"><div class="ch-top"><span class="lbl">ciecz</span><span class="num" style="font-size:calc(26 * var(--u))">88 – 104<i>°C</i></span></div>
+              <div class="bandNone" style="--pos:66;--warn:80;--alarm:89;--dfrom:38;--dto:69"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div></div>
+            <div class="ch"><div class="ch-top"><span class="lbl">dolot</span><span class="num" style="font-size:calc(26 * var(--u))">36 – 49<i>°C</i></span></div>
+              <div class="bandNone" style="--pos:43;--warn:78;--alarm:87;--dfrom:30;--dto:47"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div></div>
+            <div class="ch warn"><div class="ch-top"><span class="lbl">lambda</span><span class="num" style="font-size:calc(26 * var(--u))">0.97 – 1.14<i>λ</i></span></div>
+              <div class="bandNone" style="--pos:81;--warn:78;--alarm:87;--dfrom:46;--dto:84"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div></div>
+            <div class="ch"><div class="ch-top"><span class="lbl">napięcie</span><span class="num" style="font-size:calc(26 * var(--u))">13.6 – 14.1<i>V</i></span></div>
+              <div class="bandNone" style="--pos:63;--warn:16;--alarm:7;--dfrom:56;--dto:70"><div class="track"></div><div class="fill"></div><div class="gw"></div><div class="ga"></div><div class="drift rose"></div></div></div>
+          </div>
+        </div>
+        <div class="vrule"></div>
+        <div class="col">
+          <div class="lbl">co się ruszyło</div>
+          <div class="rows">
+            <div class="row"><span class="lbl">korekta długa</span><span class="num" style="color:var(--amber)">+4<span class="arr">→</span>+22<i>%</i></span></div>
+            <div class="row"><span class="lbl">ciśn. tył P</span><span class="num" style="color:var(--amber)">2.06<span class="arr">→</span>1.71</span></div>
+            <div class="row dim"><span class="lbl">ciecz</span><span class="num">92<span class="arr">→</span>104</span></div>
+            <div class="row dim"><span class="lbl">tempo</span><span class="num">2:10<span class="arr">→</span>2:17</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="rail">
+        <div class="tabs"><span>Przegląd</span><span>Boks</span><span class="on">Stint</span><span>Zjazd</span><span>Diagnostyka</span></div>
+        <div class="hints">OK — poprzedni stint</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ══ ZJAZD ══════════════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Zjazd</h2>
+      <span class="state">auto stoi · czytane też z zewnątrz, przez szybę</span>
+    </div>
+    <p class="sec-note">Jedyny widok projektowany dla <b>kogoś stojącego obok auta</b>, nie za
+    kierownicą — mechanik i zmiennik patrzą przez otwartą szybę, z półtora metra. Stąd skok skali:
+    zegar postoju jest większy niż cokolwiek innego w systemie, a lista krótka i odhaczalna.
+    Włącza się sam, gdy auto stanie w alei.</p>
+
+    <div class="screen-wrap"><div class="screen">
+      <div class="strip">
+        <div class="verdict"><div class="mark"></div><div class="txt">Postój · następny Michał</div></div>
+        <div class="ctx">
+          <div class="pair"><span class="lbl sm">okr.</span><span class="num">133</span></div>
+          <div class="pair"><span class="lbl sm">do mety</span><span class="num">1:52:44</span></div>
+        </div>
+      </div>
+      <div class="body"><div class="pit">
+        <div class="clockcol">
+          <div class="lbl">czas postoju</div>
+          <div class="num stopclock">1:04</div>
+          <div class="ch-top" style="justify-content:flex-start;gap:calc(14 * var(--u))">
+            <span class="lbl">cel 1:20</span><span class="num" style="font-size:calc(25 * var(--u));color:var(--slate-hi)">zapas 16 s</span>
+          </div>
+        </div>
+        <div class="vrule"></div>
+        <div class="checks">
+          <div class="lbl" style="margin-bottom:calc(3 * var(--u))">boks zamówił</div>
+          <div class="check done"><span class="box"></span><span class="t">Paliwo 20 l</span></div>
+          <div class="check done"><span class="box"></span><span class="t">Zmiana kierowcy</span></div>
+          <div class="check"><span class="box"></span><span class="t">Dobić tył P do 2.10</span></div>
+          <div class="check"><span class="box"></span><span class="t">Przetrzeć szybę</span></div>
+        </div>
+      </div></div>
+      <div class="rail">
+        <div class="tabs"><span>Przegląd</span><span>Boks</span><span>Stint</span><span class="on">Zjazd</span><span>Diagnostyka</span></div>
+        <div class="hints">OK odhacza · Cancel kończy postój</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ══ DIAGNOSTYKA ════════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Diagnostyka</h2>
+      <span class="state">czytane w padoku, przed wyjazdem</span>
+    </div>
+    <p class="sec-note">Widok, którego nikt nie ogląda w ruchu — i dlatego wolno mu być listą.
+    Odpowiada na jedno pytanie przed wyjazdem z padoku: <b>czy wszystko, co ma nadawać, nadaje</b>.
+    Wiek ostatniej ramki jest ważniejszy od wartości, bo martwy kanał wygląda jak zdrowy, dopóki
+    nie spojrzysz na zegar.</p>
+
+    <div class="screen-wrap"><div class="screen">
+      <div class="strip">
+        <div class="verdict watch"><div class="mark"></div><div class="txt">GPS wyłączony · TPMS bez sygnału</div></div>
+        <div class="ctx">
+          <div class="pair"><span class="lbl sm">kanałów</span><span class="num">25</span></div>
+          <div class="pair"><span class="lbl sm">outbox</span><span class="num">0</span></div>
+        </div>
+      </div>
+      <div class="body"><div class="diag">
+        <div class="dlist">
+          <div class="drow"><span class="pip"></span><span class="nm">OBD / CAN silnika</span><span class="det">25 kanałów · 0.2 s temu</span></div>
+          <div class="drow"><span class="pip"></span><span class="nm">Poll diagnostyczny</span><span class="det">co 12 s · 4 s temu</span></div>
+          <div class="drow off"><span class="pip"></span><span class="nm">Moduł przedni</span><span class="det">brak węzła CAN</span></div>
+          <div class="drow off"><span class="pip"></span><span class="nm">Moduł tylny</span><span class="det">brak węzła CAN</span></div>
+        </div>
+        <div class="vrule"></div>
+        <div class="dlist">
+          <div class="drow bad"><span class="pip"></span><span class="nm">TPMS 433 MHz</span><span class="det">brak ramki od 6 min</span></div>
+          <div class="drow off"><span class="pip"></span><span class="nm">GPS</span><span class="det">wyłączony w konfiguracji</span></div>
+          <div class="drow"><span class="pip"></span><span class="nm">Modem LTE</span><span class="det">Orange · 3 kreski</span></div>
+          <div class="drow"><span class="pip"></span><span class="nm">Łącze z boksem</span><span class="det">outbox pusty · 0.4 s temu</span></div>
+        </div>
+      </div></div>
+      <div class="rail">
+        <div class="tabs"><span>Przegląd</span><span>Boks</span><span>Stint</span><span>Zjazd</span><span class="on">Diagnostyka</span></div>
+        <div class="hints">OK — lista kanałów</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ══ MENU ═══════════════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Menu — i gdzie mieszka „główny zegar"</h2>
+      <span class="state">lista z settings_menu.qml + dwie nowe pozycje</span>
+    </div>
+    <p class="sec-note">Lista zostaje ta sama co dziś, dochodzą dwie pozycje: <b>Tryb ekranu</b>
+    i <b>Jasność</b> — obie z aktualną wartością po prawej, bo wiersz ustawienia powinien pokazywać
+    stan, nie tylko nazwę. Wybór trybu jest opisany konsekwencją, nie nazwą techniczną: kierowca
+    wybiera <b>gdzie ekran jest zamontowany</b>, a nie „jaki layout".</p>
+
+    <div class="screen-wrap"><div class="screen nonav">
+      <div class="strip">
+        <div class="verdict"><div class="mark"></div><div class="txt">Ustawienia</div></div>
+        <div class="ctx"><div class="pair"><span class="lbl sm">profil</span><span class="num">Miłosz</span></div></div>
+      </div>
+      <div class="body"><div class="menu">
+        <div class="mlist">
+          <div class="mrow on"><span class="t">Tryb ekranu</span><span class="v">Konsola</span></div>
+          <div class="mrow"><span class="t">Jasność</span><span class="v">Dzień</span></div>
+          <div class="mrow"><span class="t">Wiadomości</span><span class="v">1 nowa</span></div>
+          <div class="mrow"><span class="t">Profil kierowcy</span><span class="v">Miłosz</span></div>
+          <div class="mrow"><span class="t">Reset zegara postoju</span><span class="v"></span></div>
+          <div class="mrow"><span class="t">Reset zegara wyścigu</span><span class="v"></span></div>
+          <div class="mrow"><span class="t">Punkty sektorów</span><span class="v">3 zapisane</span></div>
+          <div class="mrow"><span class="t">Lista czujników</span><span class="v">25 aktywnych</span></div>
+        </div>
+        <div class="vrule"></div>
+        <div class="mpane">
+          <div class="lbl">tryb ekranu</div>
+          <div class="opt sel"><span class="radio"></span>
+            <span><span class="ot">Konsola</span>
+              <span class="od">Ekran w konsoli środkowej. Pięć widoków, trzy konfigurowalne sloty.
+              Bez obrotomierza — spojrzenie kosztuje odwrócenie głowy.</span></span></div>
+          <div class="opt"><span class="radio"></span>
+            <span><span class="ot">Główny zegar</span>
+              <span class="od">Ekran przed kierownicą, zamiast fabrycznych zegarów. Pasek obrotów,
+              prędkość, zdrowie silnika na wstęgach.</span></span></div>
+        </div>
+      </div></div>
+      <div class="rail">
+        <div class="tabs"><span>Przegląd</span><span>Boks</span><span>Stint</span><span>Zjazd</span><span>Diagnostyka</span></div>
+        <div class="hints">▲ ▼ wybór · OK zatwierdza · Cancel wraca</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ══ RENDER AUDIT ═══════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head">
+      <h2>Audyt renderu</h2>
+      <span class="state">24 fragmenty wyrenderowane 1:1 i obejrzane przed publikacją</span>
+    </div>
+    <p class="sec-note">Do tej wersji oceniałem projekt z kodu. To nie działa: pięć z osiemnastu
+    poniższych błędów to <b>złamanie zasad, które sam spisałem</b>, i żadnego nie widać w HTML —
+    widać je dopiero na obrazku. Od tej wersji każda zmiana jest renderowana w skali 1:1
+    (1280 × 400 dla ekranów, 425 × 334 dla modułów) i oglądana przed publikacją.</p>
+    <div class="audit">
+      <div class="row h"><span>gdzie</span><span>co było nie tak</span><span>co jest teraz</span></div>
+      <div class="row"><span class="k">Sloty</span><span class="was">Rynna 2 px na panelu prawie w kolorze tła — trzy sloty zlewały się w jedną płaszczyznę.</span><span class="now">Rynna <b>10 px asfaltu</b>, promień 8 px, włosowy obrys — tak jak dziś (radius 16, obrys, 5 px odstępu).</span></div>
+      <div class="row"><span class="k">Pasek vs cyfra</span><span class="was">Wypełnienie wstęgi w pełnej kości świeciło tak samo jak liczba; oko szło najpierw na pasek.</span><span class="now">Spokojne wypełnienie na <b>62 %</b> kości. Pełna kość tylko dla cyfr. Kolor stanu dalej pełny.</span></div>
+      <div class="row"><span class="k">race_info</span><span class="was">Zielony zegar, niebieski cel, zielony best i odznaka, zielony pasek świeżości, bursztynowa strata — przepisane z obecnej apki. Etykiety wersalikami.</span><span class="now">Wszystko kość i łupek. Etykiety zdaniem. Odznaka „✓” jako kontur.</span></div>
+      <div class="row"><span class="k">Pierścień v2</span><span class="was">Paliwo 34 % na bursztynowo bez żadnego progu. Nazwa wersalikami.</span><span class="now">Poziom paliwa w łupku; bursztyn dopiero pod progiem. Nazwa zdaniem.</span></div>
+      <div class="row"><span class="k">Półkole</span><span class="was">Wskazówka pokazywała ~34 %, wypełnienie ~53 % — dwa odczyty naraz. Łuk ucięty u góry. Znaczniki progów bursztyn/czerwień.</span><span class="now">Tylko wskazówka (tożsamość modułu), łuk bez wypełnienia. Znaczniki i liczby progów w łupku. Pole widoku z zapasem.</span></div>
+      <div class="row"><span class="k">Wykres</span><span class="was">Czerwona linia progu — w gramatyce wstęgi bramka jest neutralna. Nagłówek leżał na linii.</span><span class="now">Próg w łupku, przerywany. Wykres zaczyna się 40 px niżej.</span></div>
+      <div class="row"><span class="k">Kafle</span><span class="was">Jednostka spadała pod cyfrę (zepsuty flex). W two_slot jednostka 300 px od liczby.</span><span class="now">Jednostka przy liczbie, na linii bazowej.</span></div>
+      <div class="row"><span class="k">Zjazd</span><span class="was">Zielony werdykt na stałe, bursztynowy zegar postoju poniżej celu.</span><span class="now">Werdykt w kości; zegar bursztynieje dopiero po przekroczeniu celu. Odhaczenia <b>zostają zielone</b> — to widok na postoju.</span></div>
+      <div class="row"><span class="k">Diagnostyka</span><span class="was">W pierwszej poprawce zabrałem zielone kropki „działa” — nadgorliwie.</span><span class="now">Zieleń/czerwień wraca: ekran czytany w padoku, reguła bezkolorowego spokoju dotyczy jazdy.</span></div>
+      <div class="row"><span class="k">Menu</span><span class="was">Dziewiąty wiersz rysował się na belce zakładek; zakładki nie mają sensu w menu.</span><span class="now">Wiersze zwarte, mieszczą się. Zakładki ukryte w menu i w wyborze kanału — zostają podpowiedzi.</span></div>
+      <div class="row"><span class="k">Wybór kanału</span><span class="was">Pływająca karta na przyciemnionym ekranie — ładna, ale mieściła 5 pozycji i zrywała z obecnym wzorcem.</span><span class="now">Lista <b>przykrywa slot</b>, jak dziś każde menu modułu: 7 pozycji, sąsiednie sloty przygaszone.</span></div>
+      <div class="row"><span class="k">Marginesy</span><span class="was">Etykiety w Przeglądzie i nagłówki kolumn w Stincie dotykały włosa górnego pasa.</span><span class="now">Obszar treści ma 8 px u góry; sloty i siatki mają własny wewnętrzny margines.</span></div>
+      <div class="row"><span class="k">Opony</span><span class="was">Sylwetka auta za mała, „bar” tak duże jak etykieta, pusty dół.</span><span class="now">Sylwetka 104 px szeroka, jednostka 30 % cyfry.</span></div>
+      <div class="row"><span class="k">Boks</span><span class="was">Werdykt dosłownie powtarzał wiadomość pod spodem.</span><span class="now">Werdykt mówi o stanie: „Polecenie z boksu czeka na wykonanie”.</span></div>
+      <div class="row"><span class="k">Druga runda</span><span class="was">Siódmy wiersz wyboru kanału ucięty (Saira ma domyślną interlinię ~1,57). Pionowe kreski przy strzałkach w Stincie — bisekcja pokazała, że to <b>bramki z sąsiedniej kolumny</b>: dwie wstęgi miały „brak progu” zapisany jako <b>--gate:200</b>, a <b>left:200%</b> wypycha element dwie szerokości w prawo.</span><span class="now">Interlinia list 1,15. Wstęgi bez progu nie mają elementu bramki. Wymiary w tabelce na górze zaktualizowane (44 / 334 / 22).</span></div>
+      <div class="row"><span class="k">Trzecia runda</span><span class="was">Oba moduły jednokanałowe były przerysowanymi starymi zegarami — wskazówka i pierścień pokazują wyłącznie „teraz”, najmniej ciekawą rzecz o kanale, któremu oddaje się trzecią część ekranu.</span><span class="now">Moduł 0 od zera: cyfra + tempo zmiany + zapas + <b>prognoza przecięcia progu</b> na śladzie. Indeks 7 jako alias.</span></div>
+      <div class="row"><span class="k">Czwarta runda</span><span class="was">Użytkownik chce obok Nadzoru także klasyczny zegar analogowy, ze strefami w kolorze i dwoma progami.</span><span class="now">Trzy kandydaci na indeks 7 (tacho 270°, fan 180°, cyfrowy segmentowy 240° — chronograf odrzucony jako „za bardzo obrotomierz”), każdy rysowany jak jedyny; geometria liczona skryptem, żeby igły i strefy zgadzały się co do stopnia. Tabela kolorów dostaje jawny wyjątek dla stref na skali analogowej.</span></div>
+      <div class="row"><span class="k">Piąta runda</span><span class="was">Klasyczne zegary (tacho, fan) odrzucone; wybrany cyfrowy łuk segmentowy.</span><span class="now">Dwie wariacje cyfrowego: pionowa drabina (D) i typograficzna szyna z poświatą (E). Niezmiennik: wielkie cyfry w kolorze progu, oba progi podpisane.</span></div>
+      <div class="row"><span class="k">Szósta runda</span><span class="was">Trzy style cyfrowe mają zostać jako jeden moduł; przy trzech zegarach z różnymi temperaturami obok siebie nie było widać, który co pokazuje.</span><span class="now">Jednolity pasek nazwy czujnika 28 px u góry każdego stylu; ◀▶ w menu modułu przełącza styl, ▲▼ czujnik. Zegary przerysowane w polu 400 × 270.</span></div>
+      <div class="row"><span class="k">Siódma runda</span><span class="was">Moduł „Lista” (temp_bars) dublował Sześć wartości innym układem.</span><span class="now">Lista staje się stylem 2 modułu 3 (◀▶ w menu modułu); temp_bars wypada z biblioteki, indeks 2 jako alias.</span></div>
+      <div class="row"><span class="k">Ósma runda</span><span class="was">Biblioteka w przypadkowej kolejności; karta stanu spokoju Nadzoru nadal wisiała pod indeksem 7, który jest już zegarem cyfrowym.</span><span class="now">Grupy: jeden kanał → cyfrowy ×3 → wykres → dwa → wiele → specjalne; ta sama kolejność ma być kolejnością ▲▼. Stan spokoju podpisany jako moduł 0.</span></div>
+      <div class="row"><span class="k">Dziewiąta runda</span><span class="was">Nadzór i Wykres to ten sam kanał w dwóch formach; duplikat nagłówka i niedomknięty <b>div</b> po karcie Wykresu wyrzucały resztę biblioteki poza siatkę (karty na całą szerokość).</span><span class="now">Wykres = styl 2 modułu 0; struktura siatki naprawiona i sprawdzona na renderze całej biblioteki.</span></div>
+      <div class="row"><span class="k">Dziesiąta runda</span><span class="was">Moduły nosiły stare indeksy plików (0, 7, 8, 6, 3, 1, 5) — numeracja „z dupy”, jak to ujął użytkownik.</span><span class="now">Numery 1–7 po kolei w kolejności przewijania; stare indeksy tylko w tabeli migracji profili.</span></div>
+      <div class="row"><span class="k">Jedenasta runda</span><span class="was">Wstęga miała jedną szarą bramkę, a Settings i zegary mają dwa progi; opony alarmowały tylko od dołu.</span><span class="now">Każda wstęga ma dwie kolorowe bramki (warning bursztyn, alarm czerwień). Opony: skala dwustronna z czterema bramkami i znacznikiem celu. Dwa kanały dostały styl 2 (kolumny z drabinami). Nazwy: Jeden / Cztery / Sześć kanałów.</span></div>
+      <div class="row"><span class="k">Dwunasta runda</span><span class="was">Oba style Dwóch kanałów miały pustą prawą połowę: w wierszach cyfra zajmowała 40 % szerokości, w kolumnach drabina 54 px.</span><span class="now">Wiersze: cyfra + kolumna nazwa / zapas / tempo + wstęga na całą szerokość. Kolumny: słupek na całą szerokość kolumny z progami wpisanymi w brzeg.</span></div>
+      <div class="row"><span class="k">Dokumentacja</span><span class="was">Przy przebudowie wypadły sekcje „Co wynika z położenia” i „Górny pas, cztery stany”.</span><span class="now">Obie wróciły. Doszła tabela „kolor — co komu wolno”.</span></div>
+    </div>
+  </section>
+
+  <!-- ══ 6. DECISIONS ═══════════════════════════════════════════════════════ -->
+  <section>
+    <div class="sec-head"><h2>Decyzje projektowe</h2></div>
+    <dl class="decisions">
+      <div class="dec">
+        <dt>Pięć widoków zostaje</dt>
+        <dd>Przegląd · Boks · Stint · Zjazd · Diagnostyka. Stint i Diagnostyka <b>nie</b> stają się
+        modułami — obie potrzebują całej szerokości, a Zjazd ma własną skalę czytania. Konfigurowalne
+        są sloty wewnątrz Przeglądu, nie zestaw widoków.</dd>
+      </div>
+      <div class="dec">
+        <dt>Wstęga rozbita na warstwy</dt>
+        <dd>Poprzednia wersja kodowała cztery znaczenia poziomami jasności na jednym pasku 10 px —
+        nieczytelne, a historia zaczynająca się w środku toru nie znaczyła nic. Teraz:
+        <b>pasek od zera niesie ilość i kolorem werdykt, bramka niesie próg, osobna warstwa nad
+        słupkiem niesie kierunek</b>. Dryf rysuje się tylko powyżej 4 % skali.</dd>
+      </div>
+      <div class="dec">
+        <dt>Liczba wraca do środka łuku</dt>
+        <dd>Nie miałem argumentu za wypchnięciem jej na bok — zrobiłem to dla miejsca na podpis,
+        czyli dla wygody układu, nie dla czytania. Wskazówka i liczba to <b>jeden pomiar</b>;
+        rozdzielone stają się dwoma obiektami do spojrzenia. Podpis progu zszedł do stopki.</dd>
+      </div>
+      <div class="dec">
+        <dt>Przejęcie, nie powiadomienie</dt>
+        <dd>Wiadomość z boksu <b>zabiera cały ekran i odwraca go na negatyw</b>. Peryferyjne widzenie
+        reaguje na jasność, ruch i kolor powierzchni — nie na litery. Napis w rogu nie ma szans,
+        i to była realna wada poprzedniej wersji.</dd>
+      </div>
+      <div class="dec">
+        <dt>Oddech zamiast migania</dt>
+        <dd>Puls 1 Hz z płynnym przejściem, nie twarde miganie. Twarde miganie po minucie męczy,
+        wygląda na usterkę i kierowcy zaczynają je ignorować — a to musi działać w 5. godzinie.</dd>
+      </div>
+      <div class="dec">
+        <dt>Wariant nocny jest obowiązkowy</dt>
+        <dd>Pełne pole bursztynu w nocy przy prawym udzie kierowcy oślepia na kilka sekund. W nocy
+        ten sam komunikat robi <b>grubą pulsującą ramkę</b> na ciemnym tle. Wyjątek: flaga —
+        tam pole zostaje, bo niezauważona flaga jest gorsza.</dd>
+      </div>
+      <div class="dec">
+        <dt>Historia urosła</dt>
+        <dd>Z 17 na <b>24 px</b>, cztery pozycje zamiast pięciu. Skoro ją pokazujemy, ma być czytelna
+        pod kątem — inaczej jest dekoracją zajmującą pół slotu.</dd>
+      </div>
+      <div class="dec">
+        <dt>Podgląd zamiast nazwy</dt>
+        <dd>Przewijając moduły kierowca widzi <b>żywy moduł w slocie</b>, nie pozycję listy.
+        Ocenia układ, nie nazwę pliku. Wybrany slot ma bursztynowy obrys 3 px.</dd>
+      </div>
+      <div class="dec">
+        <dt>Indeksy modułów bez zmian</dt>
+        <dd>Kolejność 0–8 i nazwy plików zostają, żeby istniejące <b>driver_profiles.json</b>
+        wczytały się bez migracji. Przerysowana jest wyłącznie warstwa wizualna.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Do rozstrzygnięcia</h2></div>
+    <ul class="open">
+      <li><b>Czy 44 px na górny pas to nadal za dużo?</b> Werdykt kosztuje 11 % wysokości ekranu. Alternatywa: pas pojawia się <b>tylko gdy ma coś do powiedzenia</b>, a przy spokoju slot dostaje pełne 378 px. Kosztuje to jednak skakanie układu, czego na ekranie w aucie nie lubię.</li>
+      <li><b>Moduł 2 (temp_bars) rysuje kanały <em>planned</em></b> — olej, skrzynia i dyfer nie nadają, dopóki nie wejdą czujniki analogowe i węzły CAN. Do tego czasu moduł pokazuje trzy wiersze „brak czujnika”, nie zera.</li>
+      <li><b>Nowa numeracja 1–7 zastępuje indeksy 0–8.</b> <b>_MODULE_FILES</b> i <b>_N_MODULES</b> przechodzą na siedem pozycji w kolejności przewijania; stare profile dostają jednorazową migrację (0→1, 4→1/s2, 7→2, 8→3, 6→4, 3→5, 2→5/s2, 1→6, 5→7), a pliki QML mogą zachować nazwy.</li>
+      <li><b>Klucz <code>style</code> w konfiguracji slotu.</b> Moduły 1 (Nadzór) i 2 (Jeden kanał) zapisują <b>sensorKey</b> + <b>style</b>, moduł 3 (Dwa kanały) <b>sensorKeyA/B</b> + <b>style</b>, moduł 5 (Sześć) <b>sensors</b> + <b>style</b>; <b>_capture_current_slots</b> i <b>save_slot_configs</b> muszą go przenosić, a mirror w pit-wallu — rysować właściwy styl.</li>
+      <li><b>Skąd dzień/noc?</b> Nie ma czujnika światła ani sygnału świateł na CAN. Opcje: pozycja
+      w menu, zegar + data, albo jasność ekranu sterowana ręcznie i wariant idzie za nią.
+      Najprostsze i najpewniejsze: pozycja w menu obok trybu ekranu.</li>
+      <li><b>Zakresy wstęg dla kanałów bez progu.</b> Wstęga potrzebuje min/max wyświetlania. Progi
+      alarmowe są w Settings, ale zakres skali to osobna rzecz — proponuję <b>dwa nowe pola w
+      sensor_catalog</b> (<b>display_min</b>, <b>display_max</b>), bo katalog i tak jest źródłem prawdy.</li>
+      <li><b>Ślad wymaga bufora historii</b> — pierścień ~6 min na kanał po stronie StateStore.
+      Bez tego wstęga traci warstwę dryfu, a moduł Nadzór — tempo i prognozę. <b>Prognoza</b> to
+      dopasowanie liniowe na tym buforze z tłumieniem (np. mediana nachylenia z trzech okien),
+      inaczej „próg za 3 min” będzie skakać przy każdym szumie próbkowania.</li>
+      <li><b>Przejęcie ekranu a mirror w pit-wallu.</b> Operator musi widzieć, że kierowca dostał
+      przejęcie i czy potwierdził — czyli <b>display_state</b> dostaje stan „takeover: pending / acked".</li>
+      <li><b>Moduł 1 (opony) i temperatury oleju/skrzyni rysują kanały <em>planned</em>.</b> Do czasu
+      wpięcia TPMS i czujników analogowych moduł pokazuje „brak czujnika", nie zera.</li>
+      
+    </ul>
+  </section>
+
+</div>

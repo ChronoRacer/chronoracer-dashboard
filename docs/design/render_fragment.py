@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Render one fragment of docs/design/console-mockup.html to a PNG via
-headless Chromium, so it can be eyeballed next to a frontend/console/*.qml render
-from tools/render_console.py (same mockup, cropped to the piece being built).
+"""Render one fragment of a docs/design/*.html mockup to a PNG via headless
+Chromium, so it can be eyeballed next to a QML render of the same piece.
 
 Usage:
     ./venv/bin/python docs/design/render_fragment.py MARKER OUT.png [--size 449x358]
@@ -104,8 +103,8 @@ def build_harness(fragment, hold_width=437):
     449x358 module-tile render's 449px window width minus `.hold`'s own
     12px of padding. A screen-level marker (`.screen-wrap`, container width
     1280 at 100cqw) instead wants `hold_width=1292` (1280 + `.screen-wrap`'s
-    own 12px padding) — see render_console.py's `--size 1280x...` renders
-    for the QML side of the same comparison.
+    own 12px padding) — the archived console's render_console.py used
+    `--size 1280x...` for the QML side of the same comparison.
     """
     mockup_html = MOCKUP.read_text()
     style_m = re.search(r"<style>(.*?)</style>", mockup_html, re.S)

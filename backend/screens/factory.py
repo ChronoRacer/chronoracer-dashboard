@@ -1,6 +1,6 @@
 """
 AppScreens — builds every screen of the app with exactly the dependencies
-it needs. It is the shell's composition root: main() fills AppDeps once,
+it needs. It is the menu's composition root: main() fills AppDeps once,
 and screens ask the factory for the next screen instead of knowing every
 service themselves.
 """
@@ -23,8 +23,8 @@ from backend.screens.settings import (LayoutEditorScreen, SettingsScreen, layout
                                       messages_entry, profiles_entry)
 from backend.screens.track_record import Finish, GateEditorScreen, TrackRecordScreen
 from backend.screens.tracks import TrackDetailScreen, TrackImportScreen, TrackListScreen
-from backend.shell.screen import Nav, Screen
-from backend.shell.widgets import TextEntryScreen
+from backend.menu.screen import Nav, Screen
+from backend.menu.widgets import TextEntryScreen
 from backend.timing.base import LapTimer, TimingSink
 from backend.tracks.contracts import TraceRecorder, TrackRepository, TrackSource
 from backend.tracks.model import MAX_NAME_LEN, RecordedTrace, Track, TrackError, slugify

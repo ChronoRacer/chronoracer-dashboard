@@ -34,18 +34,18 @@ Zasady (od kierowcy, bez wyjątków):
  klawiatura ──► InputSource ──► akcje ("Up", "OK", "text:a", "config:+1" …)
                                    │ (wątek GUI)
                                    ▼
-                       ShellBridge (Qt) ──► Navigator ──► route(akcja) ──► Screen.handle()
+                       MenuBridge (Qt) ──► Navigator ──► route(akcja) ──► Screen.handle()
                              │  state (QVariantMap)          stos ekranów (Python, bez Qt)
                              ▼                                    │ używa kontraktów:
                     QML: DashWindow                               ▼
                      ├─ DashContent (zegary) ◄── DashPort ── Mode (DriveMode / RaceMode)
-                     ├─ ShellView (strony menu)               ├─ SessionManager ─► SessionRecorder[] (DriveStore, RawSampleRecorder)
+                     ├─ MenuView (strony menu)               ├─ SessionManager ─► SessionRecorder[] (DriveStore, RawSampleRecorder)
                      └─ RaceStrip ◄── timing (TimingBridge)   └─ LapTimer (GateLapTimer) ◄── GpsFeed ◄── RaceBox event/gps_sample
                                                            TrackRepository (SQLite) ◄─ TrackSource (USB) / TrackRecorder
 ```
 
 Ekrany są w Pythonie (stan + obsługa klawiszy, testowalne bez Qt); QML tylko rysuje słownik
-`view()` ekranu. Ten sam stan idzie do lustra pit-wallu (`report_ui("shell", …)`).
+`view()` ekranu. Ten sam stan idzie do lustra pit-wallu (`report_ui("menu", …)`).
 
 ## Pakiety i odpowiedzialności
 
@@ -57,12 +57,12 @@ backend/timing/      kontrakt pomiaru okrążeń, GateLapTimer, postęp/delta, z
 backend/sessions/    sesja (model), kontrakty (contracts.py: SessionRecorder, SessionRepository), SessionManager,
                      SqliteSessionRepository
 backend/modes/       Mode (kontrakt), DriveMode, RaceMode
-backend/shell/       szkielet UI bez Qt: Screen, Navigator, route(), ekrany ogólne, formatowanie; bridge.py = jedyny plik z Qt
+backend/menu/       szkielet UI bez Qt: Screen, Navigator, route(), ekrany ogólne, formatowanie; bridge.py = jedyny plik z Qt
 backend/screens/     ekrany aplikacji (menu główne, tory, auta, sesje, ustawienia, tryby)
 backend/app/         porty do istniejącego Dashboard, TimingBridge (Qt), restart aplikacji, status
 backend/cars/        + catalog.py (lista aut), selection.py (zapamiętany wybór auta)
 backend/inputs/      + akcje tekstowe w kontrakcie, klawiatura z literami
-car/shell/           QML: ShellView, strony (HomePage, MenuPage, ListPage, …), TrackMap, RaceStrip
+frontend/menu/           QML: MenuView, strony (HomePage, MenuPage, ListPage, …), TrackMap, RaceStrip
 ```
 
 `backend/` nie importuje `config` (jak dotąd) — wartości podaje `main()`.
@@ -453,7 +453,7 @@ sesji).
 
 ---
 
-## 5. Szkielet UI (`backend/shell/`)
+## 5. Szkielet UI (`backend/menu/`)
 
 ### 5.1 Ekran i nawigator
 
@@ -557,15 +557,15 @@ bez kafelków — działa bez internetu): `{"line": [[x, y], …], "closed": boo
 {"a", "b", "label"} | null, "car": [x, y] | null}` — metry na wschód/północ od punktu
 odniesienia toru; rzutowanie robi Python.
 
-### 5.6 Most do Qt (`bridge.py`, kontekst QML `shell`)
+### 5.6 Most do Qt (`bridge.py`, kontekst QML `menu`)
 
 ```python
-class ShellBridge(QObject):
+class MenuBridge(QObject):
     stateChanged = Signal()
     state: QVariantMap  (notify stateChanged)     # Navigator.snapshot()
     @Slot(str) input(action)                      # akcja z QML (testy, rozwój)
     def input_action(self, action: str)           # z wejść (już w wątku GUI)
-    # QTimer 4 Hz → navigator.tick(); mirror(name, view) → dashboard.report_ui("shell", snapshot)
+    # QTimer 4 Hz → navigator.tick(); mirror(name, view) → dashboard.report_ui("menu", snapshot)
 ```
 
 ---
@@ -672,7 +672,7 @@ class StatusProvider(Protocol): status()->dict
 
 Zmiany w `Dashboard` (tylko to, co potrzebne): flaga `editable` (w trybie OK nie zaznacza
 slotu, + nie otwiera starych ustawień), `set_remote_router(fn)` — przyciski z pit-wallu idą
-przez `ShellBridge` jak klawiatura, `rename_config` w `DriverManager`.
+przez `MenuBridge` jak klawiatura, `rename_config` w `DriverManager`.
 
 ---
 
@@ -705,9 +705,9 @@ RaceBoxa); nie pokazuje się na liście aut.
   (poza polem: układ N). Klawiatura numeryczna bez zmian (KP5 OK, KP0 ESC, KP7/KP9 układ,
   KP+ menu, KPEnter OK).
 
-## 9. QML (`car/shell/`, `car/DashWindow.qml`)
+## 9. QML (`frontend/menu/`, `car/DashWindow.qml`)
 
-- `DashWindow.qml`: `DashContent` (widoczny dla `mode` i `layout_editor`) + `ShellView`
+- `DashWindow.qml`: `DashContent` (widoczny dla `mode` i `layout_editor`) + `MenuView`
   (pozostałe strony, dialogi, toast) + `RaceStrip` (tryb wyścigu, 52 px u góry; zegary pod nim
   na 348 px).
 - Styl: tokeny z `car/console/Theme.qml` (asfalt `#0A0E14`, panel `#141922`, „bone” `#E8EDF2`,
@@ -729,8 +729,8 @@ RaceBoxa); nie pokazuje się na liście aut.
    `DriveStore(trigger_topic=None)`, `RawSampleRecorder` (gdy `RAW_SAMPLE_LOG`),
    `SessionManager([drive_store, raw])`, `SqliteSessionRepository`.
 4. Bez starych `TrackProfileService`/`LapTimingService`.
-5. `Navigator(HomeScreen)`, `ShellBridge` (kontekst `shell`), `TimingBridge` (kontekst `timing`),
-   wejścia → `shell.input_action`, przyciski pit-wallu → ten sam router.
+5. `Navigator(HomeScreen)`, `MenuBridge` (kontekst `menu`), `TimingBridge` (kontekst `timing`),
+   wejścia → `menu.input_action`, przyciski pit-wallu → ten sam router.
 6. Zamknięcie: `navigator.close()` (kończy tryb i sesję) → zatrzymanie usług.
 
 `obd_logs/obd_full_log.csv` (log trendu co 5 s) zostaje jak jest — to nie sesja.

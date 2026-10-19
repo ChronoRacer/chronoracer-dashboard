@@ -11,9 +11,9 @@ from typing import Callable, Optional
 from backend.cars.contracts import CarDirectory
 from backend.sessions.contracts import SessionRepository
 from backend.sessions.model import SessionSummary, best_lap
-from backend.shell import fmt
-from backend.shell.screen import Screen
-from backend.shell.widgets import Column, ListScreen, Row
+from backend.menu import fmt
+from backend.menu.screen import Screen
+from backend.menu.widgets import Column, ListScreen, Row
 from backend.tracks.model import MAX_SECTORS
 
 ONGOING = "trwa"                 # a session with no end yet

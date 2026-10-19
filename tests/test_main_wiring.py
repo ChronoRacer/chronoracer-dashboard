@@ -1,5 +1,5 @@
 """
-The app as main() composes it (backend/app/wiring.py build_shell), with the
+The app as main() composes it (backend/app/wiring.py build_menu), with the
 real gauge dash, real SQLite stores in a temp dir and no window or hardware:
 it starts on the main menu with nothing recording and the lap timer
 disarmed; a drive opens a session and leaving it — or shutting the app down
@@ -10,7 +10,7 @@ import pathlib
 import pytest
 
 import main
-from backend.app.wiring import build_shell
+from backend.app.wiring import build_menu
 from backend.cars.catalog import CarCatalog
 from backend.cars.profile import load_profile
 from backend.cars.selection import JsonCarSelection
@@ -58,14 +58,14 @@ def app(qapp, tmp_repo):
     cfg = {"TRACK_PROFILES_DB": "tracks/track_profiles.db", "DRIVE_DB_PATH": "obd_logs/drives.db",
            "GPS_MIN_LAP_TIME": 10.0, "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0}
     (tmp_repo / "tracks").mkdir()
-    shell = build_shell(bus=bus, dashboard=dashboard, driver_manager=dm, registry=registry, controls=controls,
+    menu = build_menu(bus=bus, dashboard=dashboard, driver_manager=dm, registry=registry, controls=controls,
                         state_store=store, car_id="corolla_hev", car_name=car.name,
                         channel_sources={"rpm": "toyota_poll", "gps_sats": "racebox"},
                         root=str(tmp_repo), cfg=cfg, recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),
                         restarter=NoRestart(), media=NoMedia())
-    yield shell, drives, con, dashboard
-    shell.stop()
+    yield menu, drives, con, dashboard
+    menu.stop()
     con.close()
 
 
@@ -74,17 +74,17 @@ def _drives(con):
 
 
 def test_starts_on_the_main_menu_with_nothing_running(app):
-    shell, drives, con, dashboard = app
-    snap = shell.navigator.snapshot()
+    menu, drives, con, dashboard = app
+    snap = menu.navigator.snapshot()
     assert snap["base"]["kind"] == "home" and snap["depth"] == 1
-    assert not shell.timer.armed and shell.sessions.active is None
+    assert not menu.timer.armed and menu.sessions.active is None
     drives.flush(con)
     assert _drives(con) == []
 
 
 def test_a_drive_is_one_session(app):
-    shell, drives, con, dashboard = app
-    nav = shell.navigator
+    menu, drives, con, dashboard = app
+    nav = menu.navigator
     nav.handle("OK")                                  # Jazda
     assert nav.snapshot()["base"]["kind"] == "mode" and dashboard.editable is False
     drives.flush(con)
@@ -98,27 +98,27 @@ def test_a_drive_is_one_session(app):
 
 
 def test_shutdown_in_a_mode_closes_the_session(app):
-    shell, drives, con, _ = app
-    shell.navigator.handle("OK")
-    shell.stop()
+    menu, drives, con, _ = app
+    menu.navigator.handle("OK")
+    menu.stop()
     drives.flush(con)
     assert _drives(con) == [("drive", None, 1)]
 
 
 def test_a_race_arms_the_timer_with_the_track(app):
-    shell, drives, con, _ = app
-    shell.tracks.save(Track("poznan", "Tor Poznań", Gate((52.4170, 16.8105), (52.4172, 16.8109))))
-    nav = shell.navigator
+    menu, drives, con, _ = app
+    menu.tracks.save(Track("poznan", "Tor Poznań", Gate((52.4170, 16.8105), (52.4172, 16.8109))))
+    nav = menu.navigator
     nav.handle("Right")
     nav.handle("OK")                                  # Wyścig → pick
     nav.handle("OK")                                  # Tor Poznań
-    assert shell.timer.armed
+    assert menu.timer.armed
     drives.flush(con)
     assert _drives(con) == [("race", "Tor Poznań", 0)]
     nav.handle("Menu")
     nav.handle("Left")
     nav.handle("OK")
-    assert not shell.timer.armed
+    assert not menu.timer.armed
 
 
 def test_window_loads_the_way_main_loads_it(app, qapp):
@@ -130,17 +130,17 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     from PySide6.QtQuick import QQuickWindow  # noqa: F401
     from backend.app.timing_bridge import TimingBridge
     from backend.race.timers import RaceTimer, StintTimer
-    from backend.shell.bridge import ShellBridge
-    shell, drives, con, dashboard = app
+    from backend.menu.bridge import MenuBridge
+    menu, drives, con, dashboard = app
     bus = dashboard._bus
     admin = main.AdminBackend(RaceTimer(bus), StintTimer(bus), bus,
                               fuel_provider=lambda: 0.0, lap_times_provider=lambda: [])
-    bridge, timing = ShellBridge(shell.navigator, mirror=dashboard.report_ui), TimingBridge(bus)
+    bridge, timing = MenuBridge(menu.navigator, mirror=dashboard.report_ui), TimingBridge(bus)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
-    for name, obj in (("dashboard", dashboard), ("admin", admin), ("shell", bridge), ("timing", timing)):
+    for name, obj in (("dashboard", dashboard), ("admin", admin), ("menu", bridge), ("timing", timing)):
         engine.rootContext().setContextProperty(name, obj)
     dashboard._appEngine = engine
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
@@ -154,7 +154,7 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     bridge.input("OK")                                                 # Jazda
     for _ in range(5):
         qapp.processEvents()
-    assert shell.navigator.snapshot()["base"]["kind"] == "mode" and warnings == []
+    assert menu.navigator.snapshot()["base"]["kind"] == "mode" and warnings == []
     bridge.stop()
     timing.stop()
 

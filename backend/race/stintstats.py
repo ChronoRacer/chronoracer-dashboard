@@ -2,7 +2,7 @@
 stintstats — pure arithmetic for Stint's "tempo" column (average lap,
 best lap, lap-time spread), spec R37/task-10-brief.md Interfaces.
 
-Not wired into `main.py`/`main.Dashboard` or `tools/fake_backend.py`
+Not wired into `main.py`/`main.Dashboard` (nor the archived console's fake backend)
 (task-10-brief.md carried item 8 puts both off limits for this task, and
 neither declares a slot QML could call this through) — `StintView.qml`
 reimplements the same three reductions directly in QML JS against

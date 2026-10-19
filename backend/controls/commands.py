@@ -222,7 +222,7 @@ def takeover_ok_consumes(level: int, has_flag_overlay: bool, takeover_pending: b
 
 
 def next_view(current: str, button: str) -> str:
-    """Console shell navigation: `Left`/`Right` step through `VIEWS` without
+    """Console view navigation (archived UI): `Left`/`Right` step through `VIEWS` without
     wrapping at either end; every other button leaves `current` unchanged.
     An unrecognised `current` (shouldn't happen in practice) resets to the
     first view rather than raising."""

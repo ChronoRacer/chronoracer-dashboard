@@ -24,4 +24,4 @@ def test_every_module_has_its_file_at_its_legacy_index():
     for m in MODULES:
         idx = main._ID_TO_LEGACY_INDEX.get(m["id"])
         assert idx is not None, f"module {m['id']} ({m['name']}) has no legacy index"
-        assert files[idx] == m["legacyFile"], (m["id"], idx, files[idx])
+        assert files[idx] == m["file"], (m["id"], idx, files[idx])

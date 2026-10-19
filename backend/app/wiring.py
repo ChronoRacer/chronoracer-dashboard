@@ -1,5 +1,5 @@
 """
-build_shell() — puts the app shell together (main menu, modes, tracks,
+build_menu() — puts the app menu together (main menu, modes, tracks,
 sessions, settings) from the services main() has already started: the bus,
 the gauge dash, the driver profiles, the channel registry, the controls.
 
@@ -21,7 +21,7 @@ from backend.screens.factory import AppDeps, AppScreens
 from backend.sessions.manager import SessionManager
 from backend.sessions.contracts import SessionRecorder
 from backend.sessions.repository import SqliteSessionRepository
-from backend.shell.navigator import Navigator
+from backend.menu.navigator import Navigator
 from backend.timing.bus_sink import BusTimingSink
 from backend.gps.feed import GpsFeed
 from backend.timing.gate_timer import GateLapTimer
@@ -31,7 +31,7 @@ from backend.tracks.contracts import MediaMounts
 from backend.tracks.sources import RemovableMedia, UsbTrackSource
 
 @dataclass
-class Shell:
+class Menu:
     navigator: Navigator
     screens: AppScreens
     gps: GpsFeed
@@ -47,11 +47,11 @@ class Shell:
         self.gps.stop()
 
 
-def build_shell(*, bus, dashboard, driver_manager, registry, controls, state_store,
+def build_menu(*, bus, dashboard, driver_manager, registry, controls, state_store,
                 car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
-                media: Optional[MediaMounts] = None, car_pinned: bool = False) -> Shell:
+                media: Optional[MediaMounts] = None, car_pinned: bool = False) -> Menu:
     gps = GpsFeed(bus)
     gps.start()
     timer = GateLapTimer(min_lap_s=float(cfg.get("GPS_MIN_LAP_TIME", 10.0)),
@@ -75,4 +75,4 @@ def build_shell(*, bus, dashboard, driver_manager, registry, controls, state_sto
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),
     )
     screens = AppScreens(deps)
-    return Shell(Navigator(screens.home()), screens, gps, timer, tracks, sessions, recorder)
+    return Menu(Navigator(screens.home()), screens, gps, timer, tracks, sessions, recorder)

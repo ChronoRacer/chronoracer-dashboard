@@ -12,9 +12,9 @@ from typing import Callable, Optional, Protocol
 from backend.app.ports import DashPort
 from backend.modes.base import Mode, ModeResult
 from backend.screens import maps
-from backend.shell import fmt
-from backend.shell.widgets import Column, ConfirmDialog, ListScreen, Row
-from backend.shell.screen import Screen
+from backend.menu import fmt
+from backend.menu.widgets import Column, ConfirmDialog, ListScreen, Row
+from backend.menu.screen import Screen
 from backend.tracks.model import Track, TrackInfo
 
 LAPS = ("okrążenie", "okrążenia", "okrążeń")
