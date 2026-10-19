@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // A plain menu (Ustawienia, a track's actions…): one row per item, the
 // cursor row amber; a greyed item can't be chosen.

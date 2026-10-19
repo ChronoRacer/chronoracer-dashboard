@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // Over the gauge dash while a layout is being edited (Ustawienia › Układy):
 // a bar along the bottom that says which layout and what the keys do now —

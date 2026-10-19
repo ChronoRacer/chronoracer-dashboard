@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // A page kind this QML doesn't know yet — says so instead of a blank screen.
 Item {

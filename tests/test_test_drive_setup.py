@@ -28,7 +28,7 @@ def test_raw_recorder_writes_every_sample_name_timestamp_value(tmp_path):
 def test_map_is_a_slot_module():
     from backend.dash.modules import module_by_id
     m = module_by_id(8)
-    assert (m["name"], m["file"]) == ("mapa", "map_slot.qml")
+    assert (m["name"], m["file"]) == ("mapa", "modules/MapSlot.qml")
 
 
 def test_a_profile_holds_eight_layouts(tmp_repo):
@@ -43,7 +43,7 @@ def test_a_profile_holds_eight_layouts(tmp_repo):
 
 def test_map_slot_loads_and_follows_the_car(qapp, tmp_repo):
     from tests.test_slot_restore_qml import _load
-    gauges, d = _load(qapp, tmp_repo, "map_slot.qml", [{}] * 3)
+    gauges, d = _load(qapp, tmp_repo, "modules/MapSlot.qml", [{}] * 3)
     d._currentLat, d._currentLon = 51.1222, 16.9878
     d.currentLatChanged.emit(); d.currentLonChanged.emit()
     qapp.processEvents()

@@ -74,6 +74,6 @@ def test_race_strip_loads_with_timing(qapp):
         newBest = Property(bool, lambda s: s._d["newBest"], notify=changed)
         sectors = Property("QVariantList", lambda s: s._d["sectors"], notify=changed)
 
-    engine, item, warnings = _load(qapp, REPO / "frontend" / "menu" / "RaceStrip.qml", {"timing": Timing()})
+    engine, item, warnings = _load(qapp, REPO / "frontend" / "components" / "RaceStrip.qml", {"timing": Timing()})
     assert warnings == []
     del item, engine

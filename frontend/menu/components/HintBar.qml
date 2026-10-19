@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // The key-hint line under every page — the screen is not a touch screen, so
 // this is how the driver learns what each key does here.

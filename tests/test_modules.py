@@ -31,11 +31,12 @@ def test_module_id_for_file_accepts_legacy_names():
     assert M.module_id_for_file("temp_bars.qml") == 5
     assert M.module_id_for_file("LiveChart.qml") == 1
     assert M.module_id_for_file("race_info.qml") == 7
+    assert M.module_id_for_file("modules/RaceInfo.qml") == 7
     assert M.module_id_for_file("nope.qml") == 0
 
 def test_registry_for_qml_is_plain_dicts():
     r = M.registry_for_qml()
-    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "styles": 2, "file": "single_gauge.qml"}
+    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "styles": 2, "file": "modules/SingleGauge.qml"}
 
 
 def test_registry_labels_are_polish_display_names():
@@ -48,13 +49,14 @@ def test_registry_labels_are_polish_display_names():
 
 
 def test_registry_file_is_the_dash_module_loaded_for_each_slot():
-    # main.py._apply_profile sets `file` on the DashContent.qml loaders.
+    # main.py._apply_profile sets `file` on the DashView.qml loaders.
     assert [m["file"] for m in M.MODULES] == [
-        "single_gauge.qml", "single_gauge_v2.qml", "two_slot.qml",
-        "four_gauges.qml", "six_data.qml", "tire_pressure.qml", "race_info.qml", "map_slot.qml",
+        "modules/SingleGauge.qml", "modules/SingleGaugeV2.qml", "modules/TwoSlot.qml",
+        "modules/FourGauges.qml", "modules/SixData.qml", "modules/TirePressure.qml",
+        "modules/RaceInfo.qml", "modules/MapSlot.qml",
     ]
     for m in M.MODULES:
-        assert (REPO_ROOT / "frontend" / m["file"]).is_file(), m["file"]
+        assert (REPO_ROOT / "frontend" / "dash" / m["file"]).is_file(), m["file"]
 
 
 @pytest.mark.parametrize("name,expected_id", [

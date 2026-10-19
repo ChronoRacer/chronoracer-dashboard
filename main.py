@@ -37,7 +37,7 @@ from backend.data_sources.replay_service import ReplayService
 from backend.kafka.kafka_service import KafkaTelemetryService
 
 # sensor key -> sensorIndex: the index-addressed value array (getSensorValues),
-# read by tire_pressure.qml and the legacy sensorList
+# read by TirePressure.qml and the legacy sensorList
 _KEY_TO_INDEX: dict[str, int] = {
     "oil_temp":      0,
     "coolant_temp":    1,
@@ -77,7 +77,7 @@ def _sensor_stale_after(key: str) -> float:
 _N_SECTIONS = 3                 # left / middle / right slots
 _N_MODULES  = len(MODULES)      # selectable widgets when cycling a slot
 
-# Legacy sectionSensorSelection indices (0-8) that DashContent.qml still reads,
+# Legacy sectionSensorSelection indices (0-8) that DashView.qml still reads,
 # reverse-mapped from the new module ids (1-7) until Plan 2 rewrites the QML.
 _ID_TO_LEGACY_INDEX = {1: 0, 2: 7, 3: 8, 4: 6, 5: 3, 6: 1, 7: 5, 8: 9}
 
@@ -347,7 +347,7 @@ class Dashboard(QObject):
 
     @Property("QVariantList", notify=selectionChanged)
     def sectionSensorSelection(self):
-        # DashContent.qml still indexes its own legacy 0-8 module list; translate
+        # DashView.qml still indexes its own legacy 0-8 module list; translate
         # the new module ids (1-7) back until Plan 2 rewrites the QML.
         return [_ID_TO_LEGACY_INDEX.get(mid, 0) for mid in self._sectionSensorSelection]
 
@@ -1220,7 +1220,7 @@ class Dashboard(QObject):
                 if sensor_key:
                     config_dict["sensorKey"] = str(sensor_key)
                 # two_slot keeps two independent keys (_keyA/_keyB); it restores
-                # them from config.sensorKeyA/sensorKeyB (see two_slot.qml).
+                # them from config.sensorKeyA/sensorKeyB (see TwoSlot.qml).
                 for prop, ckey in (("_keyA", "sensorKeyA"), ("_keyB", "sensorKeyB")):
                     v = item.property(prop)
                     if v:
@@ -2000,7 +2000,7 @@ def _parse_signed_seconds(data):
 class AdminBackend(QObject):
     """
     Race/stint/pit timers, flags, position and lap tracking for the driver dash
-    (race_info.qml) — driven by pit-wall commands. Exposed to QML as
+    (RaceInfo.qml) — driven by pit-wall commands. Exposed to QML as
     the `admin` context property (historical name; the admin window is gone).
 
     A 100 ms QTimer drives adminStateChanged so timer displays refresh smoothly
@@ -2583,13 +2583,13 @@ class AdminBackend(QObject):
                     QMetaObject.invokeMethod(self, "setStintCorrection",
                                              Qt.QueuedConnection, Q_ARG(float, secs))
 
-    # ── Stint elapsed (StintTimer-based; race_info.qml) ───────────────────────
+    # ── Stint elapsed (StintTimer-based; RaceInfo.qml) ───────────────────────
 
     @Property(float, notify=adminStateChanged)
     def stintElapsed(self):
         return self._stint_timer.elapsed()
 
-    # ── Lap number shown by race_info.qml ────────────────────────────────────
+    # ── Lap number shown by RaceInfo.qml ────────────────────────────────────
 
     @Property(int, notify=adminStateChanged)
     def lapNumber(self):
@@ -2799,7 +2799,7 @@ def main():
     dashboard.set_remote_router(menu_bridge.input_action)
 
     # Register context properties before loading any QML
-    engine.addImportPath(os.path.join(root, "frontend"))        # QML module: frontend/menu
+    engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}
     engine.rootContext().setContextProperty("dashboard", dashboard)
     engine.rootContext().setContextProperty("admin", admin_backend)
     engine.rootContext().setContextProperty("menu", menu_bridge)

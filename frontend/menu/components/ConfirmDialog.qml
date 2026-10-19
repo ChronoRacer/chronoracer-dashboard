@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // Yes/no over the page below ("Zakończyć jazdę?"). "Nie" is preselected;
 // Python moves the choice and acts on OK.

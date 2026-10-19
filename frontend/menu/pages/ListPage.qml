@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import "list"
 
 // A data list (tracks, sessions, cars, layouts…): the table on the left and,
 // when the screen gives one, a side panel about the selected row with a map

@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // The race strip above the gauges in Wyścig (`timing`,
 // backend/app/timing_bridge.py): lap, the running lap clock, last and best

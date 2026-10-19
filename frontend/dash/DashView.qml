@@ -7,16 +7,16 @@ Item {
     property bool dashboardReady: (typeof dashboard !== "undefined")
 
     readonly property var modules: [
-        "single_gauge.qml",     // 0
-        "tire_pressure.qml",    // 1
+        "modules/SingleGauge.qml",     // 0
+        "modules/TirePressure.qml",    // 1
         "",                     // 2 (was temp_bars.qml — unreachable, removed; keeps indices)
-        "six_data.qml",         // 3
+        "modules/SixData.qml",         // 3
         "",                     // 4 (was QML/LiveChart.qml — unreachable, removed; keeps indices)
-        "race_info.qml",        // 5
-        "four_gauges.qml",      // 6
-        "single_gauge_v2.qml",  // 7
-        "two_slot.qml",         // 8
-        "map_slot.qml"          // 9  (module id 8 "Mapa")
+        "modules/RaceInfo.qml",        // 5
+        "modules/FourGauges.qml",      // 6
+        "modules/SingleGaugeV2.qml",  // 7
+        "modules/TwoSlot.qml",         // 8
+        "modules/MapSlot.qml"          // 9  (module id 8 "Mapa")
     ]
 
     property var _prevSel: [-1, -1, -1]

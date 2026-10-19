@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // One text field. Letters come from a keyboard; with the numpad alone ↑↓
 // change the grey candidate character after the cursor and → adds it.

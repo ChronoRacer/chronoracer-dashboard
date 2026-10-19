@@ -1,12 +1,13 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
+import "components"
 
 // The app menu on screen: draws the page Python has on top of the screen
 // stack (`menu.state`, backend/menu/navigator.py snapshot()), a dialog over
 // it, and the toast. Pages are dumb — they only render the dict their screen
 // returns from view(); every key press goes to Python.
 //
-// "mode" and "layout_editor" pages are the gauge dash itself (DashContent,
+// "mode" and "layout_editor" pages are the gauge dash itself (DashView,
 // drawn by DashWindow underneath); for those this view draws only what goes
 // over the dash (the editor bar, dialogs, the toast).
 Item {
@@ -25,7 +26,7 @@ Item {
         case "home": return "pages/HomePage.qml"
         case "menu": return "pages/MenuPage.qml"
         case "list": return "pages/ListPage.qml"
-        case "text": return "pages/TextPage.qml"
+        case "text": return "pages/TextEntryPage.qml"
         case "value_edit": return "pages/ValuePage.qml"
         case "track_detail": return "pages/TrackPage.qml"
         case "track_record": return "pages/RecordPage.qml"
@@ -76,8 +77,8 @@ Item {
         anchors.fill: parent
         z: 50
         source: !root.overlay ? ""
-              : root.overlay.kind === "confirm" ? "dialogs/ConfirmDialog.qml"
-              : "dialogs/MessageDialog.qml"
+              : root.overlay.kind === "confirm" ? "components/ConfirmDialog.qml"
+              : "components/MessageDialog.qml"
         onLoaded: item.page = Qt.binding(function () { return root.overlay })
     }
 

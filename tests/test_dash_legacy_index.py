@@ -1,5 +1,5 @@
 """
-DashContent.qml still picks a slot's file from its own index list
+DashView.qml still picks a slot's file from its own index list
 (sectionSensorSelection → `modules[i]`). Every module in the registry must be
 in that list at the index main._ID_TO_LEGACY_INDEX gives it — the map
 (module 8) was missing, so a layout switch or the editor's module cycle put
@@ -11,7 +11,7 @@ import re
 import main
 from backend.dash.modules import MODULES
 
-DASH = pathlib.Path(__file__).resolve().parents[1] / "frontend" / "DashContent.qml"
+DASH = pathlib.Path(__file__).resolve().parents[1] / "frontend" / "dash" / "DashView.qml"
 
 
 def _legacy_files():

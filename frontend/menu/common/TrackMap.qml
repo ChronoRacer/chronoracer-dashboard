@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // A track drawn from Python's map dict (backend/screens/maps.py): metres
 // east/north, north up, scaled to fit with a margin. No map tiles — works
