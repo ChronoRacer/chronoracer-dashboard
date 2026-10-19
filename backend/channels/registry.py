@@ -69,7 +69,7 @@ class ChannelRegistry:
 
     def catalog(self) -> list:
         """Every described channel with source/category and live/planned —
-        the shape diag.diag_rows and the drive store expect."""
+        the shape the drive store (and the archived diagnostics panel) expects."""
         return [{"key": c["key"], "label": c["label"], "unit": c["unit"],
                  "source": c["source"], "category": c["category"], "group": c["group"],
                  "status": "live" if c["key"] in self.available else "planned",

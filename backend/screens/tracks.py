@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Callable, Optional, Sequence
 
 from backend.screens import maps
-from backend.menu import fmt
+from backend.menu import formatting
 from backend.menu.screen import Screen
 from backend.menu.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row, TextEntryScreen, cycle
 from backend.tracks.contracts import TrackRepository, TrackSource
@@ -24,10 +24,10 @@ RECORD_STEPS = ("1. start nagrywania", "2. przejedź jedno okrążenie", "3. ust
 
 
 def track_facts(track: Track) -> list[dict]:
-    return [{"label": "Długość", "value": fmt.distance(track.length_m)},
+    return [{"label": "Długość", "value": formatting.distance(track.length_m)},
             {"label": "Sektory", "value": str(track.sector_count())},
             {"label": "Źródło", "value": SOURCE_TEXT.get(track.source, track.source)},
-            {"label": "Utworzony", "value": fmt.date_time(track.created_at)}]
+            {"label": "Utworzony", "value": formatting.date_time(track.created_at)}]
 
 
 class TrackListScreen(ListScreen):
@@ -54,7 +54,7 @@ class TrackListScreen(ListScreen):
         rows = [Row({"name": "+ Nagraj nowy tor", **blank}, RECORD, "action")]
         rows += [Row({"name": f"+ Wgraj ({s.label.lower()})", **blank}, ("import", i), "action")
                  for i, s in enumerate(self._sources)]
-        rows += [Row({"name": t.name, "length": fmt.distance(t.length_m), "sectors": str(t.sector_count),
+        rows += [Row({"name": t.name, "length": formatting.distance(t.length_m), "sectors": str(t.sector_count),
                       "source": SOURCE_TEXT.get(t.source, t.source)}, t.id) for t in self._repo.list()]
         return rows
 
@@ -203,7 +203,7 @@ class TrackImportScreen(ListScreen):
         infos = self._source.available()
         self._status = self._source.status()
         self._maps.clear()
-        return [Row({"name": t.name, "length": fmt.distance(t.length_m), "sectors": str(t.sector_count)},
+        return [Row({"name": t.name, "length": formatting.distance(t.length_m), "sectors": str(t.sector_count)},
                     t.id) for t in infos]
 
     def tick(self, now: float) -> None:

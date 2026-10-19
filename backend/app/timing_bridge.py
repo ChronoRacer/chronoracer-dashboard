@@ -15,7 +15,7 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from backend.menu import fmt
+from backend.menu import formatting
 
 TOPICS = ("event/timing_reset", "event/lap_started", "event/sector_crossed",
           "event/lap_completed", "sensor/gps_delta_best")
@@ -40,7 +40,7 @@ class TimingBridge(QObject):
         self._this_lap: dict[int, float] = {}
         self._prev_lap: dict[int, float] = {}
         self._new_best_until = 0.0
-        self._lap_text = fmt.NONE
+        self._lap_text = formatting.NONE
         self._event.connect(self._on_event)
         for topic in TOPICS:
             bus.subscribe(topic, self._from_bus)
@@ -72,15 +72,15 @@ class TimingBridge(QObject):
 
     @Property(str, notify=changed)
     def lastLapText(self):
-        return fmt.lap_time(self._last)
+        return formatting.lap_time(self._last)
 
     @Property(str, notify=changed)
     def bestLapText(self):
-        return fmt.lap_time(self._best)
+        return formatting.lap_time(self._best)
 
     @Property(str, notify=changed)
     def deltaText(self):
-        return fmt.delta(self._delta)
+        return formatting.delta(self._delta)
 
     @Property(bool, notify=changed)
     def newBest(self):
@@ -92,13 +92,13 @@ class TimingBridge(QObject):
         current = len(self._this_lap) + 1 if self._lap_start is not None else 0
         for n in range(1, self._count + 1):
             if n in self._this_lap:
-                out.append({"label": f"S{n}", "time": fmt.lap_time(self._this_lap[n]), "state": "done"})
+                out.append({"label": f"S{n}", "time": formatting.lap_time(self._this_lap[n]), "state": "done"})
             elif n == current:
-                out.append({"label": f"S{n}", "time": fmt.lap_time(self._prev_lap.get(n)), "state": "current"})
+                out.append({"label": f"S{n}", "time": formatting.lap_time(self._prev_lap.get(n)), "state": "current"})
             elif n in self._prev_lap:
-                out.append({"label": f"S{n}", "time": fmt.lap_time(self._prev_lap[n]), "state": "previous"})
+                out.append({"label": f"S{n}", "time": formatting.lap_time(self._prev_lap[n]), "state": "previous"})
             else:
-                out.append({"label": f"S{n}", "time": fmt.NONE, "state": "pending"})
+                out.append({"label": f"S{n}", "time": formatting.NONE, "state": "pending"})
         return out
 
     def stop(self) -> None:
@@ -118,7 +118,7 @@ class TimingBridge(QObject):
             self._lap, self._lap_start = 0, None
             self._last = self._best = self._delta = None
             self._this_lap, self._prev_lap = {}, {}
-            self._lap_text = fmt.NONE
+            self._lap_text = formatting.NONE
         elif topic == "event/lap_started":
             self._start_lap(int(data.get("lap_num", self._lap + 1)))
         elif topic == "event/sector_crossed":
@@ -149,7 +149,7 @@ class TimingBridge(QObject):
         self._delta = None
 
     def _tick(self) -> None:
-        text = fmt.NONE if self._lap_start is None else fmt.lap_time(self._clock() - self._lap_start, 1)
+        text = formatting.NONE if self._lap_start is None else formatting.lap_time(self._clock() - self._lap_start, 1)
         expired_best = self._new_best_until and self._clock() >= self._new_best_until
         if text != self._lap_text or expired_best:
             if expired_best:

@@ -369,7 +369,7 @@ menu i układy — https://claude.ai/artifact/2kHpvUc88r9U5bJj9QoJhb.
 
 ## Struktura `backend/`
 
-Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka/`, `race/`, `dash/`).
+Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka/`, `stint/`, `dash/`).
 
 | Katalog | Co tam jest |
 |---|---|
@@ -390,8 +390,8 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
 | `backend/app/` | porty do istniejącego `Dashboard`, `TimingBridge`, status menu, restart, `wiring.py` (złożenie) |
 | `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
-| `backend/race/` | timery wyścigu i stintu (pit-wall), statystyki stintu, wykrywanie postoju |
-| `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów, wykresy, profile kierowców, diagnostyka, czcionki, tryb nocny |
+| `backend/stint/` | timery wyścigu i stintu (pit-wall), wykrywanie postoju w boksie |
+| `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów, wykresy, profile kierowców, czcionki, tryb nocny |
 
 Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.
 Pilnuje tego `tests/test_import_layout.py`.

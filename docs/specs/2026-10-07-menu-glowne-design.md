@@ -515,7 +515,7 @@ def route(action: str, accepts_text: bool) -> str | None
 
 `base` = najwyższy ekran bez `overlay`, `overlay` = ekran na wierzchu, jeśli jest dialogiem.
 Każdy widok ma `kind`, `title`, `hint` + pola swojego rodzaju (5.5). Wszystkie teksty już
-sformatowane po polsku (`fmt.py`: czasy okrążeń `1:42.31`, poniżej minuty `42.31`, brak `—`;
+sformatowane po polsku (`formatting.py`: czasy okrążeń `1:42.31`, poniżej minuty `42.31`, brak `—`;
 czas trwania `23:41` / `1:02:05`; odległość `850 m` / `4,08 km`; data `07.10 14:05`).
 
 ### 5.4 Ekrany ogólne (`widgets.py`)

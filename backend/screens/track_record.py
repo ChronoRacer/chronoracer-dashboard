@@ -14,7 +14,7 @@ from typing import Callable, Optional
 
 from backend.app.ports import StatusProvider
 from backend.screens import maps
-from backend.menu import fmt
+from backend.menu import formatting
 from backend.menu.screen import Nav, Screen
 from backend.menu.widgets import ConfirmDialog, InfoDialog
 from backend.tracks.contracts import TraceRecorder
@@ -49,8 +49,8 @@ class TrackRecordScreen(Screen):
             live = maps.polyline_map([], closed=False)
         return {"state": self.state, "gpsFix": bool(st.get("gpsFix")), "gpsSats": int(st.get("gpsSats", 0)),
                 "points": self._rec.point_count if self.state == "recording" else 0,
-                "distance": fmt.distance(self._rec.distance_m if self.state == "recording" else 0.0),
-                "elapsed": fmt.duration(self._rec.elapsed_s if self.state == "recording" else 0.0),
+                "distance": formatting.distance(self._rec.distance_m if self.state == "recording" else 0.0),
+                "elapsed": formatting.duration(self._rec.elapsed_s if self.state == "recording" else 0.0),
                 "map": live}
 
     def hint(self) -> str:
@@ -79,7 +79,7 @@ class TrackRecordScreen(Screen):
         length = trace.length_m()
         if length < MIN_TRACE_M:
             self.nav.push(InfoDialog("Za krótki przejazd",
-                                     f"Nagrano {fmt.distance(length)}. Nagraj całe okrążenie "
+                                     f"Nagrano {formatting.distance(length)}. Nagraj całe okrążenie "
                                      f"(co najmniej {int(MIN_TRACE_M)} m).", "error"))
             return
         self.nav.replace(self._make_editor(trace))

@@ -6,7 +6,7 @@ handling), drawn by QML from each screen's view() dict (frontend/menu/).
   navigator.py  Navigator — the stack, input routing, the snapshot QML draws
   router.py     route() — which input actions a screen gets (text vs. keys)
   widgets.py    generic screens: menu, list, text entry, dialogs, value editor
-  fmt.py        Polish formatting of times, distances, dates
+  formatting.py Polish formatting of times, distances, dates
   bridge.py     MenuBridge — the only Qt file: exposes the navigator to QML
 
 See docs/specs/2026-10-07-menu-glowne-design.md §5.

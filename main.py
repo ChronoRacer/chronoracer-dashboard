@@ -16,7 +16,7 @@ from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_pos
                                   module_id_for_file, registry_for_qml)
 from backend.dash.verdict import CALM
 from backend.dash.inbox import Inbox
-from backend.dash.ackflash import AckFlash
+from backend.dash.ack_flash import AckFlash
 from backend.controls.commands import (VIEWS, gauge_menu_should_close, takeover_ok_consumes,
                                        menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the Dashboard slot below is also called menu_action (QML calls it
@@ -24,15 +24,14 @@ from backend.controls.commands import (VIEWS, gauge_menu_should_close, takeover_
 from backend.controls.commands import menu_action as menu_action_rule
 from backend.dash.ui_settings import load_ui_settings, save_ui_settings
 from backend.dash.display_state import build_display_state
-from backend.dash.diag import diag_rows
-from backend.race.stopdetect import StopDetector, fresh_speed
+from backend.stint.stopdetect import StopDetector, fresh_speed
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
 from backend.dash.chart_service import ChartDataService
-from backend.race.timers import RaceTimer, StintTimer
+from backend.stint.timers import RaceTimer, StintTimer
 from backend.data_sources.replay_service import ReplayService
 from backend.kafka.kafka_service import KafkaTelemetryService
 
@@ -134,7 +133,6 @@ class Dashboard(QObject):
     verdictChanged = Signal()
     viewChanged = Signal()
     nightChanged = Signal()
-    diagChanged = Signal()
     takeoverAckFlashChanged = Signal()
 
     def __init__(
@@ -235,13 +233,12 @@ class Dashboard(QObject):
         self._stop_detector = StopDetector()
         self._stop_entered_ts: float | None = None
 
-        # ── Konsola diagnostics rows (backend/dash/diag.py) ────────────────────────
+        # ── Chronoracer link state (the serverConnected dot), refreshed every 2 s ──
         self._kafka = None  # injected after construction, see set_kafka_service()
-        self._diagRows: list = []
-        self.diagTimer = QTimer()
-        self.diagTimer.timeout.connect(self._refresh_diag)
-        self.diagTimer.start(2000)
-        self._refresh_diag()
+        self.linkTimer = QTimer()
+        self.linkTimer.timeout.connect(self._refresh_link)
+        self.linkTimer.start(2000)
+        self._refresh_link()
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)
@@ -536,7 +533,7 @@ class Dashboard(QObject):
 
     @Property(bool, notify=takeoverAckFlashChanged)
     def takeoverAckFlash(self):
-        """True for 1.2 s after acknowledge_flag (backend/dash/ackflash.py) — the
+        """True for 1.2 s after acknowledge_flag (backend/dash/ack_flash.py) — the
         Takeover.qml "POTWIERDZONE" green screen. The property's own value
         transitions on its own timer-less clock (AckFlash.active(now)); the
         `takeoverAckFlashChanged` emit that tells QML to re-read it happens
@@ -847,19 +844,6 @@ class Dashboard(QObject):
     def channelStats(self, key: str, window_secs: float):
         return self._chart_service.stats(key, window_secs) or {}
 
-    @Slot(str, result=float)
-    def etaMinutes(self, key: str):
-        """Minutes until `key` crosses its warning threshold at the current
-        20-min trend, or -1.0 when unknown/not trending toward it. Thin
-        QML-facing wrapper: current value + channelStats(key, 1200) +
-        thresholdFor(key) fed into backend.dash.projection.eta_for_channel (see
-        task-4-report.md, Task 4 of plan 2)."""
-        from backend.dash.projection import eta_for_channel
-        value = self._state_store.get_sensor_values().get(key)
-        stats = self._chart_service.stats(key, 1200)
-        thr = self._registry.threshold(key)
-        return eta_for_channel(value, stats, thr)
-
     # ---------- DRIVER PROFILES ----------
     @Property("QVariantList", notify=driverProfilesChanged)
     def driverProfiles(self):
@@ -991,7 +975,7 @@ class Dashboard(QObject):
     def pitStopSecs(self):
         """Seconds since standstill — 0 outside the Zjazd view. Ticks live
         while in "stop": the reader always sees a fresh `time.time()`, and
-        `_refresh_diag`'s existing 2 s timer re-emits `viewChanged` while
+        `_refresh_link`'s existing 2 s timer re-emits `viewChanged` while
         `currentView == "stop"` so QML's binding actually re-evaluates
         without a dedicated timer of its own (see that method)."""
         if self._currentView == "stop" and self._stop_detector.stopped_since is not None:
@@ -1097,31 +1081,14 @@ class Dashboard(QObject):
         # show a chosen view, so the control is refused.
         controls.register_guard("view", lambda payload, source: "unavailable")
 
-    # ---------- KONSOLA DIAGNOSTICS ----------
+    # ---------- CHRONORACER LINK ----------
     def set_kafka_service(self, svc) -> None:
         """Injected from main() once the Kafka producer is constructed (None
-        when KAFKA_ENABLED=0) so diagRows and serverConnected can report the
-        Chronoracer link without Dashboard owning the service itself."""
+        when KAFKA_ENABLED=0) so serverConnected can report the Chronoracer
+        link without Dashboard owning the service itself."""
         self._kafka = svc
 
-    @Property("QVariantList", notify=diagChanged)
-    def diagRows(self):
-        return self._diagRows
-
-    def _refresh_diag(self) -> None:
-        rows = diag_rows(
-            values=self._state_store.get_sensor_values(),
-            stamps=self._state_store.get_sensor_timestamps(),
-            now=time.time(),
-            catalog=self._registry.catalog(),
-            gps_enabled=bool(getattr(config, "RACEBOX_ENABLED", False)),   # RaceBox is the car's GPS
-            network_name=self._networkName,
-            signal_strength=self._signalStrength,
-            link=self._kafka.link_state() if self._kafka else None,
-        )
-        if rows != self._diagRows:
-            self._diagRows = rows
-            self.diagChanged.emit()
+    def _refresh_link(self) -> None:
         connected = bool(self._kafka) and self._kafka.link_state()["healthy"]
         if connected != self._serverConnected:
             self._serverConnected = connected

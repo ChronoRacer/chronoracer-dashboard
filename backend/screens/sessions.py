@@ -11,7 +11,7 @@ from typing import Callable, Optional
 from backend.cars.contracts import CarDirectory
 from backend.sessions.contracts import SessionRepository
 from backend.sessions.model import SessionSummary, best_lap
-from backend.menu import fmt
+from backend.menu import formatting
 from backend.menu.screen import Screen
 from backend.menu.widgets import Column, ListScreen, Row
 from backend.tracks.model import MAX_SECTORS
@@ -29,12 +29,12 @@ def kind_text(kind: str) -> str:
 
 
 def _cells(s: SessionSummary) -> dict:
-    return {"date": fmt.date_time(s.started_at),
+    return {"date": formatting.date_time(s.started_at),
             "kind": kind_text(s.kind),
-            "track": s.track_name or fmt.NONE,
-            "time": ONGOING if s.ended_at is None else fmt.duration(s.duration_s),
-            "laps": str(s.lap_count) if s.kind == "race" or s.lap_count else fmt.NONE,
-            "best": fmt.lap_time(s.best_lap)}
+            "track": s.track_name or formatting.NONE,
+            "time": ONGOING if s.ended_at is None else formatting.duration(s.duration_s),
+            "laps": str(s.lap_count) if s.kind == "race" or s.lap_count else formatting.NONE,
+            "best": formatting.lap_time(s.best_lap)}
 
 
 class SessionListScreen(ListScreen):
@@ -68,14 +68,14 @@ class SessionListScreen(ListScreen):
         title = f"Wyścig · {s.track_name}" if s.kind == "race" and s.track_name else kind_text(s.kind)
         return {"title": title, "lines": [
             {"label": "Auto", "value": self._car_name(s.car)},
-            {"label": "Początek", "value": fmt.date_time(s.started_at)},
-            {"label": "Koniec", "value": ONGOING if s.ended_at is None else fmt.date_time(s.ended_at)}]}
+            {"label": "Początek", "value": formatting.date_time(s.started_at)},
+            {"label": "Koniec", "value": ONGOING if s.ended_at is None else formatting.date_time(s.ended_at)}]}
 
     def _car_name(self, car_id: str) -> str:
         """The car's name from cars/<id>.json, read once per refresh (the panel
         is drawn several times a second); a car no longer there shows its id."""
         if not car_id:
-            return fmt.NONE
+            return formatting.NONE
         if car_id not in self._car_names:
             info = self._cars.get(car_id) if self._cars is not None else None
             self._car_names[car_id] = info.name if info is not None else car_id
@@ -94,7 +94,7 @@ class SessionDetailScreen(ListScreen):
     invalid lap is dimmed."""
 
     def __init__(self, repo: SessionRepository, session: SessionSummary):
-        super().__init__(f"{kind_text(session.kind)} · {fmt.date_time(session.started_at)}")
+        super().__init__(f"{kind_text(session.kind)} · {formatting.date_time(session.started_at)}")
         self._repo = repo
         self._session = session
         self._sectors = 0
@@ -116,8 +116,8 @@ class SessionDetailScreen(ListScreen):
             notes = [text for text, on in (("najlepsze", lap is best),
                                            ("niepewny pomiar", not lap.certain),
                                            ("bez sektorów", None in sectors)) if on]
-            cells = {"lap": str(lap.lap_number), "time": fmt.lap_time(lap.lap_time), "valid": " · ".join(notes)}
-            cells.update({f"s{k}": fmt.lap_time(v) for k, v in enumerate(sectors, 1)})
+            cells = {"lap": str(lap.lap_number), "time": formatting.lap_time(lap.lap_time), "valid": " · ".join(notes)}
+            cells.update({f"s{k}": formatting.lap_time(v) for k, v in enumerate(sectors, 1)})
             rows.append(Row(cells, i, "best" if lap is best else ("dim" if not lap.valid else "")))
         return rows
 

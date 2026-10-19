@@ -93,7 +93,7 @@ def test_tool_scripts_still_start(tool):
 
 
 PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "channels", "cars",
-            "recording", "kafka", "race", "dash", "tracks", "timing", "sessions", "app", "menu", "modes", "screens", "gps")
+            "recording", "kafka", "stint", "dash", "tracks", "timing", "sessions", "app", "menu", "modes", "screens", "gps")
 
 
 @pytest.mark.parametrize("package", PACKAGES)
