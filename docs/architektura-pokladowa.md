@@ -1,9 +1,7 @@
 # Aplikacja pokładowa: jak działa od auta do ekranu
 
-Stan na 2026-10-04, branch `feature/corolla-obd`, auto: Toyota Corolla 2.0 hybrid (2023);
-menu główne, tryby, tory i sesje: 2026-10-07, gałąź `feature/menu-glowne` (sekcja „Menu główne,
-tryby i sesje”). Dokument opisuje tylko część pokładową (`dashboard_app`) i to, co wystawia na
-zewnątrz.
+Stan na 2026-10-19 (`master`), auto: Toyota Corolla 2.0 hybrid (2023). Dokument opisuje tylko
+część pokładową i to, co wystawia na zewnątrz.
 
 ## Mapa
 
@@ -75,7 +73,7 @@ FAST = [   # pytane w KAŻDYM cyklu
     (0x7DF, "010D", 1, ...speed...),
     (0x7DF, "010C", 1, ...rpm...),
 ]
-SLOW = [   # w każdym cyklu JEDNA pozycja, po kolei (18 pozycji: temperatury, bateria, paliwo, ...)
+SLOW = [   # w każdym cyklu JEDNA pozycja, po kolei (17 pozycji: temperatury, bateria, paliwo, ...)
     ...
 ]
 ```
@@ -160,8 +158,6 @@ Kontekst QML: `dashboard` (zegary), `admin` (czasy wyścigu z pit-wallu), `menu`
 Drugi, nowszy projekt zegarów („konsola”: 5 widoków, 7 modułów ze stylami, menu modułu w trzech
 krokach) leży w `archive/console/` i nie jest wpięty. Jego elementy będą przenoszone do działającego
 dashu po jednym. Z konsoli w użyciu został `Theme.qml` (dziś w `frontend/common/`).
-Stary moduł sześciu kanałów (`SixData.qml`) wybiera kanały po numerze z listy czujników
-analogowych, więc nie pokaże kanałów OBD.
 
 ## Menu główne, tryby i sesje (2026-10-07)
 
@@ -205,15 +201,15 @@ klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")  
 - Złożenie wszystkiego: `backend/app/wiring.py` (`build_menu`), wołane z `main()`.
 
 Podgląd wszystkich ekranów bez auta: `tools/walk_menu.py OUT_DIR` (prawdziwe ekrany i zegary,
-symulowane okrążenia GPS, dane demo) albo `tools/render_menu.py STAN.json OUT.png`
-(stany przykładowe w `docs/design/menu-scenarios/`).
+symulowane okrążenia GPS, dane demo) albo `tools/render_menu.py SCENARIUSZ OUT.png`
+(stany przykładowe z `tools/make_menu_scenarios.py`; bez argumentów wypisuje ich nazwy).
 
 ## Profile kierowców: `driver_profiles.json` + `backend/dash/driver_manager.py`
 
 ```
 profil kierowcy ("Corolla", ...)
  └─ konfiguracje, max 5 ("Jazda", "Silnik", "Dynamika")    ← klawisze 7/9, 1-5
-     └─ 3 sloty: {"module": 1-7, "config": {kanały, styl}}
+     └─ 3 sloty: {"module": 1-8, "config": {kanały, styl}}
 ```
 Numery modułów rozwiązuje `backend/dash/modules.py` (np. 1 = Nadzór → `modules/SingleGauge.qml`,
 4 = Cztery kanały → `modules/FourGauges.qml`). `Dashboard._apply_profile()` wstawia właściwy plik do
@@ -268,7 +264,7 @@ controls.apply("layout", "+1", source="remote")   # komenda z pit-wallu
 `apply` rozpoznaje nazwę, sprawdza politykę dla źródła (`controls_policy.json`), sprawdza wartość,
 dostarcza ją (zdarzenie na busie albo komunikat na ekranie) i ogłasza zmianę (`control/applied`,
 dla każdego, kto chce je odsyłać na zewnątrz). Nigdy nie rzuca wyjątku: zwraca wynik z powodem
-(`ok`, `unknown`, `invalid`, `not_allowed`, `busy`, `rate_limited`, `error`), który trafia do
+(`ok`, `unknown`, `bad_source`, `invalid`, `not_allowed`, `busy`, `rate_limited`, `error`), który trafia do
 potwierdzenia.
 
 Zabezpieczenia:
@@ -368,7 +364,8 @@ limity są w profilu. Brak limitu = brak alarmu. `ChannelRegistry` łączy opis,
 co auto naprawdę podaje — menu każdego modułu pokazuje tylko te kanały, a zapisany kanał,
 którego auto nie ma, pokazuje „brak w tym aucie”.
 
-Obrazki: `docs/design/struktura-aut.html`, `docs/design/kanaly-corolli.html`.
+Makiety (zaakceptowane 2026-10-06): struktura — https://claude.ai/artifact/BrVmKVy8i8nrQHHUwTS46z,
+menu i układy — https://claude.ai/artifact/2kHpvUc88r9U5bJj9QoJhb.
 
 ## Struktura `backend/`
 
@@ -385,7 +382,8 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `car_limits.json` |
 | `backend/recording/` | zapis lokalny: baza sesji (SQLite), surowy CSV sesji, log CSV trendu |
 | `backend/tracks/` | tory: model (bramki a→b, linia środka), geometria, format pliku `electra-track`, repozytorium SQLite z migracją starej bazy, źródła torów (pendrive), nagrywanie toru przejazdem |
-| `backend/timing/` | próbki GPS (`GpsFeed`), kontrakt `LapTimer` + `GateLapTimer` (do 5 sektorów), postęp i delta, zdarzenia okrążeń na szynę |
+| `backend/gps/` | próbki GPS (`GpsSample`) i ich rozsyłanie (`GpsFeed`) — wspólne dla torów i pomiaru okrążeń |
+| `backend/timing/` | kontrakt `LapTimer` + `GateLapTimer` (do 5 sektorów), postęp i delta, zdarzenia okrążeń na szynę |
 | `backend/sessions/` | sesja (jazda/wyścig), kontrakt `SessionRecorder`, `SessionManager`, odczyt sesji dla ekranu |
 | `backend/modes/` | tryby Jazda i Wyścig: cykl życia sesji i uzbrojenie pomiaru okrążeń |
 | `backend/menu/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |

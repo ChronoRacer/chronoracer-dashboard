@@ -1,18 +1,18 @@
 """
 Every menu page loads and renders its sample state without a QML warning
-(docs/design/menu-scenarios/*.json — most are snapshots of the real
-screens, tools/make_menu_scenarios.py). Offscreen, no window shown.
+(tools/make_menu_scenarios.py — most states are snapshots of the real
+screens). Offscreen, no window shown.
 """
-import json
 import pathlib
 
 import pytest
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 
+from tools.make_menu_scenarios import TIMING, scenarios
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
-SCENARIOS = sorted(p for p in (REPO / "docs" / "design" / "menu-scenarios").glob("*.json")
-                   if not p.name.startswith("timing_"))
+SCENARIOS = scenarios()
 
 
 class FakeMenu(QObject):
@@ -47,9 +47,9 @@ def _load(qapp, qml, context):
     return engine, item, warnings
 
 
-@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda p: p.stem)
+@pytest.mark.parametrize("scenario", sorted(SCENARIOS))
 def test_menu_page_loads_without_warnings(qapp, scenario):
-    menu = FakeMenu(json.loads(scenario.read_text(encoding="utf-8")))
+    menu = FakeMenu(SCENARIOS[scenario])
     engine, item, warnings = _load(qapp, REPO / "frontend" / "menu" / "MenuView.qml", {"menu": menu})
     assert warnings == []
     loader = [c for c in item.children() if c.metaObject().className().startswith("QQuickLoader")]
@@ -64,7 +64,7 @@ def test_race_strip_loads_with_timing(qapp):
 
     class Timing(QObject):
         changed = Signal()
-        _d = json.loads((REPO / "docs/design/menu-scenarios/timing_race.json").read_text(encoding="utf-8"))
+        _d = TIMING["race"]
         armed = Property(bool, lambda s: s._d["armed"], notify=changed)
         lap = Property(int, lambda s: s._d["lap"], notify=changed)
         lapTimeText = Property(str, lambda s: s._d["lapTimeText"], notify=changed)

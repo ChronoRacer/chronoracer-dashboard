@@ -1,9 +1,9 @@
 # Koncepcja: menu główne, auta, tory, tryby jazdy i sesje
 
-Data: 2026-10-07 · status: **zbudowane na gałęzi `feature/menu-glowne`** (worktree
-`~/dashboard_app_menu`), do przejrzenia przez kierowcę, **nie wdrożone w aucie** · projekt
-techniczny: `docs/specs/2026-10-07-menu-glowne-design.md` · powiązane: issue #3
-(nawigacja, menu, profile i układy)
+Data: 2026-10-07 · status: **zbudowane** (zmergowane do `master`), do przejrzenia przez kierowcę;
+w aucie nie wdrożone (stan na 2026-10-07) · projekt techniczny:
+`docs/specs/2026-10-07-menu-glowne-design.md` · powiązane: issue #3 (nawigacja, menu, profile
+i układy)
 
 > Co z tej koncepcji zbudowano i jakie założenia przyjęto bez kierowcy: projekt techniczny,
 > sekcja „Założenia podjęte samodzielnie”. Pytanie „zachować sesję?” przy wyjściu z trybu —

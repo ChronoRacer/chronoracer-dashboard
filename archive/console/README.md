@@ -1,9 +1,9 @@
 # Konsola — zarchiwizowany projekt zegarów
 
-Drugi projekt dashu zegarów (wrzesień 2026, spec `docs/specs/2026-09-07-console-dash-design.md`):
+Drugi projekt dashu zegarów (wrzesień 2026, spec `SPEC.md` w tym katalogu):
 pasek werdyktu, widoki Przegląd / Boks / Stint / Zjazd / Diagnostyka, 7 modułów slotów
 w natywnym 425×334 ze stylami, menu modułu w trzech krokach, ekran przejęcia (Takeover).
-Nigdy nie był wpięty do `frontend/DashWindow.qml`; w aucie działa `frontend/DashContent.qml`.
+Nigdy nie był wpięty do `frontend/DashWindow.qml`; w aucie działa `frontend/dash/DashView.qml`.
 Leży tu na przyszłość: elementy będą przenoszone do działającego kodu po jednym.
 
 | katalog | co |
@@ -12,6 +12,7 @@ Leży tu na przyszłość: elementy będą przenoszone do działającego kodu po
 | `tools/` | `render_console.py` (render QML do PNG) i `fake_backend.py` (udawane `dashboard`/`admin` ze scenariusza JSON) |
 | `scenarios/` | scenariusze JSON dla `fake_backend.py` |
 | `assets/` | `mx5_top.svg` dla modułu Opony |
+| `SPEC.md` | specyfikacja wdrożenia z 2026-09-07 (dawne `docs/specs/2026-09-07-console-dash-design.md`) |
 | `console-mockup.html` | makieta HTML, z której powstał projekt |
 
 ## Co trzeba wiedzieć, żeby coś stąd ożywić

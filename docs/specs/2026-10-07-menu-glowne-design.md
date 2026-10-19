@@ -1,8 +1,8 @@
 # Menu główne, tryby, tory, sesje — projekt techniczny
 
-Data: 2026-10-07 · gałąź `feature/menu-glowne` (worktree `~/dashboard_app_menu`, od
-`refactor/backend-layout` 72fb81c) · źródło wymagań: `docs/koncepcja-menu-glownego.md`
-(ustalenia kierowcy z 2026-10-07) · wdrożenie w aucie: **nie** (tylko do przejrzenia).
+Data: 2026-10-07 · zbudowane, zmergowane do `master` · źródło wymagań:
+`docs/koncepcja-menu-glownego.md` (ustalenia kierowcy z 2026-10-07) · w aucie nie wdrożone
+(stan na 2026-10-07). Paragrafy (§) cytują docstringi w `backend/`.
 
 ## Cel
 
@@ -38,7 +38,7 @@ Zasady (od kierowcy, bez wyjątków):
                              │  state (QVariantMap)          stos ekranów (Python, bez Qt)
                              ▼                                    │ używa kontraktów:
                     QML: DashWindow                               ▼
-                     ├─ DashContent (zegary) ◄── DashPort ── Mode (DriveMode / RaceMode)
+                     ├─ DashView (zegary)    ◄── DashPort ── Mode (DriveMode / RaceMode)
                      ├─ MenuView (strony menu)               ├─ SessionManager ─► SessionRecorder[] (DriveStore, RawSampleRecorder)
                      └─ RaceStrip ◄── timing (TimingBridge)   └─ LapTimer (GateLapTimer) ◄── GpsFeed ◄── RaceBox event/gps_sample
                                                            TrackRepository (SQLite) ◄─ TrackSource (USB) / TrackRecorder
@@ -62,7 +62,7 @@ backend/screens/     ekrany aplikacji (menu główne, tory, auta, sesje, ustawie
 backend/app/         porty do istniejącego Dashboard, TimingBridge (Qt), restart aplikacji, status
 backend/cars/        + catalog.py (lista aut), selection.py (zapamiętany wybór auta)
 backend/inputs/      + akcje tekstowe w kontrakcie, klawiatura z literami
-frontend/menu/           QML: MenuView, strony (HomePage, MenuPage, ListPage, …), TrackMap, RaceStrip
+frontend/menu/           QML: MenuView, strony (HomePage, MenuPage, ListPage, …), TrackMap; RaceStrip w frontend/components/
 ```
 
 `backend/` nie importuje `config` (jak dotąd) — wartości podaje `main()`.
@@ -262,7 +262,7 @@ przejazd …")`.
 
 ## 2. Pomiar okrążeń (`backend/timing/`)
 
-### 2.1 Próbki GPS (`sample.py`)
+### 2.1 Próbki GPS (`backend/gps/sample.py`, `feed.py`)
 
 RaceBox (`bus_updates`) publikuje dodatkowo, dla każdej ramki, **zawsze** (także bez fixa):
 
@@ -650,8 +650,8 @@ najlepsze okrążenie z tagiem `best`; pusto → „Brak okrążeń w tej sesji�
 3. **Progi alarmów** → `ChannelLimitsScreen` (`list`: kanał, jednostka, ostrzeżenie, alarm) →
    OK → `ValueEditScreen` (ostrzeżenie, alarm; krok z zakresu kanału) → zapis przez kontrolkę
    `limit` (polityka lokalne/zdalne bez zmian).
-4. **Wiadomość do boksu** → `MenuScreen` z gotowymi wiadomościami (lista z
-   `driver_messages.qml`) → wysyłka → toast „Wysłano”.
+4. **Wiadomość do boksu** → `MenuScreen` z gotowymi wiadomościami (`MESSAGE_PRESETS` w
+   `backend/app/dashboard_ports.py`) → wysyłka → toast „Wysłano”.
 
 Porty (`backend/app/ports.py`, adaptery na istniejący `Dashboard`/`DriverManager`/kontrolki):
 
@@ -690,9 +690,6 @@ class AppRestarter(Protocol): restart() -> None
 class ExecRestarter:  __init__(self, cleanup)          # cleanup() (zatrzymanie usług, BLE!) → os.execv tego samego procesu (z -u)
 ```
 
-`cars/sim.json` (`"hidden": true`, źródło `sim`) — auto do testów na biurku (start bez OBD i
-RaceBoxa); nie pokazuje się na liście aut.
-
 ## 8. Wejście (`backend/inputs/`)
 
 - Słownik akcji: dotychczasowe + `text:<znak>` (jeden drukowalny znak bez spacji), `text:space`,
@@ -705,12 +702,12 @@ RaceBoxa); nie pokazuje się na liście aut.
   (poza polem: układ N). Klawiatura numeryczna bez zmian (KP5 OK, KP0 ESC, KP7/KP9 układ,
   KP+ menu, KPEnter OK).
 
-## 9. QML (`frontend/menu/`, `car/DashWindow.qml`)
+## 9. QML (`frontend/menu/`, `frontend/DashWindow.qml`)
 
-- `DashWindow.qml`: `DashContent` (widoczny dla `mode` i `layout_editor`) + `MenuView`
+- `DashWindow.qml`: `DashView` (widoczny dla `mode` i `layout_editor`) + `MenuView`
   (pozostałe strony, dialogi, toast) + `RaceStrip` (tryb wyścigu, 52 px u góry; zegary pod nim
   na 348 px).
-- Styl: tokeny z `car/console/Theme.qml` (asfalt `#0A0E14`, panel `#141922`, „bone” `#E8EDF2`,
+- Styl: tokeny z `frontend/common/Theme.qml` (asfalt `#0A0E14`, panel `#141922`, „bone” `#E8EDF2`,
   „slate” `#5A6B7A`, bursztyn `#FFA51F`, czerwień `#D5261C`, zieleń `#35D07F`), Saira /
   Saira Condensed, **bez napisów wielkimi literami**. Menu to ekran postoju — kolory statusu
   (zielony/czerwony) wolno; pasek wyścigu jest czytany w jeździe — spokojny (bez kolorów, zieleń

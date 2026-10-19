@@ -20,7 +20,7 @@ Kolumny różnią się między plikami, bo logger dostał w międzyczasie dwa ka
 Powiązane:
 - `../../diagnostics/2026-09-03_lean_misfire/`: diagnoza usterki z tego dnia (zubożona mieszanka,
   wypadanie zapłonów) i wycinek korekcji paliwa;
-- `../../../docs/analysis/README-lap-align-most-2026-09-03.md`: wyrównanie okrążeń z oficjalnego
-  pomiaru czasu (Orbits) z tymi danymi, start pierwszego okrążenia ≈ 10:00:36.
+- `README-lap-align.md`: wyrównanie okrążeń z oficjalnego pomiaru czasu (Orbits) z tymi danymi,
+  start pierwszego okrążenia ≈ 10:00:36.
 - Pełniejsza telemetria z tego wyścigu (~68 tys. próbek, 4 Hz) i 130 okrążeń są tylko na serwerze
   zespołu, nie w tym repo.
