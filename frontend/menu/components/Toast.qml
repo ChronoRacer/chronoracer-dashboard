@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // A short message ("Zapisano tor: Tor Poznań") — Python decides when it
 // appears and when it is gone (backend/menu/navigator.py, 2.5 s).

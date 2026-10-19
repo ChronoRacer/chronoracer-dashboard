@@ -35,7 +35,7 @@ PROFILE_VERSION = 3
 
 _DEFAULT_SLOTS = [
     {"module": 1, "config": {"sensorKey": "coolant_temp", "style": 1}},   # left = coolant gauge (OBD)
-    {"module": 7, "config": {}},   # centre = race_info (shows race position) by default
+    {"module": 7, "config": {}},   # centre = RaceInfo (shows race position) by default
     {"module": 4, "config": {"sensors": [                         # right = 4 OBD dials
         "rpm", "throttle", "coolant_temp", "intake_temp"]}},
 ]

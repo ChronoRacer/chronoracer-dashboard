@@ -1,5 +1,6 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
+import "../common"
 
 // One track: its map with the timing gates, what is known about it, and
 // what can be done with it (rename, place the lines again, delete).

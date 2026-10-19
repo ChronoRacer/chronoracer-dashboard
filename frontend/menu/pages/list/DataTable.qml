@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // A table with a cursor row (amber, as in the console's module menu) for
 // list pages. Column widths are fractions of the table; 0 shares what the

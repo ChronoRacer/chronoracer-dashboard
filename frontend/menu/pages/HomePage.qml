@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // The main menu: six tiles in a row (←→ move, OK opens) and, above them,
 // what the car is and whether its data and the GPS are there. A stopped-car

@@ -1,9 +1,11 @@
 import QtQuick 6.8
 import menu 1.0
+import dash 1.0
+import "components"
 
 // The one window. The app menu (`menu`, backend/menu/) decides what is on
 // screen: the main menu and its pages (MenuView), or — in a drive, a race
-// or the layout editor — the gauge dash (DashContent) with the menu's
+// or the layout editor — the gauge dash (DashView) with the menu's
 // strips and dialogs over it. In a race the race strip takes the top 52 px
 // and the dash gets the rest; in the layout editor the key hints take the
 // bottom 26 px.
@@ -22,7 +24,7 @@ Window {
     readonly property bool race: kind === "mode" && base.mode === "race"
     readonly property bool editor: kind === "layout_editor"
 
-    DashContent {
+    DashView {
         id: dash
         x: 0
         y: root.race ? strip.height : 0

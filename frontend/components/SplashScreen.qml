@@ -130,7 +130,7 @@ Rectangle {
             y: 2 * (400 * splash.cs) - car.height   // mirror around the ground line
             opacity: 0.16
             transform: Scale { yScale: -1; origin.y: reflection.height / 2 }
-            Image { anchors.fill: parent; source: "../assets/splash/mx5_body.svg"; sourceSize.width: car.width; smooth: true }
+            Image { anchors.fill: parent; source: "../../assets/splash/mx5_body.svg"; sourceSize.width: car.width; smooth: true }
             Rectangle {   // fade the reflection out away from the ground
                 anchors.fill: parent
                 gradient: Gradient {
@@ -147,7 +147,7 @@ Rectangle {
             Image {
                 required property int index
                 anchors.fill: parent
-                source: "../assets/splash/mx5_body.svg"; sourceSize.width: car.width; smooth: true
+                source: "../../assets/splash/mx5_body.svg"; sourceSize.width: car.width; smooth: true
                 x: -splash.speed * (index + 1) * car.width * 0.09
                 opacity: splash.speed * (0.38 - index * 0.11)
             }
@@ -157,7 +157,7 @@ Rectangle {
         Image {
             id: body
             anchors.fill: parent
-            source: "../assets/splash/mx5_body.svg"
+            source: "../../assets/splash/mx5_body.svg"
             sourceSize.width: car.width
             smooth: true
         }
@@ -168,14 +168,14 @@ Rectangle {
         property real spinExtra: 0
         Image {
             id: wheelRear
-            source: "../assets/splash/mx5_wheel.svg"; sourceSize.width: 2 * car.wheelR; smooth: true
+            source: "../../assets/splash/mx5_wheel.svg"; sourceSize.width: 2 * car.wheelR; smooth: true
             width: 2 * car.wheelR; height: width
             x: 300 * splash.cs - car.wheelR; y: 322 * splash.cs - car.wheelR
             rotation: ((car.x + car.spinExtra) / car.wheelR) * 57.2958
         }
         Image {
             id: wheelFront
-            source: "../assets/splash/mx5_wheel.svg"; sourceSize.width: 2 * car.wheelR; smooth: true
+            source: "../../assets/splash/mx5_wheel.svg"; sourceSize.width: 2 * car.wheelR; smooth: true
             width: 2 * car.wheelR; height: width
             x: 880 * splash.cs - car.wheelR; y: 322 * splash.cs - car.wheelR
             rotation: ((car.x + car.spinExtra) / car.wheelR) * 57.2958
@@ -183,20 +183,20 @@ Rectangle {
 
         // headlamp + LED bar bloom (true radial gradients from SVG)
         Image {
-            source: "../assets/splash/glow_round.svg"; smooth: true
+            source: "../../assets/splash/glow_round.svg"; smooth: true
             width: car.height * 0.42; height: width; sourceSize.width: width
             x: 1050 * splash.cs - width / 2; y: 250 * splash.cs - height / 2
             opacity: splash.lightsOn * 0.9
         }
         Image {
-            source: "../assets/splash/glow_bar.svg"; smooth: true
+            source: "../../assets/splash/glow_bar.svg"; smooth: true
             width: car.height * 0.46; height: width / 3; sourceSize.width: width
             x: 1057 * splash.cs - width / 2; y: 331 * splash.cs - height / 2
             opacity: splash.lightsOn * 0.85
         }
         // tail lamp bloom (red) — lit together with the headlamps
         Image {
-            source: "../assets/splash/glow_tail.svg"; smooth: true
+            source: "../../assets/splash/glow_tail.svg"; smooth: true
             width: car.height * 0.30; height: width; sourceSize.width: width
             x: 119 * splash.cs - width / 2; y: 215 * splash.cs - height / 2
             opacity: splash.lightsOn * 0.75

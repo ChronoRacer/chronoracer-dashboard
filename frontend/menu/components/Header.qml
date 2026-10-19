@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // Page header: where the driver is ("Menu › Tory › Nowy tor") and the time.
 Item {

@@ -133,23 +133,34 @@ niż 30 s nie są zwracane, więc ekran pokazuje wtedy „—”.
 
 Budowa ekranu:
 ```
-DashWindow.qml        okno na HDMI-A-1, 1280×400
- ├─ DashContent.qml   zegary: 3 sekcje + alarmy i flagi — widoczne w trybie Jazda/Wyścig
- │   ├─ loaderLeft    ──► np. single_gauge.qml  (okrągły zegar)       i w edycji układu
- │   ├─ loaderMiddle  ──► np. four_gauges.qml   (4 kafle)
- │   └─ loaderRight   ──► np. map_slot.qml      (mapa GPS)
- ├─ RaceStrip.qml     pasek okrążeń nad zegarami (tylko Wyścig; zegary dostają 348 px)
- └─ MenuView.qml     menu główne i jego strony, dialogi, komunikaty (frontend/menu/)
+frontend/
+  DashWindow.qml             okno na HDMI-A-1, 1280×400
+  components/                części tylko okna: SplashScreen, RaceStrip (pasek okrążeń, tylko Wyścig)
+  common/                    wspólne dla kilku gałęzi: Theme (kolory, fonty)
+  dash/
+    DashView.qml             zegary: 3 sekcje + alarmy i flagi — Jazda/Wyścig i edycja układu
+    modules/                 kafelki do slotów: SingleGauge (okrągły zegar), SingleGaugeV2,
+                             TwoSlot, FourGauges (4 kafle), SixData, TirePressure, RaceInfo, MapSlot
+  menu/
+    MenuView.qml             menu główne: strona + dialog + toast nad nią
+    components/              części tylko MenuView: Header, HintBar, Toast, ConfirmDialog, MessageDialog
+    common/                  wspólne dla kilku stron: TrackMap
+    pages/                   szablony stron (treść daje backend/screens/): HomePage, MenuPage,
+      list/                  ListPage, TextEntryPage, ValuePage, TrackPage, RecordPage, GateEditorPage,
+                             LayoutEditorBar; list/ = części ListPage: DataTable, DetailPanel
 ```
+Drzewo = zależności: komponent leży obok podfolderu z tym, z czego się składa; `common/`
+pojawia się na tym poziomie, na którym coś jest wspólne. Moduły QML (`qmldir`): `common`,
+`dash`, `menu`; części importowane katalogiem (`import "components"`).
 Kontekst QML: `dashboard` (zegary), `admin` (czasy wyścigu z pit-wallu), `menu` (stan menu,
 `backend/menu/bridge.py`), `timing` (pasek okrążeń, `backend/app/timing_bridge.py`).
 `Loader` działa jak `<iframe>` z podmienianym `src`. Kafel co 50 ms pobiera słownik
-(`Timer` w `four_gauges.qml`), a napis jest z nim powiązany.
+(`Timer` w `FourGauges.qml`), a napis jest z nim powiązany.
 
 Drugi, nowszy projekt zegarów („konsola”: 5 widoków, 7 modułów ze stylami, menu modułu w trzech
 krokach) leży w `archive/console/` i nie jest wpięty. Jego elementy będą przenoszone do działającego
-dashu po jednym. Z konsoli w użyciu został `Theme.qml` (dziś w `frontend/menu/`).
-Stary moduł sześciu kanałów (`six_data.qml`) wybiera kanały po numerze z listy czujników
+dashu po jednym. Z konsoli w użyciu został `Theme.qml` (dziś w `frontend/common/`).
+Stary moduł sześciu kanałów (`SixData.qml`) wybiera kanały po numerze z listy czujników
 analogowych, więc nie pokaże kanałów OBD.
 
 ## Menu główne, tryby i sesje (2026-10-07)
@@ -204,8 +215,8 @@ profil kierowcy ("Corolla", ...)
  └─ konfiguracje, max 5 ("Jazda", "Silnik", "Dynamika")    ← klawisze 7/9, 1-5
      └─ 3 sloty: {"module": 1-7, "config": {kanały, styl}}
 ```
-Numery modułów rozwiązuje `backend/dash/modules.py` (np. 1 = Nadzór → `single_gauge.qml`,
-4 = Cztery kanały → `four_gauges.qml`). `Dashboard._apply_profile()` wstawia właściwy plik do
+Numery modułów rozwiązuje `backend/dash/modules.py` (np. 1 = Nadzór → `modules/SingleGauge.qml`,
+4 = Cztery kanały → `modules/FourGauges.qml`). `Dashboard._apply_profile()` wstawia właściwy plik do
 każdego loadera, a moduł czyta swoją listę kanałów z `dashboard.slotConfigs[nr_slotu]`.
 Zmiany z menu zapisują się z powrotem do pliku.
 
@@ -399,5 +410,5 @@ Pilnuje tego `tests/test_import_layout.py`.
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
 | `backend/dash/modules.py` | numery modułów ekranu → pliki QML |
 | `driver_profiles.json` | profile kierowców i układy ekranu |
-| `frontend/DashContent.qml`, `frontend/four_gauges.qml`, `frontend/single_gauge.qml` | ekran |
+| `frontend/dash/DashView.qml`, `frontend/dash/modules/*.qml` | ekran |
 | `obd_logs/corolla_2026-10-03/README.md` | co i jak rozkodowaliśmy w Corolli |

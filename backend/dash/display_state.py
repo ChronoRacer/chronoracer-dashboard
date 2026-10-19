@@ -30,7 +30,7 @@ def build_display_state(*, driver, config_index, config_name, level, selected_se
             mname = str(midx)
         cfg = s.get("config", {}) or {}
         # Single-sensor modules expose sensorKey; multi-sensor modules
-        # (six_data, four_gauges) expose a sensors[] list; others have none.
+        # (SixData, FourGauges) expose a sensors[] list; others have none.
         if cfg.get("sensorKey"):
             sensor = cfg["sensorKey"]
         elif cfg.get("sensors"):

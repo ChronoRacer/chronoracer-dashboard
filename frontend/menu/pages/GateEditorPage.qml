@@ -1,5 +1,6 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
+import "../common"
 
 // Placing the timing gates on a recorded trace: the trace with the gates
 // already set, the amber marker being moved, where it is and the step.

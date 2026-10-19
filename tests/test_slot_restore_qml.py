@@ -1,7 +1,7 @@
 """
 Issue #2: after start a slot showed another slot's channel (middle gauge set to
-Fuel came up as RPM). Each real frontend/*.qml module is loaded the way
-DashContent.qml loads it — Loader first, sectionIndex assigned in onLoaded,
+Fuel came up as RPM). Each real frontend/dash/modules/*.qml module is loaded the way
+DashView.qml loads it — Loader first, sectionIndex assigned in onLoaded,
 i.e. after the module's Component.onCompleted — against the real Dashboard.
 Offscreen, no window.
 """
@@ -22,8 +22,9 @@ from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
 
 FRONTEND = pathlib.Path(__file__).resolve().parents[1] / "frontend"
+DASH = FRONTEND / "dash"
 
-# Slot i loads the module, then gets its index — as DashContent's loaders do.
+# Slot i loads the module, then gets its index — as DashView's loaders do.
 HARNESS = """
 import QtQuick 6.8
 Item {
@@ -53,18 +54,18 @@ SIX = [["rpm", "coolant_temp", "oil_temp", "fuel_litres", "hv_battery_soc", "spe
 
 CASES = {
     # module file: (config per slot, what the slot shows, expected per slot)
-    "single_gauge.qml": ([{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")],
+    "modules/SingleGauge.qml": ([{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")],
                          _single, ["rpm", "fuel_litres", "coolant_temp"]),
-    "single_gauge_v2.qml": ([{"sensorKey": k} for k in ("oil_temp", "coolant_temp", "fuel_litres")],
+    "modules/SingleGaugeV2.qml": ([{"sensorKey": k} for k in ("oil_temp", "coolant_temp", "fuel_litres")],
                             lambda g: _js(g.property("sensorProfiles"))[g.property("selectedProfileIndex")]["key"],
                             ["oil_temp", "coolant_temp", "fuel_litres"]),
-    "four_gauges.qml": ([{"sensors": s} for s in FOUR],
+    "modules/FourGauges.qml": ([{"sensors": s} for s in FOUR],
                         lambda g: list(_js(g.property("selectedSensors"))), FOUR),
-    "two_slot.qml": ([{"sensorKeyA": a, "sensorKeyB": b} for a, b in
+    "modules/TwoSlot.qml": ([{"sensorKeyA": a, "sensorKeyB": b} for a, b in
                       (("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm"))],
                      lambda g: (g.property("_keyA"), g.property("_keyB")),
                      [("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm")]),
-    "six_data.qml": ([{"sensors": s} for s in SIX], lambda g: list(_js(g.property("selectedSensors"))), SIX),
+    "modules/SixData.qml": ([{"sensors": s} for s in SIX], lambda g: list(_js(g.property("selectedSensors"))), SIX),
 }
 
 
@@ -79,8 +80,8 @@ def _load(qapp, tmp_repo, module, configs):
     engine = QQmlEngine()
     engine.rootContext().setContextProperty("dashboard", d)
     comp = QQmlComponent(engine)
-    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(FRONTEND / module)).toString()}).encode(),
-                 QUrl.fromLocalFile(str(FRONTEND / "harness.qml")))
+    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(DASH / module)).toString()}).encode(),
+                 QUrl.fromLocalFile(str(DASH / "harness.qml")))
     root = comp.create()
     assert root is not None, comp.errors()
     qapp.processEvents()
@@ -106,9 +107,9 @@ def test_each_slot_shows_its_own_channels_after_start(qapp, tmp_repo, module):
     assert [shown(g) for g in gauges] == expected
 
 
-@pytest.mark.parametrize("module,prop", [("single_gauge.qml", "sensorProfiles"),
-    ("single_gauge_v2.qml", "sensorProfiles"), ("two_slot.qml", "sensorProfiles"),
-    ("four_gauges.qml", "sensorProfilesList")])
+@pytest.mark.parametrize("module,prop", [("modules/SingleGauge.qml", "sensorProfiles"),
+    ("modules/SingleGaugeV2.qml", "sensorProfiles"), ("modules/TwoSlot.qml", "sensorProfiles"),
+    ("modules/FourGauges.qml", "sensorProfilesList")])
 def test_menu_is_the_cars_channel_list(qapp, tmp_repo, module, prop):
     cfg = {"sensorKey": "rpm", "sensors": ["rpm", "coolant_temp", "oil_temp", "speed"],
            "sensorKeyA": "rpm", "sensorKeyB": "fuel_litres"}
@@ -117,10 +118,10 @@ def test_menu_is_the_cars_channel_list(qapp, tmp_repo, module, prop):
 
 
 @pytest.mark.parametrize("module,cfg,prop", [
-    ("single_gauge.qml", {"sensorKey": "oil_pressure"}, "sensorProfiles"),
-    ("single_gauge_v2.qml", {"sensorKey": "oil_pressure"}, "sensorProfiles"),
-    ("two_slot.qml", {"sensorKeyA": "oil_pressure", "sensorKeyB": "rpm"}, "sensorProfiles"),
-    ("four_gauges.qml", {"sensors": ["oil_pressure", "rpm", "speed", "oil_temp"]}, "sensorProfilesList")])
+    ("modules/SingleGauge.qml", {"sensorKey": "oil_pressure"}, "sensorProfiles"),
+    ("modules/SingleGaugeV2.qml", {"sensorKey": "oil_pressure"}, "sensorProfiles"),
+    ("modules/TwoSlot.qml", {"sensorKeyA": "oil_pressure", "sensorKeyB": "rpm"}, "sensorProfiles"),
+    ("modules/FourGauges.qml", {"sensors": ["oil_pressure", "rpm", "speed", "oil_temp"]}, "sensorProfilesList")])
 def test_saved_channel_the_car_lacks_shows_missing(qapp, tmp_repo, module, cfg, prop):
     gauges, _ = _load(qapp, tmp_repo, module, [cfg] * 3)
     prof = next(p for p in _js(gauges[0].property(prop)) if p["key"] == "oil_pressure")
@@ -129,17 +130,17 @@ def test_saved_channel_the_car_lacks_shows_missing(qapp, tmp_repo, module, cfg, 
 
 
 def test_six_data_old_index_config_becomes_keys(qapp, tmp_repo):
-    gauges, _ = _load(qapp, tmp_repo, "six_data.qml", [{"sensors": [0, 1, 2, 3, 4, 5]}] * 3)
+    gauges, _ = _load(qapp, tmp_repo, "modules/SixData.qml", [{"sensors": [0, 1, 2, 3, 4, 5]}] * 3)
     keys = list(_js(gauges[0].property("selectedSensors")))
     assert keys == ["oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl", "brake_temp_fr", "brake_temp_rl"]
 
 
 def test_six_data_without_reading_shows_dash_and_missing_shows_text(qapp, tmp_repo):
-    gauges, _ = _load(qapp, tmp_repo, "six_data.qml", [{"sensors": ["oil_pressure"] + SIX[0][1:]}] * 3)
+    gauges, _ = _load(qapp, tmp_repo, "modules/SixData.qml", [{"sensors": ["oil_pressure"] + SIX[0][1:]}] * 3)
     assert _call(gauges[0], "valueTextFor", "rpm") == "—"
     assert _call(gauges[0], "valueTextFor", "oil_pressure") == "brak w tym aucie"
 
 
 def test_six_data_menu_is_the_cars_channel_list(qapp, tmp_repo):
-    gauges, d = _load(qapp, tmp_repo, "six_data.qml", [{"sensors": SIX[0]}] * 3)
+    gauges, d = _load(qapp, tmp_repo, "modules/SixData.qml", [{"sensors": SIX[0]}] * 3)
     assert [p["key"] for p in _js(gauges[0].property("channels"))] == [c["key"] for c in d.gaugeChannelsWith([])]

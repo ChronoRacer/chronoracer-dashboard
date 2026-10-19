@@ -1,5 +1,5 @@
 import QtQuick 6.8
-import menu 1.0
+import common 1.0
 
 // Information the driver has to acknowledge ("Za krótki przejazd…").
 Item {
