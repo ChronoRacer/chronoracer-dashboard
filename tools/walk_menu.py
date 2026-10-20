@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 walk_menu.py — drive the REAL app through every screen and save a screenshot
-of each step: the actual gauge dash (main.Dashboard), the actual screens
+of each step: the actual gauge dash (DashViewModel), the actual screens
 (backend/screens), the actual lap timer fed with simulated GPS laps, demo
 tracks, sessions and pendrive files.
 
@@ -92,7 +92,11 @@ def main(argv=None):
     for d in ("obd_logs", "tracks", "usb/PENDRIVE/tracks"):
         (work / d).mkdir(parents=True)
 
-    import main as app_main
+    from backend.app.bootstrap import context_properties
+    from backend.viewmodels.alerts import AlertsViewModel
+    from backend.viewmodels.dash import DashViewModel
+    from backend.viewmodels.gps import GpsViewModel
+    from backend.viewmodels.race_info import RaceInfoViewModel
     from backend.app.timing_bridge import TimingBridge
     from backend.app.wiring import build_menu
     from backend.cars.catalog import CarCatalog
@@ -127,11 +131,24 @@ def main(argv=None):
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    dashboard = app_main.Dashboard(bus, store, overlay, dm, ChartDataService(bus), registry=registry)
+    chart_service = ChartDataService(bus)
+    alerts = AlertsViewModel(bus, store, overlay, chart_service, registry,
+                             dashboard_level=lambda: dash.dashboardLevel,
+                             active_profile=lambda: dash.activeProfileName,
+                             request_display_publish=lambda: dash._schedule_display_publish())
+    dash = DashViewModel(bus, store, overlay, dm, chart_service, registry=registry,
+                         consume_button=alerts.consume_button,
+                         recall_warning_pending=alerts.recall_warning_pending,
+                         recall_warning=alerts.recall_warning,
+                         alerts_snapshot=alerts.snapshot,
+                         stint_started=lambda: race_info.stintStarted,
+                         on_stop_entered=alerts.stop_entered)
     controls = build_control_center(bus, overlay.push_flag)
-    dashboard.set_controls(controls)
-    admin = app_main.AdminBackend(RaceTimer(bus), StintTimer(bus), bus,
-                                  fuel_provider=lambda: 0.0, lap_times_provider=lambda: [])
+    dash.set_controls(controls)
+    gps = GpsViewModel(bus)
+    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(work),
+                                  fuel=lambda: dash.fuelMain,
+                                  lap_times=lambda: gps.gpsLapTimes)
 
     # ── demo data: older sessions, the pendrive, tracks ──────────────────────
     db = work / "obd_logs" / "drives.db"
@@ -164,7 +181,7 @@ def main(argv=None):
     drives = DriveStore(bus, str(db), car="corolla_hev", channels=registry.catalog(), trigger_topic=None,
                         flush_secs=0.05)
     drives.start()
-    menu = build_menu(bus=bus, dashboard=dashboard, driver_manager=dm, registry=registry, controls=controls,
+    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry, controls=controls,
                         state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
                         root=str(work), cfg={"TRACK_PROFILES_DB": "tracks/track_profiles.db",
                                              "DRIVE_DB_PATH": "obd_logs/drives.db", "GPS_MIN_LAP_TIME": 10.0,
@@ -176,19 +193,20 @@ def main(argv=None):
         menu.tracks.save(track)
 
     gps_now = [0.0]
-    menu_bridge = MenuBridge(menu.navigator, mirror=dashboard.report_ui)
+    menu_bridge = MenuBridge(menu.navigator, mirror=dash.report_ui)
     timing = TimingBridge(bus, clock=lambda: gps_now[0])
-    dashboard.set_editable(False)
-    dashboard.set_remote_router(menu_bridge.input_action)
+    dash.set_editable(False)
+    dash.set_remote_router(menu_bridge.input_action)
 
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     ctx = engine.rootContext()
-    for name, obj in (("dashboard", dashboard), ("admin", admin), ("menu", menu_bridge), ("timing", timing)):
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
+                                        menu=menu_bridge, timing=timing).items():
         ctx.setContextProperty(name, obj)
-    dashboard._appEngine = engine
+    dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     win = engine.rootObjects()[0]
     splash = win.findChild(QObject, "splash")
@@ -196,7 +214,7 @@ def main(argv=None):
         splash.setProperty("visible", False)
     win.resize(1280, 400)
     win.show()
-    dashboard._apply_profile()
+    dash._apply_profile()
 
     def publish_values():
         for key, value in SAMPLE_VALUES.items():
@@ -218,7 +236,7 @@ def main(argv=None):
 
     def shot(name, note=""):
         publish_values()
-        dashboard.update_data()
+        dash.update_data()
         pump(450)
         path = out / f"{len(steps) + 1:02d}_{name}.png"
         win.grabWindow().save(str(path))
@@ -426,7 +444,7 @@ def main(argv=None):
     (out / "walk.json").write_text(json.dumps({"steps": steps, "qmlWarnings": sorted(set(warnings))},
                                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[walk] {len(steps)} screenshots in {out}; QML warnings: {len(set(warnings))}")
-    dashboard._appEngine = None                  # the scene before what it binds to, as main() does
+    dash.set_app_engine(None)                 # the scene before what it binds to, as main() does
     del engine
     return 0
 
