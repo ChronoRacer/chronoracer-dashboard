@@ -1,7 +1,8 @@
 """
 Adapters from the menu's ports (backend/app/ports.py) to the parts of the
 app that predate the menu: main.Dashboard (the gauge dash, its driver
-profiles and layouts), the channel registry and the control center.
+profiles and layouts), AlertsViewModel (alarms, the driver's messages), the
+channel registry and the control center.
 
 They are thin on purpose: every change still goes through the same code the
 old screens used (Dashboard slots, the "limit" control with its local/remote
@@ -18,16 +19,18 @@ MESSAGE_PRESETS = ("Fuel low box soon", "Box full", "Driver change", "Box for fu
 
 
 class DashboardDashPort:
-    """DashPort over main.Dashboard."""
+    """DashPort over main.Dashboard; whether an alarm is waiting for its OK
+    is AlertsViewModel's."""
 
-    def __init__(self, dashboard):
+    def __init__(self, dashboard, alerts):
         self._d = dashboard
+        self._a = alerts
 
     def send(self, action: str) -> None:
         self._d.input_action(action)
 
     def ack_pending(self) -> bool:
-        return self._d.ack_pending()
+        return self._a.ack_pending()
 
     def set_editable(self, editable: bool) -> None:
         self._d.set_editable(editable)
@@ -164,12 +167,12 @@ class RegistryLimitsPort:
 class DashboardMessagesPort:
     """MessagesPort: driver → pit-wall messages."""
 
-    def __init__(self, dashboard, presets=MESSAGE_PRESETS):
-        self._d = dashboard
+    def __init__(self, alerts, presets=MESSAGE_PRESETS):
+        self._a = alerts
         self._presets = list(presets)
 
     def presets(self) -> list[str]:
         return list(self._presets)
 
     def send(self, text: str) -> None:
-        self._d.post_driver_message(text)
+        self._a.post_driver_message(text)

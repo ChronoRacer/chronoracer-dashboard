@@ -30,7 +30,7 @@ Item {
     property bool _notifSuppressed:   false
 
     function _updateNotifSuppression() {
-        var warnings = dashboard.activeWarnings
+        var warnings = alerts.activeWarnings
         if (!warnings || warnings.length === 0) { root._notifSuppressed = false; return }
         var now = Date.now()
         for (var i = 0; i < warnings.length; i++) {
@@ -49,8 +49,8 @@ Item {
     //----------------------------------------
     // Edge alarm glows (Tesla-style ambient)
     //----------------------------------------
-    property color _alarmEdgeColor: dashboard.hasAlarms ? "#E74C3C"
-                                  : dashboard.isWarningActive ? "#F39C12"
+    property color _alarmEdgeColor: alerts.hasAlarms ? "#E74C3C"
+                                  : alerts.isWarningActive ? "#F39C12"
                                   : "transparent"
 
     // Left edge glow
@@ -106,7 +106,7 @@ Item {
     // Pulse animation for all edge glows
     SequentialAnimation {
         id: edgePulse
-        running: dashboard.hasAlarms || dashboard.isWarningActive
+        running: alerts.hasAlarms || alerts.isWarningActive
         loops: Animation.Infinite
         NumberAnimation {
             targets: [edgeGlowLeft, edgeGlowRight, edgeGlowTop, edgeGlowBottom]
@@ -120,7 +120,7 @@ Item {
     NumberAnimation {
         targets: [edgeGlowLeft, edgeGlowRight, edgeGlowTop, edgeGlowBottom]
         property: "opacity"; to: 0; duration: 500
-        running: !dashboard.hasAlarms && !dashboard.isWarningActive
+        running: !alerts.hasAlarms && !alerts.isWarningActive
     }
 
     // ── Left alarm badge strip (warning icons like Tesla left column) ─────────
@@ -132,7 +132,7 @@ Item {
         z: 201
 
         Repeater {
-            model: dashboard.activeWarnings
+            model: alerts.activeWarnings
             delegate: Rectangle {
                 required property var modelData
                 width: 52; height: 18; radius: 9
@@ -503,7 +503,7 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right
         anchors.leftMargin: 80; anchors.rightMargin: 80
         height: 44; radius: 22
-        y: (dashboard.isWarningActive && !root._notifSuppressed) ? 6 : -50
+        y: (alerts.isWarningActive && !root._notifSuppressed) ? 6 : -50
         z: 300
         clip: false
 
@@ -524,21 +524,21 @@ Item {
         property int alarmIndex: 0
 
         Timer {
-            running: dashboard.isWarningActive && dashboard.activeWarnings.length > 1
+            running: alerts.isWarningActive && alerts.activeWarnings.length > 1
             interval: 2500; repeat: true
             onTriggered: notificationBar.alarmIndex =
-                (notificationBar.alarmIndex + 1) % dashboard.activeWarnings.length
+                (notificationBar.alarmIndex + 1) % alerts.activeWarnings.length
         }
 
         Connections {
-            target: dashboard
+            target: alerts
             function onWarningStatusChanged() {
-                if (!dashboard.isWarningActive) notificationBar.alarmIndex = 0
+                if (!alerts.isWarningActive) notificationBar.alarmIndex = 0
             }
         }
 
-        property var w: (dashboard.activeWarnings.length > notificationBar.alarmIndex)
-                        ? dashboard.activeWarnings[notificationBar.alarmIndex] : null
+        property var w: (alerts.activeWarnings.length > notificationBar.alarmIndex)
+                        ? alerts.activeWarnings[notificationBar.alarmIndex] : null
 
         Row {
             anchors.centerIn: parent
@@ -550,7 +550,7 @@ Item {
                 color: notificationBar._isAlarmBar ? "#E74C3C" : "#F39C12"
                 anchors.verticalCenter: parent.verticalCenter
                 SequentialAnimation on opacity {
-                    running: dashboard.isWarningActive; loops: Animation.Infinite
+                    running: alerts.isWarningActive; loops: Animation.Infinite
                     NumberAnimation { to: 1.0; duration: 400 }
                     NumberAnimation { to: 0.2; duration: 400 }
                 }
@@ -585,13 +585,13 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 6
         spacing: 6
-        y: dashboard.hasAcknowledgedAlarms ? 0 : parent.height
+        y: alerts.hasAcknowledgedAlarms ? 0 : parent.height
         z: 298
 
         Behavior on anchors.bottomMargin { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
         Repeater {
-            model: dashboard.activeWarnings
+            model: alerts.activeWarnings
             delegate: Rectangle {
                 required property var modelData
                 height: 16; width: badgeTxt.implicitWidth + 16; radius: 8
@@ -619,9 +619,9 @@ Item {
         // ALL overlays render full-screen — race flags AND messages (pit calls,
         // free text like "BOX IN 3 LAPS"). Messages show their content as the
         // headline (no "FLAG" wording); only true race flags say "<X> FLAG".
-        visible: dashboard.hasFlagOverlay
+        visible: alerts.hasFlagOverlay
 
-        property var    flag:     dashboard.activeFlagOverlay
+        property var    flag:     alerts.activeFlagOverlay
         property string flagType: (flag && flag.flag_type) ? flag.flag_type : ""
 
         // True race flags get the "<COLOR> FLAG" headline; everything else
@@ -825,8 +825,8 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        var f = dashboard.activeFlagOverlay
-                        if (f && f.id) dashboard.acknowledge_flag(f.id)
+                        var f = alerts.activeFlagOverlay
+                        if (f && f.id) alerts.acknowledge_flag(f.id)
                     }
                 }
             }
@@ -849,7 +849,7 @@ Item {
         // flagOverlay (as the headline). Kept disabled to preserve layout history.
         visible: false
 
-        property var flag: dashboard.activeFlagOverlay
+        property var flag: alerts.activeFlagOverlay
 
         color: "#1A2744"
 
@@ -914,8 +914,8 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 onClicked: {
-                    var f = dashboard.activeFlagOverlay
-                    if (f && f.id) dashboard.acknowledge_flag(f.id)
+                    var f = alerts.activeFlagOverlay
+                    if (f && f.id) alerts.acknowledge_flag(f.id)
                 }
             }
         }
@@ -925,10 +925,10 @@ Item {
     // Module selection + animation handler
     //----------------------------------------
     Connections {
-        target: dashboard
+        target: alerts
 
         function onWarningStatusChanged() {
-            var warnings = dashboard.activeWarnings
+            var warnings = alerts.activeWarnings
             var now = Date.now()
             var newNames = ({})
             for (var i = 0; i < warnings.length; i++) newNames[warnings[i].name] = true
@@ -943,6 +943,10 @@ Item {
             root._prevWarningNames = newNames
             root._updateNotifSuppression()
         }
+    }
+
+    Connections {
+        target: dashboard
 
         function onSelectionChanged() {
             var mods = root.modules
@@ -978,7 +982,7 @@ Item {
     // Re-check every 5 s while suppressed so the bar reappears once the cooldown expires.
     Timer {
         interval: 5000
-        running: dashboard.isWarningActive && root._notifSuppressed
+        running: alerts.isWarningActive && root._notifSuppressed
         repeat: true
         onTriggered: root._updateNotifSuppression()
     }
