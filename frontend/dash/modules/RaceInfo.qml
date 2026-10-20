@@ -9,7 +9,7 @@ Rectangle {
 
     property int sectionIndex: 0
 
-    function hasAdmin() { return typeof admin !== "undefined" }
+    function hasAdmin() { return typeof raceInfo !== "undefined" }
 
     // ── Time formatters ───────────────────────────────────────────────────────
 
@@ -50,13 +50,13 @@ Rectangle {
     }
 
     // ── Freshness ─────────────────────────────────────────────────────────────
-    // admin.now updates every 100 ms via adminStateChanged, so this recomputes
+    // raceInfo.now updates every 100 ms via raceInfoChanged, so this recomputes
     // smoothly without a separate QML Timer.
     property real freshness: {
         if (!root.hasAdmin()) return 0.0
-        if (!admin.lastPositionUpdateTs || admin.lastPositionUpdateTs === 0.0) return 0.0
-        var elapsed = admin.now - admin.lastPositionUpdateTs
-        return Math.max(0.0, 1.0 - elapsed / admin.positionDecayDuration)
+        if (!raceInfo.lastPositionUpdateTs || raceInfo.lastPositionUpdateTs === 0.0) return 0.0
+        var elapsed = raceInfo.now - raceInfo.lastPositionUpdateTs
+        return Math.max(0.0, 1.0 - elapsed / raceInfo.positionDecayDuration)
     }
 
     // Lerp: #2ECC71 (green, fresh) → #555555 (gray, stale)
@@ -97,15 +97,15 @@ Rectangle {
                 }
                 // Countdown to end of race (from device clock, survives restart).
                 Text {
-                    text: root.hasAdmin() ? root.fmtRace(admin.raceRemaining) : "06:00:00"
-                    color: root.hasAdmin() && admin.raceCountdownStarted
-                           ? (admin.raceRemaining > 0 ? "#2ECC71" : "#E74C3C")
+                    text: root.hasAdmin() ? root.fmtRace(raceInfo.raceRemaining) : "06:00:00"
+                    color: root.hasAdmin() && raceInfo.raceCountdownStarted
+                           ? (raceInfo.raceRemaining > 0 ? "#2ECC71" : "#E74C3C")
                            : "#FFFFFF"
                     font.pixelSize: 50; font.bold: true; font.family: "monospace"
                     // Blink when time is up
                     SequentialAnimation on opacity {
-                        running: root.hasAdmin() && admin.raceCountdownStarted
-                                 && admin.raceRemaining <= 0
+                        running: root.hasAdmin() && raceInfo.raceCountdownStarted
+                                 && raceInfo.raceRemaining <= 0
                         loops: Animation.Infinite
                         NumberAnimation { to: 0.35; duration: 600; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1.0;  duration: 600; easing.type: Easing.InOutSine }
@@ -138,8 +138,8 @@ Rectangle {
                         color: "#555"; font.pixelSize: 10; font.letterSpacing: 3; font.bold: true
                     }
                     Text {
-                        text: root.hasAdmin() && admin.targetLapTime > 0
-                              ? root.fmtLap3(admin.targetLapTime) : "—:—.———"
+                        text: root.hasAdmin() && raceInfo.targetLapTime > 0
+                              ? root.fmtLap3(raceInfo.targetLapTime) : "—:—.———"
                         color: "#4AA3FF"; font.pixelSize: 32; font.bold: true; font.family: "monospace"
                     }
                 }
@@ -155,8 +155,8 @@ Rectangle {
                         color: "#555"; font.pixelSize: 10; font.letterSpacing: 3; font.bold: true
                     }
                     Text {
-                        text: root.hasAdmin() && admin.bestLapTime > 0
-                              ? root.fmtLap3(admin.bestLapTime) : "—:—.———"
+                        text: root.hasAdmin() && raceInfo.bestLapTime > 0
+                              ? root.fmtLap3(raceInfo.bestLapTime) : "—:—.———"
                         color: "#2ECC71"; font.pixelSize: 32; font.bold: true; font.family: "monospace"
                     }
                 }
@@ -165,8 +165,8 @@ Rectangle {
             // "On target" tick — best is within 0.3 s of target, shown between the two
             Rectangle {
                 id: onTargetBadge
-                visible: root.hasAdmin() && admin.targetLapTime > 0 && admin.bestLapTime > 0
-                         && Math.abs(admin.bestLapTime - admin.targetLapTime) <= 0.3
+                visible: root.hasAdmin() && raceInfo.targetLapTime > 0 && raceInfo.bestLapTime > 0
+                         && Math.abs(raceInfo.bestLapTime - raceInfo.targetLapTime) <= 0.3
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 16
@@ -232,7 +232,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: {
                             if (!root.hasAdmin()) return "—"
-                            return admin.positionInClass > 0 ? "P" + admin.positionInClass : "—"
+                            return raceInfo.positionInClass > 0 ? "P" + raceInfo.positionInClass : "—"
                         }
                         color: "#FFFFFF"
                         font.pixelSize: 30; font.bold: true; font.family: "monospace"
@@ -242,7 +242,7 @@ Rectangle {
                     // Stale badge appears when bar is almost gone
                     Text {
                         visible: root.freshness < 0.08
-                                 && root.hasAdmin() && admin.lastPositionUpdateTs > 0
+                                 && root.hasAdmin() && raceInfo.lastPositionUpdateTs > 0
                         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         text: "STALE"
                         color: "#555555"; font.pixelSize: 8; font.letterSpacing: 2; font.bold: true
@@ -268,13 +268,13 @@ Rectangle {
                 anchors.fill: parent; anchors.topMargin: 8; spacing: 2
 
                 Text {
-                    text: root.hasAdmin() && admin.positionInClass > 1
-                          ? "GAP TO P" + (admin.positionInClass - 1) : "GAP AHEAD"
+                    text: root.hasAdmin() && raceInfo.positionInClass > 1
+                          ? "GAP TO P" + (raceInfo.positionInClass - 1) : "GAP AHEAD"
                     color: "#555"; font.pixelSize: 10; font.letterSpacing: 3; font.bold: true
                 }
                 Text {
-                    text: root.hasAdmin() && admin.gapAhead > 0
-                          ? "+" + Math.round(admin.gapAhead) + " s" : "—"
+                    text: root.hasAdmin() && raceInfo.gapAhead > 0
+                          ? "+" + Math.round(raceInfo.gapAhead) + " s" : "—"
                     color: "#F39C12"; font.pixelSize: 40; font.bold: true; font.family: "monospace"
                 }
             }
@@ -287,7 +287,7 @@ Rectangle {
         }
 
         // Section 5: Stint time — fills remaining space at the bottom.
-        // Placeholder for now; stint logic to be wired later (admin.stintElapsed).
+        // Placeholder for now; stint logic to be wired later (raceInfo.stintElapsed).
         Item {
             id: secStint
             anchors {
@@ -304,9 +304,9 @@ Rectangle {
                     color: "#555"; font.pixelSize: 10; font.letterSpacing: 3; font.bold: true
                 }
                 Text {
-                    text: root.hasAdmin() && admin.stintStarted
-                          ? root.fmtRace(admin.stintElapsedWall) : "0:00:00"
-                    color: root.hasAdmin() && admin.stintStarted ? "#FFFFFF" : "#666666"
+                    text: root.hasAdmin() && raceInfo.stintStarted
+                          ? root.fmtRace(raceInfo.stintElapsedWall) : "0:00:00"
+                    color: root.hasAdmin() && raceInfo.stintStarted ? "#FFFFFF" : "#666666"
                     font.pixelSize: 34; font.bold: true; font.family: "monospace"
                 }
             }
