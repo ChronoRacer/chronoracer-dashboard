@@ -9,15 +9,15 @@ Rectangle {
     property int sectionIndex: 0
 
     // The 6 channels shown, by key; `channels` = this car's list
-    // (dashboard.gaugeChannelsWith) plus saved keys the car lacks.
+    // (dash.gaugeChannelsWith) plus saved keys the car lacks.
     property var selectedSensors: []
     property var channels: []
-    property var cachedByKey: ({})   // live values by bus key (dashboard.sensorValuesByKey)
-    Component.onCompleted: { cachedByKey = dashboard.sensorValuesByKey(); applySlotConfig() }
+    property var cachedByKey: ({})   // live values by bus key (dash.sensorValuesByKey)
+    Component.onCompleted: { cachedByKey = dash.sensorValuesByKey(); applySlotConfig() }
 
     property bool menuActive: {
-        if (dashboard.gaugeMenuActive.length > sectionIndex) {
-            return dashboard.gaugeMenuActive[sectionIndex]
+        if (dash.gaugeMenuActive.length > sectionIndex) {
+            return dash.gaugeMenuActive[sectionIndex]
         }
         return false
     }
@@ -27,13 +27,13 @@ Rectangle {
 
     // Pit-wall mirror of this slot's menu: the 6 cells (current sensor names) + cursor.
     function reportMenu() {
-        if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
         var names = []
         for (var i = 0; i < selectedSensors.length; i++) {
             var p = profOf(selectedSensors[i])
             names.push(p ? p.name : String(selectedSensors[i]))
         }
-        dashboard.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "SIX DATA", "cells": names, "cell": menuSlotIndex })
+        dash.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "SIX DATA", "cells": names, "cell": menuSlotIndex })
     }
     onMenuActiveChanged: reportMenu()
     onMenuSlotIndexChanged: if (menuActive) reportMenu()
@@ -45,7 +45,7 @@ Rectangle {
     onSectionIndexChanged: applySlotConfig()
 
     function applySlotConfig() {
-        var configs = dashboard.slotConfigs
+        var configs = dash.slotConfigs
         if (!configs || configs.length <= sectionIndex) return
         var cfg = configs[sectionIndex]
         if (!cfg || !cfg.config) return
@@ -54,7 +54,7 @@ Rectangle {
             var keys = []
             for (var i = 0; i < 6; i++) {
                 var k = cfg.config.sensors[i]
-                keys.push(typeof k === "number" ? dashboard.keyForIndex(k) : String(k))
+                keys.push(typeof k === "number" ? dash.keyForIndex(k) : String(k))
             }
             selectedSensors = keys
         }
@@ -62,7 +62,7 @@ Rectangle {
     }
 
     function buildList() {
-        channels = dashboard.gaugeChannelsWith(selectedSensors)
+        channels = dash.gaugeChannelsWith(selectedSensors)
     }
 
     function profOf(key) {
@@ -366,15 +366,15 @@ Rectangle {
 
     Timer {
         interval: 50; running: true; repeat: true
-        onTriggered: cachedByKey = dashboard.sensorValuesByKey()
+        onTriggered: cachedByKey = dash.sensorValuesByKey()
     }
 
     Connections {
-        target: dashboard
+        target: dash
 
         function onButtonPressed(btn) {
-            if (dashboard.selectedSection !== root.sectionIndex) return
-            if (dashboard.dashboardLevel !== 3 || !menuActive) return
+            if (dash.selectedSection !== root.sectionIndex) return
+            if (dash.dashboardLevel !== 3 || !menuActive) return
 
             if (btn === "Up") {
                 root.menuSlotIndex = (root.menuSlotIndex - 1 + 6) % 6

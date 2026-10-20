@@ -13,20 +13,20 @@ Rectangle {
 
     // Pit-wall mirror of this slot's sensor menu (only while open).
     property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    property bool   _menuOpen: dashboard.gaugeMenuActive && dashboard.gaugeMenuActive.length > sectionIndex
-                               ? dashboard.gaugeMenuActive[sectionIndex] : false
+    property bool   _menuOpen: dash.gaugeMenuActive && dash.gaugeMenuActive.length > sectionIndex
+                               ? dash.gaugeMenuActive[sectionIndex] : false
     function reportMenu() {
-        if (!_menuOpen) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        if (!_menuOpen) { dash.report_ui("slot" + sectionIndex, null); return }
         var items = []
         for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
-        dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
+        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
     }
     on_MenuOpenChanged: reportMenu()
 
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
     property bool _hasVal: false   // fresh reading for the selected sensor
-    property var  cachedByKey: ({})  // live values by bus key (dashboard.sensorValuesByKey)
+    property var  cachedByKey: ({})  // live values by bus key (dash.sensorValuesByKey)
 
     // Live reading for a sensor-picker row ("—" when there is no fresh reading),
     // so the driver can compare sensors before choosing one.
@@ -65,20 +65,20 @@ Rectangle {
     readonly property real _r: Math.min(width, height) * 0.30
 
     // ── Fuel (animated at root level so Canvas can read it) ────────────────
-    property real  _fuelAnim:  dashboard.fuelMain
+    property real  _fuelAnim:  dash.fuelMain
     Behavior on _fuelAnim { NumberAnimation { duration: 800; easing.type: Easing.OutCubic } }
     property color _fuelColor: _fuelAnim > 25 ? "#29ABE2" : _fuelAnim > 10 ? "#F39C12" : "#E74C3C"
 
     // ── Init ───────────────────────────────────────────────────────────────
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
+        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
         _buildList()
         _applyConfig()
     }
 
     // This car's channels; a saved channel the car lacks is appended (available:false).
     function _buildList() {
-        sensorProfiles = dashboard.gaugeChannelsWith(selectedSensorKey !== "" ? [selectedSensorKey] : [])
+        sensorProfiles = dash.gaugeChannelsWith(selectedSensorKey !== "" ? [selectedSensorKey] : [])
         if (selectedSensorKey !== "")
             for (var j = 0; j < sensorProfiles.length; j++)
                 if (sensorProfiles[j].key === selectedSensorKey) { selectedProfileIndex = j; return }
@@ -89,7 +89,7 @@ Rectangle {
     onSectionIndexChanged: _applyConfig()
 
     function _applyConfig() {
-        var configs = dashboard.slotConfigs
+        var configs = dash.slotConfigs
         if (!configs || configs.length <= sectionIndex) return
         var cfg = configs[sectionIndex]
         if (!cfg || !cfg.config) return
@@ -122,7 +122,7 @@ Rectangle {
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
-            cachedByKey = dashboard.sensorValuesByKey()
+            cachedByKey = dash.sensorValuesByKey()
             if (!root._prof) return
             var v = cachedByKey[root._prof.key]
             root._hasVal = v !== undefined
@@ -349,8 +349,8 @@ Rectangle {
         color: "#0c0e14"
         radius: 16
         visible: {
-            if (!dashboard.gaugeMenuActive || dashboard.gaugeMenuActive.length <= sectionIndex) return false
-            return dashboard.gaugeMenuActive[sectionIndex]
+            if (!dash.gaugeMenuActive || dash.gaugeMenuActive.length <= sectionIndex) return false
+            return dash.gaugeMenuActive[sectionIndex]
         }
 
         Item {
@@ -463,12 +463,12 @@ Rectangle {
 
     // ── Connections ────────────────────────────────────────────────────────
     Connections {
-        target: dashboard
+        target: dash
         function onButtonPressed(btn) {
-            if (dashboard.selectedSection !== root.sectionIndex) return
-            var ma = dashboard.gaugeMenuActive
+            if (dash.selectedSection !== root.sectionIndex) return
+            var ma = dash.gaugeMenuActive
             if (!(ma && ma.length > sectionIndex && ma[sectionIndex])) return
-            if (dashboard.dashboardLevel !== 3) return
+            if (dash.dashboardLevel !== 3) return
             if (btn === "Up")
                 root.selectedProfileIndex = (root.selectedProfileIndex - 1 + sensorProfiles.length) % sensorProfiles.length
             else if (btn === "Down")

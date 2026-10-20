@@ -47,7 +47,7 @@ class Menu:
         self.gps.stop()
 
 
-def build_menu(*, bus, dashboard, alerts, driver_manager, registry, controls, state_store,
+def build_menu(*, bus, dash, alerts, driver_manager, registry, controls, state_store,
                 car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
@@ -64,12 +64,12 @@ def build_menu(*, bus, dashboard, alerts, driver_manager, registry, controls, st
     status = AppStatus(car_name, lambda: gps.last, state_store.get_sensor_timestamps, dict(channel_sources),
                        lambda: alerts.activeWarnings)
     deps = AppDeps(
-        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dashboard, alerts), status=status,
+        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alerts), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
         track_sources=[UsbTrackSource(media or RemovableMedia())], recorder=recorder, session_repo=session_repo,
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
-        profiles=DriverProfilesPort(dashboard, driver_manager),
-        layouts=DriverLayoutsPort(dashboard, driver_manager),
+        profiles=DriverProfilesPort(dash, driver_manager),
+        layouts=DriverLayoutsPort(dash, driver_manager),
         limits=RegistryLimitsPort(registry, controls),
         messages=DashboardMessagesPort(alerts),
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),

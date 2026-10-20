@@ -2,7 +2,7 @@
 Issue #2: after start a slot showed another slot's channel (middle gauge set to
 Fuel came up as RPM). Each real frontend/dash/modules/*.qml module is loaded the way
 DashView.qml loads it — Loader first, sectionIndex assigned in onLoaded,
-i.e. after the module's Component.onCompleted — against the real Dashboard.
+i.e. after the module's Component.onCompleted — against the real DashViewModel.
 Offscreen, no window.
 """
 import pathlib
@@ -11,8 +11,7 @@ import pytest
 from PySide6.QtCore import QObject, QUrl
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 
-import main
-from backend.viewmodels.alerts import AlertsViewModel
+from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
 from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
@@ -23,7 +22,7 @@ from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
 
-FRONTEND = pathlib.Path(__file__).resolve().parents[1] / "frontend"
+FRONTEND = pathlib.Path(__file__).resolve().parents[2] / "frontend"
 DASH = FRONTEND / "dash"
 
 # Slot i loads the module, then gets its index — as DashView's loaders do.
@@ -78,11 +77,9 @@ def _load(qapp, tmp_repo, module, configs):
     car = load_profile("corolla_hev", root=str(FRONTEND.parent), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay, store, charts = OverlayManager(bus, registry.thresholds()), StateStore(bus), ChartDataService(bus)
-    d = main.Dashboard(bus, store, overlay, dm, charts, registry=registry)
+    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry)
     engine = QQmlEngine()
-    engine.rootContext().setContextProperty("dashboard", d)
-    d.alerts = AlertsViewModel(bus, store, overlay, charts, registry)   # main() registers `alerts` beside it
-    engine.rootContext().setContextProperty("alerts", d.alerts)
+    engine.rootContext().setContextProperty("dash", d)
     d.gps = GpsViewModel(bus)   # MapSlot.qml reads the `gps` context property
     engine.rootContext().setContextProperty("gps", d.gps)
     comp = QQmlComponent(engine)

@@ -55,21 +55,6 @@ def test_set_limit_over_a_bad_entry_and_corrupt_file_keeps_other_cars(tmp_path):
     assert (tmp_path / "l.json").read_text() == "{not json"     # never overwrite what we couldn't read
 
 
-# Important 1 — the settings screen gets real (null) limits, not the gauge sentinel
-def test_settings_list_has_no_sentinel(qapp, tmp_repo):
-    import main
-    from backend.dash.chart_service import ChartDataService
-    from backend.dash.driver_manager import DriverManager
-    from backend.dash.overlay_manager import OverlayManager
-    from backend.data_bus.state_store import StateStore
-    bus = TelemetryBus()
-    reg = ChannelRegistry(_car(tmp_repo), poll_channels())
-    d = main.Dashboard(bus, StateStore(bus), OverlayManager(bus, reg.thresholds()), DriverManager(bus),
-                       ChartDataService(bus), registry=reg)
-    rpm = next(c for c in d.limitChannels() if c["key"] == "rpm")
-    assert rpm["warning"] is None and rpm["alarm"] is None
-
-
 # Important 4 — a skipped / second source does not publish the channel
 class _Pub:
     def __init__(self, bus, keys):

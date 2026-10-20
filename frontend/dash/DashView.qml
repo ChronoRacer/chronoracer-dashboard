@@ -4,7 +4,7 @@ import QtQuick.Controls 6.8
 Item {
     id: root
 
-    property bool dashboardReady: (typeof dashboard !== "undefined")
+    property bool dashReady: (typeof dash !== "undefined")
 
     readonly property var modules: [
         "modules/SingleGauge.qml",     // 0
@@ -173,7 +173,7 @@ Item {
                     width: 4
                     height: 5 + index * 4
                     radius: 1
-                    color: index < dashboard.signalStrength ? "#FFFFFF" : "#333"
+                    color: index < dash.signalStrength ? "#FFFFFF" : "#333"
                     anchors.bottom: parent.bottom
                 }
             }
@@ -181,7 +181,7 @@ Item {
 
         Rectangle {
             width: 8; height: 8; radius: 4
-            color: dashboard.serverConnected ? "#2ECC71" : "#E74C3C"
+            color: dash.serverConnected ? "#2ECC71" : "#E74C3C"
             anchors.verticalCenter: parent.verticalCenter
         }
     }
@@ -199,8 +199,8 @@ Item {
             width: parent.width / 3 - 5
             height: parent.height
             color: "#171920"
-            border.color: (dashboardReady && dashboard.dashboardLevel === 2
-                           && dashboard.selectedSection === 0) ? "#29ABE2" : "#1f2129"
+            border.color: (dashReady && dash.dashboardLevel === 2
+                           && dash.selectedSection === 0) ? "#29ABE2" : "#1f2129"
             border.width: 1
             radius: 16
             clip: true
@@ -242,7 +242,7 @@ Item {
                         loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
                         loaderLeftAnim.source = ""
                         sectionLeft._animating = false
-                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dash.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -260,7 +260,7 @@ Item {
                         loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
                         loaderLeftAnim.source = ""
                         sectionLeft._animating = false
-                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dash.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderLeft._swapping = true
                         loaderLeft.source = newSrc
@@ -302,8 +302,8 @@ Item {
             width: parent.width / 3 - 5
             height: parent.height
             color: "#171920"
-            border.color: (dashboardReady && dashboard.dashboardLevel === 2
-                           && dashboard.selectedSection === 1) ? "#29ABE2" : "#1f2129"
+            border.color: (dashReady && dash.dashboardLevel === 2
+                           && dash.selectedSection === 1) ? "#29ABE2" : "#1f2129"
             border.width: 1
             radius: 16
             clip: true
@@ -345,7 +345,7 @@ Item {
                         loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
                         loaderMiddleAnim.source = ""
                         sectionMiddle._animating = false
-                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dash.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -363,7 +363,7 @@ Item {
                         loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
                         loaderMiddleAnim.source = ""
                         sectionMiddle._animating = false
-                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dash.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderMiddle._swapping = true
                         loaderMiddle.source = newSrc
@@ -401,8 +401,8 @@ Item {
             width: parent.width / 3 - 5
             height: parent.height
             color: "#171920"
-            border.color: (dashboardReady && dashboard.dashboardLevel === 2
-                           && dashboard.selectedSection === 2) ? "#29ABE2" : "#1f2129"
+            border.color: (dashReady && dash.dashboardLevel === 2
+                           && dash.selectedSection === 2) ? "#29ABE2" : "#1f2129"
             border.width: 1
             radius: 16
             clip: true
@@ -444,7 +444,7 @@ Item {
                         loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
                         loaderRightAnim.source = ""
                         sectionRight._animating = false
-                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dash.layout_changed()   // pit-wall mirror: module now really on screen
                     }
                 }
             }
@@ -462,7 +462,7 @@ Item {
                         loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
                         loaderRightAnim.source = ""
                         sectionRight._animating = false
-                        dashboard.layout_changed()   // pit-wall mirror: module now really on screen
+                        dash.layout_changed()   // pit-wall mirror: module now really on screen
                     } else {
                         loaderRight._swapping = true
                         loaderRight.source = newSrc
@@ -946,13 +946,13 @@ Item {
     }
 
     Connections {
-        target: dashboard
+        target: dash
 
         function onSelectionChanged() {
             var mods = root.modules
             var n    = mods.length
-            if (dashboard.sectionSensorSelection.length < 3) return
-            var s    = dashboard.sectionSensorSelection
+            if (dash.sectionSensorSelection.length < 3) return
+            var s    = dash.sectionSensorSelection
             var prev = root._prevSel
 
             for (var i = 0; i < 3; i++) {
@@ -975,7 +975,7 @@ Item {
         }
 
         function onActiveProfileChanged() {
-            console.log("Profile changed to: " + dashboard.activeProfileName)
+            console.log("Profile changed to: " + dash.activeProfileName)
         }
     }
 

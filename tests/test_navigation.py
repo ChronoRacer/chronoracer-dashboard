@@ -255,8 +255,8 @@ def test_payload_rejects_an_unknown_mode():
 
 
 # ── takeover_ok_consumes (Task 9 fix round 2) ────────────────────────────────
-# Plain ints standing in for main.py's LEVEL_* constants (kept decoupled from
-# main.py — this module must stay importable/testable without Qt). NORMAL=1,
+# Plain ints standing in for the LEVEL_* constants (backend/viewmodels/levels.py;
+# kept decoupled from the view models — this module must stay importable/testable without Qt). NORMAL=1,
 # SECTION=2, GAUGE_MENU=3; the rest are legacy-overlay levels (Settings=25,
 # sensor list=5, driver profile=26, driver messages=27, GPS map=28) — a
 # driver in ANY of these already has a real, visible thing under their
@@ -419,14 +419,14 @@ def test_handle_button_snapshots_the_menu_level_before_dispatching_the_press():
     """The ordering the replay tests above depend on, guarded at the source.
 
     Everything else here is a pure function, so nothing in this file can
-    notice if `main.handle_button` starts reading `_gaugeMenuLevel` *after*
+    notice if `DashViewModel.handle_button` starts reading `_gaugeMenuLevel` *after*
     `buttonPressed.emit()` — by then the QML module has already moved, and
     Cancel on level 2 would close the whole menu instead of stepping back
     to the style level. This is a crude check for a real regression that no
     behavioural test can reach without a full Qt/QML dashboard.
     """
     from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "main.py").read_text()
+    src = (Path(__file__).resolve().parents[1] / "backend" / "viewmodels" / "dash.py").read_text()
     snapshot = src.index("menu_level = self._gaugeMenuLevel")
     emit = src.index("self.buttonPressed.emit(button)")
     assert snapshot < emit, "the menu level must be snapshotted before buttonPressed.emit"

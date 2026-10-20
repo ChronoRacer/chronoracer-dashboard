@@ -1,4 +1,4 @@
-import pathlib, pytest
+import pathlib, time, pytest
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.dash.chart_service import ChartDataService
@@ -60,6 +60,7 @@ def test_alert_changes_ask_the_dash_to_republish(alerts):
     _, vm, overlay, published, _ = alerts
     vm.tick()                                        # verdict settles at calm: nothing to republish
     assert published == []
+    vm._verdict_last_ts = time.time()                # verdict "just ran": the tick below stays inside its 0.5 s
     overlay.push_flag("pit", "Box now", source="admin")
     vm.tick()                                        # the verdict waits out its 0.5 s
     assert published == [1]
