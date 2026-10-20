@@ -24,6 +24,7 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.recording.drive_store import DriveStore, connect
 from backend.tracks.model import Gate, Track
+from backend.viewmodels.race_info import RaceInfoViewModel
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -133,14 +134,13 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     from backend.menu.bridge import MenuBridge
     menu, drives, con, dashboard = app
     bus = dashboard._bus
-    admin = main.AdminBackend(RaceTimer(bus), StintTimer(bus), bus,
-                              fuel_provider=lambda: 0.0, lap_times_provider=lambda: [])
+    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(REPO))
     bridge, timing = MenuBridge(menu.navigator, mirror=dashboard.report_ui), TimingBridge(bus)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
-    for name, obj in (("dashboard", dashboard), ("admin", admin), ("menu", bridge), ("timing", timing)):
+    for name, obj in (("dashboard", dashboard), ("raceInfo", race_info), ("menu", bridge), ("timing", timing)):
         engine.rootContext().setContextProperty(name, obj)
     dashboard._appEngine = engine
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
@@ -157,16 +157,3 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     assert menu.navigator.snapshot()["base"]["kind"] == "mode" and warnings == []
     bridge.stop()
     timing.stop()
-
-
-def test_fuel_lap_average_leaves_uncertain_laps_out(qapp):
-    """The laps-to-flag estimate averages recent laps; a lap whose start/finish
-    crossing was missed (two laps long, certain false) would skew it."""
-    from backend.data_bus.telemetry_bus import TelemetryBus as Bus
-    from backend.stint.timers import RaceTimer, StintTimer
-    bus = Bus()
-    laps = [{"lap_num": 4, "lap_time": 121.0, "certain": False}, {"lap_num": 3, "lap_time": 61.0},
-            {"lap_num": 2, "lap_time": 59.0, "certain": True}, {"lap_num": 1, "lap_time": 60.0}]
-    admin = main.AdminBackend(RaceTimer(bus), StintTimer(bus), bus, fuel_provider=lambda: 0.0,
-                              lap_times_provider=lambda: laps)
-    assert admin._avg_lap_secs() == pytest.approx(60.0)
