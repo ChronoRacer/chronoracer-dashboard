@@ -25,6 +25,7 @@ from backend.controls.commands import menu_action as menu_action_rule
 from backend.dash.ui_settings import load_ui_settings, save_ui_settings
 from backend.dash.display_state import build_display_state
 from backend.stint.stopdetect import StopDetector, fresh_speed
+from backend.timing.parse import parse_lap_seconds, parse_signed_seconds
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
@@ -1909,61 +1910,6 @@ class Dashboard(QObject):
         self.lapTimingChanged.emit()
 
 
-def _parse_lap_seconds(data):
-    """Parse a lap time into float seconds from a number, a dict
-    {seconds|ms|time|body}, or a 'M:SS.t' / 'SS.t' string. None if unparseable."""
-    if isinstance(data, dict):
-        for k in ("seconds", "time", "body"):
-            if data.get(k) is not None:
-                data = data[k]
-                break
-        else:
-            if data.get("ms") is not None:
-                try:
-                    return max(0.0, float(data["ms"]) / 1000.0)
-                except (TypeError, ValueError):
-                    return None
-            return None
-    if isinstance(data, bool):
-        return None
-    if isinstance(data, (int, float)):
-        return max(0.0, float(data))
-    if isinstance(data, str):
-        s = data.strip()
-        try:
-            if ":" in s:
-                mm, rest = s.split(":", 1)
-                return max(0.0, float(mm) * 60.0 + float(rest))
-            return max(0.0, float(s))
-        except (TypeError, ValueError):
-            return None
-    return None
-
-
-def _parse_signed_seconds(data):
-    """Parse a SIGNED duration into float seconds: number, or '±M:SS' / '±SS'
-    string (leading +/- honored). None if unparseable. Unlike _parse_lap_seconds
-    this keeps the sign (corrections can be negative)."""
-    if isinstance(data, bool):
-        return None
-    if isinstance(data, (int, float)):
-        return float(data)
-    if isinstance(data, str):
-        s = data.strip()
-        neg = s.startswith("-")
-        s = s.lstrip("+-").strip()
-        try:
-            if ":" in s:
-                mm, rest = s.split(":", 1)
-                v = float(mm) * 60.0 + float(rest)
-            else:
-                v = float(s)
-            return -v if neg else v
-        except (TypeError, ValueError):
-            return None
-    return None
-
-
 class AdminBackend(QObject):
     """
     Race/stint/pit timers, flags, position and lap tracking for the driver dash
@@ -2236,11 +2182,11 @@ class AdminBackend(QObject):
                     try: secs = float(body["remaining_ms"]) / 1000.0
                     except (TypeError, ValueError): secs = None
                 elif body.get("remaining_s") is not None:
-                    secs = _parse_lap_seconds(body.get("remaining_s"))
+                    secs = parse_lap_seconds(body.get("remaining_s"))
                 else:
-                    secs = _parse_lap_seconds(body)
+                    secs = parse_lap_seconds(body)
             else:
-                secs = _parse_lap_seconds(body)   # number or "H:MM:SS"
+                secs = parse_lap_seconds(body)   # number or "H:MM:SS"
             if secs is not None:
                 QMetaObject.invokeMethod(self, "setRaceRemaining",
                                          Qt.QueuedConnection, Q_ARG(float, secs))
@@ -2277,7 +2223,7 @@ class AdminBackend(QObject):
     def _on_target_lap(self, topic, data):
         """Bus callback for a server-pushed target lap (pit-wall link thread).
         Accepts a number (seconds), {seconds|ms|time}, or a 'M:SS.t' string."""
-        secs = _parse_lap_seconds(data)
+        secs = parse_lap_seconds(data)
         if secs is not None:
             QMetaObject.invokeMethod(
                 self, "setTargetLapTime", Qt.QueuedConnection, Q_ARG(float, secs)
@@ -2285,7 +2231,7 @@ class AdminBackend(QObject):
 
     def _on_best_lap(self, topic, data):
         """Bus callback for a server-pushed best lap (pit-wall link thread)."""
-        secs = _parse_lap_seconds(data)
+        secs = parse_lap_seconds(data)
         if secs is not None:
             QMetaObject.invokeMethod(
                 self, "setBestLapTime", Qt.QueuedConnection, Q_ARG(float, secs)
@@ -2308,7 +2254,7 @@ class AdminBackend(QObject):
 
     def _on_gap_ahead(self, topic, data):
         """Bus callback for a server-pushed gap to the car ahead (seconds)."""
-        secs = _parse_lap_seconds(data)
+        secs = parse_lap_seconds(data)
         if secs is not None:
             QMetaObject.invokeMethod(
                 self, "setGapAhead", Qt.QueuedConnection, Q_ARG(float, secs)
@@ -2531,7 +2477,7 @@ class AdminBackend(QObject):
         elif action == "reset":
             QMetaObject.invokeMethod(self, "resetStint", Qt.QueuedConnection)
         elif action == "set":
-            secs = _parse_lap_seconds(data.get("body"))  # unsigned "M:SS"/number
+            secs = parse_lap_seconds(data.get("body"))  # unsigned "M:SS"/number
             if secs is not None:
                 QMetaObject.invokeMethod(self, "setStintElapsed",
                                          Qt.QueuedConnection, Q_ARG(float, secs))
@@ -2539,13 +2485,13 @@ class AdminBackend(QObject):
             body = data.get("body")
             # {adjust: N} = relative nudge; number / "±M:SS" / {set: N} = absolute
             if isinstance(body, dict) and body.get("adjust") is not None:
-                secs = _parse_signed_seconds(body.get("adjust"))
+                secs = parse_signed_seconds(body.get("adjust"))
                 if secs is not None:
                     QMetaObject.invokeMethod(self, "adjustStintCorrection",
                                              Qt.QueuedConnection, Q_ARG(float, secs))
             else:
                 val = body.get("set") if isinstance(body, dict) else body
-                secs = _parse_signed_seconds(val)
+                secs = parse_signed_seconds(val)
                 if secs is not None:
                     QMetaObject.invokeMethod(self, "setStintCorrection",
                                              Qt.QueuedConnection, Q_ARG(float, secs))
