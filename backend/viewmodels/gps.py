@@ -347,7 +347,7 @@ class GpsViewModel(QObject):
         self._gpsLapTimes.insert(0, data)
         if len(self._gpsLapTimes) > 200:
             self._gpsLapTimes = self._gpsLapTimes[:200]
-        self._lapStartTs     = time.monotonic()   # duration anchor (see update_data)
+        self._lapStartTs     = time.monotonic()   # duration anchor (see tick())
         self._currentSector  = 0
         QMetaObject.invokeMethod(self, "_emit_lap_timing_changed", Qt.QueuedConnection)
 
@@ -355,7 +355,7 @@ class GpsViewModel(QObject):
         # Official race start (pit wall's race_set for a NEW race — see
         # RaceInfoViewModel.setRaceRemaining): clear the dash lap display so laps
         # count from 1. Resends of the same race after a reconnect don't fire this.
-        print("[Dashboard] race started → lap display reset", flush=True)
+        print("[GpsViewModel] race started → lap display reset", flush=True)
         self._lapCount       = 0
         self._currentLapTime = 0.0
         self._lastLapTime    = 0.0

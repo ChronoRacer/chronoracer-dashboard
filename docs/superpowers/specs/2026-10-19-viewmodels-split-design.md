@@ -1,6 +1,6 @@
 # Podział `main.py` na view modele
 
-Data: 2026-10-19. Status: projekt do zatwierdzenia.
+Data: 2026-10-19. Status: zrealizowany 2026-10-20 (gałąź viewmodels-split).
 
 Decyzje podjęte przez autora dokumentu bez konsultacji są oznaczone "Mój wybór".
 
@@ -56,6 +56,8 @@ Cel: po refaktorze każdy plik ma jedną klasę o nazwie kończącej się na
 | `alerts.py` | `AlertsViewModel` | `alerts` | `DashView.qml` | ostrzeżenia (`activeWarnings`, `isWarningActive`, `check_warnings`, `acknowledge_warning`, `cycle_warnings`), alarmy, flagi i overlay (`activeFlagOverlay`, `hasFlagOverlay`, `acknowledge_flag`), przejęcie (`takeoverState`, `takeoverAckFlash`, `_ack_expired_takeover`), inbox (`inbox`, `inbox_mark_done`, `clear_inbox`, `post_driver_message`, `ack_pending`), werdykt (`verdictLevel`, `verdictText`, `verdictKey`, `_recompute_verdict`), `stopChecklist` i `pitStopSecs` (okno zjazdu nad inboxem), własny timer odświeżania alarmów |
 | `gps.py` | `GpsViewModel` | `gps` | `MapSlot.qml` | pozycja i fix (`currentLat`, `currentLon`, `gpsFix`, `gpsQuality`, `gpsSats`, `gpsHdop`, `gpsSpeed`, `gpsHeading`, `gpsAltitude`), dystans i delta, okrążenia i sektory (`lapCount`, `lastLapTime`, `bestLapTime`, `currentLapTime`, `currentSector`, `lastSectorTime`, `gpsLapTimes`, `gpsLastCrossings`), replay (`replayActive`, `replayProgress`, `getSessionFiles`, `startReplay`, `stopReplay`, `ReplayService`), handlery `_on_gps_*`, `_on_lap_completed`, `_on_race_started`, `_on_sector_crossed`, `_on_crossing_debug`, `_on_replay_*` |
 | `race_info.py` | `RaceInfoViewModel` | `raceInfo` | `RaceInfo.qml` | cały dzisiejszy `AdminBackend` bez zmian w logice; sygnał `adminStateChanged` zmienia nazwę na `raceInfoChanged` |
+
+`DashView` w `frontend/DashWindow.qml` ma `id: dashView`, bo id `dash` przesłaniałoby context property `dash`.
 
 Helpery modułowe z `main.py`:
 
@@ -147,6 +149,8 @@ katalogu aplikacji. Po przeprowadzce do `backend/viewmodels/` ta sama linia
 wskazywałaby inny katalog. `RaceInfoViewModel` dostaje `root: str` w
 konstruktorze (bootstrap już ma `root`) i liczy ścieżkę od niego. To samo
 sprawdzić dla każdego `os.path.dirname(__file__)` w przenoszonym kodzie.
+
+`backend/app/bootstrap.py` eksponuje `ROOT` (katalog aplikacji), z którego korzystają testy.
 
 ### QML
 

@@ -1,9 +1,9 @@
-"""AckFlash — timed True/False flag backing `Dashboard.takeoverAckFlash`
+"""AckFlash — timed True/False flag backing `AlertsViewModel.takeoverAckFlash`
 (R31's "po OK: 1,2 s pole fresh z POTWIERDZONE"). Framework-independent (no
 Qt import) so it's unit-testable on its own, without wiring a real/Fake
-Dashboard: `trigger(now)` starts the window, `active(now)` reports whether
+AlertsViewModel: `trigger(now)` starts the window, `active(now)` reports whether
 `now` still falls inside `duration` seconds of the most recent trigger.
-`main.py` wraps one instance as `Dashboard.takeoverAckFlash`, calling
+`backend/viewmodels/alerts.py` wraps one instance as `AlertsViewModel.takeoverAckFlash`, calling
 `trigger()` from `acknowledge_flag` and polling `active()` from the existing
 100 ms-ish sensor timer (`update_data`) to know when to emit the property's
 notify signal — no new timer is introduced for this.

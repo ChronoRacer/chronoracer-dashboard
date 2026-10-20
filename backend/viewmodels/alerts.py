@@ -339,7 +339,7 @@ class AlertsViewModel(QObject):
         if v != self._verdict:
             self._verdict = v; self.verdictChanged.emit(); self._request_display_publish()
 
-    # ---------- THE DASH'S SIDE (injected into main.Dashboard) ----------
+    # ---------- THE DASH'S SIDE (injected into DashViewModel) ----------
     def consume_button(self, button: str) -> bool:
         """Whether an active alarm/flag/takeover takes this press: then it
         must NOT leak to the modules, so the dash asks before buttonPressed."""

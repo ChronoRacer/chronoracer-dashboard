@@ -1,6 +1,6 @@
 """stopdetect.py — pure state machine that decides when the car has stopped
 in the pits/paddock (auto-enter Zjazd) and when it has driven off again
-(auto-exit). No Qt, no clock of its own — the caller (`main.Dashboard.
+(auto-exit). No Qt, no clock of its own — the caller (`DashViewModel.
 update_data`) supplies `speed_kmh`/`stint_started`/`now` every tick and acts
 on the returned transition. See task-11-brief.md / spec R38.
 """
@@ -10,17 +10,17 @@ def fresh_speed(values: dict, stamps: dict, now: float, stale_after: float):
     """`values["speed"]` if it's present *and* still fresh
     (its `stamps` entry no older than `stale_after` seconds), else `None`.
 
-    `StateStore.get_sensor_values()` (what `Dashboard.update_data` reads
+    `StateStore.get_sensor_values()` (what `DashViewModel.update_data` reads
     every tick) never expires a key on its own — an OBD hiccup that stops
     updating `speed` would otherwise leave `StopDetector` seeing
     a frozen, possibly-nonzero last reading forever, so the car could sit at
     a real standstill and never auto-enter Zjazd. This applies the exact
-    same per-key staleness rule `Dashboard.sensorValuesByKey`/`update_data`'s
+    same per-key staleness rule `DashViewModel.sensorValuesByKey`/`update_data`'s
     own `avail` computation already uses (`now - stamp <= stale_after`), just
     for this one key — `stale_after` is the caller's own
     `_sensor_stale_after("speed")`, not recomputed here, so this
     module stays a plain function of its arguments with no knowledge of
-    main.py's per-key staleness table."""
+    backend/channels/stale.py's per-key staleness table."""
     key = "speed"
     if key not in values:
         return None

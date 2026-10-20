@@ -194,7 +194,7 @@ def _p_button(v, ctx):
 
 
 def _p_passthrough(v, ctx):
-    """Lap/gap times: AdminBackend parses the many accepted formats itself, so
+    """Lap/gap times: RaceInfoViewModel parses the many accepted formats itself, so
     the value is delivered unchanged; only a missing value is rejected."""
     return v
 

@@ -270,8 +270,8 @@ class RaceInfoViewModel(QObject):
         action = str(data.get("action") or "").lower()
         if action == "clear":
             QMetaObject.invokeMethod(self, "clearRace", Qt.QueuedConnection)
-            # RaceInfoViewModel has no reference to Dashboard, so hand the driver
-            # inbox clear off over the bus instead (Dashboard subscribes to
+            # RaceInfoViewModel has no reference to the dash, so hand the driver
+            # inbox clear off over the bus instead (AlertsViewModel subscribes to
             # event/inbox_clear and marshals it to clear_inbox()).
             self._bus.publish("event/inbox_clear", {})
         elif action == "set":
@@ -465,7 +465,7 @@ class RaceInfoViewModel(QObject):
     # ── Derived: laps to flag / fuel laps left ──────────────────────────────────
     def _avg_lap_secs(self) -> float:
         """Average of the last 5 completed lap times (from the lap_times_provider
-        callback, newest-first — see Dashboard.gpsLapTimes), falling back to
+        callback, newest-first — see GpsViewModel.gpsLapTimes), falling back to
         targetLapTime, or 0 if neither is known. An uncertain lap (a missed
         start/finish crossing can make it two laps long) is left out."""
         laps = self._lap_times_provider() if self._lap_times_provider else None

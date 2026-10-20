@@ -1,6 +1,6 @@
 """display_state.py — assembles the full driver-dash snapshot published on
 event/display_state (for a pit-wall mirror). Pulled out of
-Dashboard._build_display_state so it can be unit tested without a QML engine.
+DashViewModel._build_display_state so it can be unit tested without a QML engine.
 
 The legacy keys (driver/configIndex/.../availableConfigs) are the original
 pit-wall-mirror contract, unchanged. The Konsola fields (mode/view/verdict/

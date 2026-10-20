@@ -922,7 +922,7 @@ Item {
     }
 
     //----------------------------------------
-    // Module selection + animation handler
+    // Alarm cooldown handler
     //----------------------------------------
     Connections {
         target: alerts
@@ -945,6 +945,9 @@ Item {
         }
     }
 
+    //----------------------------------------
+    // Module selection + animation handler
+    //----------------------------------------
     Connections {
         target: dash
 
