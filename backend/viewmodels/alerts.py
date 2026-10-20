@@ -75,7 +75,7 @@ class AlertsViewModel(QObject):
         # instead — marshalled to the GUI thread (see _on_inbox_clear).
         bus.subscribe("event/inbox_clear", self._on_inbox_clear)
 
-        # Alarm/flag polling (formerly part of Dashboard.update_data).
+        # Alarm/flag polling (split out of the old Dashboard.update_data tick).
         self.timer = QTimer()
         self.timer.timeout.connect(self.tick)
         self.timer.start(42)

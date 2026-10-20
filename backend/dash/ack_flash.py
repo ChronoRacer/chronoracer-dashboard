@@ -4,8 +4,8 @@ Qt import) so it's unit-testable on its own, without wiring a real/Fake
 AlertsViewModel: `trigger(now)` starts the window, `active(now)` reports whether
 `now` still falls inside `duration` seconds of the most recent trigger.
 `backend/viewmodels/alerts.py` wraps one instance as `AlertsViewModel.takeoverAckFlash`, calling
-`trigger()` from `acknowledge_flag` and polling `active()` from the existing
-100 ms-ish sensor timer (`update_data`) to know when to emit the property's
+`trigger()` from `acknowledge_flag` and polling `active()` from
+`AlertsViewModel.tick()` at 42 ms to know when to emit the property's
 notify signal — no new timer is introduced for this.
 """
 

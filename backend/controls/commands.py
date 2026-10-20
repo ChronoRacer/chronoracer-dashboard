@@ -203,7 +203,7 @@ def takeover_ok_consumes(level: int, has_flag_overlay: bool, takeover_pending: b
     """Whether OK/Cancel should be consumed by DashViewModel's
     "ack a still-pending takeover whose OverlayManager entry already
     auto-expired" fallback (task-9 fix round 2), pulled out of
-    main.handle_button so it's unit testable without Qt.
+    `AlertsViewModel.consume_button` (formerly `Dashboard.handle_button`) so it's unit testable without Qt.
 
     Only True when the takeover is actually the *visible top layer*: no
     flag overlay already up (that's handled by a separate branch before

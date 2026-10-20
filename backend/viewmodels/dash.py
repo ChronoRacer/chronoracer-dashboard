@@ -468,8 +468,8 @@ class DashViewModel(QObject):
             stint_started = bool(self._stint_started())
             transition = self._stop_detector.update(speed, stint_started, now)
             if transition == "enter":
-                self._on_stop_entered()    # stopChecklist's window moves to this stop
                 self.set_view("stop")
+                self._on_stop_entered()    # stopChecklist's window moves to this stop
             elif transition == "exit":
                 self.set_view("overview")
         except Exception as e:
@@ -917,7 +917,7 @@ class DashViewModel(QObject):
         try:
             self._bus.publish("event/display_state", self._build_display_state())
         except Exception as e:
-            print(f"[Dashboard] display_state publish error: {e}")
+            print(f"[DashViewModel] display_state publish error: {e}")
 
     def _schedule_display_publish(self) -> None:
         """Coalesced publish for high-rate cursor changes (one frame per burst)."""
