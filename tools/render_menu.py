@@ -13,7 +13,7 @@ run that tool with no arguments for the list); --timing is a key of its TIMING
 (`race`, `race_waiting`, `race_new_best`).
 
 `--window` renders the whole frontend/DashWindow.qml instead: the REAL gauge dash
-(main.Dashboard with the Corolla's channels and a few sample values, in a
+(DashViewModel with the Corolla's channels and a few sample values, in a
 throw-away directory so no device file is touched), the race strip fed from
 the --timing state, and the menu on top — how a drive or a race looks.
 `--strict` exits 2 when QML reported any warning (the PNG is still written).
@@ -46,7 +46,7 @@ SAMPLE_VALUES = {"rpm": 3420.0, "speed": 112.0, "coolant_temp": 92.0, "oil_temp"
 
 
 def _render_window(args, state, width, height):
-    """The whole window with the real Dashboard, offscreen (see --window)."""
+    """The whole window with the real DashViewModel, offscreen (see --window)."""
     import os
     import tempfile
     from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -59,7 +59,11 @@ def _render_window(args, state, width, height):
     register_fonts(str(REPO))
     os.chdir(tempfile.mkdtemp(prefix="render_shell_"))          # DriverManager & co. write cwd-relative files
 
-    import main
+    from backend.app.bootstrap import context_properties
+    from backend.viewmodels.alerts import AlertsViewModel
+    from backend.viewmodels.dash import DashViewModel
+    from backend.viewmodels.gps import GpsViewModel
+    from backend.viewmodels.race_info import RaceInfoViewModel
     from backend.cars.profile import load_profile
     from backend.channels.registry import ChannelRegistry
     from backend.dash.chart_service import ChartDataService
@@ -74,10 +78,22 @@ def _render_window(args, state, width, height):
     store = StateStore(bus)
     car = load_profile("corolla_hev", root=str(REPO), limits_path="car_limits.json")
     registry = ChannelRegistry(car, poll_channels())
-    dash = main.Dashboard(bus, store, OverlayManager(bus, registry.thresholds()), DriverManager(bus),
-                          ChartDataService(bus), registry=registry)
-    admin = main.AdminBackend(RaceTimer(bus), StintTimer(bus), bus,
-                              fuel_provider=lambda: 0.0, lap_times_provider=lambda: [])
+    overlay, dm, chart_service = OverlayManager(bus, registry.thresholds()), DriverManager(bus), ChartDataService(bus)
+    alerts = AlertsViewModel(bus, store, overlay, chart_service, registry,
+                             dashboard_level=lambda: dash.dashboardLevel,
+                             active_profile=lambda: dash.activeProfileName,
+                             request_display_publish=lambda: dash._schedule_display_publish())
+    dash = DashViewModel(bus, store, overlay, dm, chart_service, registry=registry,
+                         consume_button=alerts.consume_button,
+                         recall_warning_pending=alerts.recall_warning_pending,
+                         recall_warning=alerts.recall_warning,
+                         alerts_snapshot=alerts.snapshot,
+                         stint_started=lambda: race_info.stintStarted,
+                         on_stop_entered=alerts.stop_entered)
+    gps = GpsViewModel(bus)
+    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(REPO),
+                                  fuel=lambda: dash.fuelMain,
+                                  lap_times=lambda: gps.gpsLapTimes)
     for key, value in SAMPLE_VALUES.items():
         bus.publish(f"sensor/{key}", value)
 
@@ -115,9 +131,10 @@ def _render_window(args, state, width, height):
     engine.warnings.connect(lambda errs: warnings.extend(errs))
     menu, timing = FakeMenu(state), FakeTiming()
     ctx = engine.rootContext()
-    for name, obj in (("dashboard", dash), ("admin", admin), ("menu", menu), ("timing", timing)):
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
+                                        menu=menu, timing=timing).items():
         ctx.setContextProperty(name, obj)
-    dash._appEngine = engine
+    dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     if not engine.rootObjects():
         print("[render_menu] frontend/DashWindow.qml did not load", file=sys.stderr)
