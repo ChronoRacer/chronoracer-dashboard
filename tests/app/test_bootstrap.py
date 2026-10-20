@@ -5,11 +5,12 @@ it starts on the main menu with nothing recording and the lap timer
 disarmed; a drive opens a session and leaving it — or shutting the app down
 — closes it; a race arms the timer with the chosen track.
 """
+import os
 import pathlib
 
 import pytest
 
-import main  # noqa: F401 — main.py still imports cleanly; nothing else here runs main()
+from backend.app.bootstrap import context_properties
 from backend.app.wiring import build_menu
 from backend.cars.catalog import CarCatalog
 from backend.cars.profile import load_profile
@@ -29,7 +30,7 @@ from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
 from backend.viewmodels.race_info import RaceInfoViewModel
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
 class NoMedia:
@@ -134,6 +135,11 @@ def test_a_race_arms_the_timer_with_the_track(app):
     assert not menu.timer.armed
 
 
+def test_root_is_the_app_directory():
+    from backend.app.bootstrap import ROOT
+    assert os.path.isfile(os.path.join(ROOT, "main.py")) and os.path.isdir(os.path.join(ROOT, "frontend"))
+
+
 def test_window_loads_the_way_main_loads_it(app, qapp):
     """frontend/DashWindow.qml with the import path and the context
     properties main() gives it (review 2026-10-07: without the import path
@@ -153,8 +159,8 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
-    for name, obj in (("dash", dash), ("alerts", alerts), ("raceInfo", race_info), ("gps", gps),
-                      ("menu", bridge), ("timing", timing)):
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
+                                        menu=bridge, timing=timing).items():
         engine.rootContext().setContextProperty(name, obj)
     dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
