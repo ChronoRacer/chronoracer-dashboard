@@ -18,7 +18,7 @@ _TIRE_KEYS = ("fl", "fr", "rl", "rr")
 # USER RULING 2026-09-08 (progress.md), task-8-followup-brief.md. The whole
 # machine lives here, in plain Python, so every transition is unit testable
 # without Qt/QML: the QML modules never decide anything themselves, they ask
-# `Dashboard.menu_action()` (which is this `menu_action`) what one button
+# `DashViewModel.menu_action()` (which is this `menu_action`) what one button
 # press means and then execute the answer. That also means there is exactly
 # one copy of the rules — no JS mirror to drift out of sync.
 MENU_LEVEL_STYLE = 1      # ◀ ▶ cycle style live, OK confirms
@@ -140,7 +140,7 @@ def menu_payload(mode: str, title: str, items, index: int, style: int,
     """Build one `report_ui("slot" + i, …)` module-menu payload — the fixed
     contract the pit-wall mirror renders (task-8-followup-brief.md
     "Kontrakt report_ui"). Kept in Python, and fed by
-    `Dashboard.report_menu()`, so the contract itself is covered by pytest
+    `DashViewModel.report_menu()`, so the contract itself is covered by pytest
     rather than living only inside QML/JS.
 
     `mode` ∈ "style" | "positions" | "pick". `items` is a list of
@@ -200,7 +200,7 @@ def menu_payload(mode: str, title: str, items, index: int, style: int,
 
 def takeover_ok_consumes(level: int, has_flag_overlay: bool, takeover_pending: bool,
                           blocking_levels) -> bool:
-    """Whether OK/Cancel should be consumed by main.Dashboard's
+    """Whether OK/Cancel should be consumed by DashViewModel's
     "ack a still-pending takeover whose OverlayManager entry already
     auto-expired" fallback (task-9 fix round 2), pulled out of
     main.handle_button so it's unit testable without Qt.

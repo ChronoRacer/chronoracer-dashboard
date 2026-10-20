@@ -3,7 +3,7 @@ Ports: the narrow contracts through which the menu screens reach the parts
 of the app that predate them (the gauge dash and its driver profiles/layouts,
 the channel limits, the pit-wall messages). Screens depend on these
 Protocols only; backend/app/dashboard_ports.py adapts the existing
-main.Dashboard to them, and tests use small fakes.
+DashViewModel to them, and tests use small fakes.
 """
 from dataclasses import dataclass
 from typing import Optional, Protocol

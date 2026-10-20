@@ -9,7 +9,7 @@ Actions from the car's inputs arrive through input_action() on the GUI
 thread (main() queues them there). A 4 Hz timer ticks the screen on top, so
 live pages (track recording) refresh without the screen owning a timer.
 `mirror(name, state)` hands every new state to the pit-wall mirror
-(Dashboard.report_ui) — the pit wall only ever sees what the car reports.
+(DashViewModel.report_ui) — the pit wall only ever sees what the car reports.
 """
 from typing import Callable, Optional
 
