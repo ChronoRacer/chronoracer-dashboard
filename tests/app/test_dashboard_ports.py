@@ -1,5 +1,5 @@
 """
-The menu's ports over the real Dashboard (offscreen, no QML window): a mode
+The menu's ports over the real DashViewModel (offscreen, no QML window): a mode
 only switches layouts, the layout editor may edit, alarms still get their
 OK, and layouts/profiles/limits/messages go through the same code the old
 screens used.
@@ -9,7 +9,6 @@ import pathlib
 
 import pytest
 
-import main
 from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPort, DriverLayoutsPort,
                                         DriverProfilesPort, RegistryLimitsPort)
 from backend.app.status import AppStatus
@@ -24,12 +23,14 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.gps.sample import GpsSample
 from backend.viewmodels.alerts import AlertsViewModel
+from backend.viewmodels.dash import DashViewModel
+from backend.viewmodels.levels import LEVEL_NORMAL
 
 
 @pytest.fixture
 def app(qapp, tmp_repo):
     bus = TelemetryBus()
-    car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[1]),
+    car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[2]),
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay = OverlayManager(bus, registry.thresholds())
@@ -41,12 +42,12 @@ def app(qapp, tmp_repo):
                              dashboard_level=lambda: d.dashboardLevel,
                              active_profile=lambda: d.activeProfileName,
                              request_display_publish=lambda: d._schedule_display_publish())
-    d = main.Dashboard(bus, store, overlay, dm, charts, registry=registry,
-                       consume_button=alerts.consume_button,
-                       recall_warning_pending=alerts.recall_warning_pending,
-                       recall_warning=alerts.recall_warning,
-                       alerts_snapshot=alerts.snapshot,
-                       on_stop_entered=alerts.stop_entered)
+    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry,
+                      consume_button=alerts.consume_button,
+                      recall_warning_pending=alerts.recall_warning_pending,
+                      recall_warning=alerts.recall_warning,
+                      alerts_snapshot=alerts.snapshot,
+                      on_stop_entered=alerts.stop_entered)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry, "controls": controls,
@@ -58,13 +59,13 @@ def test_mode_dash_only_switches_layouts(app):
     port = DashboardDashPort(d, app["alerts"])
     port.set_editable(False)
     port.send("OK")                                  # no slot selection in a drive
-    assert port.level() == "rest" and d.dashboardLevel == main.LEVEL_NORMAL
+    assert port.level() == "rest" and d.dashboardLevel == LEVEL_NORMAL
     port.send("Down")
     assert d.activeConfigIndex == 1
     port.send("config:0")
     assert d.activeConfigIndex == 0
     port.send("Menu")                                # the old settings overlay never opens
-    assert d.dashboardLevel == main.LEVEL_NORMAL
+    assert d.dashboardLevel == LEVEL_NORMAL
 
 
 def test_layout_editor_may_edit_and_leaving_resets(app):
@@ -140,7 +141,7 @@ def test_messages_port_posts_without_touching_levels(app):
     bus.subscribe("event/driver_message", lambda t, data: sent.append(data["message"]))
     port = DashboardMessagesPort(app["alerts"])
     port.send(port.presets()[0])
-    assert sent == ["Fuel low box soon"] and d.dashboardLevel == main.LEVEL_NORMAL
+    assert sent == ["Fuel low box soon"] and d.dashboardLevel == LEVEL_NORMAL
 
 
 def test_app_status():

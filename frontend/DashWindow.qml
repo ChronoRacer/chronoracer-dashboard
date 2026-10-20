@@ -25,7 +25,7 @@ Window {
     readonly property bool editor: kind === "layout_editor"
 
     DashView {
-        id: dash
+        id: dashView   // not `dash`: that name is the DashViewModel context property, and an id would shadow it
         x: 0
         y: root.race ? strip.height : 0
         width: parent.width

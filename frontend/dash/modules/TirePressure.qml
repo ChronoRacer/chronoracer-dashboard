@@ -9,14 +9,14 @@ Rectangle {
     property int sectionIndex: 0
 
     property bool adjusting: {
-        if (dashboard.gaugeAdjusting.length > sectionIndex)
-            return dashboard.gaugeAdjusting[sectionIndex]
+        if (dash.gaugeAdjusting.length > sectionIndex)
+            return dash.gaugeAdjusting[sectionIndex]
         return false
     }
 
     property bool menuActive: {
-        if (dashboard.gaugeMenuActive.length > sectionIndex)
-            return dashboard.gaugeMenuActive[sectionIndex]
+        if (dash.gaugeMenuActive.length > sectionIndex)
+            return dash.gaugeMenuActive[sectionIndex]
         return false
     }
 
@@ -24,8 +24,8 @@ Rectangle {
 
     // Pit-wall mirror of this slot's menu: the two range options + cursor.
     function reportMenu() {
-        if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
-        dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "TIRE PRESSURE",
+        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
+        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "TIRE PRESSURE",
                                                      "items": ["MIN  " + minPressure.toFixed(2) + " bar", "MAX  " + maxPressure.toFixed(2) + " bar"],
                                                      "index": selectedOptionIndex })
     }
@@ -49,14 +49,14 @@ Rectangle {
     property bool aRL: cachedAvail.length > 9  && cachedAvail[9]  === true
     property bool aRR: cachedAvail.length > 10 && cachedAvail[10] === true
 
-    Component.onCompleted: cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
+    Component.onCompleted: cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
 
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
-            var v = dashboard.getSensorValues()
+            var v = dash.getSensorValues()
             if (v && v.length > 0) cachedValues = v
-            cachedAvail = dashboard.getSensorAvailable()
+            cachedAvail = dash.getSensorAvailable()
         }
     }
 
@@ -433,13 +433,13 @@ Rectangle {
         }
     }
 
-    // Physical/remote buttons reach modules via dashboard.buttonPressed. This
+    // Physical/remote buttons reach modules via dash.buttonPressed. This
     // block was missing, so the pressure MIN/MAX menu never received input.
     Connections {
-        target: dashboard
+        target: dash
         function onButtonPressed(btn) {
-            if (dashboard.selectedSection !== root.sectionIndex) return
-            if (dashboard.dashboardLevel !== 3 || !menuActive) return
+            if (dash.selectedSection !== root.sectionIndex) return
+            if (dash.dashboardLevel !== 3 || !menuActive) return
             handleButton(btn)
         }
     }

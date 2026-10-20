@@ -1,11 +1,11 @@
 """
 Adapters from the menu's ports (backend/app/ports.py) to the parts of the
-app that predate the menu: main.Dashboard (the gauge dash, its driver
+app that predate the menu: DashViewModel (the gauge dash, its driver
 profiles and layouts), AlertsViewModel (alarms, the driver's messages), the
 channel registry and the control center.
 
 They are thin on purpose: every change still goes through the same code the
-old screens used (Dashboard slots, the "limit" control with its local/remote
+old screens used (DashViewModel slots, the "limit" control with its local/remote
 policy), so the pit-wall mirror and the QML stay in sync.
 """
 from typing import Optional
@@ -19,11 +19,11 @@ MESSAGE_PRESETS = ("Fuel low box soon", "Box full", "Driver change", "Box for fu
 
 
 class DashboardDashPort:
-    """DashPort over main.Dashboard; whether an alarm is waiting for its OK
+    """DashPort over DashViewModel; whether an alarm is waiting for its OK
     is AlertsViewModel's."""
 
-    def __init__(self, dashboard, alerts):
-        self._d = dashboard
+    def __init__(self, dash, alerts):
+        self._d = dash
         self._a = alerts
 
     def send(self, action: str) -> None:
@@ -46,10 +46,10 @@ class DashboardDashPort:
 
 
 class DriverProfilesPort:
-    """ProfilesPort: driver profiles through the Dashboard slots the old menu used."""
+    """ProfilesPort: driver profiles through the DashViewModel slots the old menu used."""
 
-    def __init__(self, dashboard, driver_manager):
-        self._d = dashboard
+    def __init__(self, dash, driver_manager):
+        self._d = dash
         self._dm = driver_manager
 
     def profiles(self) -> list[str]:
@@ -86,8 +86,8 @@ def _module_label(slot: dict) -> str:
 class DriverLayoutsPort:
     """LayoutsPort: the active driver's layouts (driver_profiles.json configs)."""
 
-    def __init__(self, dashboard, driver_manager):
-        self._d = dashboard
+    def __init__(self, dash, driver_manager):
+        self._d = dash
         self._dm = driver_manager
 
     def layouts(self) -> list[LayoutInfo]:

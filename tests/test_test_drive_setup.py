@@ -42,7 +42,7 @@ def test_a_profile_holds_eight_layouts(tmp_repo):
 
 
 def test_map_slot_loads_and_follows_the_car(qapp, tmp_repo):
-    from tests.test_slot_restore_qml import _load
+    from tests.viewmodels.test_dash_slot_restore_qml import _load
     gauges, d = _load(qapp, tmp_repo, "modules/MapSlot.qml", [{}] * 3)
     gps = d.gps
     gps._currentLat, gps._currentLon = 51.1222, 16.9878

@@ -1,5 +1,5 @@
 """
-The real Dashboard wired to the real ControlCenter, offscreen: keyboard layout
+The real DashViewModel wired to the real ControlCenter, offscreen: keyboard layout
 keys, pit-wall layout commands from another thread, the guards, and the
 overlay handler main() registers. No hardware, no QML window.
 """
@@ -7,7 +7,6 @@ import threading
 
 import pytest
 
-import main
 from backend.controls.controls import build_control_center
 import pathlib
 
@@ -20,13 +19,17 @@ from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.viewmodels.alerts import AlertsViewModel
+from backend.viewmodels.dash import DashViewModel
+from backend.viewmodels.levels import LEVEL_SECTION
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
 def wired(qapp, tmp_repo):
     """The dash and its alerts, wired to each other the way main() does it."""
     bus = TelemetryBus()
-    car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[1]),
+    car = load_profile("corolla_hev", root=str(REPO),
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay = OverlayManager(bus, registry.thresholds())
@@ -40,17 +43,17 @@ def wired(qapp, tmp_repo):
                              dashboard_level=lambda: d.dashboardLevel,
                              active_profile=lambda: d.activeProfileName,
                              request_display_publish=lambda: d._schedule_display_publish())
-    d = main.Dashboard(bus, store, overlay, dm, charts, registry=registry,
-                       consume_button=alerts.consume_button,
-                       recall_warning_pending=alerts.recall_warning_pending,
-                       recall_warning=alerts.recall_warning,
-                       alerts_snapshot=alerts.snapshot,
-                       on_stop_entered=alerts.stop_entered)
+    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry,
+                      consume_button=alerts.consume_button,
+                      recall_warning_pending=alerts.recall_warning_pending,
+                      recall_warning=alerts.recall_warning,
+                      alerts_snapshot=alerts.snapshot,
+                      on_stop_entered=alerts.stop_entered)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     applied = []
     bus.subscribe("control/applied", lambda t, data: applied.append(data))
-    return d, controls, overlay, applied, qapp, alerts
+    return d, controls, overlay, applied, qapp, alerts, bus
 
 
 @pytest.fixture
@@ -61,6 +64,13 @@ def dash(wired):
 @pytest.fixture
 def alerts(wired):
     return wired[5]
+
+
+@pytest.fixture
+def dash_alerts(wired):
+    """(DashViewModel, AlertsViewModel, bus, qapp) for the end-to-end seam test."""
+    d, _, _, _, qapp, alerts, bus = wired
+    return d, alerts, bus, qapp
 
 
 def test_keyboard_layout_key_applies_at_once_and_reports_the_real_layout(dash):
@@ -99,7 +109,7 @@ def test_remote_layout_from_the_network_thread_is_queued_to_the_gui(dash):
 
 def test_layout_refused_while_a_menu_is_open(dash):
     d, controls, _, applied, app = dash
-    d._dashboardLevel = main.LEVEL_SECTION
+    d._dashboardLevel = LEVEL_SECTION
     r = controls.apply("layout", 1, source="remote")
     assert (r.ok, r.reason) == (False, "busy")
     d.input_action("config:+1")                      # the keyboard path refuses too
@@ -145,7 +155,7 @@ def test_down_still_recalls_an_acknowledged_warning(dash, alerts):
 
 def test_arrow_keys_in_a_menu_are_menu_keys(dash):
     d, _, _, _, _ = dash
-    d._dashboardLevel = main.LEVEL_SECTION
+    d._dashboardLevel = LEVEL_SECTION
     d.input_action("Down")
     assert d.activeConfigIndex == 0
 
@@ -204,3 +214,27 @@ def test_unknown_saved_channel_is_listed_as_missing_not_dropped(dash):
     d, _, _, _, _ = dash
     e = d.gaugeChannelsWith(["obd_map"])[-1]          # a retired key no description knows
     assert (e["key"], e["name"], e["available"]) == ("obd_map", "obd_map", False)
+
+
+def test_remote_button_acks_an_alarm_and_reports_done(dash_alerts):
+    d, alerts, bus, qapp = dash_alerts      # fixtura zwraca (DashViewModel, AlertsViewModel, bus, qapp)
+    done = []
+    bus.subscribe("event/button_done", lambda t, data: done.append(data))
+    bus.publish("sensor/coolant_temp", 118.0)
+    alerts.tick()
+    assert alerts.ack_pending()
+    d.handle_remote_button("OK", "c1")
+    assert not alerts.ack_pending()
+    assert done and done[0]["id"] == "c1" and "seqBefore" in done[0] and "seq" in done[0]
+
+
+# Important 1 (review of the car-channels branch, 2026-10-06) — the settings
+# screen gets real (null) limits, not the gauge sentinel
+def test_settings_list_has_no_sentinel(qapp, tmp_repo):
+    bus = TelemetryBus()
+    car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "l.json"))
+    reg = ChannelRegistry(car, poll_channels())
+    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, reg.thresholds()), DriverManager(bus),
+                      ChartDataService(bus), registry=reg)
+    rpm = next(c for c in d.limitChannels() if c["key"] == "rpm")
+    assert rpm["warning"] is None and rpm["alarm"] is None

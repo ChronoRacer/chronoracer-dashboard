@@ -13,8 +13,8 @@ Rectangle {
     property string selectedSensorKey: ""
 
     property bool menuActive: {
-        if (dashboard.gaugeMenuActive.length > sectionIndex) {
-            return dashboard.gaugeMenuActive[sectionIndex]
+        if (dash.gaugeMenuActive.length > sectionIndex) {
+            return dash.gaugeMenuActive[sectionIndex]
         }
         return false
     }
@@ -25,10 +25,10 @@ Rectangle {
 
     // Pit-wall mirror of this slot's sensor menu (only while open).
     function reportMenu() {
-        if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
         var items = []
         for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
-        dashboard.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
+        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
     }
     onMenuActiveChanged: reportMenu()
 
@@ -38,8 +38,8 @@ Rectangle {
     property var cachedByKey: ({})   // live values by bus key (for OBD channels)
 
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
-        cachedByKey = dashboard.sensorValuesByKey()
+        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
+        cachedByKey = dash.sensorValuesByKey()
         buildSensorList()
         applySlotConfig()
     }
@@ -77,10 +77,10 @@ Rectangle {
         return prof.sensorIndex >= 0 && cachedAvail.length > prof.sensorIndex && cachedAvail[prof.sensorIndex] === true
     }
 
-    // This car's channels (dashboard.gaugeChannelsWith); a saved channel the
+    // This car's channels (dash.gaugeChannelsWith); a saved channel the
     // car doesn't have is appended with available:false.
     function buildSensorList() {
-        sensorProfiles = dashboard.gaugeChannelsWith(selectedSensorKey !== "" ? [selectedSensorKey] : [])
+        sensorProfiles = dash.gaugeChannelsWith(selectedSensorKey !== "" ? [selectedSensorKey] : [])
         if (selectedSensorKey !== "") {
             for (var j = 0; j < sensorProfiles.length; j++) {
                 if (sensorProfiles[j].key === selectedSensorKey) {
@@ -106,7 +106,7 @@ Rectangle {
     onSectionIndexChanged: applySlotConfig()
 
     function applySlotConfig() {
-        var configs = dashboard.slotConfigs
+        var configs = dash.slotConfigs
         if (!configs || configs.length <= sectionIndex) return
         var cfg = configs[sectionIndex]
         if (!cfg || !cfg.config) return
@@ -170,7 +170,7 @@ Rectangle {
             var angleAlarm = valToDeg(alarmVal, minVal, maxVal, startDeg, endDeg)
 
             // Thresholds past either end of the scale mean "no alarm"
-            // (dashboard.gaugeChannelsWith) — no marker for them.
+            // (dash.gaugeChannelsWith) — no marker for them.
             if (warnVal >= minVal && warnVal <= maxVal)
                 drawMarkerAndLabelAtAngle(ctx, cx, cy, rMid, angleWarn, 8, "#FFD60A", String(warnVal))
             if (alarmVal >= minVal && alarmVal <= maxVal)
@@ -549,22 +549,22 @@ Rectangle {
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
-            var v = dashboard.getSensorValues()
+            var v = dash.getSensorValues()
             if (v && v.length > 0) cachedValues = v
-            cachedAvail = dashboard.getSensorAvailable()
-            cachedByKey = dashboard.sensorValuesByKey()
+            cachedAvail = dash.getSensorAvailable()
+            cachedByKey = dash.sensorValuesByKey()
             gaugeCanvas.requestPaint()
         }
     }
 
     Connections {
-        target: dashboard
+        target: dash
 
         function onButtonPressed(btn) {
-            if (dashboard.selectedSection !== root.sectionIndex) {
+            if (dash.selectedSection !== root.sectionIndex) {
                 return
             }
-            if (dashboard.dashboardLevel === 3 && menuActive) {
+            if (dash.dashboardLevel === 3 && menuActive) {
                 if (btn === "Up") {
                     root.selectedProfileIndex =
                       (root.selectedProfileIndex - 1 + sensorProfiles.length) % sensorProfiles.length

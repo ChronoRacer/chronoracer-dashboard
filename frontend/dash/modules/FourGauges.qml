@@ -11,8 +11,8 @@ Rectangle {
     property int menuCellIndex: 0
 
     property bool menuActive: {
-        if (dashboard.gaugeMenuActive.length > sectionIndex)
-            return dashboard.gaugeMenuActive[sectionIndex]
+        if (dash.gaugeMenuActive.length > sectionIndex)
+            return dash.gaugeMenuActive[sectionIndex]
         return false
     }
 
@@ -40,14 +40,14 @@ Rectangle {
     }
 
     function reportMenu() {
-        if (!menuActive) { dashboard.report_ui("slot" + sectionIndex, null); return }
+        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
         var cells = [], items = []
         for (var c = 0; c < selectedSensors.length; c++) {
             var pi = profileIndexOf(selectedSensors[c])
             cells.push(pi >= 0 && sensorProfilesList[pi] ? sensorProfilesList[pi].name : String(selectedSensors[c]))
         }
         for (var i = 0; i < sensorProfilesList.length; i++) items.push(sensorProfilesList[i].name + (sensorProfilesList[i].unit ? "  " + sensorProfilesList[i].unit : ""))
-        dashboard.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "FOUR GAUGES", "cells": cells, "cell": menuCellIndex,
+        dash.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "FOUR GAUGES", "cells": cells, "cell": menuCellIndex,
                                                      "items": items, "index": profileIndexOf(selectedSensors[menuCellIndex]) })
     }
     onMenuActiveChanged: reportMenu()
@@ -55,15 +55,15 @@ Rectangle {
     onSelectedSensorsChanged: if (menuActive) reportMenu()
 
     Component.onCompleted: {
-        cachedValues = dashboard.getSensorValues(); cachedAvail = dashboard.getSensorAvailable()
-        cachedByKey = dashboard.sensorValuesByKey()
+        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
+        cachedByKey = dash.sensorValuesByKey()
         buildSensorList()
         applySlotConfig()
     }
 
     // This car's channels; saved channels the car lacks are appended (available:false).
     function buildSensorList() {
-        sensorProfilesList = dashboard.gaugeChannelsWith(selectedSensors)
+        sensorProfilesList = dash.gaugeChannelsWith(selectedSensors)
     }
 
     // A cell's readout: value, "—" with no fresh reading, or a note that this
@@ -81,7 +81,7 @@ Rectangle {
     onSectionIndexChanged: applySlotConfig()
 
     function applySlotConfig() {
-        var configs = dashboard.slotConfigs
+        var configs = dash.slotConfigs
         if (!configs || configs.length <= sectionIndex) return
         var cfg = configs[sectionIndex]
         if (!cfg || !cfg.config) return
@@ -109,10 +109,10 @@ Rectangle {
     Timer {
         interval: 50; running: true; repeat: true
         onTriggered: {
-            var v = dashboard.getSensorValues()
+            var v = dash.getSensorValues()
             if (v && v.length > 0) cachedValues = v
-            cachedAvail = dashboard.getSensorAvailable()
-            cachedByKey = dashboard.sensorValuesByKey()
+            cachedAvail = dash.getSensorAvailable()
+            cachedByKey = dash.sensorValuesByKey()
         }
     }
 
@@ -394,11 +394,11 @@ Rectangle {
 
     // ── Button handling ───────────────────────────────────────────────────────
     Connections {
-        target: dashboard
+        target: dash
 
         function onButtonPressed(btn) {
-            if (dashboard.selectedSection !== root.sectionIndex) return
-            if (dashboard.dashboardLevel !== 3 || !root.menuActive) return
+            if (dash.selectedSection !== root.sectionIndex) return
+            if (dash.dashboardLevel !== 3 || !root.menuActive) return
 
             if (btn === "Left") {
                 root.menuCellIndex = (root.menuCellIndex - 1 + 4) % 4
