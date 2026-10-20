@@ -24,6 +24,7 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.recording.drive_store import DriveStore, connect
 from backend.tracks.model import Gate, Track
+from backend.viewmodels.gps import GpsViewModel
 from backend.viewmodels.race_info import RaceInfoViewModel
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -135,12 +136,13 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     menu, drives, con, dashboard = app
     bus = dashboard._bus
     race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(REPO))
+    gps = GpsViewModel(bus)
     bridge, timing = MenuBridge(menu.navigator, mirror=dashboard.report_ui), TimingBridge(bus)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
-    for name, obj in (("dashboard", dashboard), ("raceInfo", race_info), ("menu", bridge), ("timing", timing)):
+    for name, obj in (("dashboard", dashboard), ("raceInfo", race_info), ("gps", gps), ("menu", bridge), ("timing", timing)):
         engine.rootContext().setContextProperty(name, obj)
     dashboard._appEngine = engine
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
