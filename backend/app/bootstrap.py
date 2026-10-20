@@ -1,4 +1,3 @@
-import sys
 import os
 
 from PySide6.QtCore import QMetaObject, Qt, Q_ARG
@@ -161,19 +160,23 @@ def run(argv):
     engine = QQmlApplicationEngine()
     # Alarms, flags, the takeover, the inbox and the verdict. Built before the
     # dash it reads from: its lambdas only run from DashViewModel methods or its
-    # own timer, i.e. once `dash` exists and the event loop runs.
+    # own timer, i.e. once `dash` exists and the event loop runs. The None guards
+    # cover a timer tick that lands between the constructors.
+    dash = None
+    race_info = None
     alerts = AlertsViewModel(bus, state_store, overlay_manager, chart_service, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName,
-                             request_display_publish=lambda: dash._schedule_display_publish())
+                             dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
+                             active_profile=lambda: dash.activeProfileName if dash is not None else "",
+                             request_display_publish=lambda: dash._schedule_display_publish() if dash is not None else None)
     dash = DashViewModel(bus, state_store, overlay_manager, driver_manager, chart_service,
                          registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
                          alerts_snapshot=alerts.snapshot,
-                         # late-bound: race_info is built below, read only once the event loop runs
-                         stint_started=lambda: race_info.stintStarted,
+                         # late-bound: race_info is built below, read only once the event loop runs;
+                         # the None guard covers a timer tick that lands between the constructors
+                         stint_started=lambda: race_info.stintStarted if race_info is not None else False,
                          on_stop_entered=alerts.stop_entered)
     dash.set_controls(controls)
     dash.set_kafka_service(kafka_service)   # None when KAFKA_ENABLED=0: link row "off"

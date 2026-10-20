@@ -6,7 +6,7 @@ of each step: the actual gauge dash (DashViewModel), the actual screens
 tracks, sessions and pendrive files.
 
 Offscreen, in a throw-away directory: no hardware, no device file touched,
-main.py is not run. For reviewing the main-menu work.
+backend/app/bootstrap.py is not run. For reviewing the main-menu work.
 
     ./venv/bin/python tools/walk_menu.py OUT_DIR
 
@@ -444,7 +444,7 @@ def main(argv=None):
     (out / "walk.json").write_text(json.dumps({"steps": steps, "qmlWarnings": sorted(set(warnings))},
                                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[walk] {len(steps)} screenshots in {out}; QML warnings: {len(set(warnings))}")
-    dash.set_app_engine(None)                 # the scene before what it binds to, as main() does
+    dash.set_app_engine(None)                 # the scene before what it binds to, as bootstrap.run() does
     del engine
     return 0
 

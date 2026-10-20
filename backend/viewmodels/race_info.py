@@ -468,7 +468,7 @@ class RaceInfoViewModel(QObject):
         callback, newest-first — see GpsViewModel.gpsLapTimes), falling back to
         targetLapTime, or 0 if neither is known. An uncertain lap (a missed
         start/finish crossing can make it two laps long) is left out."""
-        laps = self._lap_times_provider() if self._lap_times_provider else None
+        laps = self._lap_times_provider()
         secs = []
         for entry in [e for e in (laps or []) if not (isinstance(e, dict) and e.get("certain") is False)][:5]:
             v = entry.get("lap_time") if isinstance(entry, dict) else entry
@@ -494,7 +494,7 @@ class RaceInfoViewModel(QObject):
         pct = self.fuelPerLapPct
         if pct > 0:
             try:
-                fuel = float(self._fuel_provider()) if self._fuel_provider else 0.0
+                fuel = float(self._fuel_provider())
             except (TypeError, ValueError):
                 fuel = 0.0
             return fuel / pct

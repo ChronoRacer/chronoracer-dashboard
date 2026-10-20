@@ -2,7 +2,7 @@
 """
 render_menu.py — render one app-menu state (a scenario from
 tools/make_menu_scenarios.py, i.e. Navigator.snapshot()) to a PNG, offscreen:
-frontend/menu/MenuView.qml with a fake `menu` context property. No hardware, no main.py.
+frontend/menu/MenuView.qml with a fake `menu` context property. No hardware, no backend/app/bootstrap.py.
 
     ./venv/bin/python tools/render_menu.py SCENARIO OUT.png [--size 1280x400]
                                             [--after-ms 400] [--strict]

@@ -74,7 +74,7 @@ class GpsViewModel(QObject):
         bus.subscribe("event/replay_done",        self._on_replay_done)
         bus.subscribe("event/race_started",       self._on_race_started)
 
-        # Ticks the running lap time (formerly part of Dashboard.update_data).
+        # Ticks the running lap time (split out of the old Dashboard.update_data tick).
         self._lap_timer = QTimer()
         self._lap_timer.timeout.connect(self.tick)
         self._lap_timer.start(42)
