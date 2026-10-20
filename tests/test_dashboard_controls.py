@@ -19,10 +19,12 @@ from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
+from backend.viewmodels.alerts import AlertsViewModel
 
 
 @pytest.fixture
-def dash(qapp, tmp_repo):
+def wired(qapp, tmp_repo):
+    """The dash and its alerts, wired to each other the way main() does it."""
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[1]),
                        limits_path=str(tmp_repo / "car_limits.json"))
@@ -33,12 +35,32 @@ def dash(qapp, tmp_repo):
     dm.add_config(None, "Silnik", slots)
     dm.add_config(None, "Dynamika", slots)
     dm.set_active_config(None, 0)                # add_config makes the new one active
-    d = main.Dashboard(bus, StateStore(bus), overlay, dm, ChartDataService(bus), registry=registry)
+    store, charts = StateStore(bus), ChartDataService(bus)
+    alerts = AlertsViewModel(bus, store, overlay, charts, registry,
+                             dashboard_level=lambda: d.dashboardLevel,
+                             active_profile=lambda: d.activeProfileName,
+                             request_display_publish=lambda: d._schedule_display_publish())
+    d = main.Dashboard(bus, store, overlay, dm, charts, registry=registry,
+                       consume_button=alerts.consume_button,
+                       recall_warning_pending=alerts.recall_warning_pending,
+                       recall_warning=alerts.recall_warning,
+                       alerts_snapshot=alerts.snapshot,
+                       on_stop_entered=alerts.stop_entered)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     applied = []
     bus.subscribe("control/applied", lambda t, data: applied.append(data))
-    return d, controls, overlay, applied, qapp
+    return d, controls, overlay, applied, qapp, alerts
+
+
+@pytest.fixture
+def dash(wired):
+    return wired[:5]
+
+
+@pytest.fixture
+def alerts(wired):
+    return wired[5]
 
 
 def test_keyboard_layout_key_applies_at_once_and_reports_the_real_layout(dash):
@@ -112,13 +134,13 @@ def test_arrow_keys_step_layouts_on_the_plain_dash(dash):
     assert d.activeConfigIndex == 2
 
 
-def test_down_still_recalls_an_acknowledged_warning(dash):
+def test_down_still_recalls_an_acknowledged_warning(dash, alerts):
     d, _, _, _, _ = dash
-    d._warningAcknowledged = True
-    d._activeWarnings = [{"key": "coolant_temp"}]
+    alerts._warningAcknowledged = True
+    alerts._activeWarnings = [{"key": "coolant_temp"}]
     d.input_action("Down")
     assert d.activeConfigIndex == 0                  # layout untouched
-    assert d._warningAcknowledged is False           # warning shown again
+    assert alerts._warningAcknowledged is False      # warning shown again
 
 
 def test_arrow_keys_in_a_menu_are_menu_keys(dash):

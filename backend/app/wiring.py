@@ -1,7 +1,7 @@
 """
 build_menu() — puts the app menu together (main menu, modes, tracks,
 sessions, settings) from the services main() has already started: the bus,
-the gauge dash, the driver profiles, the channel registry, the controls.
+the gauge dash and its alerts, the driver profiles, the channel registry, the controls.
 
 Kept out of main() so the whole composition can be tested without a window
 or hardware (tests/test_main_wiring.py), and so main() reads as a list of
@@ -47,7 +47,7 @@ class Menu:
         self.gps.stop()
 
 
-def build_menu(*, bus, dashboard, driver_manager, registry, controls, state_store,
+def build_menu(*, bus, dashboard, alerts, driver_manager, registry, controls, state_store,
                 car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
@@ -62,16 +62,16 @@ def build_menu(*, bus, dashboard, driver_manager, registry, controls, state_stor
     sessions = SessionManager(list(recorders))
     session_repo = SqliteSessionRepository(os.path.join(root, cfg.get("DRIVE_DB_PATH", "obd_logs/drives.db")))
     status = AppStatus(car_name, lambda: gps.last, state_store.get_sensor_timestamps, dict(channel_sources),
-                       lambda: dashboard.activeWarnings)
+                       lambda: alerts.activeWarnings)
     deps = AppDeps(
-        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dashboard), status=status,
+        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dashboard, alerts), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
         track_sources=[UsbTrackSource(media or RemovableMedia())], recorder=recorder, session_repo=session_repo,
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
         profiles=DriverProfilesPort(dashboard, driver_manager),
         layouts=DriverLayoutsPort(dashboard, driver_manager),
         limits=RegistryLimitsPort(registry, controls),
-        messages=DashboardMessagesPort(dashboard),
+        messages=DashboardMessagesPort(alerts),
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),
     )
     screens = AppScreens(deps)

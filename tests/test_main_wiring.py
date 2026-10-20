@@ -24,6 +24,7 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.recording.drive_store import DriveStore, connect
 from backend.tracks.model import Gate, Track
+from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.gps import GpsViewModel
 from backend.viewmodels.race_info import RaceInfoViewModel
 
@@ -50,8 +51,17 @@ def app(qapp, tmp_repo):
     registry = ChannelRegistry(car, poll_channels())
     overlay = OverlayManager(bus, registry.thresholds())
     dm = DriverManager(bus)
-    store = StateStore(bus)
-    dashboard = main.Dashboard(bus, store, overlay, dm, ChartDataService(bus), registry=registry)
+    store, charts = StateStore(bus), ChartDataService(bus)
+    alerts = AlertsViewModel(bus, store, overlay, charts, registry,
+                             dashboard_level=lambda: dashboard.dashboardLevel,
+                             active_profile=lambda: dashboard.activeProfileName,
+                             request_display_publish=lambda: dashboard._schedule_display_publish())
+    dashboard = main.Dashboard(bus, store, overlay, dm, charts, registry=registry,
+                               consume_button=alerts.consume_button,
+                               recall_warning_pending=alerts.recall_warning_pending,
+                               recall_warning=alerts.recall_warning,
+                               alerts_snapshot=alerts.snapshot,
+                               on_stop_entered=alerts.stop_entered)
     controls = build_control_center(bus, overlay.push_flag)
     dashboard.set_controls(controls)
     drives = DriveStore(bus, str(tmp_repo / "obd_logs" / "drives.db"), car="corolla_hev", trigger_topic=None)
@@ -60,13 +70,13 @@ def app(qapp, tmp_repo):
     cfg = {"TRACK_PROFILES_DB": "tracks/track_profiles.db", "DRIVE_DB_PATH": "obd_logs/drives.db",
            "GPS_MIN_LAP_TIME": 10.0, "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0}
     (tmp_repo / "tracks").mkdir()
-    menu = build_menu(bus=bus, dashboard=dashboard, driver_manager=dm, registry=registry, controls=controls,
-                        state_store=store, car_id="corolla_hev", car_name=car.name,
+    menu = build_menu(bus=bus, dashboard=dashboard, alerts=alerts, driver_manager=dm, registry=registry,
+                        controls=controls, state_store=store, car_id="corolla_hev", car_name=car.name,
                         channel_sources={"rpm": "toyota_poll", "gps_sats": "racebox"},
                         root=str(tmp_repo), cfg=cfg, recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),
                         restarter=NoRestart(), media=NoMedia())
-    yield menu, drives, con, dashboard
+    yield menu, drives, con, dashboard, alerts
     menu.stop()
     con.close()
 
@@ -76,7 +86,7 @@ def _drives(con):
 
 
 def test_starts_on_the_main_menu_with_nothing_running(app):
-    menu, drives, con, dashboard = app
+    menu, drives, con, dashboard, _ = app
     snap = menu.navigator.snapshot()
     assert snap["base"]["kind"] == "home" and snap["depth"] == 1
     assert not menu.timer.armed and menu.sessions.active is None
@@ -85,7 +95,7 @@ def test_starts_on_the_main_menu_with_nothing_running(app):
 
 
 def test_a_drive_is_one_session(app):
-    menu, drives, con, dashboard = app
+    menu, drives, con, dashboard, _ = app
     nav = menu.navigator
     nav.handle("OK")                                  # Jazda
     assert nav.snapshot()["base"]["kind"] == "mode" and dashboard.editable is False
@@ -100,7 +110,7 @@ def test_a_drive_is_one_session(app):
 
 
 def test_shutdown_in_a_mode_closes_the_session(app):
-    menu, drives, con, _ = app
+    menu, drives, con, _, _ = app
     menu.navigator.handle("OK")
     menu.stop()
     drives.flush(con)
@@ -108,7 +118,7 @@ def test_shutdown_in_a_mode_closes_the_session(app):
 
 
 def test_a_race_arms_the_timer_with_the_track(app):
-    menu, drives, con, _ = app
+    menu, drives, con, _, _ = app
     menu.tracks.save(Track("poznan", "Tor Poznań", Gate((52.4170, 16.8105), (52.4172, 16.8109))))
     nav = menu.navigator
     nav.handle("Right")
@@ -124,7 +134,7 @@ def test_a_race_arms_the_timer_with_the_track(app):
 
 
 def test_window_loads_the_way_main_loads_it(app, qapp):
-    """frontend/DashWindow.qml with the import path and the four context
+    """frontend/DashWindow.qml with the import path and the context
     properties main() gives it (review 2026-10-07: without the import path
     the window doesn't load at all) — no QML warning, menu on screen."""
     from PySide6.QtCore import QObject
@@ -133,7 +143,7 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     from backend.app.timing_bridge import TimingBridge
     from backend.stint.timers import RaceTimer, StintTimer
     from backend.menu.bridge import MenuBridge
-    menu, drives, con, dashboard = app
+    menu, drives, con, dashboard, alerts = app
     bus = dashboard._bus
     race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(REPO))
     gps = GpsViewModel(bus)
@@ -142,7 +152,8 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
-    for name, obj in (("dashboard", dashboard), ("raceInfo", race_info), ("gps", gps), ("menu", bridge), ("timing", timing)):
+    for name, obj in (("dashboard", dashboard), ("alerts", alerts), ("raceInfo", race_info), ("gps", gps),
+                      ("menu", bridge), ("timing", timing)):
         engine.rootContext().setContextProperty(name, obj)
     dashboard._appEngine = engine
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))

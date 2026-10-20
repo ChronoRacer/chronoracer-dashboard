@@ -23,6 +23,7 @@ from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.gps.sample import GpsSample
+from backend.viewmodels.alerts import AlertsViewModel
 
 
 @pytest.fixture
@@ -35,16 +36,26 @@ def app(qapp, tmp_repo):
     dm = DriverManager(bus)
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
-    d = main.Dashboard(bus, StateStore(bus), overlay, dm, ChartDataService(bus), registry=registry)
+    store, charts = StateStore(bus), ChartDataService(bus)
+    alerts = AlertsViewModel(bus, store, overlay, charts, registry,
+                             dashboard_level=lambda: d.dashboardLevel,
+                             active_profile=lambda: d.activeProfileName,
+                             request_display_publish=lambda: d._schedule_display_publish())
+    d = main.Dashboard(bus, store, overlay, dm, charts, registry=registry,
+                       consume_button=alerts.consume_button,
+                       recall_warning_pending=alerts.recall_warning_pending,
+                       recall_warning=alerts.recall_warning,
+                       alerts_snapshot=alerts.snapshot,
+                       on_stop_entered=alerts.stop_entered)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
-    return {"bus": bus, "d": d, "dm": dm, "registry": registry, "controls": controls,
+    return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry, "controls": controls,
             "overlay": overlay, "dir": tmp_repo}
 
 
 def test_mode_dash_only_switches_layouts(app):
     d = app["d"]
-    port = DashboardDashPort(d)
+    port = DashboardDashPort(d, app["alerts"])
     port.set_editable(False)
     port.send("OK")                                  # no slot selection in a drive
     assert port.level() == "rest" and d.dashboardLevel == main.LEVEL_NORMAL
@@ -58,23 +69,12 @@ def test_mode_dash_only_switches_layouts(app):
 
 def test_layout_editor_may_edit_and_leaving_resets(app):
     d = app["d"]
-    port = DashboardDashPort(d)
+    port = DashboardDashPort(d, app["alerts"])
     port.set_editable(True)
     port.send("OK")
     assert port.level() == "section"
     port.set_editable(False)                         # e.g. editor left without Cancel
     assert port.level() == "rest" and d.selectedSection == -1
-
-
-def test_ack_pending_with_an_alarm(app):
-    d, bus = app["d"], app["bus"]
-    port = DashboardDashPort(d)
-    assert not port.ack_pending()
-    bus.publish("sensor/coolant_temp", 118.0)        # Corolla alarm at 113 °C
-    d.update_data()
-    assert port.ack_pending()
-    port.send("OK")
-    assert not port.ack_pending()
 
 
 def test_remote_buttons_go_through_the_router(app):
@@ -138,7 +138,7 @@ def test_messages_port_posts_without_touching_levels(app):
     d, bus = app["d"], app["bus"]
     sent = []
     bus.subscribe("event/driver_message", lambda t, data: sent.append(data["message"]))
-    port = DashboardMessagesPort(d)
+    port = DashboardMessagesPort(app["alerts"])
     port.send(port.presets()[0])
     assert sent == ["Fuel low box soon"] and d.dashboardLevel == main.LEVEL_NORMAL
 

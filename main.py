@@ -15,9 +15,7 @@ import config
 from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
                                   module_id_for_file, registry_for_qml)
 from backend.dash.verdict import CALM
-from backend.dash.inbox import Inbox
-from backend.dash.ack_flash import AckFlash
-from backend.controls.commands import (VIEWS, gauge_menu_should_close, takeover_ok_consumes,
+from backend.controls.commands import (VIEWS, gauge_menu_should_close,
                                        menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the Dashboard slot below is also called menu_action (QML calls it
 # by that name), and the alias keeps the two visibly distinct.
@@ -25,6 +23,7 @@ from backend.controls.commands import menu_action as menu_action_rule
 from backend.dash.ui_settings import load_ui_settings, save_ui_settings
 from backend.dash.display_state import build_display_state
 from backend.stint.stopdetect import StopDetector, fresh_speed
+from backend.channels.stale import sensor_stale_after
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
@@ -32,7 +31,9 @@ from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
 from backend.dash.chart_service import ChartDataService
 from backend.stint.timers import RaceTimer, StintTimer
+from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.gps import GpsViewModel
+from backend.viewmodels.levels import LEVEL_NORMAL, LEVEL_SECTION, LEVEL_GAUGE_MENU
 from backend.viewmodels.race_info import RaceInfoViewModel
 from backend.data_sources.replay_service import ReplayService
 from backend.kafka.kafka_service import KafkaTelemetryService
@@ -65,15 +66,6 @@ def _qml_thresholds(entry: dict) -> dict:
     far = -_NO_LIMIT if entry.get("alarmDirection") == "low" else _NO_LIMIT
     return {**entry, **{f: (far if entry.get(f) is None else entry[f]) for f in ("warning", "alarm")}}
 
-# A sensor counts as "no reading" (dash shows "—") until its bus key has been
-# received, and again once it stops updating for this long. TPMS sensors only
-# transmit every few minutes, so they get a much longer window.
-_SENSOR_STALE_SECS      = 30.0
-_SENSOR_STALE_SECS_TPMS = 600.0
-
-def _sensor_stale_after(key: str) -> float:
-    return _SENSOR_STALE_SECS_TPMS if key.startswith("tire_pressure") else _SENSOR_STALE_SECS
-
 # Layout dimensions (avoid hard-coded magic numbers in button navigation).
 _N_SECTIONS = 3                 # left / middle / right slots
 _N_MODULES  = len(MODULES)      # selectable widgets when cycling a slot
@@ -81,19 +73,6 @@ _N_MODULES  = len(MODULES)      # selectable widgets when cycling a slot
 # Legacy sectionSensorSelection indices (0-8) that DashView.qml still reads,
 # reverse-mapped from the new module ids (1-7) until Plan 2 rewrites the QML.
 _ID_TO_LEGACY_INDEX = {1: 0, 2: 7, 3: 8, 4: 6, 5: 3, 6: 1, 7: 5, 8: 9}
-
-# Dashboard navigation levels (single source of truth — used by handle_button
-# and the open_*/close_* overlay helpers). Kept in sync with the QML modules,
-# which still compare against these numeric values.
-LEVEL_NORMAL          = 1   # live dashboard, no menu
-LEVEL_SECTION         = 2   # choosing a section / cycling its sensor
-LEVEL_GAUGE_MENU      = 3   # a slot's module menu is open
-
-# Levels where a still-pending takeover is NOT the visible top layer: the
-# driver is actively navigating a slot. Only outside these does
-# takeover_ok_consumes() let OK/Cancel fall to _ack_expired_takeover()
-# instead of whatever's actually focused.
-_TAKEOVER_BLOCKING_LEVELS = (LEVEL_SECTION, LEVEL_GAUGE_MENU)
 
 
 class Dashboard(QObject):
@@ -110,9 +89,6 @@ class Dashboard(QObject):
     gaugeChannelsChanged = Signal()
     _limitRequested = Signal(dict)
     selectionChanged = Signal()
-    warningStatusChanged = Signal()
-    flagOverlayChanged = Signal()
-    inboxChanged = Signal()
     gaugeMenuActiveChanged = Signal()
     gaugeMenuHintChanged = Signal()
     gaugeAdjustingChanged = Signal()
@@ -125,10 +101,8 @@ class Dashboard(QObject):
     driverProfilesChanged = Signal()
     slotConfigsChanged = Signal()
     configsChanged = Signal()
-    verdictChanged = Signal()
     viewChanged = Signal()
     nightChanged = Signal()
-    takeoverAckFlashChanged = Signal()
 
     def __init__(
         self,
@@ -138,6 +112,12 @@ class Dashboard(QObject):
         driver_manager: DriverManager,
         chart_service: ChartDataService,
         registry=None,
+        *,
+        consume_button=lambda b: False,
+        recall_warning_pending=lambda: False,
+        recall_warning=lambda: None,
+        alerts_snapshot=lambda: {"verdict": {"level": "calm", "text": CALM, "key": None}, "takeover": None},
+        on_stop_entered=lambda: None,
     ):
         super().__init__()
         self._bus = bus
@@ -152,12 +132,17 @@ class Dashboard(QObject):
         self._overlay_manager = overlay_manager
         self._driver_manager = driver_manager
         self._chart_service = chart_service
+        # Alarms, flags, the takeover, the inbox and the verdict live in
+        # AlertsViewModel (backend/viewmodels/alerts.py); main() hands in what
+        # the dash needs of them.
+        self._consume_button = consume_button
+        self._recall_warning_pending = recall_warning_pending
+        self._recall_warning = recall_warning
+        self._alerts_snapshot = alerts_snapshot
+        self._on_stop_entered = on_stop_entered
 
         self._sensorValues = [0.0] * _N_SENSOR_SLOTS
         self._sensorAvailable = [False] * _N_SENSOR_SLOTS   # per index: fresh reading present
-        self._activeWarnings = []
-        self._warningAcknowledged = False
-        self._acknowledged_sensor_keys: set = set()  # keys suppressed by last ACK
         # Driver-UI mirror: module menus report their cursor + mode here
         # (via report_ui) so the pit wall can draw exactly what the driver sees.
         self._ui_state: dict = {}
@@ -166,14 +151,6 @@ class Dashboard(QObject):
         self._uiPublishTimer.setSingleShot(True)
         self._uiPublishTimer.setInterval(40)   # coalesce bursts of cursor moves
         self._uiPublishTimer.timeout.connect(self._publish_display_state)
-        self._activeFlagOverlay: dict = {}
-        self._inbox = Inbox()
-        self._last_ack_ts: float = 0.0
-        # 1.2 s "POTWIERDZONE" takeover flash after acknowledge_flag (R31) —
-        # the boolean transitions are polled from update_data()'s existing
-        # timer (see there), not a new one.
-        self._ack_flash = AckFlash()
-        self._ack_flash_active = False
 
         self._dashboardLevel = 1
         self._selectedSection = -1
@@ -212,9 +189,6 @@ class Dashboard(QObject):
         self._serverConnected = False
         self._networkName = ""
 
-        self._verdict = {"level": "calm", "text": CALM, "key": None}
-        self._verdict_last_ts = 0.0
-
         # ── Konsola view / night mode (pit-wall-driven, see backend/controls/commands.py) ──
         self._currentView = "overview"
         self._nightMode = bool(load_ui_settings().get("night", False))
@@ -226,7 +200,6 @@ class Dashboard(QObject):
         # cross-object-injection pattern, just in the other direction here).
         self._stint_started_provider = None
         self._stop_detector = StopDetector()
-        self._stop_entered_ts: float | None = None
 
         # ── Chronoracer link state (the serverConnected dot), refreshed every 2 s ──
         self._kafka = None  # injected after construction, see set_kafka_service()
@@ -244,10 +217,6 @@ class Dashboard(QObject):
         self.networkTimer.timeout.connect(self.update_network_status)
         self.networkTimer.start(5000)
         self.update_network_status()
-
-        self.warningTimer = QTimer()
-        self.warningTimer.timeout.connect(self.cycle_warnings)
-        self.warningTimer.start(2000)
 
 
         self._limitRequested.connect(self._apply_limit)
@@ -273,10 +242,6 @@ class Dashboard(QObject):
         # physical Zigbee/keyboard press).
         bus.subscribe("event/remote_button",      self._on_remote_button)
         bus.subscribe("event/save_layout",        self._on_save_layout)
-        # RaceInfoViewModel has no direct reference to Dashboard, so a race_clear
-        # command (see RaceInfoViewModel._on_race_cmd) reaches the inbox via the
-        # bus instead — same marshal-to-GUI-thread pattern as _on_save_layout.
-        bus.subscribe("event/inbox_clear",        self._on_inbox_clear)
         # Pit-wall Konsola commands (see backend/controls/commands.py: view, night).
         bus.subscribe("event/set_view",           self._on_set_view)
         bus.subscribe("event/night",              self._on_night)
@@ -366,19 +331,6 @@ class Dashboard(QObject):
     def networkName(self):
         return self._networkName
 
-    # ---------- VERDICT (top strip) ----------
-    @Property(str, notify=verdictChanged)
-    def verdictLevel(self):
-        return self._verdict["level"]
-
-    @Property(str, notify=verdictChanged)
-    def verdictText(self):
-        return self._verdict["text"]
-
-    @Property(str, notify=verdictChanged)
-    def verdictKey(self):
-        return self._verdict["key"] or ""
-
     @Property(int, notify=levelChanged)
     def dashboardLevel(self):
         return self._dashboardLevel
@@ -396,171 +348,6 @@ class Dashboard(QObject):
         """Retired index-addressed list — every channel is in gaugeChannelsWith()
         / obdGaugeProfiles() now. Empty; kept for the console UI's menu glue."""
         return []
-
-    # ---------- WARNING SYSTEM ----------
-    @Property("QVariantList", notify=warningStatusChanged)
-    def activeWarnings(self):
-        return self._activeWarnings
-
-    @Property(bool, notify=warningStatusChanged)
-    def isWarningActive(self):
-        return len(self._activeWarnings) > 0 and not self._warningAcknowledged
-
-    @Property(bool, notify=warningStatusChanged)
-    def hasAcknowledgedAlarms(self):
-        """True when alarms are active but suppressed by ACK — badge strip shows."""
-        return len(self._activeWarnings) > 0 and self._warningAcknowledged
-
-    @Property(bool, notify=warningStatusChanged)
-    def hasAlarms(self):
-        return len(self._activeWarnings) > 0
-
-    # ---------- FLAG OVERLAY ----------
-    @Property("QVariantMap", notify=flagOverlayChanged)
-    def activeFlagOverlay(self):
-        return self._activeFlagOverlay
-
-    @Property(bool, notify=flagOverlayChanged)
-    def hasFlagOverlay(self):
-        return bool(self._activeFlagOverlay)
-
-    @staticmethod
-    def _flag_kind_and_text(flag: dict) -> tuple[str, str]:
-        """Shared by check_warnings (inbox logging) and takeoverState (QML
-        summary) so both agree on how a raw OverlayManager flag dict maps to
-        an inbox kind/headline."""
-        flag_type = flag.get("flag_type", "")
-        kind = "pit" if flag_type == "pit" else "info" if flag_type == "info" else "flag"
-        text = flag.get("message") or f"{flag_type.upper()} FLAG"
-        return kind, text
-
-    @Property("QVariantMap", notify=inboxChanged)
-    def takeoverState(self):
-        """{id, kind, text, state} for the pit-wall takeover, derived solely
-        from the inbox (`Inbox.takeover_state()`) — not the flag overlay,
-        which is transient (auto-expires after 30 s) and cannot represent
-        the "acked" state (`OverlayManager.acknowledge_flag` removes the
-        overlay). The inbox is the single source of truth for takeover, so
-        this notifies on `inboxChanged` (every mutation path already emits
-        it: check_warnings, acknowledge_flag, inbox_mark_done, clear_inbox)."""
-        return self._inbox.takeover_state()
-
-    @Slot(str)
-    def acknowledge_flag(self, overlay_id: str):
-        self._overlay_manager.acknowledge_flag(overlay_id)
-        self._inbox.ack(overlay_id)
-        self._trigger_ack_flash()
-        flag = self._overlay_manager.get_top_flag()
-        self._activeFlagOverlay = flag if flag else {}
-        self.flagOverlayChanged.emit()
-        self.inboxChanged.emit()
-        self._schedule_display_publish()
-
-    def _trigger_ack_flash(self) -> None:
-        """Common tail of acknowledge_flag() / _ack_expired_takeover(): starts
-        the 1.2 s "POTWIERDZONE" AckFlash window and tells QML to re-read
-        takeoverAckFlash right away (see there for the expiry side)."""
-        self._last_ack_ts = time.time()
-        self._ack_flash.trigger(self._last_ack_ts)
-        self._ack_flash_active = True
-        self.takeoverAckFlashChanged.emit()
-
-    def _ack_expired_takeover(self, entry_id: str) -> None:
-        """OK/Cancel dismissing a still-pending pit/info takeover whose
-        OverlayManager entry already auto-expired (30 s) — fix round 1
-        (Task 9 review): without this, `hasFlagOverlay` goes False on
-        expiry but `takeoverState.state` (Inbox-derived, no timeout of its
-        own — see Inbox.takeover_state()) stays "pending" forever, and
-        handle_button's OK/Cancel only ever reached acknowledge_flag via
-        `hasFlagOverlay` — an un-dismissable takeover. Same inbox-ack +
-        AckFlash tail as acknowledge_flag, minus the OverlayManager /
-        activeFlagOverlay bookkeeping (there's no overlay entry left to
-        acknowledge)."""
-        self._inbox.ack(entry_id)
-        self._trigger_ack_flash()
-        self.inboxChanged.emit()
-        self._schedule_display_publish()
-
-    @Property(bool, notify=takeoverAckFlashChanged)
-    def takeoverAckFlash(self):
-        """True for 1.2 s after acknowledge_flag (backend/dash/ack_flash.py) — the
-        Takeover.qml "POTWIERDZONE" green screen. The property's own value
-        transitions on its own timer-less clock (AckFlash.active(now)); the
-        `takeoverAckFlashChanged` emit that tells QML to re-read it happens
-        here on trigger, and from update_data() when the window lapses."""
-        return self._ack_flash.active(time.time())
-
-    # ---------- INBOX (pit-wall message log) ----------
-    @Property("QVariantList", notify=inboxChanged)
-    def inbox(self):
-        return self._inbox.items()
-
-    @Slot(str)
-    def inbox_mark_done(self, id: str):
-        if self._inbox.mark_done(id):
-            self.inboxChanged.emit()
-            self._schedule_display_publish()
-
-    @Slot()
-    def clear_inbox(self):
-        self._inbox.clear()
-        self.inboxChanged.emit()
-
-    def check_warnings(self):
-        overlays = self._overlay_manager.get_active_overlays()
-        # Only CRITICAL_ALARM (sensor >= alarm threshold) triggers the alarm display.
-        # WARNING (sensor >= warning threshold only) is intentionally excluded.
-        self._activeWarnings = [
-            {
-                "name":       o["display_name"],
-                "sensor_key": o.get("sensor_key", ""),
-                "value":      o["value"],
-                "alarm":      o["threshold"],
-                "over":       round(o["value"] - o["threshold"], 2),
-                "offline":    False,
-            }
-            for o in overlays
-            if o["type"] == "CRITICAL_ALARM" and o["value"] is not None
-        ]
-        if not self._activeWarnings:
-            self._warningAcknowledged = False
-            self._acknowledged_sensor_keys.clear()
-        elif self._warningAcknowledged:
-            # If any sensor key is active that wasn't part of the ACK set,
-            # drop suppression so the bar slides back in for the new alarm.
-            current_keys = {w["sensor_key"] for w in self._activeWarnings if w["sensor_key"]}
-            if current_keys - self._acknowledged_sensor_keys:
-                self._warningAcknowledged = False
-                self._acknowledged_sensor_keys.clear()
-        self.warningStatusChanged.emit()
-
-        # Flag overlay (separate signal so QML can bind cleanly)
-        flag = self._overlay_manager.get_top_flag()
-        new_flag = flag if flag else {}
-        if new_flag != self._activeFlagOverlay:
-            prev_id = self._activeFlagOverlay.get("id")
-            if new_flag and new_flag.get("id") != prev_id:
-                kind, text = self._flag_kind_and_text(new_flag)
-                self._inbox.add_incoming(new_flag["id"], kind, text)
-                self.inboxChanged.emit()
-                self._schedule_display_publish()
-            self._activeFlagOverlay = new_flag
-            self.flagOverlayChanged.emit()
-
-    @Slot()
-    def acknowledge_warning(self):
-        # Record exactly which sensor keys we're suppressing so new ones still alert
-        self._acknowledged_sensor_keys = {
-            o.get("sensor_key", "") for o in self._overlay_manager.get_active_overlays()
-            if o.get("sensor_key")
-        }
-        self._warningAcknowledged = True
-        self._overlay_manager.acknowledge_all_sensor_overlays()
-        self.warningStatusChanged.emit()
-
-    def cycle_warnings(self):
-        if self.isWarningActive:
-            self.warningStatusChanged.emit()
 
     # ---------- SENSOR PROFILES ----------
     def _on_limits_changed(self) -> None:
@@ -632,7 +419,7 @@ class Dashboard(QObject):
     @Slot(result="QVariantList")
     def getSensorAvailable(self):
         """Per registry index: True only while a fresh reading exists (see
-        _SENSOR_STALE_SECS). Modules show "—" for False instead of a bogus 0."""
+        backend/channels/stale.py). Modules show "—" for False instead of a bogus 0."""
         return list(self._sensorAvailable)
 
     @Slot(result="QVariantMap")
@@ -644,7 +431,7 @@ class Dashboard(QObject):
         stamps = self._state_store.get_sensor_timestamps()
         now = time.time()
         return {k: v for k, v in values.items()
-                if now - stamps.get(k, 0.0) <= _sensor_stale_after(k)}
+                if now - stamps.get(k, 0.0) <= sensor_stale_after(k)}
 
     @Slot(result="QVariantList")
     def obdGaugeProfiles(self):
@@ -660,7 +447,6 @@ class Dashboard(QObject):
     @Slot()
     def update_data(self):
         try:
-            self._overlay_manager.tick()
             sensor_values = self._state_store.get_sensor_values()
             stamps = self._state_store.get_sensor_timestamps()
             now = time.time()
@@ -670,7 +456,7 @@ class Dashboard(QObject):
                 idx = _KEY_TO_INDEX.get(key)
                 if idx is not None and idx < _N_SENSOR_SLOTS:
                     new_list[idx] = value
-                    avail[idx] = (now - stamps.get(key, 0.0)) <= _sensor_stale_after(key)
+                    avail[idx] = (now - stamps.get(key, 0.0)) <= sensor_stale_after(key)
             self._sensorValues = new_list
             self._sensorAvailable = avail
             self.sensorValuesChanged.emit()
@@ -681,62 +467,16 @@ class Dashboard(QObject):
             # applies the same staleness rule `avail` above already uses per
             # key, so a stuck/frozen OBD reading after a bus hiccup can't
             # masquerade as a real standstill (fix round 1).
-            speed = fresh_speed(sensor_values, stamps, now, _sensor_stale_after("speed"))
+            speed = fresh_speed(sensor_values, stamps, now, sensor_stale_after("speed"))
             stint_started = bool(self._stint_started_provider()) if self._stint_started_provider else False
             transition = self._stop_detector.update(speed, stint_started, now)
             if transition == "enter":
-                self._stop_entered_ts = now
+                self._on_stop_entered()    # stopChecklist's window moves to this stop
                 self.set_view("stop")
-                self.inboxChanged.emit()   # stopChecklist's window just moved
             elif transition == "exit":
                 self.set_view("overview")
-
-            self.check_warnings()
-            if now - self._verdict_last_ts >= 0.5:
-                self._recompute_verdict()
-            if self._ack_flash_active and not self._ack_flash.active(now):
-                self._ack_flash_active = False
-                self.takeoverAckFlashChanged.emit()
         except Exception as e:
             print("Error updating sensors:", e)
-
-    def _takeover_summary(self):
-        p = self._inbox.pending()
-        if p is None:
-            return None
-        return {
-            "text": p["text"],
-            "state": "acked" if p["acked"] else "pending",
-            "acked_ago_secs": (time.time() - p["ackedTs"]) if p["ackedTs"] else None,
-        }
-
-    def _recompute_verdict(self):
-        """One-sentence verdict for the top strip, recomputed at most every
-        500 ms from update_data(). Only emits + republishes display_state when
-        the verdict actually changes."""
-        from backend.dash.verdict import compute_verdict
-        values = self._state_store.get_sensor_values(); stamps = self._state_store.get_sensor_timestamps(); now = time.time()
-        channels = []
-        for key, thr in self._registry.thresholds().items():
-            fresh = key in values and now - stamps.get(key, 0.0) <= _sensor_stale_after(key)
-            channels.append({"key": key, "label": thr["label"], "unit": thr["unit"], "value": values.get(key), "fresh": fresh, "threshold": thr, "stats": None})
-        # C1: don't fetch stats() for every channel — it's a bounded-but-still-
-        # not-free ring scan. Determine the verdict from value+threshold alone
-        # first (compute_verdict already handles stats=None), then fetch stats
-        # only for the single worst "watch" channel that _watch_text needs it
-        # for (none at all for alarm/calm).
-        v = compute_verdict(channels, self._takeover_summary())
-        if v["level"] == "watch" and v["key"] is not None:
-            st = self._chart_service.stats(v["key"], 1200)
-            if st is not None:
-                for c in channels:
-                    if c["key"] == v["key"]:
-                        c["stats"] = st
-                        break
-                v = compute_verdict(channels, self._takeover_summary())
-        self._verdict_last_ts = now
-        if v != self._verdict:
-            self._verdict = v; self.verdictChanged.emit(); self._schedule_display_publish()
 
     def update_network_status(self):
         """Read the connected Wi-Fi SSID and signal strength (0-4 bars)."""
@@ -818,7 +558,7 @@ class Dashboard(QObject):
         shown again — that keeps its old meaning. Pit-wall button presses go
         straight to handle_button and are unaffected."""
         if self._dashboardLevel == LEVEL_NORMAL and action in ("Up", "Down"):
-            warning_recall = (action == "Down" and self._warningAcknowledged and self._activeWarnings)
+            warning_recall = action == "Down" and self._recall_warning_pending()
             if not warning_recall:
                 action = "config:-1" if action == "Up" else "config:+1"
         if action.startswith("config:"):
@@ -883,11 +623,6 @@ class Dashboard(QObject):
         config. Marshalled to the GUI thread (reads live QML slot state)."""
         QMetaObject.invokeMethod(self, "saveCurrentConfig", Qt.QueuedConnection)
 
-    def _on_inbox_clear(self, topic, data):
-        """Bus callback (pit-wall link thread) for the pit wall's race-clear command:
-        wipe the driver message inbox. Marshalled to the GUI thread."""
-        QMetaObject.invokeMethod(self, "clear_inbox", Qt.QueuedConnection)
-
     # ---------- KONSOLA VIEW / NIGHT MODE ----------
     @Property(str, notify=viewChanged)
     def currentView(self):
@@ -922,20 +657,6 @@ class Dashboard(QObject):
         if self._currentView == "stop" and self._stop_detector.stopped_since is not None:
             return max(0.0, time.time() - self._stop_detector.stopped_since)
         return 0.0
-
-    @Property("QVariantList", notify=inboxChanged)
-    def stopChecklist(self):
-        """Inbox entries ("boks zamówił") from the 10 minutes before this
-        stop began — pit/info messages only (an outgoing driver message has
-        kind "message" and is excluded naturally)."""
-        if self._stop_entered_ts is None:
-            return []
-        cutoff = self._stop_entered_ts - 600.0
-        return [
-            {"id": e["id"], "text": e["text"], "done": e["done"]}
-            for e in self._inbox.items()
-            if e.get("kind") in ("pit", "info") and e.get("ts", 0.0) >= cutoff
-        ]
 
     @Property(bool, notify=nightChanged)
     def nightMode(self):
@@ -1162,8 +883,7 @@ class Dashboard(QObject):
         configs = self._driver_manager.get_configs()
         cfg_idx = self._driver_manager.get_active_config_idx()
         cfg_name = configs[cfg_idx]["name"] if 0 <= cfg_idx < len(configs) else ""
-        takeover_state = self.takeoverState
-        takeover = None if takeover_state.get("state") == "none" else takeover_state
+        snap = self._alerts_snapshot()
         return build_display_state(
             driver=self.activeProfileName,
             config_index=cfg_idx,
@@ -1178,8 +898,8 @@ class Dashboard(QObject):
             available_profiles=self._driver_manager.get_profiles(),       # valid profile names the server may switch to
             available_configs=[c.get("name", "") for c in configs],       # active driver's layout config names
             view=self._currentView,
-            verdict=self._verdict,
-            takeover=takeover,
+            verdict=snap["verdict"],
+            takeover=snap["takeover"],
             night=self._nightMode,
             module_registry=registry_for_qml(),
             cycle_order=CYCLE_ORDER,
@@ -1352,35 +1072,10 @@ class Dashboard(QObject):
     # ---------- BUTTON HANDLING ----------
     @Slot(str)
     def handle_button(self, button):
-        # Priority: an active alarm/flag consumes OK/Cancel and the press must
-        # NOT leak to the modules — so these checks run before buttonPressed.
-        if self.isWarningActive and button in ("OK", "Cancel"):
-            self.acknowledge_warning()
-            return
-
-        if self.hasFlagOverlay and button in ("OK", "Cancel"):
-            flag_id = self._activeFlagOverlay.get("id", "")
-            if flag_id:
-                self.acknowledge_flag(flag_id)
-            return
-
-        # Fix round 1 (Task 9 review): the OverlayManager flag/message entry
-        # auto-expires after 30 s (hasFlagOverlay -> False) but the Inbox
-        # entry backing takeoverState doesn't expire on its own — so a
-        # still-pending pit/info takeover must stay dismissable by OK/Cancel
-        # even after the overlay's gone, or it becomes stuck on screen.
-        # Fix round 2 (Task 9 re-review): only when the takeover is actually
-        # the visible top layer — legacy overlay Loaders now paint above it
-        # (fix round 1's z-order fix), and a driver navigating LEVEL_SECTION/
-        # LEVEL_GAUGE_MENU has a real, visible thing under their cursor too.
-        # Pure decision in backend.controls.commands.takeover_ok_consumes (unit
-        # tested without Qt, tests/test_navigation.py).
-        takeover_state = self.takeoverState
-        if button in ("OK", "Cancel") and takeover_ok_consumes(
-            self._dashboardLevel, self.hasFlagOverlay,
-            takeover_state.get("state") == "pending", _TAKEOVER_BLOCKING_LEVELS,
-        ):
-            self._ack_expired_takeover(takeover_state["id"])
+        # Priority: an active alarm/flag/takeover consumes OK/Cancel and the
+        # press must NOT leak to the modules — so this runs before buttonPressed
+        # (AlertsViewModel.consume_button).
+        if self._consume_button(button):
             return
 
         # Not consumed by an overlay ACK → let the QML modules see it too.
@@ -1406,9 +1101,8 @@ class Dashboard(QObject):
             return
 
         if level == LEVEL_NORMAL:
-            if button == "Down" and self._warningAcknowledged and self._activeWarnings:
-                self._warningAcknowledged = False
-                self.warningStatusChanged.emit()
+            if button == "Down" and self._recall_warning_pending():
+                self._recall_warning()
                 return
             if button in ("Left", "Right"):
                 # Views exist only in the archived console UI; a hidden view
@@ -1485,17 +1179,6 @@ class Dashboard(QObject):
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_SECTION
 
-    # ---------- DRIVER MESSAGES ----------
-    def post_driver_message(self, message: str) -> None:
-        """A driver → pit-wall message: into the inbox and onto the bus."""
-        self._inbox.add_outgoing(message)
-        self.inboxChanged.emit()
-        self._bus.publish("event/driver_message", {
-            "message": message,
-            "driver":  self.activeProfileName,
-            "ts":      time.time(),
-        })
-
     # ---------- APP MENU PORT (backend/app/dashboard_ports.py) ----------
     def set_editable(self, editable: bool) -> None:
         """Whether OK may select a slot and open module menus — the menu's
@@ -1520,11 +1203,6 @@ class Dashboard(QObject):
         module's menu open)."""
         return {LEVEL_NORMAL: "rest", LEVEL_SECTION: "section",
                 LEVEL_GAUGE_MENU: "module"}[self._dashboardLevel]
-
-    def ack_pending(self) -> bool:
-        """An alarm, flag or pit message is on screen waiting for OK/Cancel."""
-        return bool(self.isWarningActive or self.hasFlagOverlay
-                    or self.takeoverState.get("state") == "pending")
 
     def set_remote_router(self, route) -> None:
         """Pit-wall button presses go to `route(key)` (the app menu) instead
@@ -1682,8 +1360,20 @@ def main():
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
+    # Alarms, flags, the takeover, the inbox and the verdict. Built before the
+    # dash it reads from: its lambdas only run from Dashboard methods or its
+    # own timer, i.e. once `dashboard` exists and the event loop runs.
+    alerts = AlertsViewModel(bus, state_store, overlay_manager, chart_service, registry,
+                             dashboard_level=lambda: dashboard.dashboardLevel,
+                             active_profile=lambda: dashboard.activeProfileName,
+                             request_display_publish=lambda: dashboard._schedule_display_publish())
     dashboard = Dashboard(bus, state_store, overlay_manager, driver_manager, chart_service,
-                          registry=registry)
+                          registry=registry,
+                          consume_button=alerts.consume_button,
+                          recall_warning_pending=alerts.recall_warning_pending,
+                          recall_warning=alerts.recall_warning,
+                          alerts_snapshot=alerts.snapshot,
+                          on_stop_entered=alerts.stop_entered)
     dashboard.set_controls(controls)
     dashboard.set_kafka_service(kafka_service)   # None when KAFKA_ENABLED=0: link row "off"
     dashboard._appEngine = engine
@@ -1704,7 +1394,7 @@ def main():
     from backend.app.wiring import build_menu
     from backend.menu.bridge import MenuBridge
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
-    menu = build_menu(bus=bus, dashboard=dashboard, driver_manager=driver_manager, registry=registry,
+    menu = build_menu(bus=bus, dashboard=dashboard, alerts=alerts, driver_manager=driver_manager, registry=registry,
                         controls=controls, state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
@@ -1717,6 +1407,7 @@ def main():
     # Register context properties before loading any QML
     engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}
     engine.rootContext().setContextProperty("dashboard", dashboard)
+    engine.rootContext().setContextProperty("alerts", alerts)
     engine.rootContext().setContextProperty("raceInfo", race_info)
     engine.rootContext().setContextProperty("gps", gps)
     engine.rootContext().setContextProperty("menu", menu_bridge)
