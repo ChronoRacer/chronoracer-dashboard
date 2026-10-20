@@ -44,8 +44,9 @@ def test_a_profile_holds_eight_layouts(tmp_repo):
 def test_map_slot_loads_and_follows_the_car(qapp, tmp_repo):
     from tests.test_slot_restore_qml import _load
     gauges, d = _load(qapp, tmp_repo, "modules/MapSlot.qml", [{}] * 3)
-    d._currentLat, d._currentLon = 51.1222, 16.9878
-    d.currentLatChanged.emit(); d.currentLonChanged.emit()
+    gps = d.gps
+    gps._currentLat, gps._currentLon = 51.1222, 16.9878
+    gps.currentLatChanged.emit(); gps.currentLonChanged.emit()
     qapp.processEvents()
     from PySide6.QtCore import QObject
     assert "51.12220, 16.98780" in gauges[0].findChild(QObject, "mapInfo").property("text")

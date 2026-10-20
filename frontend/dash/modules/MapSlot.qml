@@ -9,7 +9,7 @@ Rectangle {
     anchors.fill: parent
     color: "#0e0e0e"
     property int sectionIndex: 0
-    property var pos: QtPositioning.coordinate(dashboard.currentLat, dashboard.currentLon)
+    property var pos: QtPositioning.coordinate(gps.currentLat, gps.currentLon)
 
     Map {
         id: map
@@ -37,7 +37,7 @@ Rectangle {
             coordinate: root.pos
             sourceItem: Rectangle {
                 width: 18; height: 18; radius: 9
-                color: dashboard.gpsFix ? "#2ECC71" : "#888"
+                color: gps.gpsFix ? "#2ECC71" : "#888"
                 border.color: "white"; border.width: 2
             }
         }
@@ -51,9 +51,9 @@ Rectangle {
             id: info
             objectName: "mapInfo"
             anchors.centerIn: parent
-            color: dashboard.gpsFix ? "#2ECC71" : "#E74C3C"
+            color: gps.gpsFix ? "#2ECC71" : "#E74C3C"
             font.pixelSize: 15; font.bold: true
-            text: (dashboard.gpsFix ? "GPS FIX" : "BRAK FIX") + "   " + dashboard.currentLat.toFixed(5) + ", " + dashboard.currentLon.toFixed(5)
+            text: (gps.gpsFix ? "GPS FIX" : "BRAK FIX") + "   " + gps.currentLat.toFixed(5) + ", " + gps.currentLon.toFixed(5)
         }
     }
 }

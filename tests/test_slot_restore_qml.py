@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, QUrl
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 
 import main
+from backend.viewmodels.gps import GpsViewModel
 from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
@@ -79,6 +80,8 @@ def _load(qapp, tmp_repo, module, configs):
                        ChartDataService(bus), registry=registry)
     engine = QQmlEngine()
     engine.rootContext().setContextProperty("dashboard", d)
+    d.gps = GpsViewModel(bus)   # MapSlot.qml reads the `gps` context property
+    engine.rootContext().setContextProperty("gps", d.gps)
     comp = QQmlComponent(engine)
     comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(DASH / module)).toString()}).encode(),
                  QUrl.fromLocalFile(str(DASH / "harness.qml")))
