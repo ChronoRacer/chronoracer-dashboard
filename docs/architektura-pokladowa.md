@@ -367,6 +367,27 @@ przepada. Stan łącza: wiersz „Łącze z boksem” w diagnostyce i kropka `se
 Domyślnie wyłączone; `KAFKA_ENABLED=1` włącza. Do brokera z `chronoracer/core/dev-only/dev-docker`:
 `KAFKA_BOOTSTRAP=localhost:9092 KAFKA_SECURITY=plaintext`.
 
+### Bez auta: symulator na biurku (2026-10-22)
+
+Profil `cars/symulator.json` („Symulator (biurko)”, do wyboru na ekranie Samochód) ma jedno źródło
+typu `sim` (`backend/data_sources/sim/`), które zastępuje naraz auto i RaceBoxa: publikuje wszystkie
+60 kanałów czujników z `channels/definitions.py` (bez pięciu wyjść pomiaru okrążeń) jako wartości
+błądzące w zakresie kanału oraz ramki GPS w stałym miejscu przez tę samą funkcję, co RaceBox
+(`bus_updates`). Reszta aplikacji nie wie, że to nie auto: zegary, zapis, Kafka dostają te same
+topiki. Tempo: `SIM_SENSOR_HZ` (domyślnie 6) i `SIM_GPS_HZ` (25); wyższe Hz gęściej próbkuje ten
+sam stan, czyli obciąża szynę i uplink, nie zmieniając tego, co widać.
+
+Test łącza z Kafką na laptopie w tym samym wifi (broker z `chronoracer/core/dev-only/dev-docker/kafka`):
+
+```sh
+CAR_PROFILE=symulator KAFKA_ENABLED=1 KAFKA_SECURITY=plaintext KAFKA_BOOTSTRAP=<ip-laptopa>:9092 ./venv/bin/python -u main.py
+```
+
+Broker musi ogłaszać adres osiągalny z Pi (`KAFKA_ADVERTISED_LISTENERS` z IP laptopa, nie
+`localhost`), inaczej klient dostanie od brokera `localhost:9092` i połączy się sam ze sobą.
+Pełny projekt symulatora (wirtualny kierowca po torze, panel w przeglądarce laptopa, awarie):
+`docs/specs/2026-10-22-symulator-design.md`.
+
 Komend z pit-wallu dziś nic nie dowozi: `backend/controls/` przyjmuje je ze źródłem `remote`,
 ale nie ma dziś transportu, który by je dowoził.
 
