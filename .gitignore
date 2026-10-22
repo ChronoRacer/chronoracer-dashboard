@@ -43,3 +43,6 @@ core.*
 
 # ── Personal Claude Code settings (per machine) ──────────────────────────
 .claude/settings.local.json
+
+# ── Editor settings (per machine) ─────────────────────────────────────────
+.vscode/

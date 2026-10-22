@@ -45,7 +45,6 @@ Window {
         anchors.fill: parent
     }
 
-    // Racing startup splash — above everything; dismisses itself.
     SplashScreen {
         objectName: "splash"
         anchors.fill: parent
