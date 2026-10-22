@@ -20,8 +20,12 @@ def source_state(source_type: str, status: dict) -> str:
     status provider's own judgement of that source."""
     if not (status.get("sources") or {}).get(source_type):
         return "brak danych"
-    if source_role(source_type) == "gps":
-        return f"fix, {int(status.get('gpsSats') or 0)} sat." if status.get("gpsFix") else "bez fixa"
+    sats = int(status.get("gpsSats") or 0)
+    role = source_role(source_type)
+    if role == "gps":
+        return f"fix, {sats} sat." if status.get("gpsFix") else "bez fixa"
+    if role == "both":                   # the desk simulator: car data and positions from one source
+        return f"dane są, fix {sats} sat." if status.get("gpsFix") else "dane są, bez fixa"
     return "dane są"
 
 

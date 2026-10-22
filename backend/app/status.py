@@ -35,7 +35,7 @@ class AppStatus:
         stamps = self._stamps() or {}
         sources = {source: any(now - stamps.get(k, float("-inf")) <= FRESH_SECS for k in keys)
                    for source, keys in self._channels.items()}
-        gps_on = any(on for source, on in sources.items() if source_role(source) == "gps")
+        gps_on = any(on for source, on in sources.items() if source_role(source) in ("gps", "both"))
         sample = self._gps_last() if gps_on else None
         alarm = ""
         for w in self._alarms() or []:
@@ -45,6 +45,6 @@ class AppStatus:
         return {"car": self._car,
                 "gpsFix": bool(sample is not None and sample.fix),
                 "gpsSats": int(sample.sats) if sample is not None else 0,
-                "obd": any(on for source, on in sources.items() if source_role(source) == "car"),
+                "obd": any(on for source, on in sources.items() if source_role(source) in ("car", "both")),
                 "sources": sources,
                 "alarm": alarm}

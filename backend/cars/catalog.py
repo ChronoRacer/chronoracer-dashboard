@@ -20,14 +20,16 @@ SOURCE_LABELS = {
     "pico_can": "moduły CAN (Pico)",
     "mx5_can_sniff": "CAN Mazdy (nasłuch)",
     "analog_addons": "czujniki dodatkowe",
+    "sim": "symulacja (biurko)",
 }
-# What a source type delivers: positions ("gps"), or — every other type,
-# including ones added later — the car's own data ("car").
-SOURCE_ROLES = {"racebox": "gps"}
+# What a source type delivers: positions ("gps"), both the car's data and
+# positions ("both": the desk simulator), or — every other type, including
+# ones added later — the car's own data ("car").
+SOURCE_ROLES = {"racebox": "gps", "sim": "both"}
 
 
 def source_role(source_type: str) -> str:
-    """"car" or "gps" (see SOURCE_ROLES)."""
+    """"car", "gps" or "both" (see SOURCE_ROLES)."""
     return SOURCE_ROLES.get(source_type, "car")
 
 
