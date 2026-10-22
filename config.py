@@ -96,6 +96,14 @@ DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
 # The car's name towards the outside (Kafka client id).
 CAR_KEY                = "car-95"
 
+# ── Symulator (cars/symulator.json) ──────────────────────────────────────────
+# The desk simulator stands in for the car and the RaceBox
+# (backend/data_sources/sim/). How often it samples its state: ×1 is the real
+# car (OBD ~6 Hz per channel, RaceBox 25 Hz); raise it to load the bus, the
+# recorders and the Kafka uplink. The drive itself does not change with Hz.
+SIM_SENSOR_HZ          = int(os.environ.get("SIM_SENSOR_HZ", "6"))
+SIM_GPS_HZ             = int(os.environ.get("SIM_GPS_HZ", "25"))
+
 # ── Chronoracer ingest (Kafka) ────────────────────────────────────────────────
 # Every sensor reading, Avro-encoded, to the race Kafka's public listener
 # (backend/kafka/kafka_service.py). Contract: chronoracer/docs/component-kafka.md.

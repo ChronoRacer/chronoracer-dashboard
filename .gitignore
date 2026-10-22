@@ -46,3 +46,6 @@ core.*
 
 # ── Editor settings (per machine) ─────────────────────────────────────────
 .vscode/
+
+# Brainstorm mockups of the superpowers plugin (session scratch)
+.superpowers/
