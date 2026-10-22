@@ -5,9 +5,9 @@ from backend.viewmodels.race_info import RaceInfoViewModel
 
 def _vm(tmp_path, **kw):
     bus = TelemetryBus()
-    return bus, RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(tmp_path), **kw)
+    return bus, RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(tmp_path), **kw)
 
-def test_race_config_is_written_in_the_app_root(qapp, tmp_path):
+def test_race_config_is_written_in_the_state_dir(qapp, tmp_path):
     _, vm = _vm(tmp_path)
     vm.setRaceRemaining(100.0)
     assert (tmp_path / "race_config.json").exists()

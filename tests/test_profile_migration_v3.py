@@ -16,4 +16,4 @@ def test_v2_keys_become_v3_names_with_backup(tmp_repo):
     assert slots[1]["config"]["sensors"] == ["oil_pressure", "coolant_temp", "oil_temp", "ambient_temp"]
     assert (slots[2]["config"]["sensorKeyA"], slots[2]["config"]["sensorKeyB"]) == ("speed", "fuel_litres")
     assert json.loads((tmp_repo / "driver_profiles.json").read_text())["version"] == 3
-    assert json.loads((tmp_repo / dmod.DRIVER_PROFILES_BACKUP_V3_FILE).read_text())["version"] == 2
+    assert json.loads((tmp_repo / "driver_profiles.json.pre-v3").read_text())["version"] == 2

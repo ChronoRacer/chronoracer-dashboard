@@ -17,7 +17,8 @@ OBD_PORT = os.environ.get("OBD_PORT", "")
 # Toyota Corolla 2.0 hybrid, the team's car) today: its gateway blocks broadcast
 # CAN, so ToyotaPollService polls the ABS/EPS/hybrid/engine modules.
 CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")   # cars/<name>.json
-# Driver / pit-wall threshold changes on top of the car profile's limits (device state).
+# Driver / pit-wall threshold changes on top of the car profile's limits
+# (device state, in STATE_DIR).
 CAR_LIMITS_PATH = os.environ.get("CAR_LIMITS_PATH", "car_limits.json")
 # Test drives: write EVERY sensor sample to obd_logs/sesja_<date_time>.csv (~35 MB/h).
 RAW_SAMPLE_LOG = os.environ.get("RAW_SAMPLE_LOG", "0") == "1"
@@ -71,13 +72,21 @@ TRACK_GATE_LENGTH_M    = 30.0
 
 # ── Car choice ────────────────────────────────────────────────────────────────
 # The car picked on the car screen (backend/cars/selection.py). CAR_PROFILE in
-# the environment still wins over it; device state, not in git.
+# the environment still wins over it; device state, in STATE_DIR.
 CAR_SELECTION_PATH     = "car_selection.json"
+
+# ── Where files live ──────────────────────────────────────────────────────────
+# Shipped configuration people edit (in git): config/ and cars/. Everything
+# the app writes while running (driver profiles, limits, race config, timers,
+# inbox — backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
+# in git. Relative paths are taken from the repo root.
+CONFIG_DIR             = "config"
+STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
 # ── Controls, UI, local recording ─────────────────────────────────────────────
 # Who may change which setting/action — the car itself ("local") or the pit
 # wall ("remote"). See backend/controls/controls.py; missing file = everything allowed.
-CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", "controls_policy.json")
+CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", os.path.join(CONFIG_DIR, "controls_policy.json"))
 # Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # Full-rate local record of every value + raw car reply, one row set per drive

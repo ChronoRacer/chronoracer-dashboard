@@ -67,15 +67,21 @@ def run(argv):
     # Alarm thresholds arrive once the car's sources are known (registry below).
     overlay_manager = OverlayManager(bus, {})
 
+    # Everything the app writes while it runs goes to one directory
+    # (backend/app/state_dir.py); files still loose in the root are moved there.
+    from backend.app.state_dir import prepare_state_dir, state_path
+    state_dir = prepare_state_dir(ROOT, getattr(config, "STATE_DIR", "state"))
+
     # Every setting/action the car accepts, from its own inputs or the pit wall
-    # (backend/controls/controls.py). Who may change what: controls_policy.json.
+    # (backend/controls/controls.py). Who may change what: config/controls_policy.json.
     from backend.controls.controls import build_control_center
     controls = build_control_center(bus, overlay_manager.push_flag, os.path.join(
-        ROOT, getattr(config, "CONTROLS_POLICY_PATH", "controls_policy.json")))
-    driver_manager = DriverManager(bus)
+        ROOT, getattr(config, "CONTROLS_POLICY_PATH", "config/controls_policy.json")))
+    driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
     chart_service = ChartDataService(bus)
-    race_timer = RaceTimer(bus)
-    stint_timer = StintTimer(bus)
+    timer_state = state_path(state_dir, "timer_state.json")
+    race_timer = RaceTimer(bus, state_file=timer_state)
+    stint_timer = StintTimer(bus, state_file=timer_state)
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
     kafka_service = None
@@ -112,17 +118,18 @@ def run(argv):
     root = ROOT
     cfg = {k: getattr(config, k) for k in dir(config) if k.isupper()}
     car_catalog = CarCatalog(root)
-    car_selection = JsonCarSelection(os.path.join(root, getattr(config, "CAR_SELECTION_PATH", "car_selection.json")))
+    car_selection = JsonCarSelection(state_path(state_dir, getattr(config, "CAR_SELECTION_PATH", "car_selection.json")))
     env_car = os.environ.get("CAR_PROFILE")
     car_id = resolve_car(env_car, car_selection.load(), config.CAR_PROFILE, car_catalog)
     car_pinned = bool(env_car) and car_id == env_car     # the environment decided: the menu can't change it
-    car = load_profile(car_id, root=root, limits_path=getattr(config, "CAR_LIMITS_PATH", "car_limits.json"))
+    car = load_profile(car_id, root=root,
+                       limits_path=state_path(state_dir, getattr(config, "CAR_LIMITS_PATH", "car_limits.json")))
     print(f"[car] {car.name} (cars/{car_id}.json)", flush=True)
     sources = start_sources(car, bus, cfg)
 
     # One list of this car's channels, scales and limits for every consumer.
     from backend.channels.registry import ChannelRegistry, migrate_sensor_profiles
-    migrate_sensor_profiles("sensor_profiles.json", car)   # once: driver edits → car_limits.json
+    migrate_sensor_profiles(state_path(state_dir, "sensor_profiles.json"), car)   # once: driver edits → car_limits.json
     registry = ChannelRegistry(car, sources.available, sources.owner)
     overlay_manager.update_profiles(registry.thresholds())
 
@@ -167,7 +174,8 @@ def run(argv):
     alerts = AlertsViewModel(bus, state_store, overlay_manager, chart_service, registry,
                              dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
                              active_profile=lambda: dash.activeProfileName if dash is not None else "",
-                             request_display_publish=lambda: dash._schedule_display_publish() if dash is not None else None)
+                             request_display_publish=lambda: dash._schedule_display_publish() if dash is not None else None,
+                             inbox_path=state_path(state_dir, "inbox.json"))
     dash = DashViewModel(bus, state_store, overlay_manager, driver_manager, chart_service,
                          registry=registry,
                          consume_button=alerts.consume_button,
@@ -177,12 +185,13 @@ def run(argv):
                          # late-bound: race_info is built below, read only once the event loop runs;
                          # the None guard covers a timer tick that lands between the constructors
                          stint_started=lambda: race_info.stintStarted if race_info is not None else False,
-                         on_stop_entered=alerts.stop_entered)
+                         on_stop_entered=alerts.stop_entered,
+                         ui_settings_path=state_path(state_dir, "ui_settings.json"))
     dash.set_controls(controls)
     dash.set_kafka_service(kafka_service)   # None when KAFKA_ENABLED=0: link row "off"
     dash.set_app_engine(engine)
     gps = GpsViewModel(bus, replay_service=ReplayService(bus))
-    race_info = RaceInfoViewModel(race_timer, stint_timer, bus, root=root,
+    race_info = RaceInfoViewModel(race_timer, stint_timer, bus, state_dir=state_dir,
                                   fuel=lambda: dash.fuelMain,
                                   lap_times=lambda: gps.gpsLapTimes)
     # The app menu: main menu, drive/race modes, tracks, car, sessions,

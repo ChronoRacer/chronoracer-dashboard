@@ -5,7 +5,8 @@ MonotonicTimer: base class
 RaceTimer:  overall session timer
 StintTimer: per-stint timer (reset on each stint)
 
-Persist state to timer_state.json on pause/reset for crash recovery.
+Persist state to timer_state.json (in the state directory, see
+backend/app/state_dir.py) on pause/reset for crash recovery.
 """
 import json
 import os
@@ -15,6 +16,7 @@ from typing import Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 
+# Default file, relative to the CWD; main() passes the one in the state directory.
 _STATE_FILE = "timer_state.json"
 # Both RaceTimer and StintTimer persist into the same file via read-modify-write.
 # A shared lock serialises those updates so concurrent pause()/reset() calls from
@@ -25,7 +27,8 @@ _STATE_LOCK = threading.Lock()
 class MonotonicTimer:
     """Thread-safe monotonic timer. Uses time.monotonic() for accuracy."""
 
-    def __init__(self, name: str, bus: TelemetryBus):
+    def __init__(self, name: str, bus: TelemetryBus, state_file: str = _STATE_FILE):
+        self._state_file = state_file
         self._name = name
         self._bus = bus
         self._lock = threading.RLock()
@@ -147,41 +150,41 @@ class MonotonicTimer:
 
 
 class RaceTimer(MonotonicTimer):
-    def __init__(self, bus: TelemetryBus):
-        super().__init__("race", bus)
+    def __init__(self, bus: TelemetryBus, state_file: str = _STATE_FILE):
+        super().__init__("race", bus, state_file)
         self._load()
 
     def _persist(self) -> None:
-        _save_timer_state("race", self._get_state())
+        _save_timer_state("race", self._get_state(), self._state_file)
 
     def _load(self) -> None:
-        state = _load_timer_state("race")
+        state = _load_timer_state("race", self._state_file)
         if state:
             self._apply_state(state)
 
 
 class StintTimer(MonotonicTimer):
-    def __init__(self, bus: TelemetryBus):
-        super().__init__("stint", bus)
+    def __init__(self, bus: TelemetryBus, state_file: str = _STATE_FILE):
+        super().__init__("stint", bus, state_file)
         self._load()
 
     def _persist(self) -> None:
-        _save_timer_state("stint", self._get_state())
+        _save_timer_state("stint", self._get_state(), self._state_file)
 
     def _load(self) -> None:
-        state = _load_timer_state("stint")
+        state = _load_timer_state("stint", self._state_file)
         if state:
             self._apply_state(state)
 
 
 # ── file helpers ────────────────────────────────────────────────────────────
 
-def _load_timer_state(name: str) -> Optional[dict]:
+def _load_timer_state(name: str, path: str = _STATE_FILE) -> Optional[dict]:
     with _STATE_LOCK:
-        if not os.path.exists(_STATE_FILE):
+        if not os.path.exists(path):
             return None
         try:
-            with open(_STATE_FILE, "r") as f:
+            with open(path, "r") as f:
                 all_states = json.load(f)
             return all_states.get(name)
         except Exception as e:
@@ -189,21 +192,21 @@ def _load_timer_state(name: str) -> Optional[dict]:
             return None
 
 
-def _save_timer_state(name: str, state: dict) -> None:
+def _save_timer_state(name: str, state: dict, path: str = _STATE_FILE) -> None:
     with _STATE_LOCK:
         try:
             all_states: dict = {}
-            if os.path.exists(_STATE_FILE):
-                with open(_STATE_FILE, "r") as f:
+            if os.path.exists(path):
+                with open(path, "r") as f:
                     all_states = json.load(f)
             all_states[name] = state
             # Atomic write: dump to a temp file in the same dir, then replace,
             # so a crash mid-write can never corrupt the existing state file.
-            tmp_path = _STATE_FILE + ".tmp"
+            tmp_path = path + ".tmp"
             with open(tmp_path, "w") as f:
                 json.dump(all_states, f, indent=2)
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(tmp_path, _STATE_FILE)
+            os.replace(tmp_path, path)
         except Exception as e:
             print(f"[timers] save error: {e}")

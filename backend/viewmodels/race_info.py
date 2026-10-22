@@ -23,7 +23,7 @@ class RaceInfoViewModel(QObject):
     raceInfoChanged = Signal()
 
     def __init__(self, race_timer: RaceTimer, stint_timer: StintTimer, bus: TelemetryBus,
-                 *, root: str, fuel=lambda: 0.0, lap_times=lambda: []):
+                 *, state_dir: str, fuel=lambda: 0.0, lap_times=lambda: []):
         super().__init__()
         self._race_timer  = race_timer
         self._stint_timer = stint_timer
@@ -74,7 +74,7 @@ class RaceInfoViewModel(QObject):
         # duration (default 6 h). Anchored to a real start epoch persisted in
         # race_config.json so a mid-race app restart resumes at the correct
         # remaining time. correction_secs is a ± fudge the crew tweaks later.
-        self._race_cfg_path = os.path.join(root, "race_config.json")
+        self._race_cfg_path = os.path.join(state_dir, "race_config.json")
         self._race_cfg = self._load_race_config() or self._default_race_cfg()
         self._race_cfg_mtime = self._race_cfg_file_mtime()
 

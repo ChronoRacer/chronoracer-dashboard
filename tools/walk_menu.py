@@ -146,7 +146,7 @@ def main(argv=None):
     controls = build_control_center(bus, overlay.push_flag)
     dash.set_controls(controls)
     gps = GpsViewModel(bus)
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(work),
+    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(work),
                                   fuel=lambda: dash.fuelMain,
                                   lap_times=lambda: gps.gpsLapTimes)
 

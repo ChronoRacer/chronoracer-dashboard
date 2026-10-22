@@ -11,11 +11,10 @@ venv/
 .venv/
 *.egg-info/
 
-# ── Runtime state / session (device-local) ────────────────────────────────
-timer_state.json
-race_config.json
-ui_settings.json
-inbox.json
+# ── Runtime state (device-local) ──────────────────────────────────────────
+# Everything the app writes while it runs — driver profiles, limits, car
+# choice, race config, timers, inbox and their backups (backend/app/state_dir.py).
+state/
 *.db
 *.db-shm
 *.db-wal
@@ -32,8 +31,6 @@ obd_logs/*.log
 *.bak
 *.bak2
 *.orig
-driver_profiles.json.bak*
-sensor_profiles.json.bak*
 
 # ── Accidental junk files ─────────────────────────────────────────────────
 /2
@@ -46,17 +43,3 @@ core.*
 
 # ── Personal Claude Code settings (per machine) ──────────────────────────
 .claude/settings.local.json
-
-# Driver/pit-wall threshold changes per car (cars/<car>.json limits on top)
-car_limits.json
-
-# Retired 2026-10-06: thresholds now in cars/<car>.json + car_limits.json; the
-# app renames an old copy to .migrated after moving the driver's edits.
-sensor_profiles.json
-sensor_profiles.json.migrated
-driver_profiles.json.pre-v*
-driver_profiles.json.bak-*
-
-# The driver's car choice (car screen); device state
-car_selection.json
-car_selection.json.tmp

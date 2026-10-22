@@ -1,7 +1,7 @@
 """
 profile.py — the car: which data sources to run (cars/<car>.json "sources")
 and this engine's limits ("limits"), plus the driver's/pit wall's threshold
-changes kept in car_limits.json (device state, not in git).
+changes kept in car_limits.json (device state in state/, not in git).
 """
 import json
 import os

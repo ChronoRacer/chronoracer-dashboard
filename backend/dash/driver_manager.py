@@ -27,9 +27,11 @@ from typing import Any, Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 
+# Default file, relative to the CWD; main() passes the one in the state
+# directory (backend/app/state_dir.py). Pre-migration backups sit next to it.
 DRIVER_PROFILES_FILE = "driver_profiles.json"
-DRIVER_PROFILES_BACKUP_FILE = "driver_profiles.json.pre-v2"
-DRIVER_PROFILES_BACKUP_V3_FILE = "driver_profiles.json.pre-v3"
+_BACKUP_SUFFIX_V2 = ".pre-v2"
+_BACKUP_SUFFIX_V3 = ".pre-v3"
 
 PROFILE_VERSION = 3
 
@@ -107,8 +109,9 @@ def _migrate(data: dict) -> dict:
 
 
 class DriverManager:
-    def __init__(self, bus: Optional[TelemetryBus] = None):
+    def __init__(self, bus: Optional[TelemetryBus] = None, path: str = DRIVER_PROFILES_FILE):
         self._bus = bus
+        self._path = path
         self._lock = threading.RLock()
         self._migrated_in_memory = False
         self._data = self._load()
@@ -121,11 +124,11 @@ class DriverManager:
     # ── persistence ───────────────────────────────────────────────────────────
 
     def _load(self) -> dict:
-        if not os.path.exists(DRIVER_PROFILES_FILE):
+        if not os.path.exists(self._path):
             self._save(_DEFAULT_DATA)
             return copy.deepcopy(_DEFAULT_DATA)
         try:
-            with open(DRIVER_PROFILES_FILE, "r") as f:
+            with open(self._path, "r") as f:
                 data = json.load(f)
             if not data or "profiles" not in data:
                 return copy.deepcopy(_DEFAULT_DATA)
@@ -144,10 +147,10 @@ class DriverManager:
             # channel keys renamed to what they measure (v2 → v3).
             version = data.get("version", 1)
             if version < PROFILE_VERSION:
-                backup = DRIVER_PROFILES_BACKUP_FILE if version < 2 else DRIVER_PROFILES_BACKUP_V3_FILE
+                backup = self._path + (_BACKUP_SUFFIX_V2 if version < 2 else _BACKUP_SUFFIX_V3)
                 if not os.path.exists(backup):
                     try:
-                        shutil.copyfile(DRIVER_PROFILES_FILE, backup)
+                        shutil.copyfile(self._path, backup)
                     except Exception as e:
                         print(f"[DriverManager] backup error: {e}")
                         # Can't guarantee a pre-migration backup was written —
@@ -168,10 +171,10 @@ class DriverManager:
     def _save(self, data: dict) -> None:
         data.setdefault("version", PROFILE_VERSION)
         try:
-            tmp_path = DRIVER_PROFILES_FILE + ".tmp"
+            tmp_path = self._path + ".tmp"
             with open(tmp_path, "w") as f:
                 json.dump(data, f, indent=4)
-            os.replace(tmp_path, DRIVER_PROFILES_FILE)
+            os.replace(tmp_path, self._path)
         except Exception as e:
             print(f"[DriverManager] save error: {e}")
 

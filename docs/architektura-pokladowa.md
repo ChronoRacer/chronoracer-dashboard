@@ -196,7 +196,7 @@ klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")  
   Zdarzenia na szynie: `event/lap_started`, `event/sector_crossed`, `event/lap_completed`
   (z listą `sectors` i `certain`), `event/timing_reset`. Okrążenie niepewne (dziura GPS nad linią,
   sektor dwa razy, > 1,5 długości toru) nigdy nie jest najlepsze — ani na pasku, ani w Sesjach.
-- **Auto** wybiera się tylko z menu (`car_selection.json`); zmiana = ponowne uruchomienie procesu.
+- **Auto** wybiera się tylko z menu (`state/car_selection.json`); zmiana = ponowne uruchomienie procesu.
   `CAR_PROFILE` w środowisku ma pierwszeństwo.
 - Złożenie wszystkiego: `backend/app/wiring.py` (`build_menu`), wołane z `main()`.
 
@@ -204,7 +204,7 @@ Podgląd wszystkich ekranów bez auta: `tools/walk_menu.py OUT_DIR` (prawdziwe e
 symulowane okrążenia GPS, dane demo) albo `tools/render_menu.py SCENARIUSZ OUT.png`
 (stany przykładowe z `tools/make_menu_scenarios.py`; bez argumentów wypisuje ich nazwy).
 
-## Profile kierowców: `driver_profiles.json` + `backend/dash/driver_manager.py`
+## Profile kierowców: `state/driver_profiles.json` + `backend/dash/driver_manager.py`
 
 ```
 profil kierowcy ("Corolla", ...)
@@ -217,11 +217,44 @@ każdego loadera, a moduł czyta swoją listę kanałów z `dashboard.slotConfig
 Zmiany z menu zapisują się z powrotem do pliku.
 
 Plik ma `"version": 3`. Starsze wersje aplikacja migruje sama przy starcie, z kopią obok
-(`driver_profiles.json.pre-v2` / `.pre-v3`): v2 → v3 zmienia nazwy kanałów na nowe.
+(`state/driver_profiles.json.pre-v2` / `.pre-v3`): v2 → v3 zmienia nazwy kanałów na nowe.
 
 Opis kanału (nazwa, jednostka, zakres) pochodzi z `backend/channels/definitions.py`, a progi
-ostrzeżenia i alarmu z profilu auta (`cars/<auto>.json` + `car_limits.json`); łączy je
+ostrzeżenia i alarmu z profilu auta (`cars/<auto>.json` + `state/car_limits.json`); łączy je
 `backend/channels/registry.py` (sekcja „Profil auta i kanały”).
+
+## Pliki danych: `config/`, `cars/`, `state/`
+
+Trzy katalogi, trzy cykle życia. Kod (`backend/`, `frontend/`) niczego w sobie nie zapisuje.
+
+| katalog | co | kto zapisuje | w git |
+|---|---|---|---|
+| `config.py` | ustawienia sprzętu i infrastruktury (ekran, CAN, RaceBox, Kafka), nadpisywane zmiennymi środowiska | programista | tak |
+| `config/` | `controls_policy.json`: kto może zmieniać które ustawienie (auto / pit-wall) | mechanik, pit-wall | tak |
+| `cars/` | `<auto>.json`: profil auta — źródła danych i domyślne limity kanałów | programista | tak |
+| `state/` | wszystko, co aplikacja zapisuje w trakcie pracy (poniżej) | aplikacja | nie (`.gitignore`) |
+
+Zawartość `state/` (`backend/app/state_dir.py`, `STATE_FILES`):
+
+| plik | co | moduł |
+|---|---|---|
+| `driver_profiles.json` | profile kierowców i układy ekranu; kopie `.pre-v2` / `.pre-v3` sprzed migracji | `backend/dash/driver_manager.py` |
+| `car_limits.json` | progi ostrzeżeń i alarmów zmienione z ekranu lub zdalnie, nakładane na `cars/<auto>.json` | `backend/cars/profile.py` |
+| `car_selection.json` | auto wybrane w menu | `backend/cars/selection.py` |
+| `race_config.json` | start wyścigu, korekta, cele dla kierowcy; czytany na żywo | `backend/viewmodels/race_info.py` |
+| `ui_settings.json` | ustawienia ekranu auta (tryb nocny) | `backend/dash/ui_settings.py` |
+| `timer_state.json` | stan zegarów wyścigu i stintu do odtworzenia po awarii | `backend/stint/timers.py` |
+| `inbox.json` | skrzynka wiadomości z pit-wallu | `backend/dash/inbox.py` |
+| `sensor_profiles.json` | wycofany 2026-10-06; przy starcie migrowany raz do `car_limits.json` i przemianowany na `.migrated` | `backend/channels/registry.py` |
+
+Katalog wskazuje `STATE_DIR` w `config.py` (domyślnie `state/`, względem korzenia repo; może być
+ścieżka bezwzględna). `main()` tworzy go przy starcie i przenosi do niego pliki, które po
+aktualizacji zostały luzem w korzeniu (tak leżały do 2026-10-20); pliku już obecnego w `state/`
+nie nadpisuje. Każdy moduł dostaje swoją ścieżkę z `bootstrap.py`; gołe nazwy w modułach są
+tylko domyślne dla testów, które pracują w pustym katalogu tymczasowym.
+
+Bazy SQLite leżą osobno: `obd_logs/drives.db` (sesje, okrążenia, próbki) i
+`tracks/track_profiles.db` (tory); oba poza git.
 
 ## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py`)
 
@@ -261,7 +294,7 @@ Wszystko wchodzi jednym punktem, bez względu na źródło:
 controls.apply("layout", "+1", source="local")    # klawiatura w aucie
 controls.apply("layout", "+1", source="remote")   # komenda z pit-wallu
 ```
-`apply` rozpoznaje nazwę, sprawdza politykę dla źródła (`controls_policy.json`), sprawdza wartość,
+`apply` rozpoznaje nazwę, sprawdza politykę dla źródła (`config/controls_policy.json`), sprawdza wartość,
 dostarcza ją (zdarzenie na busie albo komunikat na ekranie) i ogłasza zmianę (`control/applied`,
 dla każdego, kto chce je odsyłać na zewnątrz). Nigdy nie rzuca wyjątku: zwraca wynik z powodem
 (`ok`, `unknown`, `bad_source`, `invalid`, `not_allowed`, `busy`, `rate_limited`, `error`), który trafia do
@@ -278,7 +311,7 @@ Zabezpieczenia:
 - informacje okresowe z pit-wallu (czas wyścigu, pozycja, czasy okrążeń) nie trafiają do logu ani
   z powrotem na zewnątrz.
 
-**Polityka** (`controls_policy.json`) mówi, kto może zmieniać co: `local` (auto) i `remote`
+**Polityka** (`config/controls_policy.json`) mówi, kto może zmieniać co: `local` (auto) i `remote`
 (pit-wall), `true`/`false`. Brak pliku albo wpisu oznacza „wolno z obu stron”. Zmiana polityki nie
 wymaga programowania.
 
@@ -350,7 +383,7 @@ ale nie ma dziś transportu, który by je dowoził.
 
 ## Profil auta i kanały
 
-Auto wybiera kierowca w menu (Samochód; zapisane w `car_selection.json`, zmiana = ponowne
+Auto wybiera kierowca w menu (Samochód; zapisane w `state/car_selection.json`, zmiana = ponowne
 uruchomienie). `CAR_PROFILE` w środowisku ma pierwszeństwo, a bez obu działa `corolla_hev`
 (`backend/cars/selection.py`). Plik `cars/<auto>.json` — profil — mówi,
 **jakie źródła danych uruchomić** (Corolla: `toyota_poll` + `racebox`) i **jakie są limity
@@ -379,7 +412,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, replay |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
 | `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, werdyktu, diagnostyki i zapisu |
-| `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `car_limits.json` |
+| `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `state/car_limits.json` |
 | `backend/recording/` | zapis lokalny: baza sesji (SQLite), surowy CSV sesji, log CSV trendu |
 | `backend/tracks/` | tory: model (bramki a→b, linia środka), geometria, format pliku `electra-track`, repozytorium SQLite z migracją starej bazy, źródła torów (pendrive), nagrywanie toru przejazdem |
 | `backend/gps/` | próbki GPS (`GpsSample`) i ich rozsyłanie (`GpsFeed`) — wspólne dla torów i pomiaru okrążeń |
@@ -407,6 +440,6 @@ Pilnuje tego `tests/test_import_layout.py`.
 | `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
 | `backend/dash/modules.py` | numery modułów ekranu → pliki QML |
-| `driver_profiles.json` | profile kierowców i układy ekranu |
+| `state/driver_profiles.json` | profile kierowców i układy ekranu |
 | `frontend/dash/DashView.qml`, `frontend/dash/modules/*.qml` | ekran |
 | `obd_logs/corolla_2026-10-03/README.md` | co i jak rozkodowaliśmy w Corolli |
