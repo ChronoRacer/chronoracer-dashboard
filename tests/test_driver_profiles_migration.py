@@ -97,3 +97,14 @@ def test_backup_failure_skips_on_disk_migration(tmp_repo, monkeypatch):
     # In-memory data is migrated for this session, and flagged as such.
     assert m._migrated_in_memory is True
     assert [s["module"] for s in m.get_slot_configs("Default")] == [1, 7, 4]
+
+
+def test_profiles_file_path_can_be_given_and_backups_sit_next_to_it(tmp_repo):
+    p = tmp_repo / "state" / "driver_profiles.json"
+    p.parent.mkdir()
+    shutil.copy(FIX, p)
+    from backend.dash.driver_manager import DriverManager
+    m = DriverManager(path=str(p))
+    assert json.loads(p.read_text())["version"] == m.load_version()
+    assert (tmp_repo / "state" / "driver_profiles.json.pre-v2").exists()
+    assert not (tmp_repo / "driver_profiles.json").exists()

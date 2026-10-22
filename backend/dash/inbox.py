@@ -3,7 +3,8 @@ Inbox — persisted pit-wall/driver message log with ack/done state.
 
 Entries record messages sent TO the driver (incoming: pit/info chatter, race
 flag broadcasts) and messages the driver sends back (outgoing free text).
-Kept in memory and mirrored to `path` (default inbox.json, relative to CWD
+Kept in memory and mirrored to `path` (main() passes state/inbox.json; the
+default inbox.json is relative to the CWD
 like the app's other state files) after every mutation via an atomic
 tmp-file + os.replace write, so a crash never leaves a half-written file.
 

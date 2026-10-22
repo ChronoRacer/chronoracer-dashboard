@@ -23,7 +23,7 @@ from backend.controls.commands import (VIEWS, gauge_menu_should_close,
 # Aliased: the DashViewModel slot below is also called menu_action (QML calls
 # it by that name), and the alias keeps the two visibly distinct.
 from backend.controls.commands import menu_action as menu_action_rule
-from backend.dash.ui_settings import load_ui_settings, save_ui_settings
+from backend.dash.ui_settings import UI_SETTINGS_FILE, load_ui_settings, save_ui_settings
 from backend.dash.display_state import build_display_state
 from backend.stint.stopdetect import StopDetector, fresh_speed
 from backend.channels.stale import sensor_stale_after
@@ -116,6 +116,7 @@ class DashViewModel(QObject):
         alerts_snapshot=lambda: {"verdict": {"level": "calm", "text": CALM, "key": None}, "takeover": None},
         stint_started: Callable[[], bool] = lambda: False,
         on_stop_entered=lambda: None,
+        ui_settings_path: str = UI_SETTINGS_FILE,
     ):
         super().__init__()
         self._bus = bus
@@ -189,7 +190,8 @@ class DashViewModel(QObject):
 
         # ── Konsola view / night mode (pit-wall-driven, see backend/controls/commands.py) ──
         self._currentView = "overview"
-        self._nightMode = bool(load_ui_settings().get("night", False))
+        self._ui_settings_path = ui_settings_path
+        self._nightMode = bool(load_ui_settings(ui_settings_path).get("night", False))
 
         # ── Konsola Zjazd auto-enter (task-11, spec R38) ──────────────────────
         # Whether a stint is running is RaceInfoViewModel's (raceInfo.stintStarted);
@@ -665,7 +667,7 @@ class DashViewModel(QObject):
         if night == self._nightMode:
             return
         self._nightMode = night
-        save_ui_settings({"night": night})
+        save_ui_settings({"night": night}, self._ui_settings_path)
         self.nightChanged.emit()
         self._schedule_display_publish()
 

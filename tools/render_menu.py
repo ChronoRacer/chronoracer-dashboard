@@ -91,7 +91,7 @@ def _render_window(args, state, width, height):
                          stint_started=lambda: race_info.stintStarted,
                          on_stop_entered=alerts.stop_entered)
     gps = GpsViewModel(bus)
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(REPO),
+    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(REPO / "state"),
                                   fuel=lambda: dash.fuelMain,
                                   lap_times=lambda: gps.gpsLapTimes)
     for key, value in SAMPLE_VALUES.items():

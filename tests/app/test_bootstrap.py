@@ -140,7 +140,7 @@ def test_root_is_the_app_directory():
     assert os.path.isfile(os.path.join(ROOT, "main.py")) and os.path.isdir(os.path.join(ROOT, "frontend"))
 
 
-def test_window_loads_the_way_main_loads_it(app, qapp):
+def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
     """frontend/DashWindow.qml with the import path and the context
     properties main() gives it (review 2026-10-07: without the import path
     the window doesn't load at all) — no QML warning, menu on screen."""
@@ -152,7 +152,7 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     from backend.menu.bridge import MenuBridge
     menu, drives, con, dash, alerts = app
     bus = dash._bus
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, root=str(REPO))
+    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(tmp_repo))
     gps = GpsViewModel(bus)
     bridge, timing = MenuBridge(menu.navigator, mirror=dash.report_ui), TimingBridge(bus)
     engine = QQmlApplicationEngine()
@@ -183,3 +183,17 @@ def test_window_loads_the_way_main_loads_it(app, qapp):
     assert menu.navigator.snapshot()["base"]["kind"] == "mode" and warnings == []
     bridge.stop()
     timing.stop()
+
+
+def test_dash_writes_ui_settings_to_the_given_path(qapp, tmp_repo):
+    bus = TelemetryBus()
+    car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
+    registry = ChannelRegistry(car, poll_channels())
+    overlay = OverlayManager(bus, registry.thresholds())
+    p = tmp_repo / "state" / "ui_settings.json"
+    p.parent.mkdir()
+    dash = DashViewModel(bus, StateStore(bus), overlay, DriverManager(path=str(tmp_repo / "state" / "driver_profiles.json")),
+                         ChartDataService(bus), registry=registry, ui_settings_path=str(p))
+    dash.set_night(True)
+    assert p.is_file() and not (tmp_repo / "ui_settings.json").exists()
+    assert (tmp_repo / "state" / "driver_profiles.json").is_file()

@@ -293,7 +293,7 @@ def test_describe_lists_every_control_with_policy():
 
 
 def test_shipped_policy_file_matches_registry():
-    data = json.loads((REPO / "controls_policy.json").read_text())
+    data = json.loads((REPO / "config" / "controls_policy.json").read_text())
     entries = {k: v for k, v in data.items() if not k.startswith("_")}
     assert set(entries) == {c.name for c in CONTROLS}
     assert all(isinstance(v, dict) and set(v) == {"local", "remote"} and

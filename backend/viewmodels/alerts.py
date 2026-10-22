@@ -39,6 +39,7 @@ class AlertsViewModel(QObject):
         dashboard_level: Callable[[], int] = lambda: 1,
         active_profile: Callable[[], str] = lambda: "",
         request_display_publish: Callable[[], None] = lambda: None,
+        inbox_path: str = "inbox.json",
     ):
         super().__init__()
         self._bus = bus
@@ -55,7 +56,7 @@ class AlertsViewModel(QObject):
         self._warningAcknowledged = False
         self._acknowledged_sensor_keys: set = set()  # keys suppressed by last ACK
         self._activeFlagOverlay: dict = {}
-        self._inbox = Inbox()
+        self._inbox = Inbox(inbox_path)
         self._last_ack_ts: float = 0.0
         # 1.2 s "POTWIERDZONE" takeover flash after acknowledge_flag (R31) —
         # the boolean transitions are polled from tick()'s existing timer

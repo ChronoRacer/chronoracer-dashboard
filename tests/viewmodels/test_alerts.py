@@ -64,3 +64,16 @@ def test_alert_changes_ask_the_dash_to_republish(alerts):
     overlay.push_flag("pit", "Box now", source="admin")
     vm.tick()                                        # the verdict waits out its 0.5 s
     assert published == [1]
+
+
+def test_inbox_file_path_can_be_given(qapp, tmp_repo):
+    bus = TelemetryBus()
+    car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
+    registry = ChannelRegistry(car, poll_channels())
+    p = tmp_repo / "state" / "inbox.json"
+    p.parent.mkdir()
+    vm = AlertsViewModel(bus, StateStore(bus), OverlayManager(bus, registry.thresholds()),
+                         ChartDataService(bus), registry, inbox_path=str(p))
+    vm._inbox.add_incoming("f1", "pit", "Box", ts=1.0)
+    assert p.is_file()
+    assert not (tmp_repo / "inbox.json").exists()

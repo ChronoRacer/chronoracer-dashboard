@@ -93,7 +93,8 @@ class ChannelRegistry:
 def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> None:
     """The retired sensor_profiles.json described the MX-5's add-on senders:
     its edited thresholds go to that car's entry in car_limits.json (never to
-    the current car), once; the file is then renamed *.migrated."""
+    the current car), once; the file is then renamed *.migrated. Both files
+    live in the state directory (backend/app/state_dir.py)."""
     from backend.cars.profile import CarProfile
     profile = CarProfile(owner_car, {}, profile._limits_path)
     if not os.path.exists(path):
