@@ -219,13 +219,13 @@ Rectangle {
             spacing: -2
             Text {
                 anchors.right: parent.right
-                text: "ELECTRA"
+                text: "Chrono"
                 color: "#FFFFFF"
                 font.family: splash.brandFont; font.pixelSize: 62; font.letterSpacing: 2
             }
             Text {
                 anchors.right: parent.right
-                text: "RACING"
+                text: "Racer"
                 color: splash.cBlue
                 font.family: splash.brandFont; font.pixelSize: 32; font.letterSpacing: 9
             }
@@ -244,7 +244,7 @@ Rectangle {
             Item { width: 1; height: 6 }
             Text {
                 anchors.right: parent.right
-                text: "MAZDA MX-5 NC  ·  2.0 MZR"
+                text: "MAZDA MX-5 NC"
                 color: "#7d8b99"
                 font.pixelSize: 12; font.bold: true; font.letterSpacing: 5
             }
