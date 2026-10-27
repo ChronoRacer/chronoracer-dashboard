@@ -1,26 +1,15 @@
 import QtQuick 6.8
 import QtQuick.Controls 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
-
-    property int sectionIndex: 0
 
     // The 6 channels shown, by key; `channels` = this car's list
     // (dash.gaugeChannelsWith) plus saved keys the car lacks.
     property var selectedSensors: []
     property var channels: []
-    property var cachedByKey: ({})   // live values by bus key (dash.sensorValuesByKey)
-    Component.onCompleted: { cachedByKey = dash.sensorValuesByKey(); applySlotConfig() }
-
-    property bool menuActive: {
-        if (dash.gaugeMenuActive.length > sectionIndex) {
-            return dash.gaugeMenuActive[sectionIndex]
-        }
-        return false
-    }
+    currentConfig: ({ "sensors": selectedSensors.slice(0, 6) })
+    Component.onCompleted: buildList()
 
     // Menu state
     property int menuSlotIndex: 0  // Which of the 6 slots is selected in menu
@@ -40,25 +29,19 @@ Rectangle {
     onSelectedSensorsChanged: if (menuActive) reportMenu()
 
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: applySlotConfig()
-
-    function applySlotConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        if (cfg.config.sensors && cfg.config.sensors.length === 6) {
+    onApplyRequested: function (cfg) {
+        if (cfg.sensors && cfg.sensors.length === 6) {
             // Old saves hold indices into the retired analog registry.
             var keys = []
             for (var i = 0; i < 6; i++) {
-                var k = cfg.config.sensors[i]
+                var k = cfg.sensors[i]
                 keys.push(typeof k === "number" ? dash.keyForIndex(k) : String(k))
             }
             selectedSensors = keys
         }
         buildList()
+        if (selectedSensors.length !== 6 && channels.length >= 6)   // nothing saved: the car's first six
+            selectedSensors = channels.slice(0, 6).map(function (c) { return c.key })
     }
 
     function buildList() {
@@ -77,7 +60,7 @@ Rectangle {
         var p = profOf(key)
         if (!p) return "—"
         if (p.available === false) return "brak w tym aucie"
-        var v = cachedByKey[key]
+        var v = values[key]
         if (v === undefined) return "—"
         return (p.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()) + (p.unit ? " " + p.unit : "")
     }
@@ -117,8 +100,8 @@ Rectangle {
 
                     property string sKey: root.selectedSensors.length > index ? root.selectedSensors[index] : ""
                     property var prof: root.profOf(sKey)
-                    property bool sAvail: !!prof && prof.available !== false && root.cachedByKey[sKey] !== undefined
-                    property real sValue: sAvail ? root.cachedByKey[sKey] : 0
+                    property bool sAvail: !!prof && prof.available !== false && root.values[sKey] !== undefined
+                    property real sValue: sAvail ? root.values[sKey] : 0
                     property string displayName: prof ? prof.name : sKey
                     property string unit: prof ? prof.unit : ""
                     property real minVal: prof ? prof.min : 0
@@ -364,11 +347,6 @@ Rectangle {
         }
     }
 
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: cachedByKey = dash.sensorValuesByKey()
-    }
-
     Connections {
         target: dash
 
@@ -394,9 +372,6 @@ Rectangle {
             }
         }
 
-        function onSlotConfigsChanged() {
-            applySlotConfig()
-        }
         function onGaugeChannelsChanged() { buildList() }
     }
 }

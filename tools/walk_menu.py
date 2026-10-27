@@ -205,7 +205,6 @@ def main(argv=None):
     for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
                                         menu=menu_bridge, timing=timing).items():
         ctx.setContextProperty(name, obj)
-    dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     win = engine.rootObjects()[0]
     splash = win.findChild(QObject, "splash")
@@ -213,7 +212,6 @@ def main(argv=None):
         splash.setProperty("visible", False)
     win.resize(1280, 400)
     win.show()
-    dash._apply_profile()
 
     def publish_values():
         for key, value in SAMPLE_VALUES.items():
@@ -443,7 +441,6 @@ def main(argv=None):
     (out / "walk.json").write_text(json.dumps({"steps": steps, "qmlWarnings": sorted(set(warnings))},
                                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[walk] {len(steps)} screenshots in {out}; QML warnings: {len(set(warnings))}")
-    dash.set_app_engine(None)                 # the scene before what it binds to, as bootstrap.run() does
     del engine
     return 0
 

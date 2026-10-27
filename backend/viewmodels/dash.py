@@ -16,7 +16,7 @@ from PySide6.QtCore import (QObject, Property, Signal, Slot,
                             QTimer, QMetaObject, Qt, Q_ARG)
 
 from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
-                                  module_id_for_file, registry_for_qml)
+                                  registry_for_qml)
 from backend.dash.verdict import CALM
 from backend.controls.commands import (VIEWS, gauge_menu_should_close,
                                        menu_payload, module_menu_available, MENU_LEVEL_POSITION)
@@ -38,23 +38,11 @@ import logging
 
 log = logging.getLogger(__name__)
 
-# sensor key -> sensorIndex: the index-addressed value array (getSensorValues),
-# read by TirePressure.qml and the legacy sensorList
-_KEY_TO_INDEX: dict[str, int] = {
-    "oil_temp":      0,
-    "coolant_temp":    1,
-    "oil_pressure":         2,
-    "brake_temp_fl":        3,
-    "brake_temp_fr":        4,
-    "brake_temp_rl":        5,
-    "brake_temp_rr":        6,
-    "tire_pressure_fl":     7,
-    "tire_pressure_fr":     8,
-    "tire_pressure_rl":     9,
-    "tire_pressure_rr":     10,
-    "ambient_temp":  11,
-}
-_N_SENSOR_SLOTS = 15
+# Channel keys by position in the retired index-addressed value array: old
+# SixData saves stored indices into it (keyForIndex).
+_LEGACY_INDEX_KEYS = ("oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl", "brake_temp_fr",
+                      "brake_temp_rl", "brake_temp_rr", "tire_pressure_fl", "tire_pressure_fr",
+                      "tire_pressure_rl", "tire_pressure_rr", "ambient_temp")
 
 # QML modules compare values against warning/alarm directly; "no threshold"
 # goes past the end of the scale in the alarm's direction, so it never trips
@@ -70,9 +58,22 @@ def _qml_thresholds(entry: dict) -> dict:
 _N_SECTIONS = 3                 # left / middle / right slots
 _N_MODULES  = len(MODULES)      # selectable widgets when cycling a slot
 
-# Legacy sectionSensorSelection indices (0-8) that DashView.qml still reads,
-# reverse-mapped from the new module ids (1-7) until Plan 2 rewrites the QML.
-_ID_TO_LEGACY_INDEX = {1: 0, 2: 7, 3: 8, 4: 6, 5: 3, 6: 1, 7: 5, 8: 9}
+
+
+def _normalize_slots(slots) -> list:
+    """Three {"module": id, "config": {...}} entries whatever the profile
+    holds: an unknown module id or a malformed entry becomes module 1 with
+    no configuration."""
+    out = []
+    for i in range(_N_SECTIONS):
+        entry = slots[i] if isinstance(slots, (list, tuple)) and i < len(slots) and isinstance(slots[i], dict) else {}
+        try:
+            module_id = module_by_id(entry.get("module", 1))["id"]
+        except (KeyError, TypeError, ValueError):
+            module_id = 1
+        cfg = entry.get("config")
+        out.append({"module": module_id, "config": dict(cfg) if isinstance(cfg, dict) else {}})
+    return out
 
 
 class DashViewModel(QObject):
@@ -82,10 +83,9 @@ class DashViewModel(QObject):
       SECTION    => section selected
       GAUGE_MENU => module main menu open
     """
-    sensorValuesChanged = Signal()
+    valuesChanged = Signal()
     fuelChanged = Signal()
     sensorProfilesChanged = Signal()
-    sensorListChanged = Signal()
     gaugeChannelsChanged = Signal()
     _limitRequested = Signal(dict)
     selectionChanged = Signal()
@@ -143,8 +143,7 @@ class DashViewModel(QObject):
         self._alerts_snapshot = alerts_snapshot
         self._on_stop_entered = on_stop_entered
 
-        self._sensorValues = [0.0] * _N_SENSOR_SLOTS
-        self._sensorAvailable = [False] * _N_SENSOR_SLOTS   # per index: fresh reading present
+        self._values: dict = {}          # fresh readings by key, rebuilt every update_data tick
         # Driver-UI mirror: module menus report their cursor + mode here
         # (via report_ui) so the pit wall can draw exactly what the driver sees.
         self._ui_state: dict = {}
@@ -156,7 +155,10 @@ class DashViewModel(QObject):
 
         self._dashboardLevel = 1
         self._selectedSection = -1
-        self._sectionSensorSelection = [1, 1, 1]  # module ids (1-7), default "nadzor"
+        # The three slots: module id and the module's own configuration
+        # (channels, style). The one copy; modules report theirs with
+        # set_slot_config() and read it back from slotConfigs.
+        self._slotConfigs: list = _normalize_slots(driver_manager.get_slot_configs())
         # Slot editing (OK selects a slot, module menus, Menu) — only in the
         # menu's layout editor; in a drive or race the dash only switches
         # layouts (backend/app/dashboard_ports.py, set_editable()).
@@ -224,9 +226,6 @@ class DashViewModel(QObject):
         self._limitRequested.connect(self._apply_limit)
         self._registry.on_change(self._on_limits_changed)
 
-        self._slotConfigs = self._driver_manager.get_slot_configs()
-
-        self._appEngine = None
 
         # ── Fuel state ────────────────────────────────────────────────────────
         self._fuelMain = 0.0
@@ -255,19 +254,17 @@ class DashViewModel(QObject):
         self._controls = None   # ControlCenter, injected from main()
 
     # ---------- PROPERTIES ----------
-    @Property("QVariantList", notify=sensorValuesChanged)
-    def sensorValues(self):
-        return self._sensorValues
-
-    @Property("QVariantList", notify=selectionChanged)
-    def sectionSensorSelection(self):
-        # DashView.qml still indexes its own legacy 0-8 module list; translate
-        # the new module ids (1-7) back until Plan 2 rewrites the QML.
-        return [_ID_TO_LEGACY_INDEX.get(mid, 0) for mid in self._sectionSensorSelection]
+    @Property("QVariantMap", notify=valuesChanged)
+    def values(self):
+        """Live value for every bus key that is still fresh (backend/channels/
+        stale.py) — a key that stopped updating (adapter unplugged) drops out,
+        so modules show "—" instead of freezing on the last value. Rebuilt
+        every update_data tick; modules bind to it, they never poll."""
+        return self._values
 
     @Property("QVariantList", notify=selectionChanged)
     def sectionModuleIds(self):
-        return self._sectionSensorSelection
+        return [s["module"] for s in self._slotConfigs]
 
     @Property("QVariantList", constant=True)
     def moduleRegistry(self):
@@ -312,7 +309,7 @@ class DashViewModel(QObject):
         if not 0 <= self._selectedSection < _N_SECTIONS:
             return True
         try:
-            mod = module_by_id(self._sectionSensorSelection[self._selectedSection])
+            mod = module_by_id(self._slotConfigs[self._selectedSection]["module"])
         except KeyError:
             return True
         return module_menu_available(mod["styles"], module_position_count(mod["id"]) > 0)
@@ -344,18 +341,10 @@ class DashViewModel(QObject):
             self.levelChanged.emit()
             self._publish_display_state()
 
-    # ---------- SENSOR LIST FOR QML ----------
-    @Property("QVariantList", notify=sensorListChanged)
-    def sensorList(self):
-        """Retired index-addressed list — every channel is in gaugeChannelsWith()
-        / obdGaugeProfiles() now. Empty; kept for the console UI's menu glue."""
-        return []
-
     # ---------- SENSOR PROFILES ----------
     def _on_limits_changed(self) -> None:
         self._overlay_manager.update_profiles(self._registry.thresholds())
         self.gaugeChannelsChanged.emit()
-        self.sensorListChanged.emit()
         # Push fresh sensor definitions (with new thresholds) to the server
         # immediately, instead of waiting for the next pit-wall reconnect.
         self._bus.publish("event/sensor_defs_changed", {})
@@ -381,12 +370,9 @@ class DashViewModel(QObject):
 
     @Slot(int, result=str)
     def keyForIndex(self, index: int) -> str:
-        """Channel key at an index of the value array (_KEY_TO_INDEX) — for
-        old saves that stored sensors as indices. "" when unknown."""
-        for k, i in _KEY_TO_INDEX.items():
-            if i == index:
-                return k
-        return ""
+        """Channel key at an index of the retired value array — for old saves
+        that stored sensors as indices. "" when unknown."""
+        return _LEGACY_INDEX_KEYS[index] if 0 <= index < len(_LEGACY_INDEX_KEYS) else ""
 
     @Slot(str, float, float)
     def applyLimit(self, key: str, warning: float, alarm: float):
@@ -413,34 +399,6 @@ class DashViewModel(QObject):
         return self._registry.entries()
 
     # ---------- SENSOR DATA ----------
-    @Slot(result="QVariantList")
-    def getSensorValues(self):
-        """Return a fresh copy so QML always sees a new JS array reference."""
-        return list(self._sensorValues)
-
-    @Slot(result="QVariantList")
-    def getSensorAvailable(self):
-        """Per registry index: True only while a fresh reading exists (see
-        backend/channels/stale.py). Modules show "—" for False instead of a bogus 0."""
-        return list(self._sensorAvailable)
-
-    @Slot(result="QVariantMap")
-    def sensorValuesByKey(self):
-        """Live value for every published bus key (catalog channels) that is
-        still fresh — a key that stopped updating (adapter unplugged) drops out,
-        so modules fall back to "—" instead of freezing on the last value."""
-        values = self._state_store.get_sensor_values()
-        stamps = self._state_store.get_sensor_timestamps()
-        now = time.monotonic()
-        return {k: v for k, v in values.items()
-                if now - stamps.get(k, 0.0) <= sensor_stale_after(k)}
-
-    @Slot(result="QVariantList")
-    def obdGaugeProfiles(self):
-        """This car's gauge channels (= gaugeChannelsWith([])); name kept for
-        the console UI's menu glue."""
-        return self.gaugeChannelsWith([])
-
     @Slot(str, result="QVariantMap")
     def thresholdFor(self, key: str):
         """Scale and limits of `key` for this car. Empty dict when unknown."""
@@ -452,16 +410,9 @@ class DashViewModel(QObject):
             sensor_values = self._state_store.get_sensor_values()
             stamps = self._state_store.get_sensor_timestamps()
             now = time.monotonic()
-            new_list = list(self._sensorValues)
-            avail = [False] * _N_SENSOR_SLOTS
-            for key, value in sensor_values.items():
-                idx = _KEY_TO_INDEX.get(key)
-                if idx is not None and idx < _N_SENSOR_SLOTS:
-                    new_list[idx] = value
-                    avail[idx] = (now - stamps.get(key, 0.0)) <= sensor_stale_after(key)
-            self._sensorValues = new_list
-            self._sensorAvailable = avail
-            self.sensorValuesChanged.emit()
+            self._values = {k: v for k, v in sensor_values.items()
+                            if now - stamps.get(k, 0.0) <= sensor_stale_after(k)}
+            self.valuesChanged.emit()
 
             # ── Konsola Zjazd auto-enter (task-11, spec R38) ──────────────────
             # One extra timestamp lookup on the `stamps` snapshot already
@@ -576,11 +527,9 @@ class DashViewModel(QObject):
     @Slot(str)
     def switch_profile(self, name):
         if self._driver_manager.switch_profile_immediate(name):
-            self._slotConfigs = self._driver_manager.get_slot_configs()
-            self.slotConfigsChanged.emit()
+            self._take_slots_from_profile()
             self.activeProfileChanged.emit()
             self.configsChanged.emit()
-            self._apply_profile()
 
     def _on_set_profile(self, topic, data):
         """Bus callback for a server-pushed profile switch (runs on the pit-wall
@@ -745,12 +694,6 @@ class DashViewModel(QObject):
         # show a chosen view, so the control is refused.
         controls.register_guard("view", lambda payload, source: "unavailable")
 
-    def set_app_engine(self, engine) -> None:
-        """The QML engine whose root objects hold the slot loaders (None at
-        shutdown, before the scene is freed): slot restore/capture and the
-        display_state publish read the live QML through it."""
-        self._appEngine = engine
-
     # ---------- CHRONORACER LINK ----------
     def set_kafka_service(self, svc) -> None:
         """Injected from main() once the Kafka producer is constructed (None
@@ -799,95 +742,41 @@ class DashViewModel(QObject):
     @Slot(str)
     def delete_profile(self, name):
         if self._driver_manager.delete_driver(name):
-            self._slotConfigs = self._driver_manager.get_slot_configs()
-            self.slotConfigsChanged.emit()
+            self._take_slots_from_profile()
             self.activeProfileChanged.emit()
             self.driverProfilesChanged.emit()
-            self._publish_display_state()   # refresh availableProfiles on server
 
-    def _apply_profile(self):
-        if not self._appEngine:
+    # ---------- SLOT STATE ----------
+    @Slot(int, "QVariant")
+    def set_slot_config(self, index: int, config) -> None:
+        """A module reporting the configuration it shows (its channels, style)
+        — the whole dict, on every change. Saved by saveCurrentConfig(),
+        mirrored to the pit wall. Not announced back through
+        slotConfigsChanged: the module already shows it."""
+        if config is not None and hasattr(config, "toVariant"):
+            config = config.toVariant()
+        if not 0 <= int(index) < _N_SECTIONS or not isinstance(config, dict):
             return
-        loader_names = ["loaderLeft", "loaderMiddle", "loaderRight"]
+        slot = self._slotConfigs[int(index)]
+        if slot["config"] != config:
+            slot["config"] = dict(config)
+            self._schedule_display_publish()
 
-        for i, slot_cfg in enumerate(self._slotConfigs):
-            if i >= 3:
-                break
-            module_id = slot_cfg.get("module", 1)
-            try:
-                module_file = module_by_id(module_id)["file"]
-            except KeyError:
-                module_id = 1
-                module_file = module_by_id(1)["file"]
-            self._sectionSensorSelection[i] = module_id
-            # Update the named loader in every root window
-            for root_obj in self._appEngine.rootObjects():
-                loader = root_obj.findChild(QObject, loader_names[i])
-                if loader:
-                    loader.setProperty("source", module_file)
+    def _take_slots_from_profile(self) -> None:
+        """The active profile's active layout becomes the three slots: the
+        modules (selectionChanged → the window loads them) and their
+        configurations (slotConfigsChanged → a module that stays re-reads its)."""
+        self._slotConfigs = _normalize_slots(self._driver_manager.get_slot_configs())
+        self.slotConfigsChanged.emit()
         self.selectionChanged.emit()
-        # Restore sensor key selections after QML items finish loading
-        QTimer.singleShot(600, self._restore_sensor_keys)
         self._publish_display_state()
-
-    def _capture_current_slots(self) -> list:
-        """Read current module sources and sensor selections from all 3 loaders."""
-        if not self._appEngine:
-            return []
-        rootObjs = self._appEngine.rootObjects()
-        if not rootObjs:
-            return []
-        rootWin = rootObjs[0]
-        loader_names = ["loaderLeft", "loaderMiddle", "loaderRight"]
-        slots = []
-        for ln in loader_names:
-            loader = rootWin.findChild(QObject, ln)
-            if not loader:
-                slots.append({"module": 1, "config": {}})
-                continue
-            # QUrl.toString() gives the URL string; str() gives the Python repr
-            src_prop = loader.property("source")
-            source = src_prop.toString() if hasattr(src_prop, "toString") else str(src_prop)
-            source_file = source.split("/")[-1] if "/" in source else source
-            module_id = module_id_for_file(source_file) or 1
-            config_dict = {}
-            item = loader.property("item")
-            if item:
-                sensor_key = item.property("selectedSensorKey")
-                if sensor_key:
-                    config_dict["sensorKey"] = str(sensor_key)
-                # two_slot keeps two independent keys (_keyA/_keyB); it restores
-                # them from config.sensorKeyA/sensorKeyB (see TwoSlot.qml).
-                for prop, ckey in (("_keyA", "sensorKeyA"), ("_keyB", "sensorKeyB")):
-                    v = item.property(prop)
-                    if v:
-                        config_dict[ckey] = str(v)
-                selected_sensors = item.property("selectedSensors")
-                if selected_sensors is not None:
-                    try:
-                        sensors_list = list(selected_sensors)
-                    except TypeError:
-                        # QML array came back as QJSValue — convert via toVariant()
-                        v = selected_sensors.toVariant() if hasattr(selected_sensors, "toVariant") else None
-                        sensors_list = list(v) if v else []
-                    if sensors_list:
-                        config_dict["sensors"] = sensors_list
-                style = item.property("style")
-                if isinstance(style, int) and style >= 1:
-                    config_dict["style"] = style
-                # Nadzór's selectable trace window (task-4-brief.md), seconds.
-                window = item.property("windowSecs")
-                if isinstance(window, int) and window > 0:
-                    config_dict["window"] = window
-            slots.append({"module": module_id, "config": config_dict})
-        return slots
 
     def _build_display_state(self) -> dict:
         """Full snapshot of what the driver dash is currently showing, so the
         server can reconstruct the layout exactly: active driver, active config,
         navigation level, and each slot's module + sensor selection. Assembly
         logic lives in backend/dash/display_state.py (unit tested without Qt)."""
-        slots = self._capture_current_slots()
+        slots = [{"module": s["module"], "config": dict(s["config"])} for s in self._slotConfigs]
         configs = self._driver_manager.get_configs()
         cfg_idx = self._driver_manager.get_active_config_idx()
         cfg_name = configs[cfg_idx]["name"] if 0 <= cfg_idx < len(configs) else ""
@@ -915,8 +804,6 @@ class DashViewModel(QObject):
 
     def _publish_display_state(self) -> None:
         """Publish the current display snapshot on the bus (for a pit-wall mirror)."""
-        if not self._appEngine:
-            return
         self._uiPublishTimer.stop()
         self._display_seq += 1
         try:
@@ -926,8 +813,7 @@ class DashViewModel(QObject):
 
     def _schedule_display_publish(self) -> None:
         """Coalesced publish for high-rate cursor changes (one frame per burst)."""
-        if self._appEngine:
-            self._uiPublishTimer.start()
+        self._uiPublishTimer.start()
 
     def _current_ui_state(self) -> dict:
         """ui entries that are actually on screen: module-menu entries (slot0..2)
@@ -1017,65 +903,21 @@ class DashViewModel(QObject):
         if changed:
             self._schedule_display_publish()
 
-    def _restore_sensor_keys(self):
-        """Apply saved sensor key selections to the currently loaded QML items in all windows."""
-        if not self._appEngine:
-            return
-        loader_names = ["loaderLeft", "loaderMiddle", "loaderRight"]
-        for i, slot_cfg in enumerate(self._slotConfigs):
-            if i >= 3:
-                break
-            cfg = slot_cfg.get("config", {})
-            sensor_key = cfg.get("sensorKey")
-            sensors = cfg.get("sensors")
-            style = cfg.get("style")
-            window = cfg.get("window")
-            if not sensor_key and not sensors and not style and not window:
-                continue
-            for root_obj in self._appEngine.rootObjects():
-                loader = root_obj.findChild(QObject, loader_names[i])
-                if not loader:
-                    continue
-                item = loader.property("item")
-                if not item:
-                    continue
-                if sensor_key:
-                    item.setProperty("selectedSensorKey", sensor_key)
-                    # Also sync selectedProfileIndex so the display updates immediately
-                    # (setting only selectedSensorKey leaves selectedProfileIndex stale
-                    # when the QML module didn't reload)
-                    for pidx, s in enumerate(self.gaugeChannelsWith([sensor_key])):
-                        if isinstance(s, dict) and s.get("key") == sensor_key:
-                            item.setProperty("selectedProfileIndex", pidx)
-                            break
-                if sensors:
-                    item.setProperty("selectedSensors", sensors)
-                if style:
-                    # Old modules have no "style" property; setProperty then
-                    # returns False, which we simply ignore.
-                    item.setProperty("style", int(style))
-                if window:
-                    item.setProperty("windowSecs", int(window))
-        self._publish_display_state()
-
     @Slot()
     def saveCurrentConfig(self):
-        """Overwrite the currently active config with the current layout."""
-        slots = self._capture_current_slots()
+        """Overwrite the currently active config with the three slots as the
+        modules last reported them."""
+        slots = [{"module": s["module"], "config": dict(s["config"])} for s in self._slotConfigs]
         self._driver_manager.save_slot_configs(None, slots)
-        self._slotConfigs = slots
         self.configsChanged.emit()
         self._publish_display_state()
 
     @Slot(int)
     def loadConfig(self, idx: int):
-        """Switch to config at index and apply it to the dashboard."""
-        ok = self._driver_manager.set_active_config(None, idx)
-        if ok:
-            self._slotConfigs = self._driver_manager.get_slot_configs()
-            self.slotConfigsChanged.emit()
+        """Switch to config at index and show it."""
+        if self._driver_manager.set_active_config(None, idx):
+            self._take_slots_from_profile()
             self.configsChanged.emit()
-            self._apply_profile()
 
     # ---------- BUTTON HANDLING ----------
     @Slot(str)
@@ -1132,22 +974,8 @@ class DashViewModel(QObject):
                 self.selectedSection = (self._selectedSection - 1) % _N_SECTIONS
             elif button == "Right":
                 self.selectedSection = (self._selectedSection + 1) % _N_SECTIONS
-            elif button == "Up":
-                cur = self._sectionSensorSelection[self._selectedSection]
-                i = CYCLE_ORDER.index(cur) if cur in CYCLE_ORDER else 0
-                self._sectionSensorSelection[self._selectedSection] = (
-                    CYCLE_ORDER[(i - 1) % _N_MODULES]
-                )
-                self.selectionChanged.emit()
-                self._schedule_display_publish()
-            elif button == "Down":
-                cur = self._sectionSensorSelection[self._selectedSection]
-                i = CYCLE_ORDER.index(cur) if cur in CYCLE_ORDER else 0
-                self._sectionSensorSelection[self._selectedSection] = (
-                    CYCLE_ORDER[(i + 1) % _N_MODULES]
-                )
-                self.selectionChanged.emit()
-                self._schedule_display_publish()
+            elif button in ("Up", "Down"):
+                self._cycle_module(self._selectedSection, -1 if button == "Up" else 1)
             elif button == "OK":
                 # A module with a single style and no positions has nothing
                 # to configure: opening a card over it would cost the driver
@@ -1186,6 +1014,15 @@ class DashViewModel(QObject):
                 self._gaugeMenuActive[self._selectedSection] = False
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_SECTION
+
+    def _cycle_module(self, section: int, step: int) -> None:
+        """The slot's next/previous module (CYCLE_ORDER); it starts from its
+        defaults and reports them once it is on screen."""
+        cur = self._slotConfigs[section]["module"]
+        i = CYCLE_ORDER.index(cur) if cur in CYCLE_ORDER else 0
+        self._slotConfigs[section] = {"module": CYCLE_ORDER[(i + step) % _N_MODULES], "config": {}}
+        self.selectionChanged.emit()
+        self._schedule_display_publish()
 
     # ---------- APP MENU PORT (backend/app/dashboard_ports.py) ----------
     def set_editable(self, editable: bool) -> None:

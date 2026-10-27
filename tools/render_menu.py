@@ -134,7 +134,6 @@ def _render_window(args, state, width, height):
     for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
                                         menu=menu, timing=timing).items():
         ctx.setContextProperty(name, obj)
-    dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     if not engine.rootObjects():
         print("[render_menu] frontend/DashWindow.qml did not load", file=sys.stderr)
@@ -145,7 +144,6 @@ def _render_window(args, state, width, height):
         splash.setProperty("visible", False)
     win.resize(width, height)
     win.show()
-    dash._apply_profile()
     out = Path(args.out_png)
     out.parent.mkdir(parents=True, exist_ok=True)
     ok = {"v": True}

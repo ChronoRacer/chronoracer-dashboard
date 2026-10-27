@@ -147,3 +147,53 @@ def test_six_data_without_reading_shows_dash_and_missing_shows_text(qapp, tmp_re
 def test_six_data_menu_is_the_cars_channel_list(qapp, tmp_repo):
     gauges, d = _load(qapp, tmp_repo, "modules/SixData.qml", [{"sensors": SIX[0]}] * 3)
     assert [p["key"] for p in _js(gauges[0].property("channels"))] == [c["key"] for c in d.gaugeChannelsWith([])]
+
+
+# ── The module reports its configuration; the dash owns it ──────────────────
+
+def _no_timers(item):
+    return [c for c in item.findChildren(QObject) if c.metaObject().className().startswith("QQmlTimer")]
+
+
+@pytest.mark.parametrize("module", list(CASES))
+def test_modules_have_no_timers(qapp, tmp_repo, module):
+    # Values are pushed (dash.values); a module that polls would be a second clock.
+    gauges, _ = _load(qapp, tmp_repo, module, CASES[module][0])
+    assert _no_timers(gauges[0]) == []
+
+
+def test_slot_config_reported_by_module_is_what_gets_saved(qapp, tmp_repo):
+    configs = [{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")]
+    gauges, d = _load(qapp, tmp_repo, "modules/SingleGauge.qml", configs)
+    profiles = _js(gauges[1].property("sensorProfiles"))
+    gauges[1].setProperty("selectedProfileIndex", next(i for i, p in enumerate(profiles) if p["key"] == "speed"))
+    qapp.processEvents()
+    assert d.slotConfigs[1]["config"] == {"sensorKey": "speed"}
+    assert d.slotConfigs[0]["config"] == {"sensorKey": "rpm"}
+    d.saveCurrentConfig()
+    assert d._driver_manager.get_slot_configs()[1]["config"] == {"sensorKey": "speed"}
+
+
+def test_load_config_with_same_module_reapplies_channel(qapp, tmp_repo):
+    gauges, d = _load(qapp, tmp_repo, "modules/SingleGaugeV2.qml", [{"sensorKey": "rpm"}] * 3)
+    dm = d._driver_manager
+    dm.add_config(None, "Inny", [{"module": 2, "config": {"sensorKey": "speed"}}] * 3)
+    d.loadConfig(dm.get_active_config_idx())          # add_config made it active
+    qapp.processEvents()
+    assert [_single(g) for g in gauges] == ["speed", "speed", "speed"]
+
+
+def test_module_defaults_are_reported_for_empty_config(qapp, tmp_repo):
+    gauges, d = _load(qapp, tmp_repo, "modules/FourGauges.qml", [{}] * 3)
+    qapp.processEvents()
+    assert d.slotConfigs[2]["config"] == {"sensors": list(_js(gauges[2].property("selectedSensors")))}
+    assert len(d.slotConfigs[2]["config"]["sensors"]) == 4
+
+
+def test_tire_pressure_reads_values_by_key(qapp, tmp_repo):
+    gauges, d = _load(qapp, tmp_repo, "modules/TirePressure.qml", [{}] * 3)
+    d._bus.publish("sensor/tire_pressure_fl", 2.35)
+    d.update_data()
+    qapp.processEvents()
+    assert gauges[0].property("aFL") is True and abs(gauges[0].property("pFL") - 2.35) < 1e-9
+    assert gauges[0].property("aRR") is False

@@ -162,16 +162,16 @@ def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
     for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
                                         menu=bridge, timing=timing).items():
         engine.rootContext().setContextProperty(name, obj)
-    dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     assert engine.rootObjects(), "frontend/DashWindow.qml did not load"
     window = engine.rootObjects()[0]
-    dash._apply_profile()
     for _ in range(5):
         qapp.processEvents()
     assert warnings == []
-    loader = window.findChild(QObject, "loaderLeft")
-    assert loader is not None                                          # _apply_profile's loaders are there
+    # Repeater delegates hang off the Row as items, not as QObject children.
+    slot0 = window.findChild(QObject, "slotRow").childItems()[0]
+    loader = slot0.findChild(QObject, "slotLoader0")
+    assert loader is not None and loader.property("item") is not None   # GaugeSlot 0 loaded its module
     # Inside a loaded module, `dash` is the context property, not an id
     # of the window that would shadow it (silently: no QML warning).
     module = loader.property("item")

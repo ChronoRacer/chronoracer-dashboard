@@ -1,24 +1,11 @@
 import QtQuick 6.8
 import QtQuick.Controls 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
 
-    property int sectionIndex: 0
-
-    property bool adjusting: {
-        if (dash.gaugeAdjusting.length > sectionIndex)
-            return dash.gaugeAdjusting[sectionIndex]
-        return false
-    }
-
-    property bool menuActive: {
-        if (dash.gaugeMenuActive.length > sectionIndex)
-            return dash.gaugeMenuActive[sectionIndex]
-        return false
-    }
+    property bool adjusting: dashReady && sectionIndex >= 0 && dash.gaugeAdjusting.length > sectionIndex
+                             ? dash.gaugeAdjusting[sectionIndex] : false
 
     property int selectedOptionIndex: 0
 
@@ -37,28 +24,15 @@ Rectangle {
     property real minPressure: 2.0
     property real maxPressure: 3.0
 
-    // Sensor indices from central registry: FL=7, FR=8, RL=9, RR=10
-    property var cachedValues: []
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    property real pFL: cachedValues.length > 7  ? cachedValues[7]  : 0
-    property real pFR: cachedValues.length > 8  ? cachedValues[8]  : 0
-    property real pRL: cachedValues.length > 9  ? cachedValues[9]  : 0
-    property real pRR: cachedValues.length > 10 ? cachedValues[10] : 0
-    property bool aFL: cachedAvail.length > 7  && cachedAvail[7]  === true
-    property bool aFR: cachedAvail.length > 8  && cachedAvail[8]  === true
-    property bool aRL: cachedAvail.length > 9  && cachedAvail[9]  === true
-    property bool aRR: cachedAvail.length > 10 && cachedAvail[10] === true
-
-    Component.onCompleted: cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: {
-            var v = dash.getSensorValues()
-            if (v && v.length > 0) cachedValues = v
-            cachedAvail = dash.getSensorAvailable()
-        }
-    }
+    // The four pressures by channel key; a corner without a fresh reading shows "—".
+    property bool aFL: values["tire_pressure_fl"] !== undefined
+    property bool aFR: values["tire_pressure_fr"] !== undefined
+    property bool aRL: values["tire_pressure_rl"] !== undefined
+    property bool aRR: values["tire_pressure_rr"] !== undefined
+    property real pFL: aFL ? values["tire_pressure_fl"] : 0
+    property real pFR: aFR ? values["tire_pressure_fr"] : 0
+    property real pRL: aRL ? values["tire_pressure_rl"] : 0
+    property real pRR: aRR ? values["tire_pressure_rr"] : 0
 
     function pressureColor(val) {
         if (val <= 0) return "#555555"

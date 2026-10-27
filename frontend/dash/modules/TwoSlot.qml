@@ -1,46 +1,20 @@
 import QtQuick 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
-
-    property int sectionIndex: 0
-    property var cachedValues: []
 
     // ── Two independent sensor selections ────────────────────────────────────
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     property string _keyA: ""
     property string _keyB: ""
     property var sensorProfiles: []
-    property var cachedByKey: ({})   // live values by bus key (dash.sensorValuesByKey)
-
-    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
-    // so the driver can compare sensors before choosing one.
-    function liveText(prof) {
-        if (!prof) return "—"
-        var v
-        if (prof.byKey) {
-            v = cachedByKey[prof.key]
-            if (v === undefined) return "—"
-        } else {
-            var i = prof.sensorIndex
-            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
-            v = cachedValues[i]
-        }
-        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-        return prof.unit ? s + " " + prof.unit : s
-    }
+    currentConfig: ({ "sensorKeyA": _keyA, "sensorKeyB": _keyB })
 
     // Which slot is being configured in the menu (0=top, 1=bottom)
     property int _menuSlot: 0
     property int _menuIndexA: 0
     property int _menuIndexB: 1   // default to second sensor
 
-    property bool _menuActive: {
-        if (!dash.gaugeMenuActive || dash.gaugeMenuActive.length <= sectionIndex) return false
-        return dash.gaugeMenuActive[sectionIndex]
-    }
+    property bool _menuActive: menuActive
 
     // Pit-wall mirror of this slot's menu: TOP/BOTTOM cell + the sensor list cursor.
     function reportMenu() {
@@ -58,11 +32,7 @@ Rectangle {
     on_MenuIndexAChanged: if (_menuActive) reportMenu()
     on_MenuIndexBChanged: if (_menuActive) reportMenu()
 
-    Component.onCompleted: {
-        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-        _buildSensorList()
-        _applySlotConfig()
-    }
+    Component.onCompleted: _buildSensorList()
 
     // This car's channels; saved channels the car lacks are appended (available:false).
     function _buildSensorList() {
@@ -75,7 +45,7 @@ Rectangle {
     function valueTextFor(prof) {
         if (!prof) return "—"
         if (prof.available === false) return "brak w tym aucie"
-        var v = cachedByKey[prof.key]
+        var v = values[prof.key]
         if (v === undefined) return "—"
         return prof.unit === "bar" ? v.toFixed(2) : v.toFixed(1)
     }
@@ -87,29 +57,18 @@ Rectangle {
         }
     }
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: _applySlotConfig()
-
-    function _applySlotConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        if (cfg.config.sensorKeyA && cfg.config.sensorKeyA !== "") _keyA = cfg.config.sensorKeyA
-        if (cfg.config.sensorKeyB && cfg.config.sensorKeyB !== "") _keyB = cfg.config.sensorKeyB
+    onApplyRequested: function (cfg) {
+        if (cfg.sensorKeyA) _keyA = cfg.sensorKeyA
+        if (cfg.sensorKeyB) _keyB = cfg.sensorKeyB
         _buildSensorList()
+        if (_keyA === "" && sensorProfiles.length > 0) _keyA = sensorProfiles[0].key
+        if (_keyB === "" && sensorProfiles.length > 1) _keyB = sensorProfiles[1].key
     }
 
     function _profFor(key) {
         for (var i = 0; i < sensorProfiles.length; i++)
             if (sensorProfiles[i].key === key) return sensorProfiles[i]
         return sensorProfiles.length > 0 ? sensorProfiles[0] : null
-    }
-
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: cachedByKey = dash.sensorValuesByKey()
     }
 
     // ── Layout ────────────────────────────────────────────────────────────────
@@ -125,7 +84,7 @@ Rectangle {
             height: (parent.height - 1) / 2
             sensorKey: root._keyA
             profiles: root.sensorProfiles
-            values: root.cachedByKey
+            values: root.values
 
             MouseArea {
                 anchors.fill: parent
@@ -149,7 +108,7 @@ Rectangle {
             height: (parent.height - 1) / 2
             sensorKey: root._keyB
             profiles: root.sensorProfiles
-            values: root.cachedByKey
+            values: root.values
 
             MouseArea {
                 anchors.fill: parent
@@ -340,7 +299,6 @@ Rectangle {
             }
         }
         function onGaugeChannelsChanged() { root._buildSensorList() }
-        function onSlotConfigsChanged() { root._applySlotConfig() }
     }
 
     // ── Slot card inline component ────────────────────────────────────────────
