@@ -1,6 +1,7 @@
 """The driver dash: navigation, slots and their module menus, driver profiles
-and layouts, channel limits, sensor values, fuel, the view and night mode,
-the link status and the event/display_state mirror for the pit wall.
+and layouts, channel limits, sensor values, fuel, the view and night mode
+and the event/display_state mirror for the pit wall. The Wi-Fi and the
+Chronoracer link dots are ConnectivityViewModel's (connectivity.py).
 
 Exposed to QML as the `dash` context property. Alarms, flags, the takeover,
 the inbox and the verdict are AlertsViewModel's (backend/viewmodels/alerts.py);
@@ -9,7 +10,6 @@ import each other.
 """
 import os
 import time
-import subprocess
 from typing import Callable
 
 from PySide6.QtCore import (QObject, Property, Signal, Slot,
@@ -94,9 +94,6 @@ class DashViewModel(QObject):
     gaugeAdjustingChanged = Signal()
     levelChanged = Signal()
     buttonPressed = Signal(str)
-    signalStrengthChanged = Signal()
-    serverConnectedChanged = Signal()
-    networkNameChanged = Signal()
     activeProfileChanged = Signal()
     driverProfilesChanged = Signal()
     slotConfigsChanged = Signal()
@@ -189,10 +186,6 @@ class DashViewModel(QObject):
         # so the rail shows the very same string the slot does.
         self._gauge_menu_hint = ""
 
-        self._signalStrength = 0
-        self._serverConnected = False
-        self._networkName = ""
-
         # ── Konsola view / night mode (pit-wall-driven, see backend/controls/commands.py) ──
         self._currentView = "overview"
         self._ui_settings_path = ui_settings_path
@@ -205,23 +198,9 @@ class DashViewModel(QObject):
         self._stint_started = stint_started
         self._stop_detector = StopDetector()
 
-        # ── Chronoracer link state (the serverConnected dot), refreshed every 2 s ──
-        self._kafka = None  # injected after construction, see set_kafka_service()
-        self.linkTimer = QTimer()
-        self.linkTimer.timeout.connect(self._refresh_link)
-        self.linkTimer.start(2000)
-        self._refresh_link()
-
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)
         self.timer.start(42)
-
-        # Poll the connected Wi-Fi network name + signal strength every 5 s
-        self.networkTimer = QTimer()
-        self.networkTimer.timeout.connect(self.update_network_status)
-        self.networkTimer.start(5000)
-        self.update_network_status()
-
 
         self._limitRequested.connect(self._apply_limit)
         self._registry.on_change(self._on_limits_changed)
@@ -317,18 +296,6 @@ class DashViewModel(QObject):
     @Property("QVariantList", notify=gaugeAdjustingChanged)
     def gaugeAdjusting(self):
         return self._gaugeAdjusting
-
-    @Property(int, notify=signalStrengthChanged)
-    def signalStrength(self):
-        return self._signalStrength
-
-    @Property(bool, notify=serverConnectedChanged)
-    def serverConnected(self):
-        return self._serverConnected
-
-    @Property(str, notify=networkNameChanged)
-    def networkName(self):
-        return self._networkName
 
     @Property(int, notify=levelChanged)
     def dashboardLevel(self):
@@ -431,43 +398,6 @@ class DashViewModel(QObject):
         except Exception as e:
             log.error("Error updating sensors: %s", e)
 
-    def update_network_status(self):
-        """Read the connected Wi-Fi SSID and signal strength (0-4 bars)."""
-        name = ""
-        bars = 0
-        try:
-            name = subprocess.run(
-                ["iwgetid", "-r"],
-                capture_output=True, text=True, timeout=2
-            ).stdout.strip()
-        except Exception:
-            name = ""
-
-        if name:
-            try:
-                out = subprocess.run(
-                    ["iwconfig", "wlan0"],
-                    capture_output=True, text=True, timeout=2
-                ).stdout
-                # Parse "Signal level=-52 dBm" -> 0..4 bars
-                import re
-                m = re.search(r"Signal level=(-?\d+)", out)
-                if m:
-                    dbm = int(m.group(1))
-                    if   dbm >= -50: bars = 4
-                    elif dbm >= -60: bars = 3
-                    elif dbm >= -70: bars = 2
-                    elif dbm >= -80: bars = 1
-                    else:            bars = 0
-            except Exception:
-                bars = 0
-
-        if name != self._networkName:
-            self._networkName = name
-            self.networkNameChanged.emit()
-        if bars != self._signalStrength:
-            self._signalStrength = bars
-            self.signalStrengthChanged.emit()
     @Slot(str, float, int, result="QVariantList")
     def getChartDataWindowed(self, sensor_key: str, window_secs: float, n_points: int = 200):
         """Last `window_secs` of data as [[x_offset_secs, value], ...] where
@@ -693,26 +623,6 @@ class DashViewModel(QObject):
         # UI, which is archived (archive/console/); nothing on screen would
         # show a chosen view, so the control is refused.
         controls.register_guard("view", lambda payload, source: "unavailable")
-
-    # ---------- CHRONORACER LINK ----------
-    def set_kafka_service(self, svc) -> None:
-        """Injected from main() once the Kafka producer is constructed (None
-        when KAFKA_ENABLED=0) so serverConnected can report the Chronoracer
-        link without DashViewModel owning the service itself."""
-        self._kafka = svc
-
-    def _refresh_link(self) -> None:
-        connected = bool(self._kafka) and self._kafka.link_state()["healthy"]
-        if connected != self._serverConnected:
-            self._serverConnected = connected
-            self.serverConnectedChanged.emit()
-        # Piggyback the Zjazd pit-stop clock's live tick on this existing 2 s
-        # timer rather than adding a dedicated one (task-11 tick-budget
-        # ruling): `pitStopSecs` reads `time.time()` fresh on every access but
-        # its declared NOTIFY is `viewChanged` (see that property), so nothing
-        # re-reads it in between unless something re-emits that signal.
-        if self._currentView == "stop":
-            self.viewChanged.emit()
 
     @Slot(str, str)
     def handle_remote_button(self, key: str, cid: str) -> None:

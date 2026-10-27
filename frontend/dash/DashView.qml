@@ -5,6 +5,8 @@ Item {
     id: root
 
     property bool dashReady: (typeof dash !== "undefined")
+    // The Wi-Fi and link dots (ConnectivityViewModel); the render tools run without it.
+    readonly property var conn: (typeof connectivity !== "undefined") ? connectivity : null
 
     // ── Alarm notification cooldown ──────────────────────────────────────────
     // After a sensor alarm clears, a 60-second window suppresses the slide-in
@@ -152,7 +154,7 @@ Item {
                     width: 4
                     height: 5 + index * 4
                     radius: 1
-                    color: index < dash.signalStrength ? "#FFFFFF" : "#333"
+                    color: index < (root.conn ? root.conn.signalStrength : 0) ? "#FFFFFF" : "#333"
                     anchors.bottom: parent.bottom
                 }
             }
@@ -160,7 +162,7 @@ Item {
 
         Rectangle {
             width: 8; height: 8; radius: 4
-            color: dash.serverConnected ? "#2ECC71" : "#E74C3C"
+            color: (root.conn && root.conn.serverConnected) ? "#2ECC71" : "#E74C3C"
             anchors.verticalCenter: parent.verticalCenter
         }
     }
