@@ -194,7 +194,6 @@ def run(argv):
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
     dash.set_controls(controls)
     dash.set_kafka_service(kafka_service)   # None when KAFKA_ENABLED=0: link row "off"
-    dash.set_app_engine(engine)
     gps = GpsViewModel(bus, replay_service=ReplayService(bus))
     race_info = RaceInfoViewModel(race_timer, stint_timer, bus, state_dir=state_dir,
                                   fuel=lambda: dash.fuelMain,
@@ -261,8 +260,6 @@ def run(argv):
         ("hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
     ))
 
-    dash._apply_profile()
-
     # Driver controls (backend/inputs/): each configured input emits
     # actions; they're marshalled to the GUI thread and go to the screen on
     # top (the app menu decides what a key may do there).
@@ -313,6 +310,5 @@ def run(argv):
     # The QML scene goes first: freed later, at interpreter exit, it would
     # outlive the objects its bindings read (dash, menu, timing) and log
     # a TypeError for every binding as they disappear.
-    dash.set_app_engine(None)
     del engine
     return ret

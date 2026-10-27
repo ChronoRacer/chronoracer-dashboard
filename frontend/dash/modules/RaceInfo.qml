@@ -1,13 +1,8 @@
 import QtQuick 6.8
 import QtQuick.Controls 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    width: parent ? parent.width : 420
-    height: parent ? parent.height : 400
-    color: "transparent"
-
-    property int sectionIndex: 0
 
     function hasAdmin() { return typeof raceInfo !== "undefined" }
 

@@ -1,43 +1,15 @@
 import QtQuick 6.8
 import QtQuick.Controls 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
 
-    property int sectionIndex: 0
     property var selectedSensors: ["oil_temp", "coolant_temp", "oil_pressure", "ambient_temp"]
     property int menuCellIndex: 0
-
-    property bool menuActive: {
-        if (dash.gaugeMenuActive.length > sectionIndex)
-            return dash.gaugeMenuActive[sectionIndex]
-        return false
-    }
-
-    property var cachedValues: []
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    property var cachedByKey: ({})
     property var sensorProfilesList: []
+    currentConfig: ({ "sensors": selectedSensors.slice(0, 4) })
 
     // Pit-wall mirror of this slot's menu: 4 cells + the sensor list cursor.
-    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
-    // so the driver can compare sensors before choosing one.
-    function liveText(prof) {
-        if (!prof) return "—"
-        var v
-        if (prof.byKey) {
-            v = cachedByKey[prof.key]
-            if (v === undefined) return "—"
-        } else {
-            var i = prof.sensorIndex
-            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
-            v = cachedValues[i]
-        }
-        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-        return prof.unit ? s + " " + prof.unit : s
-    }
 
     function reportMenu() {
         if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
@@ -54,12 +26,7 @@ Rectangle {
     onMenuCellIndexChanged: if (menuActive) reportMenu()
     onSelectedSensorsChanged: if (menuActive) reportMenu()
 
-    Component.onCompleted: {
-        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-        cachedByKey = dash.sensorValuesByKey()
-        buildSensorList()
-        applySlotConfig()
-    }
+    Component.onCompleted: buildSensorList()
 
     // This car's channels; saved channels the car lacks are appended (available:false).
     function buildSensorList() {
@@ -71,22 +38,14 @@ Rectangle {
     function valueTextFor(prof) {
         if (!prof) return "—"
         if (prof.available === false) return "brak w tym aucie"
-        var v = cachedByKey[prof.key]
+        var v = values[prof.key]
         if (v === undefined) return "—"
         return prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
     }
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: applySlotConfig()
-
-    function applySlotConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        if (cfg.config.sensors && cfg.config.sensors.length >= 4)
-            selectedSensors = cfg.config.sensors.slice(0, 4)
+    onApplyRequested: function (cfg) {
+        if (cfg.sensors && cfg.sensors.length >= 4)
+            selectedSensors = cfg.sensors.slice(0, 4)
         buildSensorList()
     }
 
@@ -104,16 +63,6 @@ Rectangle {
                 return i
         }
         return 0
-    }
-
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: {
-            var v = dash.getSensorValues()
-            if (v && v.length > 0) cachedValues = v
-            cachedAvail = dash.getSensorAvailable()
-            cachedByKey = dash.sensorValuesByKey()
-        }
     }
 
     // ── 2×2 gauge grid ────────────────────────────────────────────────────────
@@ -138,13 +87,13 @@ Rectangle {
                 property var  prof: root.getProfile(root.selectedSensors[gaugeCell.index])
                 property bool hasVal: {
                     var p = gaugeCell.prof
-                    return !!p && p.available !== false && root.cachedByKey[p.key] !== undefined
+                    return !!p && p.available !== false && root.values[p.key] !== undefined
                 }
                 property real val: {
                     var p = gaugeCell.prof
                     if (!p) return 0
                     if (!gaugeCell.hasVal) return p.min   // no reading → dial parked at min
-                    return root.cachedByKey[p.key]
+                    return root.values[p.key]
                 }
                 property color thresholdColor: {
                     var p = gaugeCell.prof
@@ -422,6 +371,5 @@ Rectangle {
         }
 
         function onGaugeChannelsChanged() { root.buildSensorList() }
-        function onSlotConfigsChanged() { root.applySlotConfig() }
     }
 }

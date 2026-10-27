@@ -1,20 +1,15 @@
 import QtQuick 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
 
-    property int    sectionIndex:        0
     property string selectedSensorKey:   ""
     property var    sensorProfiles:      []
     property int    selectedProfileIndex: 0
-    property var    cachedValues:        []
+    currentConfig: selectedSensorKey !== "" ? ({ "sensorKey": selectedSensorKey }) : ({})
 
     // Pit-wall mirror of this slot's sensor menu (only while open).
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    property bool   _menuOpen: dash.gaugeMenuActive && dash.gaugeMenuActive.length > sectionIndex
-                               ? dash.gaugeMenuActive[sectionIndex] : false
+    property bool   _menuOpen: menuActive
     function reportMenu() {
         if (!_menuOpen) { dash.report_ui("slot" + sectionIndex, null); return }
         var items = []
@@ -26,24 +21,6 @@ Rectangle {
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
     property bool _hasVal: false   // fresh reading for the selected sensor
-    property var  cachedByKey: ({})  // live values by bus key (dash.sensorValuesByKey)
-
-    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
-    // so the driver can compare sensors before choosing one.
-    function liveText(prof) {
-        if (!prof) return "—"
-        var v
-        if (prof.byKey) {
-            v = cachedByKey[prof.key]
-            if (v === undefined) return "—"
-        } else {
-            var i = prof.sensorIndex
-            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
-            v = cachedValues[i]
-        }
-        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-        return prof.unit ? s + " " + prof.unit : s
-    }
     Behavior on _animVal { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
 
     property var   _prof:    sensorProfiles.length > 0 ? sensorProfiles[selectedProfileIndex] : null
@@ -70,11 +47,7 @@ Rectangle {
     property color _fuelColor: _fuelAnim > 25 ? "#29ABE2" : _fuelAnim > 10 ? "#F39C12" : "#E74C3C"
 
     // ── Init ───────────────────────────────────────────────────────────────
-    Component.onCompleted: {
-        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-        _buildList()
-        _applyConfig()
-    }
+    Component.onCompleted: _buildList()
 
     // This car's channels; a saved channel the car lacks is appended (available:false).
     function _buildList() {
@@ -84,20 +57,10 @@ Rectangle {
                 if (sensorProfiles[j].key === selectedSensorKey) { selectedProfileIndex = j; return }
     }
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: _applyConfig()
-
-    function _applyConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        var key = cfg.config.sensorKey
-        if (key && key !== "") {
-            selectedSensorKey = key
-            _buildList()
-        }
+    onApplyRequested: function (cfg) {
+        if (cfg.sensorKey) selectedSensorKey = cfg.sensorKey
+        _buildList()
+        if (selectedSensorKey === "" && sensorProfiles.length > 0) selectedSensorKey = sensorProfiles[0].key
     }
 
     // Large readout: value, "—" with no fresh reading, or a note that this car
@@ -105,7 +68,7 @@ Rectangle {
     function valueTextFor(prof) {
         if (!prof) return "—"
         if (prof.available === false) return "brak w tym aucie"
-        var v = cachedByKey[prof.key]
+        var v = values[prof.key]
         if (v === undefined) return "—"
         return prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
     }
@@ -119,16 +82,14 @@ Rectangle {
         if (_menuOpen) reportMenu()   // pit-wall mirror
     }
 
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: {
-            cachedByKey = dash.sensorValuesByKey()
-            if (!root._prof) return
-            var v = cachedByKey[root._prof.key]
-            root._hasVal = v !== undefined
-            root._animVal = root._hasVal ? Math.min(Math.max(v, root._prof.min), root._prof.max) : root._prof.min
-        }
+    function _track() {
+        if (!root._prof) return
+        var v = values[root._prof.key]
+        root._hasVal = v !== undefined
+        root._animVal = root._hasVal ? Math.min(Math.max(v, root._prof.min), root._prof.max) : root._prof.min
     }
+    onValuesChanged: _track()
+    on_ProfChanged: _track()
 
     // ── Layer 1: dark circular face ────────────────────────────────────────
     Rectangle {
@@ -348,10 +309,7 @@ Rectangle {
         anchors.fill: parent
         color: "#0c0e14"
         radius: 16
-        visible: {
-            if (!dash.gaugeMenuActive || dash.gaugeMenuActive.length <= sectionIndex) return false
-            return dash.gaugeMenuActive[sectionIndex]
-        }
+        visible: root.menuActive
 
         Item {
             id: menuHdr
@@ -475,6 +433,5 @@ Rectangle {
                 root.selectedProfileIndex = (root.selectedProfileIndex + 1) % sensorProfiles.length
         }
         function onGaugeChannelsChanged() { root._buildList() }
-        function onSlotConfigsChanged() { root._applyConfig() }
     }
 }

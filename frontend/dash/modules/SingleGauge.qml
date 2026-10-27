@@ -2,22 +2,12 @@ import QtQuick 6.8
 import QtQuick.Controls 6.8
 import QtQuick.Shapes 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
-
-    property int sectionIndex: 0
 
     // Selected sensor key - stored as string for profile save/restore
     property string selectedSensorKey: ""
-
-    property bool menuActive: {
-        if (dash.gaugeMenuActive.length > sectionIndex) {
-            return dash.gaugeMenuActive[sectionIndex]
-        }
-        return false
-    }
+    currentConfig: selectedSensorKey !== "" ? ({ "sensorKey": selectedSensorKey }) : ({})
 
     // Build sensor list dynamically from central registry
     property var sensorProfiles: []
@@ -32,49 +22,16 @@ Rectangle {
     }
     onMenuActiveChanged: reportMenu()
 
-    // Cached sensor values — updated by signal argument (avoids Qt 6 context-property binding issues)
-    property var cachedValues: []
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    property var cachedByKey: ({})   // live values by bus key (for OBD channels)
+    Component.onCompleted: buildSensorList()
 
-    Component.onCompleted: {
-        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-        cachedByKey = dash.sensorValuesByKey()
-        buildSensorList()
-        applySlotConfig()
-    }
-
-    // Live value for a profile — analog sensors by array index, OBD by bus key.
     function valueForProf(prof) {
         if (!prof) return 0
-        if (prof.byKey) {
-            var bv = cachedByKey[prof.key]
-            return bv === undefined ? 0 : bv
-        }
-        var idx = prof.sensorIndex
-        return (idx >= 0 && cachedValues.length > idx) ? cachedValues[idx] : 0
-    }
-    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
-    // so the driver can compare sensors before choosing one.
-    function liveText(prof) {
-        if (!prof) return "—"
-        var v
-        if (prof.byKey) {
-            v = cachedByKey[prof.key]
-            if (v === undefined) return "—"
-        } else {
-            var i = prof.sensorIndex
-            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
-            v = cachedValues[i]
-        }
-        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-        return prof.unit ? s + " " + prof.unit : s
+        var v = values[prof.key]
+        return v === undefined ? 0 : v
     }
 
     function hasValueForProf(prof) {
-        if (!prof) return false
-        if (prof.byKey) return cachedByKey[prof.key] !== undefined
-        return prof.sensorIndex >= 0 && cachedAvail.length > prof.sensorIndex && cachedAvail[prof.sensorIndex] === true
+        return !!prof && values[prof.key] !== undefined
     }
 
     // This car's channels (dash.gaugeChannelsWith); a saved channel the
@@ -101,20 +58,10 @@ Rectangle {
         return prof.unit === "bar" ? val.toFixed(2) : Math.round(val).toString()
     }
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: applySlotConfig()
-
-    function applySlotConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        var key = cfg.config.sensorKey
-        if (key && key !== "") {
-            selectedSensorKey = key
-            buildSensorList()
-        }
+    onApplyRequested: function (cfg) {
+        if (cfg.sensorKey) selectedSensorKey = cfg.sensorKey
+        buildSensorList()
+        if (selectedSensorKey === "" && sensorProfiles.length > 0) selectedSensorKey = sensorProfiles[0].key
     }
 
     onSelectedProfileIndexChanged: {
@@ -546,16 +493,7 @@ Rectangle {
         }
     }
 
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: {
-            var v = dash.getSensorValues()
-            if (v && v.length > 0) cachedValues = v
-            cachedAvail = dash.getSensorAvailable()
-            cachedByKey = dash.sensorValuesByKey()
-            gaugeCanvas.requestPaint()
-        }
-    }
+    onValuesChanged: gaugeCanvas.requestPaint()
 
     Connections {
         target: dash
@@ -578,6 +516,5 @@ Rectangle {
         function onGaugeChannelsChanged() {
             buildSensorList()
         }
-        function onSlotConfigsChanged() { applySlotConfig() }
     }
 }

@@ -6,21 +6,6 @@ Item {
 
     property bool dashReady: (typeof dash !== "undefined")
 
-    readonly property var modules: [
-        "modules/SingleGauge.qml",     // 0
-        "modules/TirePressure.qml",    // 1
-        "",                     // 2 (was temp_bars.qml — unreachable, removed; keeps indices)
-        "modules/SixData.qml",         // 3
-        "",                     // 4 (was QML/LiveChart.qml — unreachable, removed; keeps indices)
-        "modules/RaceInfo.qml",        // 5
-        "modules/FourGauges.qml",      // 6
-        "modules/SingleGaugeV2.qml",  // 7
-        "modules/TwoSlot.qml",         // 8
-        "modules/MapSlot.qml"          // 9  (module id 8 "Mapa")
-    ]
-
-    property var _prevSel: [-1, -1, -1]
-
     // ── Alarm notification cooldown ──────────────────────────────────────────
     // After a sensor alarm clears, a 60-second window suppresses the slide-in
     // notification bar if the same alarm immediately re-fires.  The red glow
@@ -38,12 +23,6 @@ Item {
             if (!expiry || now >= expiry) { root._notifSuppressed = false; return }
         }
         root._notifSuppressed = true
-    }
-
-    function switchSection(idx, newSrc, fromTop) {
-        if      (idx === 0) sectionLeft.doSwitch(newSrc, fromTop)
-        else if (idx === 1) sectionMiddle.doSwitch(newSrc, fromTop)
-        else                sectionRight.doSwitch(newSrc, fromTop)
     }
 
     //----------------------------------------
@@ -187,313 +166,57 @@ Item {
     }
 
     //----------------------------------------
-    // Three gauge sections
+    // Three gauge slots (GaugeSlot.qml): the module each shows is
+    // dash.sectionModuleIds; a change slides the new module in.
     //----------------------------------------
     Row {
+        id: slotRow
+        objectName: "slotRow"
         anchors.fill: parent
         spacing: 5
 
-        // ── Left Section (index 0) ────────────────────────────────────────────
-        Rectangle {
-            id: sectionLeft
-            width: parent.width / 3 - 5
-            height: parent.height
-            color: "#171920"
-            border.color: (dashReady && dash.dashboardLevel === 2
-                           && dash.selectedSection === 0) ? "#29ABE2" : "#1f2129"
-            border.width: 1
-            radius: 16
-            clip: true
-
-            Behavior on border.color { ColorAnimation { duration: 200 } }
-
-            property bool _animating: false
-
-            Loader {
-                id: loaderLeftAnim
-                width: parent.width; height: parent.height
-                y: sectionLeft.height; z: 0
-                property bool _pendingAnim:    false
-                property bool _pendingFromTop: false
-                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
-                    if (item) item.sectionIndex = 0
-                    if (_pendingAnim) {
-                        _pendingAnim = false
-                        var enterY = _pendingFromTop ? -sectionLeft.height : sectionLeft.height
-                        var exitY  = _pendingFromTop ?  sectionLeft.height : -sectionLeft.height
-                        loaderLeftAnim.y = enterY
-                        animLeftIn.from  = enterY; animLeftIn.to  = 0;     animLeftIn.start()
-                        animLeftOut.from = 0;      animLeftOut.to = exitY; animLeftOut.start()
-                    }
-                }
-            }
-
-            Loader {
-                id: loaderLeft
-                objectName: "loaderLeft"
-                width: parent.width; height: parent.height
-                y: 0; z: 1
-                property bool _swapping: false
-                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
-                    if (item) item.sectionIndex = 0
-                    if (_swapping) {
-                        _swapping = false
-                        loaderLeft.y = 0; loaderLeft.z = 1
-                        loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
-                        loaderLeftAnim.source = ""
-                        sectionLeft._animating = false
-                        dash.layout_changed()   // pit-wall mirror: module now really on screen
-                    }
-                }
-            }
-
-            NumberAnimation {
-                id: animLeftIn
-                target: loaderLeftAnim; property: "y"
-                duration: 280; easing.type: Easing.OutCubic
-                onFinished: {
-                    animLeftOut.stop()   // its final frame must not override the y=0 reset below
-                    loaderLeftAnim.z = 1; loaderLeft.z = 0
-                    var newSrc = loaderLeftAnim.source.toString()
-                    if (loaderLeft.source.toString() === newSrc) {
-                        loaderLeft.y = 0; loaderLeft.z = 1
-                        loaderLeftAnim.y = sectionLeft.height; loaderLeftAnim.z = 0
-                        loaderLeftAnim.source = ""
-                        sectionLeft._animating = false
-                        dash.layout_changed()   // pit-wall mirror: module now really on screen
-                    } else {
-                        loaderLeft._swapping = true
-                        loaderLeft.source = newSrc
-                    }
-                }
-            }
-            NumberAnimation {
-                id: animLeftOut
-                target: loaderLeft; property: "y"
-                duration: 280; easing.type: Easing.OutCubic
-            }
-
-            function doSwitch(newSrc, fromTop) {
-                if (_animating) {
-                    animLeftIn.stop(); animLeftOut.stop()
-                    loaderLeft._swapping = false
-                    loaderLeft.y = 0; loaderLeft.z = 1
-                    loaderLeftAnim.y = height; loaderLeftAnim.z = 0
-                    loaderLeftAnim._pendingAnim = false
-                    loaderLeftAnim.source = ""
-                    _animating = false
-                }
-                // Resolve BOTH sides: Python sets source as a relative URL, QML as
-                // absolute — compare resolved forms so an already-loaded module
-                // (set directly during profile apply) correctly short-circuits and
-                // doesn't kick off a spurious slide that can leave the slot empty.
-                if (Qt.resolvedUrl(newSrc).toString() === Qt.resolvedUrl(loaderLeft.source).toString()) return
-                _animating = true
-                loaderLeftAnim._pendingFromTop = fromTop
-                loaderLeftAnim._pendingAnim    = true
-                loaderLeftAnim.z = 0
-                loaderLeftAnim.source = newSrc
-            }
-        }
-
-        // ── Middle Section (index 1) ──────────────────────────────────────────
-        Rectangle {
-            id: sectionMiddle
-            width: parent.width / 3 - 5
-            height: parent.height
-            color: "#171920"
-            border.color: (dashReady && dash.dashboardLevel === 2
-                           && dash.selectedSection === 1) ? "#29ABE2" : "#1f2129"
-            border.width: 1
-            radius: 16
-            clip: true
-
-            Behavior on border.color { ColorAnimation { duration: 200 } }
-
-            property bool _animating: false
-
-            Loader {
-                id: loaderMiddleAnim
-                width: parent.width; height: parent.height
-                y: sectionMiddle.height; z: 0
-                property bool _pendingAnim:    false
-                property bool _pendingFromTop: false
-                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
-                    if (item) item.sectionIndex = 1
-                    if (_pendingAnim) {
-                        _pendingAnim = false
-                        var enterY = _pendingFromTop ? -sectionMiddle.height : sectionMiddle.height
-                        var exitY  = _pendingFromTop ?  sectionMiddle.height : -sectionMiddle.height
-                        loaderMiddleAnim.y = enterY
-                        animMidIn.from  = enterY; animMidIn.to  = 0;     animMidIn.start()
-                        animMidOut.from = 0;      animMidOut.to = exitY; animMidOut.start()
-                    }
-                }
-            }
-
-            Loader {
-                id: loaderMiddle
-                objectName: "loaderMiddle"
-                width: parent.width; height: parent.height
-                y: 0; z: 1
-                property bool _swapping: false
-                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
-                    if (item) item.sectionIndex = 1
-                    if (_swapping) {
-                        _swapping = false
-                        loaderMiddle.y = 0; loaderMiddle.z = 1
-                        loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
-                        loaderMiddleAnim.source = ""
-                        sectionMiddle._animating = false
-                        dash.layout_changed()   // pit-wall mirror: module now really on screen
-                    }
-                }
-            }
-
-            NumberAnimation {
-                id: animMidIn
-                target: loaderMiddleAnim; property: "y"
-                duration: 280; easing.type: Easing.OutCubic
-                onFinished: {
-                    animMidOut.stop()   // its final frame must not override the y=0 reset below
-                    loaderMiddleAnim.z = 1; loaderMiddle.z = 0
-                    var newSrc = loaderMiddleAnim.source.toString()
-                    if (loaderMiddle.source.toString() === newSrc) {
-                        loaderMiddle.y = 0; loaderMiddle.z = 1
-                        loaderMiddleAnim.y = sectionMiddle.height; loaderMiddleAnim.z = 0
-                        loaderMiddleAnim.source = ""
-                        sectionMiddle._animating = false
-                        dash.layout_changed()   // pit-wall mirror: module now really on screen
-                    } else {
-                        loaderMiddle._swapping = true
-                        loaderMiddle.source = newSrc
-                    }
-                }
-            }
-            NumberAnimation {
-                id: animMidOut
-                target: loaderMiddle; property: "y"
-                duration: 280; easing.type: Easing.OutCubic
-            }
-
-            function doSwitch(newSrc, fromTop) {
-                if (_animating) {
-                    animMidIn.stop(); animMidOut.stop()
-                    loaderMiddle._swapping = false
-                    loaderMiddle.y = 0; loaderMiddle.z = 1
-                    loaderMiddleAnim.y = height; loaderMiddleAnim.z = 0
-                    loaderMiddleAnim._pendingAnim = false
-                    loaderMiddleAnim.source = ""
-                    _animating = false
-                }
-                if (Qt.resolvedUrl(newSrc).toString() === Qt.resolvedUrl(loaderMiddle.source).toString()) return
-                _animating = true
-                loaderMiddleAnim._pendingFromTop = fromTop
-                loaderMiddleAnim._pendingAnim    = true
-                loaderMiddleAnim.z = 0
-                loaderMiddleAnim.source = newSrc
-            }
-        }
-
-        // ── Right Section (index 2) ───────────────────────────────────────────
-        Rectangle {
-            id: sectionRight
-            width: parent.width / 3 - 5
-            height: parent.height
-            color: "#171920"
-            border.color: (dashReady && dash.dashboardLevel === 2
-                           && dash.selectedSection === 2) ? "#29ABE2" : "#1f2129"
-            border.width: 1
-            radius: 16
-            clip: true
-
-            Behavior on border.color { ColorAnimation { duration: 200 } }
-
-            property bool _animating: false
-
-            Loader {
-                id: loaderRightAnim
-                width: parent.width; height: parent.height
-                y: sectionRight.height; z: 0
-                property bool _pendingAnim:    false
-                property bool _pendingFromTop: false
-                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
-                    if (item) item.sectionIndex = 2
-                    if (_pendingAnim) {
-                        _pendingAnim = false
-                        var enterY = _pendingFromTop ? -sectionRight.height : sectionRight.height
-                        var exitY  = _pendingFromTop ?  sectionRight.height : -sectionRight.height
-                        loaderRightAnim.y = enterY
-                        animRightIn.from  = enterY; animRightIn.to  = 0;     animRightIn.start()
-                        animRightOut.from = 0;      animRightOut.to = exitY; animRightOut.start()
-                    }
-                }
-            }
-
-            Loader {
-                id: loaderRight
-                objectName: "loaderRight"
-                width: parent.width; height: parent.height
-                y: 0; z: 1
-                property bool _swapping: false
-                onLoaded: {   // NB: not onStatusChanged — status stays Ready across a synchronous source swap
-                    if (item) item.sectionIndex = 2
-                    if (_swapping) {
-                        _swapping = false
-                        loaderRight.y = 0; loaderRight.z = 1
-                        loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
-                        loaderRightAnim.source = ""
-                        sectionRight._animating = false
-                        dash.layout_changed()   // pit-wall mirror: module now really on screen
-                    }
-                }
-            }
-
-            NumberAnimation {
-                id: animRightIn
-                target: loaderRightAnim; property: "y"
-                duration: 280; easing.type: Easing.OutCubic
-                onFinished: {
-                    animRightOut.stop()   // its final frame must not override the y=0 reset below
-                    loaderRightAnim.z = 1; loaderRight.z = 0
-                    var newSrc = loaderRightAnim.source.toString()
-                    if (loaderRight.source.toString() === newSrc) {
-                        loaderRight.y = 0; loaderRight.z = 1
-                        loaderRightAnim.y = sectionRight.height; loaderRightAnim.z = 0
-                        loaderRightAnim.source = ""
-                        sectionRight._animating = false
-                        dash.layout_changed()   // pit-wall mirror: module now really on screen
-                    } else {
-                        loaderRight._swapping = true
-                        loaderRight.source = newSrc
-                    }
-                }
-            }
-            NumberAnimation {
-                id: animRightOut
-                target: loaderRight; property: "y"
-                duration: 280; easing.type: Easing.OutCubic
-            }
-
-            function doSwitch(newSrc, fromTop) {
-                if (_animating) {
-                    animRightIn.stop(); animRightOut.stop()
-                    loaderRight._swapping = false
-                    loaderRight.y = 0; loaderRight.z = 1
-                    loaderRightAnim.y = height; loaderRightAnim.z = 0
-                    loaderRightAnim._pendingAnim = false
-                    loaderRightAnim.source = ""
-                    _animating = false
-                }
-                if (Qt.resolvedUrl(newSrc).toString() === Qt.resolvedUrl(loaderRight.source).toString()) return
-                _animating = true
-                loaderRightAnim._pendingFromTop = fromTop
-                loaderRightAnim._pendingAnim    = true
-                loaderRightAnim.z = 0
-                loaderRightAnim.source = newSrc
+        Repeater {
+            id: slots
+            model: 3
+            delegate: GaugeSlot {
+                required property int index
+                slotIndex: index
+                width: slotRow.width / 3 - 5
+                height: slotRow.height
             }
         }
     }
+
+    property var _shown: [-1, -1, -1]      // module id per slot, as last applied
+
+    function moduleFile(id) {
+        var reg = dash.moduleRegistry
+        for (var i = 0; i < reg.length; i++)
+            if (reg[i].id === id) return reg[i].file
+        return reg.length > 0 ? reg[0].file : ""
+    }
+
+    function applySelection() {
+        if (!dashReady) return
+        var ids = dash.sectionModuleIds
+        var order = dash.cycleOrder
+        var n = order.length
+        if (!ids || ids.length < 3) return
+        for (var i = 0; i < 3; i++) {
+            var slot = slots.itemAt(i)
+            if (!slot) continue
+            var src = moduleFile(ids[i])
+            if (_shown[i] < 0) {
+                slot.load(src)
+            } else if (_shown[i] !== ids[i]) {
+                var diff = ((order.indexOf(ids[i]) - order.indexOf(_shown[i])) + n) % n
+                slot.show(src, diff > n / 2)
+            }
+        }
+        _shown = [ids[0], ids[1], ids[2]]
+    }
+
+    Component.onCompleted: applySelection()
 
     //----------------------------------------
     // Notification bar — slides in from top
@@ -951,31 +674,7 @@ Item {
     Connections {
         target: dash
 
-        function onSelectionChanged() {
-            var mods = root.modules
-            var n    = mods.length
-            if (dash.sectionSensorSelection.length < 3) return
-            var s    = dash.sectionSensorSelection
-            var prev = root._prevSel
-
-            for (var i = 0; i < 3; i++) {
-                var newIdx = Math.max(0, Math.min(s[i], n - 1))
-                var oldIdx = prev[i]
-                var newSrc = mods[newIdx]
-
-                if (oldIdx < 0) {
-                    if      (i === 0) loaderLeft.source   = newSrc
-                    else if (i === 1) loaderMiddle.source = newSrc
-                    else              loaderRight.source  = newSrc
-                } else if (oldIdx !== newIdx) {
-                    var diff    = ((newIdx - oldIdx) + n) % n
-                    var fromTop = diff > n / 2
-                    root.switchSection(i, newSrc, fromTop)
-                }
-            }
-
-            root._prevSel = [s[0], s[1], s[2]]
-        }
+        function onSelectionChanged() { root.applySelection() }
 
         function onActiveProfileChanged() {
             console.log("Profile changed to: " + dash.activeProfileName)
