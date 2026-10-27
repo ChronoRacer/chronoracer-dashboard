@@ -4,7 +4,8 @@ whether each data source is delivering, GPS fix and satellites, and an
 active alarm. Read from what already exists (the GPS feed's last sample, the
 state store's timestamps, the dash's alarms) — no new polling.
 
-A source is delivering when any of its channels changed within FRESH_SECS.
+A source is delivering when any of its channels changed within FRESH_SECS
+(the state store's stamps are monotonic, so the clock here is too).
 The GPS fix counts only while the GPS source is delivering: a RaceBox that
 dropped its link leaves its last sample behind, fix and all.
 """
@@ -20,7 +21,7 @@ FRESH_SECS = 5.0
 class AppStatus:
     def __init__(self, car_name: str, gps_last: Callable[[], Optional[GpsSample]],
                  stamps: Callable[[], dict], channel_sources: Mapping[str, str],
-                 alarms: Callable[[], list], clock: Callable[[], float] = time.time):
+                 alarms: Callable[[], list], clock: Callable[[], float] = time.monotonic):
         self._car = car_name
         self._gps_last = gps_last
         self._stamps = stamps
