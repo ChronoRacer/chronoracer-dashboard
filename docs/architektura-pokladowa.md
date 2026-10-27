@@ -122,12 +122,14 @@ wyłączeniu zasilania wszystko znika. Na dysk trafia tylko to, co zapisze log.
 QML to język interfejsu biblioteki Qt: HTML, CSS i JS w jednym pliku. Powiązania (bindingi)
 przerysowują element same, gdy zmieni się wartość, od której zależy.
 
-Python wystawia ekranowi obiekt `dashboard` (`main.py`, klasa `Dashboard`):
+Python wystawia ekranowi view modele (`backend/viewmodels/`, rejestrowane w
+`backend/app/bootstrap.py`):
 ```python
-engine.rootContext().setContextProperty("dashboard", dashboard)
+engine.rootContext().setContextProperty("dash", dash)        # zegary, sloty, układy, tryb nocny
 ```
-QML woła np. `dashboard.sensorValuesByKey()` i dostaje słownik ze StateStore. Wartości starsze
-niż 30 s nie są zwracane, więc ekran pokazuje wtedy „—”.
+`dash.values` to słownik świeżych odczytów po kluczu, odświeżany co 42 ms ze StateStore; wartość
+starsza niż 30 s z niego znika, więc moduł pokazuje „—”. Moduły są z nim powiązane bindingiem,
+żaden nie odpytuje Pythona sam.
 
 Budowa ekranu:
 ```
@@ -150,14 +152,22 @@ frontend/
 Drzewo = zależności: komponent leży obok podfolderu z tym, z czego się składa; `common/`
 pojawia się na tym poziomie, na którym coś jest wspólne. Moduły QML (`qmldir`): `common`,
 `dash`, `menu`; części importowane katalogiem (`import "components"`).
-Kontekst QML: `dashboard` (zegary), `admin` (czasy wyścigu z pit-wallu), `menu` (stan menu,
-`backend/menu/bridge.py`), `timing` (pasek okrążeń, `backend/app/timing_bridge.py`).
-`Loader` działa jak `<iframe>` z podmienianym `src`. Kafel co 50 ms pobiera słownik
-(`Timer` w `FourGauges.qml`), a napis jest z nim powiązany.
+Kontekst QML: `dash` (zegary i sloty), `alerts` (alarmy, flagi, skrzynka), `gps` (pozycja,
+okrążenia), `raceInfo` (czasy wyścigu z pit-wallu), `connectivity` (Wi-Fi i łącze z boksem,
+sonda w osobnym wątku), `menu` (stan menu, `backend/menu/bridge.py`), `timing` (pasek okrążeń,
+`backend/app/timing_bridge.py`).
+
+Slot to `frontend/dash/GaugeSlot.qml` (ramka, `Loader` z modułem, animacja zmiany); `DashView.qml`
+ma ich trzy z `Repeater`. Każdy moduł dziedziczy z `modules/ModuleBase.qml`, które daje mu
+`sectionIndex`, `menuActive`, `values` oraz obieg konfiguracji: moduł binduje `currentConfig`
+do swojego stanu (np. `{"sensorKey": ...}`), a baza zgłasza każdą zmianę do Pythona
+(`dash.set_slot_config`); w drugą stronę `applyRequested(cfg)` przychodzi przy załadowaniu i przy
+zmianie układu. Python nigdy nie czyta drzewa QML.
 
 Drugi, nowszy projekt zegarów („konsola”: 5 widoków, 7 modułów ze stylami, menu modułu w trzech
-krokach) leży w `archive/console/` i nie jest wpięty. Jego elementy będą przenoszone do działającego
-dashu po jednym. Z konsoli w użyciu został `Theme.qml` (dziś w `frontend/common/`).
+krokach) jest w historii gita (`git show f5b3be8:archive/console/README.md`) i nie jest wpięty.
+Z konsoli w użyciu zostały `Theme.qml` (dziś w `frontend/common/`) i reguły menu modułu
+(`backend/dash/module_menu.py`).
 
 ## Menu główne, tryby i sesje (2026-10-07)
 
@@ -212,9 +222,10 @@ profil kierowcy ("Corolla", ...)
      └─ 3 sloty: {"module": 1-8, "config": {kanały, styl}}
 ```
 Numery modułów rozwiązuje `backend/dash/modules.py` (np. 1 = Nadzór → `modules/SingleGauge.qml`,
-4 = Cztery kanały → `modules/FourGauges.qml`). `Dashboard._apply_profile()` wstawia właściwy plik do
-każdego loadera, a moduł czyta swoją listę kanałów z `dashboard.slotConfigs[nr_slotu]`.
-Zmiany z menu zapisują się z powrotem do pliku.
+4 = Cztery kanały → `modules/FourGauges.qml`). `DashViewModel` trzyma trzy sloty (`slotConfigs`:
+moduł + konfiguracja); okno ładuje moduły według `dash.sectionModuleIds`, moduł dostaje swoją
+konfigurację przez `applyRequested` i zgłasza każdą zmianę przez `dash.set_slot_config`.
+Zapis układu (`saveCurrentConfig`) bierze to, co moduły ostatnio zgłosiły.
 
 Plik ma `"version": 3`. Starsze wersje aplikacja migruje sama przy starcie, z kopią obok
 (`state/driver_profiles.json.pre-v2` / `.pre-v3`): v2 → v3 zmienia nazwy kanałów na nowe.
@@ -396,7 +407,8 @@ ale nie ma dziś transportu, który by je dowoził.
 - Autostart: `~/.config/labwc/autostart` → `~/dashboard_app_corolla/start-dashboard.sh`.
 - Skrypt pilnuje jednej kopii aplikacji i restartuje ją po awarii. Restart = zabić proces aplikacji
   (`python -u main.py`), a skrypt uruchomi go ponownie po ~2 s.
-- Log aplikacji: `app.log` w katalogu aplikacji. Przy każdym starcie log większy niż 5 MB przechodzi do
+- Log aplikacji: `app.log` w katalogu aplikacji; każda linia z datą, czasem i literą poziomu
+  (`backend/app/logsetup.py`, moduły logują przez `logging`). Przy każdym starcie log większy niż 5 MB przechodzi do
   `app.log.1` (poprzedni do `app.log.2`). Powtarzające się problemy (brak adaptera, brak GPS) są
   zapisywane raz, przy zmianie stanu.
 - Restart aplikacji: zabić proces `python -u main.py`, a skrypt startowy uruchomi ją ponownie.
@@ -429,7 +441,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 |---|---|
 | `config.py` (korzeń repo) | ustawienia startowe: adresy sprzętu, włączniki (`RACEBOX_ENABLED`, `KAFKA_ENABLED`, …), dane Kafki. Czyta go tylko `main.py` |
 | `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py`) |
-| `backend/controls/` | co akcje robią: menu i nawigacja (`commands.py`), ustawienia z uprawnieniami local/remote (`controls.py`) |
+| `backend/controls/` | ustawienia i akcje z uprawnieniami local/remote oraz trasowanie komend pit-wallu (`controls.py`) |
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, replay |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
 | `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, werdyktu, diagnostyki i zapisu |
@@ -442,10 +454,11 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/modes/` | tryby Jazda i Wyścig: cykl życia sesji i uzbrojenie pomiaru okrążeń |
 | `backend/menu/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |
 | `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
-| `backend/app/` | porty do istniejącego `Dashboard`, `TimingBridge`, status menu, restart, `wiring.py` (złożenie) |
+| `backend/app/` | `bootstrap.py` (start), `wiring.py` (złożenie menu), porty do zegarów, `TimingBridge`, status menu, restart, logowanie, sonda Wi-Fi |
+| `backend/viewmodels/` | obiekty dla QML: `dash` (sloty, układy, profile), `alerts`, `gps`, `race_info`, `connectivity` |
 | `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
-| `backend/stint/` | timery wyścigu i stintu (pit-wall), wykrywanie postoju w boksie |
-| `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów, wykresy, profile kierowców, czcionki, tryb nocny |
+| `backend/stint/` | timery wyścigu i stintu (pit-wall) |
+| `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów i reguły ich menu (`module_menu.py`), wykresy, profile kierowców, czcionki, tryb nocny |
 
 Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.
 Pilnuje tego `tests/test_import_layout.py`.
@@ -454,7 +467,8 @@ Pilnuje tego `tests/test_import_layout.py`.
 
 | plik | co |
 |---|---|
-| `main.py` | start aplikacji, klasa `Dashboard` (most Python ↔ QML zegarów), uruchomienie serwisów |
+| `main.py` → `backend/app/bootstrap.py` | start aplikacji: serwisy, view modele, okno |
+| `backend/viewmodels/dash.py` | most Python ↔ QML zegarów: sloty, układy, profile |
 | `backend/app/wiring.py`, `backend/screens/factory.py` | złożenie menu, trybów, torów i sesji; który ekran z czym |
 | `frontend/menu/MenuView.qml`, `frontend/DashWindow.qml` | strony menu i okno (menu albo zegary) |
 | `config.py` | ustawienia: `CAR_PROFILE`, porty, Kafka |
@@ -462,5 +476,5 @@ Pilnuje tego `tests/test_import_layout.py`.
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
 | `backend/dash/modules.py` | numery modułów ekranu → pliki QML |
 | `state/driver_profiles.json` | profile kierowców i układy ekranu |
-| `frontend/dash/DashView.qml`, `frontend/dash/modules/*.qml` | ekran |
+| `frontend/dash/DashView.qml`, `GaugeSlot.qml`, `modules/ModuleBase.qml`, `modules/*.qml` | ekran |
 | `obd_logs/corolla_2026-10-03/README.md` | co i jak rozkodowaliśmy w Corolli |
