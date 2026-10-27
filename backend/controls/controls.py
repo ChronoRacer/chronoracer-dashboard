@@ -3,8 +3,8 @@ Controls — every setting and action the car accepts, declared once, applied
 through one entry point, whether the change comes from the car itself (driver
 input, menu) or from outside (pit wall).
 
-    controls.apply("view", "pit", source="local")     # keyboard / menu
-    controls.apply("view", "pit", source="remote")    # pit-wall command — same path
+    controls.apply("night", True, source="local")     # keyboard / menu
+    controls.apply("night", True, source="remote")    # pit-wall command — same path
 
 apply() resolves the name (aliases, any case), checks the policy for that
 source, validates and normalises the value with the control's parser, delivers
@@ -13,11 +13,11 @@ the result (a bus event or a registered handler) and announces it on the bus as
 with a reason the caller can log or send back in an ack.
 
 Delivery reuses the bus events the app already handled before this module
-existed (event/set_view, event/night, event/race_time, ...), so the consumers
+existed (event/night, event/set_layout, event/race_time, ...), so the consumers
 are unchanged — controls only decide WHETHER and WHAT gets delivered.
 
 Policy (who may change what) lives in controls_policy.json, not in code:
-    {"view": {"local": true, "remote": true}, "driver_profile": {"remote": false}}
+    {"night": {"local": true, "remote": true}, "driver_profile": {"remote": false}}
 Missing file / missing entry → allowed from both sources.
 
 Adding a control = one Control(...) entry in CONTROLS below. Nothing else.
@@ -30,7 +30,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-from backend.controls.commands import VIEWS, route_extra_command
+from backend.controls.commands import route_extra_command
 import logging
 
 log = logging.getLogger(__name__)
@@ -251,8 +251,6 @@ CONTROLS = [
     Control("message", "action", _p_message, handler="overlay", aliases=("text", "msg"), limited=False,
             label="Wiadomość do kierowcy", schema={"type": "text"}),
     # screen
-    Control("view", "setting", _p_extra("view"), topic="event/set_view", label="Widok", min_interval=0.2,
-            schema={"type": "enum", "values": list(VIEWS)}),
     Control("night", "setting", _p_extra("night"), topic="event/night", label="Tryb nocny", min_interval=0.5,
             schema={"type": "bool"}),
     Control("layout", "setting", _p_layout, topic="event/set_layout", label="Układ ekranu",

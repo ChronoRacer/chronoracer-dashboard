@@ -140,8 +140,7 @@ def main(argv=None):
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
                          alerts_snapshot=alerts.snapshot,
-                         stint_started=lambda: race_info.stintStarted,
-                         on_stop_entered=alerts.stop_entered)
+)
     controls = build_control_center(bus, overlay.push_flag)
     dash.set_controls(controls)
     gps = GpsViewModel(bus)

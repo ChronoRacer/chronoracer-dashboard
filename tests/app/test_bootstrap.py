@@ -62,8 +62,7 @@ def app(qapp, tmp_repo):
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot,
-                         on_stop_entered=alerts.stop_entered)
+                         alerts_snapshot=alerts.snapshot)
     controls = build_control_center(bus, overlay.push_flag)
     dash.set_controls(controls)
     drives = DriveStore(bus, str(tmp_repo / "obd_logs" / "drives.db"), car="corolla_hev", trigger_topic=None)

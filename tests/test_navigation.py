@@ -1,20 +1,7 @@
-from backend.controls.commands import (next_view, gauge_menu_should_close, takeover_ok_consumes,
+from backend.controls.commands import (gauge_menu_should_close, takeover_ok_consumes,
                                        menu_action, menu_first_level, menu_payload, MENU_ACTIONS,
                                        module_menu_available,
                                        MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)
-
-
-def test_next_view_moves_without_wrap():
-    assert next_view("overview", "Right") == "pit" and next_view("overview", "Left") == "overview"
-    assert next_view("diag", "Right") == "diag" and next_view("stop", "Left") == "stint"
-
-
-def test_next_view_ignores_other_buttons():
-    assert next_view("pit", "OK") == "pit" and next_view("pit", "Up") == "pit"
-
-
-def test_unknown_current_goes_to_overview():
-    assert next_view("nope", "Right") == "overview"
 
 
 # ── The three-level module menu (USER RULING 2026-09-08) ────────────────────

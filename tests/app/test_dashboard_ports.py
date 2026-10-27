@@ -46,8 +46,7 @@ def app(qapp, tmp_repo):
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
                       recall_warning=alerts.recall_warning,
-                      alerts_snapshot=alerts.snapshot,
-                      on_stop_entered=alerts.stop_entered)
+                      alerts_snapshot=alerts.snapshot)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry, "controls": controls,

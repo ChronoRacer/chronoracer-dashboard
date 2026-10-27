@@ -70,10 +70,6 @@ class AlertsViewModel(QObject):
         self._verdict = {"level": "calm", "text": CALM, "key": None}
         self._verdict_last_ts = 0.0
 
-        # Konsola Zjazd (task-11, spec R38): when the current pit stop began,
-        # set by the dash's stop detector through stop_entered().
-        self._stop_entered_ts: float | None = None
-
         # RaceInfoViewModel has no direct reference to the inbox, so a race_clear
         # command (see RaceInfoViewModel._on_race_cmd) reaches it via the bus
         # instead — marshalled to the GUI thread (see _on_inbox_clear).
@@ -228,26 +224,6 @@ class AlertsViewModel(QObject):
         """Bus callback (pit-wall link thread) for the pit wall's race-clear command:
         wipe the driver message inbox. Marshalled to the GUI thread."""
         QMetaObject.invokeMethod(self, "clear_inbox", Qt.QueuedConnection)
-
-    # ---------- KONSOLA ZJAZD (pit-stop checklist, task-11) ----------
-    @Property("QVariantList", notify=inboxChanged)
-    def stopChecklist(self):
-        """Inbox entries ("boks zamówił") from the 10 minutes before this
-        stop began — pit/info messages only (an outgoing driver message has
-        kind "message" and is excluded naturally)."""
-        if self._stop_entered_ts is None:
-            return []
-        cutoff = self._stop_entered_ts - 600.0
-        return [
-            {"id": e["id"], "text": e["text"], "done": e["done"]}
-            for e in self._inbox.items()
-            if e.get("kind") in ("pit", "info") and e.get("ts", 0.0) >= cutoff
-        ]
-
-    def stop_entered(self) -> None:
-        """The dash's stop detector saw the car come to a standstill."""
-        self._stop_entered_ts = time.time()
-        self.inboxChanged.emit()   # stopChecklist's window just moved
 
     def check_warnings(self):
         overlays = self._overlay_manager.get_active_overlays()
