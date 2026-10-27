@@ -47,8 +47,7 @@ def wired(qapp, tmp_repo):
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
                       recall_warning=alerts.recall_warning,
-                      alerts_snapshot=alerts.snapshot,
-                      on_stop_entered=alerts.stop_entered)
+                      alerts_snapshot=alerts.snapshot)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     applied = []
@@ -160,15 +159,16 @@ def test_arrow_keys_in_a_menu_are_menu_keys(dash):
     assert d.activeConfigIndex == 0
 
 
-def test_left_right_and_the_view_control_do_nothing_without_the_console(dash):
-    # Views belong to the archived console UI (archive/console/); nothing on
-    # screen would show one, so the dash ignores ← → and refuses `view`.
+def test_left_right_do_nothing_on_the_plain_dash_and_there_is_no_view_control(dash):
+    # The console's views are archived (archive/console/): ← → do nothing, the
+    # dash has no view state and `view` is not a control any more.
     d, controls, _, _, _ = dash
     d.input_action("Left")
     d.input_action("Right")
-    assert d.currentView == "overview"               # OK still opens the slot menu
-    r = controls.apply("view", "pit", source="remote")
-    assert (r.ok, r.reason) == (False, "unavailable")
+    assert d.dashboardLevel == 1
+    assert controls.resolve("view") is None
+    for name in ("currentView", "set_view", "pitStopSecs", "_stop_detector", "viewChanged"):
+        assert not hasattr(d, name), name
 
 
 

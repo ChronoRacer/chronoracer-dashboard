@@ -1,5 +1,5 @@
 """The driver dash: navigation, slots and their module menus, driver profiles
-and layouts, channel limits, sensor values, fuel, the view and night mode
+and layouts, channel limits, sensor values, fuel, night mode
 and the event/display_state mirror for the pit wall. The Wi-Fi and the
 Chronoracer link dots are ConnectivityViewModel's (connectivity.py).
 
@@ -10,7 +10,6 @@ import each other.
 """
 import os
 import time
-from typing import Callable
 
 from PySide6.QtCore import (QObject, Property, Signal, Slot,
                             QTimer, QMetaObject, Qt, Q_ARG)
@@ -18,14 +17,13 @@ from PySide6.QtCore import (QObject, Property, Signal, Slot,
 from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
                                   registry_for_qml)
 from backend.dash.verdict import CALM
-from backend.controls.commands import (VIEWS, gauge_menu_should_close,
+from backend.controls.commands import (gauge_menu_should_close,
                                        menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the DashViewModel slot below is also called menu_action (QML calls
 # it by that name), and the alias keeps the two visibly distinct.
 from backend.controls.commands import menu_action as menu_action_rule
 from backend.dash.ui_settings import UI_SETTINGS_FILE, load_ui_settings, save_ui_settings
 from backend.dash.display_state import build_display_state
-from backend.stint.stopdetect import StopDetector, fresh_speed
 from backend.channels.stale import sensor_stale_after
 
 from backend.data_bus.telemetry_bus import TelemetryBus
@@ -98,7 +96,6 @@ class DashViewModel(QObject):
     driverProfilesChanged = Signal()
     slotConfigsChanged = Signal()
     configsChanged = Signal()
-    viewChanged = Signal()
     nightChanged = Signal()
 
     def __init__(
@@ -114,8 +111,6 @@ class DashViewModel(QObject):
         recall_warning_pending=lambda: False,
         recall_warning=lambda: None,
         alerts_snapshot=lambda: {"verdict": {"level": "calm", "text": CALM, "key": None}, "takeover": None},
-        stint_started: Callable[[], bool] = lambda: False,
-        on_stop_entered=lambda: None,
         ui_settings_path: str = UI_SETTINGS_FILE,
     ):
         super().__init__()
@@ -138,7 +133,6 @@ class DashViewModel(QObject):
         self._recall_warning_pending = recall_warning_pending
         self._recall_warning = recall_warning
         self._alerts_snapshot = alerts_snapshot
-        self._on_stop_entered = on_stop_entered
 
         self._values: dict = {}          # fresh readings by key, rebuilt every update_data tick
         # Driver-UI mirror: module menus report their cursor + mode here
@@ -186,17 +180,9 @@ class DashViewModel(QObject):
         # so the rail shows the very same string the slot does.
         self._gauge_menu_hint = ""
 
-        # ── Konsola view / night mode (pit-wall-driven, see backend/controls/commands.py) ──
-        self._currentView = "overview"
+        # ── Night mode (pit-wall-driven, see backend/controls/commands.py) ──
         self._ui_settings_path = ui_settings_path
         self._nightMode = bool(load_ui_settings(ui_settings_path).get("night", False))
-
-        # ── Konsola Zjazd auto-enter (task-11, spec R38) ──────────────────────
-        # Whether a stint is running is RaceInfoViewModel's (raceInfo.stintStarted);
-        # main() hands it in as a callable, the same way it hands RaceInfoViewModel
-        # the dash's fuel.
-        self._stint_started = stint_started
-        self._stop_detector = StopDetector()
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)
@@ -222,8 +208,7 @@ class DashViewModel(QObject):
         # physical Zigbee/keyboard press).
         bus.subscribe("event/remote_button",      self._on_remote_button)
         bus.subscribe("event/save_layout",        self._on_save_layout)
-        # Pit-wall Konsola commands (see backend/controls/commands.py: view, night).
-        bus.subscribe("event/set_view",           self._on_set_view)
+        # Night mode (see backend/controls/commands.py).
         bus.subscribe("event/night",              self._on_night)
         # Layout (active driver-profile config) — from the car's own inputs or
         # the pit wall, both via backend/controls/controls.py ("layout").
@@ -380,21 +365,6 @@ class DashViewModel(QObject):
             self._values = {k: v for k, v in sensor_values.items()
                             if now - stamps.get(k, 0.0) <= sensor_stale_after(k)}
             self.valuesChanged.emit()
-
-            # ── Konsola Zjazd auto-enter (task-11, spec R38) ──────────────────
-            # One extra timestamp lookup on the `stamps` snapshot already
-            # fetched above this tick (tick-budget ruling) — `fresh_speed`
-            # applies the same staleness rule `avail` above already uses per
-            # key, so a stuck/frozen OBD reading after a bus hiccup can't
-            # masquerade as a real standstill (fix round 1).
-            speed = fresh_speed(sensor_values, stamps, now, sensor_stale_after("speed"))
-            stint_started = bool(self._stint_started())
-            transition = self._stop_detector.update(speed, stint_started, now)
-            if transition == "enter":
-                self.set_view("stop")
-                self._on_stop_entered()    # stopChecklist's window moves to this stop
-            elif transition == "exit":
-                self.set_view("overview")
         except Exception as e:
             log.error("Error updating sensors: %s", e)
 
@@ -505,40 +475,6 @@ class DashViewModel(QObject):
         QMetaObject.invokeMethod(self, "saveCurrentConfig", Qt.QueuedConnection)
 
     # ---------- KONSOLA VIEW / NIGHT MODE ----------
-    @Property(str, notify=viewChanged)
-    def currentView(self):
-        return self._currentView
-
-    @Slot(str)
-    def set_view(self, view: str) -> None:
-        view = str(view or "").strip().lower()
-        if view not in VIEWS or view == self._currentView:
-            return
-        self._currentView = view
-        self.viewChanged.emit()
-        self._schedule_display_publish()
-
-    def _on_set_view(self, topic, data):
-        """Bus callback (pit-wall link thread) for the pit wall's view command (see
-        backend/controls/commands.py: route_extra_command("view", ...)). Marshalled to
-        the GUI thread. data: {view: str}."""
-        view = data.get("view") if isinstance(data, dict) else data
-        if not view:
-            return
-        QMetaObject.invokeMethod(self, "set_view", Qt.QueuedConnection, Q_ARG(str, str(view)))
-
-    # ---------- KONSOLA ZJAZD (pit-stop clock + checklist, task-11) ----------
-    @Property(float, notify=viewChanged)
-    def pitStopSecs(self):
-        """Seconds since standstill — 0 outside the Zjazd view. Ticks live
-        while in "stop": the reader always sees a fresh `time.time()`, and
-        `_refresh_link`'s existing 2 s timer re-emits `viewChanged` while
-        `currentView == "stop"` so QML's binding actually re-evaluates
-        without a dedicated timer of its own (see that method)."""
-        if self._currentView == "stop" and self._stop_detector.stopped_since is not None:
-            return max(0.0, time.time() - self._stop_detector.stopped_since)
-        return 0.0
-
     @Property(bool, notify=nightChanged)
     def nightMode(self):
         return self._nightMode
@@ -619,10 +555,6 @@ class DashViewModel(QObject):
         controls.register_guard("driver_profile", self._guard_profile)
         controls.register_guard("limit", lambda payload, source:
                                 None if self._registry.entry(payload["key"]) else "invalid")
-        # Views (Przegląd/Boks/Stint/Zjazd/Diagnostyka) belong to the console
-        # UI, which is archived (archive/console/); nothing on screen would
-        # show a chosen view, so the control is refused.
-        controls.register_guard("view", lambda payload, source: "unavailable")
 
     @Slot(str, str)
     def handle_remote_button(self, key: str, cid: str) -> None:
@@ -704,7 +636,7 @@ class DashViewModel(QObject):
             slots=slots,
             available_profiles=self._driver_manager.get_profiles(),       # valid profile names the server may switch to
             available_configs=[c.get("name", "") for c in configs],       # active driver's layout config names
-            view=self._currentView,
+            view="overview",                      # the console's views are archived; the key stays for the mirror
             verdict=snap["verdict"],
             takeover=snap["takeover"],
             night=self._nightMode,
@@ -868,13 +800,7 @@ class DashViewModel(QObject):
                 # Views exist only in the archived console UI; a hidden view
                 # change here would only stop OK from opening the slot menu.
                 return
-            # Zjazd (task-11, spec R38): Cancel manually ends the stop —
-            # OK is handled entirely in StopView.qml (inbox_mark_done on the
-            # cursor row) via buttonPressed, same as every other module.
-            if button == "Cancel" and self._currentView == "stop":
-                self.set_view("overview")
-                return
-            if button == "OK" and self._currentView == "overview" and self._editable:
+            if button == "OK" and self._editable:
                 self.selectedSection = 1
                 self.dashboardLevel = LEVEL_SECTION
             return

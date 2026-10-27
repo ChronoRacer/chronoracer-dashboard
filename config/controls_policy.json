@@ -12,10 +12,6 @@
     "local": true,
     "remote": true
   },
-  "view": {
-    "local": true,
-    "remote": true
-  },
   "night": {
     "local": true,
     "remote": true

@@ -50,14 +50,6 @@ def test_race_clear_from_the_pit_wall_clears_the_inbox(alerts):
     for _ in range(3): qapp.processEvents()
     assert vm.inbox == []
 
-def test_stop_checklist_lists_pit_messages_before_the_stop(alerts):
-    _, vm, _, _, _ = alerts
-    vm._inbox.add_incoming("t1", "pit", "Box")
-    vm.post_driver_message("Problem")
-    assert vm.stopChecklist == []
-    vm.stop_entered()
-    assert [e["text"] for e in vm.stopChecklist] == ["Box"]
-
 def test_alert_changes_ask_the_dash_to_republish(alerts):
     _, vm, overlay, published, _ = alerts
     vm.tick()                                        # verdict settles at calm: nothing to republish

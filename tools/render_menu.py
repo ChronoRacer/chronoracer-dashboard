@@ -88,8 +88,7 @@ def _render_window(args, state, width, height):
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
                          alerts_snapshot=alerts.snapshot,
-                         stint_started=lambda: race_info.stintStarted,
-                         on_stop_entered=alerts.stop_entered)
+)
     gps = GpsViewModel(bus)
     race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(REPO / "state"),
                                   fuel=lambda: dash.fuelMain,

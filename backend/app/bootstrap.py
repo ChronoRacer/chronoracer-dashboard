@@ -193,10 +193,6 @@ def run(argv):
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
                          alerts_snapshot=alerts.snapshot,
-                         # late-bound: race_info is built below, read only once the event loop runs;
-                         # the None guard covers a timer tick that lands between the constructors
-                         stint_started=lambda: race_info.stintStarted if race_info is not None else False,
-                         on_stop_entered=alerts.stop_entered,
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
     dash.set_controls(controls)
     # The status bar's dots: Wi-Fi (probed on a worker thread) and the

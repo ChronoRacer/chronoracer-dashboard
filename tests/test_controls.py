@@ -74,7 +74,6 @@ TOPIC_CASES = [
     ("tire_targets", {"fl": 2.1, "rr": "2.2"}, "event/tire_targets", {"fl": 2.1, "rr": 2.2}),
     ("fuel_per_lap", 1.3, "event/fuel_per_lap", {"pct": 1.3}),
     ("pit_target", {"seconds": 42}, "event/pit_target", {"seconds": 42.0}),
-    ("view", "PIT", "event/set_view", {"view": "pit"}),
     ("night", "on", "event/night", {"night": True}),
 ]
 
@@ -113,7 +112,7 @@ def test_button_carries_the_ack_id():
 
 @pytest.mark.parametrize("name, value", [
     ("flag", "purple"), ("position", "x"), ("position", True), ("position", 3.7), ("position", 3.0),
-    ("race_time", "abc"), ("profile", ""), ("button", "jump"), ("view", "garage"),
+    ("race_time", "abc"), ("profile", ""), ("button", "jump"), ("fuel_per_lap", "abc"),
     ("night", "maybe"), ("tire_targets", {"xx": 1}), ("fuel_per_lap", None), ("target_lap", None),
 ])
 def test_invalid_values_deliver_nothing(name, value):
@@ -146,15 +145,15 @@ def test_layout_rejects(value):
 def test_unknown_and_bad_source():
     cc, bus, _ = center()
     assert cc.apply("launch_control", 1, source="remote").reason == "unknown"
-    assert cc.apply("view", "pit", source="satellite").reason == "bad_source"
+    assert cc.apply("night", True, source="satellite").reason == "bad_source"
     assert bus.events == []
 
 
 def test_policy_refuses_per_source():
-    cc, bus, _ = center(policy={"view": {"local": True, "remote": False}})
-    assert cc.apply("view", "pit", source="remote").reason == "not_allowed"
+    cc, bus, _ = center(policy={"night": {"local": True, "remote": False}})
+    assert cc.apply("night", True, source="remote").reason == "not_allowed"
     assert bus.events == []
-    assert cc.apply("view", "pit", source="local").ok
+    assert cc.apply("night", True, source="local").ok
 
 
 def test_parser_and_delivery_errors_never_escape():
@@ -168,7 +167,7 @@ def test_parser_and_delivery_errors_never_escape():
         def publish(self, topic, data=None):
             raise RuntimeError("subscriber crashed")
     cc2 = ControlCenter(ExplodingBus())
-    assert cc2.apply("view", "pit", source="local").reason == "error"
+    assert cc2.apply("night", True, source="local").reason == "error"
 
 
 def test_remote_rate_limit_and_refill():
@@ -250,19 +249,19 @@ def test_quiet_controls_are_neither_logged_nor_echoed(capsys):
 def test_source_is_required():
     cc, _, _ = center()
     with pytest.raises(TypeError):
-        cc.apply("view", "pit")
+        cc.apply("night", True)
 
 
 def test_applied_is_announced_and_settings_remembered():
     clock = Clock(1234.0)
     cc, bus, _ = center(clock=clock)
-    cc.apply("view", "stop", source="local")
+    cc.apply("night", True, source="local")
     cc.apply("stint_start", None, source="remote")
     announced = [d for t, d in bus.events if t == "control/applied"]
-    assert announced[0] == {"name": "view", "kind": "setting", "source": "local",
-                            "value": {"view": "stop"}, "ts": 1234.0}
+    assert announced[0] == {"name": "night", "kind": "setting", "source": "local",
+                            "value": {"night": True}, "ts": 1234.0}
     assert announced[1]["name"] == "stint_start" and announced[1]["kind"] == "action"
-    assert cc.state() == {"view": {"value": {"view": "stop"}, "source": "local", "ts": 1234.0}}
+    assert cc.state() == {"night": {"value": {"night": True}, "source": "local", "ts": 1234.0}}
 
 
 def test_local_source_label():
@@ -289,7 +288,7 @@ def test_describe_lists_every_control_with_policy():
     d = {x["name"]: x for x in cc.describe()}
     assert set(d) == {c.name for c in CONTROLS}
     assert d["flag"]["allowed"] == {"local": True, "remote": False}
-    assert d["view"]["schema"]["type"] == "enum"
+    assert d["flag"]["schema"]["type"] == "enum"
 
 
 def test_shipped_policy_file_matches_registry():
@@ -302,8 +301,8 @@ def test_shipped_policy_file_matches_registry():
 
 # ── policy loading never raises ───────────────────────────────────────────────
 def test_load_policy_fallbacks(tmp_path, capsys):
-    assert load_policy(None)["view"] == {"local": True, "remote": True}
-    assert load_policy(str(tmp_path / "missing.json"))["view"]["remote"] is True
+    assert load_policy(None)["layout"] == {"local": True, "remote": True}
+    assert load_policy(str(tmp_path / "missing.json"))["layout"]["remote"] is True
 
     broken = tmp_path / "broken.json"
     broken.write_text("{not json")
@@ -314,10 +313,10 @@ def test_load_policy_fallbacks(tmp_path, capsys):
     assert load_policy(str(arr))["flag"]["remote"] is True
 
     mixed = tmp_path / "mixed.json"
-    mixed.write_text(json.dumps({"_note": "x", "view": {"remote": False}, "night": {"local": "no"},
+    mixed.write_text(json.dumps({"_note": "x", "layout": {"remote": False}, "night": {"local": "no"},
                                  "flag": "off", "warp_drive": {"local": False}}))
     pol = load_policy(str(mixed))
-    assert pol["view"] == {"local": True, "remote": False}
+    assert pol["layout"] == {"local": True, "remote": False}
     assert pol["night"] == {"local": True, "remote": True}     # non-bool → default kept
     assert pol["flag"] == {"local": True, "remote": True}      # non-object → default kept
     out = capsys.readouterr().out
