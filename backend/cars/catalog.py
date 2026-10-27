@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from typing import Optional
 
 from backend.tracks.model import name_sort_key
+import logging
+
+log = logging.getLogger(__name__)
 
 # Data source types (cars/<car>.json "sources") as the driver reads them.
 SOURCE_LABELS = {
@@ -56,7 +59,7 @@ class CarCatalog:
             if not isinstance(data, dict):
                 raise ValueError("not an object")
         except (OSError, ValueError) as e:
-            print(f"[car] cars/{car_id}.json unreadable ({e}) — left out")
+            log.warning(f"[car] cars/{car_id}.json unreadable ({e}) — left out")
             return None
         sources = tuple(str(s.get("type", "")) for s in data.get("sources", []) if isinstance(s, dict))
         return CarInfo(car_id, str(data.get("name") or car_id), sources, bool(data.get("hidden", False)))

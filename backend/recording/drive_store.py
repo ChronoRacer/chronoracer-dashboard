@@ -55,6 +55,9 @@ import time
 from typing import Optional
 
 from backend.sessions.model import SessionInfo
+import logging
+
+log = logging.getLogger(__name__)
 
 IDLE_SECS = 120.0
 FLUSH_SECS = 1.0
@@ -235,7 +238,7 @@ class DriveStore:
         self._thread = threading.Thread(target=self._run, name="DriveStore", daemon=True)
         self._thread.start()
         what = f"drives (opened by {self._trigger})" if self._trigger else "sessions"
-        print(f"[drives] recording {what} -> {self._path}")
+        log.info(f"[drives] recording {what} -> {self._path}")
 
     def stop(self) -> None:
         if self._thread is not None:
@@ -255,9 +258,9 @@ class DriveStore:
             con.commit()
             n = close_dangling(con)
             if n:
-                print(f"[drives] closed {n} drive(s) left open by the last run")
+                log.info(f"[drives] closed {n} drive(s) left open by the last run")
         except (sqlite3.Error, OSError) as e:
-            print(f"[drives] cannot open {self._path}: {e} — not recording")
+            log.warning(f"[drives] cannot open {self._path}: {e} — not recording")
             return
         try:
             while self._running:
@@ -269,7 +272,7 @@ class DriveStore:
                 # drive at its last value, as always
                 self._end_drive(con, self._clock() if self._explicit else self._last_ts)
             except (sqlite3.Error, OSError) as e:
-                print(f"[drives] closing drive failed: {e}")
+                log.warning(f"[drives] closing drive failed: {e}")
         finally:
             con.close()
 
@@ -283,7 +286,7 @@ class DriveStore:
                 pass
             now = self._clock()
             if now - self._last_err_log > 60:
-                print(f"[drives] write failed ({e}) — batch skipped, still running")
+                log.warning(f"[drives] write failed ({e}) — batch skipped, still running")
                 self._last_err_log = now
 
     def _disk_free(self) -> int:
@@ -296,9 +299,9 @@ class DriveStore:
         self._next_disk_check = now + DISK_CHECK_SECS
         low = self._free_bytes() < self._min_free
         if low and not self._paused:
-            print(f"[drives] less than {self._min_free // 2**20} MB free — recording paused")
+            log.info(f"[drives] less than {self._min_free // 2**20} MB free — recording paused")
         elif self._paused and not low:
-            print("[drives] disk space back — recording resumed")
+            log.info("[drives] disk space back — recording resumed")
         self._paused = low
 
     def flush(self, con: sqlite3.Connection) -> int:
@@ -377,14 +380,14 @@ class DriveStore:
         self._last_rec = {}
         self._last_ts = ts
         what = f"session {self.drive_id} ({info.kind})" if info else f"drive {self.drive_id}"
-        print(f"[drives] {what} started")
+        log.info(f"[drives] {what} started")
 
     def _end_drive(self, con, ended_at: float) -> None:
         if self.drive_id is None:
             return
         con.execute("UPDATE drives SET ended_at=? WHERE id=?", (ended_at, self.drive_id))
         con.commit()
-        print(f"[drives] drive {self.drive_id} ended")
+        log.info(f"[drives] drive {self.drive_id} ended")
         self.drive_id = None
         self._explicit = False
 

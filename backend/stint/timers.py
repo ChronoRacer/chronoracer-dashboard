@@ -15,6 +15,9 @@ import time
 from typing import Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 # Default file, relative to the CWD; main() passes the one in the state directory.
 _STATE_FILE = "timer_state.json"
@@ -188,7 +191,7 @@ def _load_timer_state(name: str, path: str = _STATE_FILE) -> Optional[dict]:
                 all_states = json.load(f)
             return all_states.get(name)
         except Exception as e:
-            print(f"[timers] load error: {e}")
+            log.warning(f"[timers] load error: {e}")
             return None
 
 
@@ -209,4 +212,4 @@ def _save_timer_state(name: str, state: dict, path: str = _STATE_FILE) -> None:
                 os.fsync(f.fileno())
             os.replace(tmp_path, path)
         except Exception as e:
-            print(f"[timers] save error: {e}")
+            log.warning(f"[timers] save error: {e}")

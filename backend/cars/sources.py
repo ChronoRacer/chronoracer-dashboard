@@ -5,6 +5,9 @@ sources goes to the first in the profile (logged) unless the profile says
 "skip" for it.
 """
 from dataclasses import dataclass, field
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def _toyota(bus, spec, cfg):
@@ -63,7 +66,7 @@ class StartedSources:
             try:
                 svc.stop()
             except Exception as e:
-                print(f"[car] stop error: {e}")
+                log.warning(f"[car] stop error: {e}")
 
 
 def start_sources(profile, bus, cfg: dict) -> StartedSources:
@@ -71,11 +74,11 @@ def start_sources(profile, bus, cfg: dict) -> StartedSources:
     for spec in profile.sources:
         kind = spec.get("type", "")
         if kind in _SWITCH and not cfg.get(_SWITCH[kind], True):
-            print(f"[car] source {kind} off ({_SWITCH[kind]}=0)")
+            log.info(f"[car] source {kind} off ({_SWITCH[kind]}=0)")
             continue
         factory = FACTORIES.get(kind)
         if factory is None:
-            print(f"[car] source type {kind!r} not available on this build — skipped")
+            log.warning(f"[car] source type {kind!r} not available on this build — skipped")
             continue
         sbus = _SourceBus(bus)
         svc = factory(sbus, spec, cfg)
@@ -84,12 +87,12 @@ def start_sources(profile, bus, cfg: dict) -> StartedSources:
         sbus.blocked = announced & skip
         for k in sorted(announced - skip):
             if k in st.owner:
-                print(f"[car] {k} announced by {st.owner[k]} and {kind} — using {st.owner[k]}")
+                log.info(f"[car] {k} announced by {st.owner[k]} and {kind} — using {st.owner[k]}")
                 sbus.blocked.add(k)
             else:
                 st.owner[k] = kind
         st.services[kind] = svc
         svc.start()
     st.available = set(st.owner)
-    print(f"[car] {profile.name}: {len(st.available)} channels from {', '.join(st.services) or 'nothing'}")
+    log.info(f"[car] {profile.name}: {len(st.available)} channels from {', '.join(st.services) or 'nothing'}")
     return st

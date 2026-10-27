@@ -27,6 +27,9 @@ from backend.channels.definitions import BY_KEY
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.kafka import avro_codec
 from backend.kafka.batcher import MAX_WINDOW_NS, SensorBatcher
+import logging
+
+log = logging.getLogger(__name__)
 
 _LOG_EVERY_S = 10.0
 _UNHEALTHY_AFTER_ERROR_S = 30.0   # link shown bad this long after a failure
@@ -101,7 +104,7 @@ class KafkaTelemetryService:
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="kafka-producer", daemon=True)
         self._thread.start()
-        print(f"[kafka] producer started → {self._bootstrap} topic {self._topic}, "
+        log.info(f"[kafka] producer started → {self._bootstrap} topic {self._topic}, "
               f"flush every {self._interval:.2f}s")
 
     def stop(self, timeout: float = 10.0) -> None:
@@ -113,9 +116,9 @@ class KafkaTelemetryService:
         try:
             left = self._producer.flush(timeout)
             if left:
-                print(f"[kafka] stopped with {left} messages undelivered")
+                log.warning(f"[kafka] stopped with {left} messages undelivered")
         except Exception as e:
-            print("[kafka] flush on stop failed:", e)
+            log.warning("[kafka] flush on stop failed: %s", e)
 
     def stats(self) -> dict:
         with self._lock:
@@ -202,4 +205,4 @@ class KafkaTelemetryService:
         now = time.monotonic()
         if now - self._last_log >= _LOG_EVERY_S:
             self._last_log = now
-            print("[kafka]", msg)
+            log.warning("[kafka] %s", msg)

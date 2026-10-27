@@ -34,6 +34,9 @@ from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
 from backend.dash.chart_service import ChartDataService
 from backend.viewmodels.levels import LEVEL_NORMAL, LEVEL_SECTION, LEVEL_GAUGE_MENU
+import logging
+
+log = logging.getLogger(__name__)
 
 # sensor key -> sensorIndex: the index-addressed value array (getSensorValues),
 # read by TirePressure.qml and the legacy sensorList
@@ -401,7 +404,7 @@ class DashViewModel(QObject):
         try:
             self._registry.set_limit(data["key"], {f: data[f] for f in ("warning", "alarm") if f in data})
         except OSError as e:
-            print(f"[channels] limit for {data.get('key')} not saved: {e}")
+            log.warning(f"[channels] limit for {data.get('key')} not saved: {e}")
 
     @Slot(result="QVariantList")
     def limitChannels(self):
@@ -475,7 +478,7 @@ class DashViewModel(QObject):
             elif transition == "exit":
                 self.set_view("overview")
         except Exception as e:
-            print("Error updating sensors:", e)
+            log.error("Error updating sensors: %s", e)
 
     def update_network_status(self):
         """Read the connected Wi-Fi SSID and signal strength (0-4 bars)."""
@@ -703,12 +706,12 @@ class DashViewModel(QObject):
         modules that are no longer there."""
         from backend.inputs import config_index
         if self._dashboardLevel != LEVEL_NORMAL:
-            print(f"[controls] layout change {action} ignored — a menu is open")
+            log.warning(f"[controls] layout change {action} ignored — a menu is open")
             return
         configs = self.driverConfigs
         idx = config_index(action, self.activeConfigIndex, len(configs))
         if idx is None:
-            print(f"[controls] layout change {action} ignored — no such layout")
+            log.warning(f"[controls] layout change {action} ignored — no such layout")
             return
         if idx != self.activeConfigIndex:
             self.loadConfig(idx)
@@ -919,7 +922,7 @@ class DashViewModel(QObject):
         try:
             self._bus.publish("event/display_state", self._build_display_state())
         except Exception as e:
-            print(f"[DashViewModel] display_state publish error: {e}")
+            log.warning(f"[DashViewModel] display_state publish error: {e}")
 
     def _schedule_display_publish(self) -> None:
         """Coalesced publish for high-rate cursor changes (one frame per burst)."""

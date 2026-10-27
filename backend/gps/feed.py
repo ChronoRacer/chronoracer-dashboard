@@ -17,6 +17,9 @@ import time
 from typing import Callable, Optional
 
 from backend.gps.sample import GpsSample
+import logging
+
+log = logging.getLogger(__name__)
 
 TOPIC = "event/gps_sample"
 WEEK_MS = 604_800_000
@@ -138,4 +141,4 @@ class GpsFeed:
                 return
             self._failure_logged[id(fn)] = now
         name = getattr(fn, "__qualname__", repr(fn))
-        print(f"[gps] listener {name} failed: {type(error).__name__}: {error}")
+        log.warning(f"[gps] listener {name} failed: {type(error).__name__}: {error}")

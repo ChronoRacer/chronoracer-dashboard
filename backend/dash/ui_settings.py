@@ -6,6 +6,9 @@ driver_profiles.json, ...; backend/app/state_dir.py). Device-local, not in git.
 
 import json
 import os
+import logging
+
+log = logging.getLogger(__name__)
 
 # Default file, relative to the CWD; main() passes the one in the state directory.
 UI_SETTINGS_FILE = "ui_settings.json"
@@ -42,4 +45,4 @@ def save_ui_settings(settings: dict, path: str = UI_SETTINGS_FILE) -> None:
             os.fsync(f.fileno())
         os.replace(tmp, path)
     except OSError as e:
-        print("[ui_settings] save error:", e)
+        log.warning("[ui_settings] save error: %s", e)

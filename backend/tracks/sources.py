@@ -19,6 +19,9 @@ from typing import Callable, Optional, Sequence
 from backend.tracks.contracts import MediaMounts
 from backend.tracks.format import FORMATS, MAX_FILE_BYTES, TrackFormat
 from backend.tracks.model import Track, TrackError, TrackInfo, name_sort_key
+import logging
+
+log = logging.getLogger(__name__)
 
 NO_MEDIA = "Brak pendrive’a"
 SCAN_FAILED = "Nie udało się odczytać pendrive’a"
@@ -92,7 +95,7 @@ class UsbTrackSource:
         try:
             infos, self._status = self._scan()
         except Exception as e:            # the import screen polls this; it must not crash it
-            print(f"[tracks] pendrive scan failed: {e!r}")
+            log.warning(f"[tracks] pendrive scan failed: {e!r}")
             infos, self._status = [], SCAN_FAILED
         return infos
 
@@ -109,7 +112,7 @@ class UsbTrackSource:
         except FileNotFoundError:
             raise TrackError("Pliku toru nie ma już na pendrivie") from None
         except OSError as e:
-            print(f"[tracks] can't read {track_id}: {e}")
+            log.warning(f"[tracks] can't read {track_id}: {e}")
             raise TrackError("Nie da się odczytać pliku toru z pendrive’a") from None
         return replace(track, source=IMPORTED)
 
@@ -129,7 +132,7 @@ class UsbTrackSource:
                 track = self._decode_file(path)
             except Exception as e:        # one bad file must not hide the good ones
                 skipped += 1
-                print(f"[tracks] skipped {path}: {e}")
+                log.warning(f"[tracks] skipped {path}: {e}")
                 continue
             infos.append(replace(track.info(), id=path, source=IMPORTED))
         infos.sort(key=lambda info: (name_sort_key(info.name), info.id))
@@ -148,7 +151,7 @@ class UsbTrackSource:
         files = [e.path for folder in folders for e in _entries(folder)
                  if not e.name.startswith(".") and self._formats_for(e.name) and _is_file(e)]
         if len(files) > self._max_files:
-            print(f"[tracks] {len(files)} track files on the pendrive; reading the first {self._max_files}")
+            log.info(f"[tracks] {len(files)} track files on the pendrive; reading the first {self._max_files}")
         return files[:self._max_files]
 
     def _formats_for(self, filename: str) -> list[TrackFormat]:

@@ -7,6 +7,45 @@ sys.path.insert(0, str(REPO))
 
 import pytest  # noqa: E402 — after the sys.path insert above
 
+@pytest.fixture(autouse=True)
+def _logs_to_stdout():
+    """The app logs through `logging` (backend/app/logsetup.py); tests that
+    read what a module reported still find it on stdout via capsys."""
+    import logging
+
+    class _CurrentStdout(logging.StreamHandler):
+        """Writes to whatever sys.stdout is at emit time — capsys swaps it per test."""
+        @property
+        def stream(self):
+            return sys.stdout
+
+        @stream.setter
+        def stream(self, value):
+            pass
+
+    handler = _CurrentStdout()
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    root = logging.getLogger()
+    old_level = root.level
+    root.addHandler(handler)
+    root.setLevel(logging.DEBUG)
+    yield
+    root.removeHandler(handler)
+    root.setLevel(old_level)
+
+
+@pytest.fixture(autouse=True)
+def _qt_garbage_dies_on_the_gui_thread():
+    """View models and their QTimers form reference cycles (dash ↔ alerts
+    callables). Left to the cyclic GC they die on whichever thread happens
+    to allocate next — a test's worker thread included, and Qt then kills
+    timers from the wrong thread and corrupts the heap (a segfault several
+    tests later). Collect them here, on the GUI thread, after every test."""
+    import gc
+    yield
+    gc.collect()
+
+
 @pytest.fixture(scope="session")
 def qapp():
     from PySide6.QtGui import QGuiApplication

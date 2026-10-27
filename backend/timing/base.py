@@ -12,6 +12,9 @@ from typing import Iterable, Optional, Protocol
 
 from backend.gps.sample import GpsSample
 from backend.tracks.model import Track
+import logging
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -56,7 +59,7 @@ class TimingSinks:
             try:
                 getattr(sink, method)(*args)
             except Exception as e:
-                print(f"[timing] {type(sink).__name__}.{method} failed: {e}")
+                log.warning(f"[timing] {type(sink).__name__}.{method} failed: {e}")
 
     def reset(self, track: Optional[Track]) -> None:
         self._each("reset", track)

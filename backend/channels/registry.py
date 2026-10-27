@@ -9,6 +9,9 @@ import os
 import threading
 
 from backend.channels.definitions import BY_KEY, CHANNELS, GROUPS, rename
+import logging
+
+log = logging.getLogger(__name__)
 
 _FIELDS = ("warning", "alarm", "warningHi", "alarmHi")
 _OLD_DEFAULTS = {   # sensor_profiles.DEFAULT_SENSOR_PROFILES (warning, alarm) before 2026-10-06
@@ -103,7 +106,7 @@ def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> No
         with open(path) as f:
             old = json.load(f)
     except (OSError, ValueError) as e:
-        print(f"[channels] {path} unreadable ({e}) — not migrated")
+        log.warning(f"[channels] {path} unreadable ({e}) — not migrated")
         return
     for key, p in (old or {}).items():
         if not isinstance(p, dict):
@@ -117,4 +120,4 @@ def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> No
                 vals[f] = p[f]
         profile.set_limit(rename(key), vals)
     os.replace(path, path + ".migrated")
-    print(f"[channels] {path} → car_limits.json ({owner_car})")
+    log.info(f"[channels] {path} → car_limits.json ({owner_car})")

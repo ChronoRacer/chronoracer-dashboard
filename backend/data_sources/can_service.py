@@ -21,13 +21,16 @@ import time
 from typing import Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 try:
     import can
     _CAN_AVAILABLE = True
 except ImportError:
     _CAN_AVAILABLE = False
-    print("[CANService] python-can not installed — CAN disabled")
+    log.info("[CANService] python-can not installed — CAN disabled")
 
 
 def _decode_0x100(data: bytes) -> dict[str, float]:
@@ -105,7 +108,7 @@ class CANService:
 
     def start(self) -> None:
         if not _CAN_AVAILABLE:
-            print("[CANService] python-can unavailable — not starting")
+            log.info("[CANService] python-can unavailable — not starting")
             return
         self._running = True
         self._thread = threading.Thread(
@@ -121,7 +124,7 @@ class CANService:
             try:
                 self._connect_and_read()
             except Exception as e:
-                print(f"[CANService] error: {e} — reconnecting in 5s")
+                log.warning(f"[CANService] error: {e} — reconnecting in 5s")
                 time.sleep(5)
 
     def _connect_and_read(self) -> None:
@@ -164,4 +167,4 @@ class CANService:
             )
             can_bus.send(msg)
         except Exception as e:
-            print(f"[CANService] time sync failed: {e}")
+            log.warning(f"[CANService] time sync failed: {e}")

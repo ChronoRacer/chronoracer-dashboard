@@ -31,6 +31,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from backend.controls.commands import VIEWS, route_extra_command
+import logging
+
+log = logging.getLogger(__name__)
 
 SOURCES = ("local", "remote")
 # value written into payloads that carry a "source" field (kept as before so
@@ -313,26 +316,26 @@ def load_policy(path: Optional[str], controls=CONTROLS) -> dict:
         with open(path) as f:
             data = json.load(f)
     except (OSError, ValueError) as e:
-        print(f"[controls] policy file {path} unreadable ({e}) — everything allowed")
+        log.warning(f"[controls] policy file {path} unreadable ({e}) — everything allowed")
         return policy
     if not isinstance(data, dict):
-        print(f"[controls] policy file {path} is not an object — everything allowed")
+        log.info(f"[controls] policy file {path} is not an object — everything allowed")
         return policy
     for name, entry in data.items():
         if name.startswith("_"):            # comments / metadata
             continue
         if name not in names:
-            print(f"[controls] policy: unknown control {name!r} ignored")
+            log.warning(f"[controls] policy: unknown control {name!r} ignored")
             continue
         if not isinstance(entry, dict):
-            print(f"[controls] policy: {name!r} is not an object — default kept")
+            log.info(f"[controls] policy: {name!r} is not an object — default kept")
             continue
         for src in SOURCES:
             if src in entry:
                 if isinstance(entry[src], bool):
                     policy[name][src] = entry[src]
                 else:
-                    print(f"[controls] policy: {name}.{src} must be true/false — default kept")
+                    log.info(f"[controls] policy: {name}.{src} must be true/false — default kept")
     return policy
 
 
@@ -402,7 +405,7 @@ class ControlCenter:
         if source not in SOURCES:
             return Result(False, "bad_source", canon)
         if not self._policy.get(canon, {}).get(source, True):
-            print(f"[controls] {source} {canon} refused by policy")
+            log.warning(f"[controls] {source} {canon} refused by policy")
             return Result(False, "not_allowed", canon)
         ctl = self._controls[canon]
         if source == "remote" and ctl.limited:
@@ -411,27 +414,27 @@ class ControlCenter:
             if not allowed:
                 now = self._mono()
                 if now - self._last_limit_log > 1.0:
-                    print("[controls] remote commands arriving too fast — dropping")
+                    log.info("[controls] remote commands arriving too fast — dropping")
                     self._last_limit_log = now
                 return Result(False, "rate_limited", canon)
         ctx = {"source": source, "label": _SOURCE_LABEL[source], "meta": dict(meta or {})}
         try:
             payload = ctl.parse(value, ctx)
         except Exception as e:                     # a parser bug must not escape
-            print(f"[controls] {canon}: parser error {e!r}")
+            log.warning(f"[controls] {canon}: parser error {e!r}")
             return Result(False, "error", canon)
         if payload is None:
-            print(f"[controls] {source} {canon}: invalid value {value!r}"[:200])
+            log.info(f"[controls] {source} {canon}: invalid value {value!r}"[:200])
             return Result(False, "invalid", canon)
         guard = self._guards.get(canon)
         if guard is not None:
             try:
                 refused = guard(payload, source)
             except Exception as e:
-                print(f"[controls] {canon}: guard error {e!r}")
+                log.warning(f"[controls] {canon}: guard error {e!r}")
                 return Result(False, "error", canon, payload)
             if refused:
-                print(f"[controls] {source} {canon} refused: {refused}")
+                log.warning(f"[controls] {source} {canon} refused: {refused}")
                 return Result(False, str(refused), canon, payload)
         if source == "remote" and ctl.min_interval > 0:
             with self._lock:
@@ -446,16 +449,16 @@ class ControlCenter:
             if ctl.handler:
                 fn = self._handlers.get(ctl.handler)
                 if fn is None:
-                    print(f"[controls] {canon}: no {ctl.handler!r} handler registered")
+                    log.info(f"[controls] {canon}: no {ctl.handler!r} handler registered")
                     return Result(False, "error", canon)
                 fn(canon, payload)
             else:
                 self._bus.publish(ctl.topic, payload)
         except Exception as e:
-            print(f"[controls] {canon}: delivery failed {e!r}")
+            log.warning(f"[controls] {canon}: delivery failed {e!r}")
             return Result(False, "error", canon, payload)
         if not ctl.quiet:
-            print(f"[controls] {source} {canon} {payload!r}"[:200])
+            log.info(f"[controls] {source} {canon} {payload!r}"[:200])
         if not ctl.deferred:
             self._record(ctl, payload, source)
         return Result(True, "ok", canon, payload)
@@ -465,7 +468,7 @@ class ControlCenter:
         took effect (e.g. the layout index after the screen switched)."""
         canon = self.resolve(name)
         if canon is None or source not in SOURCES:
-            print(f"[controls] report for unknown control/source {name!r}/{source!r} ignored")
+            log.warning(f"[controls] report for unknown control/source {name!r}/{source!r} ignored")
             return
         self._record(self._controls[canon], value, source)
 
@@ -481,7 +484,7 @@ class ControlCenter:
                               {"name": ctl.name, "kind": ctl.kind, "source": source,
                                "value": payload, "ts": ts})
         except Exception as e:
-            print(f"[controls] {ctl.name}: announce failed {e!r}")
+            log.warning(f"[controls] {ctl.name}: announce failed {e!r}")
 
     def state(self) -> dict:
         """Last applied value of every setting (for the outside / diagnostics)."""

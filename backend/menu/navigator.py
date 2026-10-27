@@ -17,6 +17,9 @@ from typing import Callable, Optional
 
 from backend.menu.router import route
 from backend.menu.screen import Screen
+import logging
+
+log = logging.getLogger(__name__)
 
 TOAST_SECS = 2.5
 
@@ -144,7 +147,7 @@ class Navigator:
         try:
             return getattr(screen, method)(*args)
         except Exception as e:
-            print(f"[menu] {type(screen).__name__}.{method}{args!r} failed: {e}")
+            log.warning(f"[menu] {type(screen).__name__}.{method}{args!r} failed: {e}")
             traceback.print_exc()
             self._toast = ("Coś poszło nie tak — szczegóły w app.log", "error",
                            self._clock() + TOAST_SECS)
@@ -154,7 +157,7 @@ class Navigator:
         try:
             return screen.render()
         except Exception as e:
-            print(f"[menu] {type(screen).__name__}.render failed: {e}")
+            log.warning(f"[menu] {type(screen).__name__}.render failed: {e}")
             traceback.print_exc()
             return {"kind": "message", "title": screen.title, "hint": "ESC wróć",
                     "message": "Nie da się pokazać tego ekranu", "level": "error"}
@@ -180,4 +183,4 @@ class Navigator:
             try:
                 fn(snap)
             except Exception as e:
-                print(f"[menu] listener failed: {e}")
+                log.warning(f"[menu] listener failed: {e}")

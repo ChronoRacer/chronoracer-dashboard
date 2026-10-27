@@ -26,6 +26,9 @@ import threading
 from typing import Any, Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 # Default file, relative to the CWD; main() passes the one in the state
 # directory (backend/app/state_dir.py). Pre-migration backups sit next to it.
@@ -152,7 +155,7 @@ class DriverManager:
                     try:
                         shutil.copyfile(self._path, backup)
                     except Exception as e:
-                        print(f"[DriverManager] backup error: {e}")
+                        log.warning(f"[DriverManager] backup error: {e}")
                         # Can't guarantee a pre-migration backup was written —
                         # don't run the destructive on-disk rewrite. Migrate in
                         # memory only, for this session; driver_profiles.json
@@ -165,7 +168,7 @@ class DriverManager:
                 self._save(data)
             return data
         except Exception as e:
-            print(f"[DriverManager] load error: {e}")
+            log.warning(f"[DriverManager] load error: {e}")
             return copy.deepcopy(_DEFAULT_DATA)
 
     def _save(self, data: dict) -> None:
@@ -176,7 +179,7 @@ class DriverManager:
                 json.dump(data, f, indent=4)
             os.replace(tmp_path, self._path)
         except Exception as e:
-            print(f"[DriverManager] save error: {e}")
+            log.warning(f"[DriverManager] save error: {e}")
 
     def _profile(self, name: str) -> dict:
         """Return profile dict, creating it with defaults if absent."""

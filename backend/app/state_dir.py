@@ -14,6 +14,9 @@ keeps its profiles across the update.
 import glob
 import os
 import shutil
+import logging
+
+log = logging.getLogger(__name__)
 
 # Every runtime JSON the app reads or writes, by basename.
 STATE_FILES = (
@@ -49,9 +52,9 @@ def prepare_state_dir(root: str, state_dir: str) -> str:
             continue
         try:
             shutil.move(src, dst)
-            print(f"[state] moved {os.path.basename(src)} → {state_dir}/")
+            log.info(f"[state] moved {os.path.basename(src)} → {state_dir}/")
         except OSError as e:
-            print(f"[state] could not move {os.path.basename(src)}: {e}")
+            log.info(f"[state] could not move {os.path.basename(src)}: {e}")
     return path
 
 

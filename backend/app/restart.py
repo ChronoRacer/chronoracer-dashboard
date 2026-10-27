@@ -11,6 +11,9 @@ it, and the -u flag (unbuffered log) is kept.
 import os
 import sys
 from typing import Callable, Optional, Protocol, Sequence
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class AppRestarter(Protocol):
@@ -34,9 +37,9 @@ class ExecRestarter:
         try:
             self._cleanup()
         except Exception as e:
-            print(f"[app] cleanup before restart failed: {e}")
+            log.warning(f"[app] cleanup before restart failed: {e}")
         args = self.command()
-        print(f"[app] restarting: {' '.join(args)}", flush=True)
+        log.info(f"[app] restarting: {' '.join(args)}")
         sys.stdout.flush()
         sys.stderr.flush()
         self._execv(self._executable, args)

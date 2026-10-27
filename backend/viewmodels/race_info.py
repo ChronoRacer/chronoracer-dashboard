@@ -9,6 +9,9 @@ import config
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.stint.timers import RaceTimer, StintTimer
 from backend.timing.parse import parse_lap_seconds, parse_signed_seconds
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class RaceInfoViewModel(QObject):
@@ -157,7 +160,7 @@ class RaceInfoViewModel(QObject):
             os.replace(tmp, self._race_cfg_path)
             self._race_cfg_mtime = self._race_cfg_file_mtime()
         except OSError as e:
-            print("[race] config save error:", e)
+            log.warning("[race] config save error: %s", e)
 
     def _race_cfg_file_mtime(self):
         try:
