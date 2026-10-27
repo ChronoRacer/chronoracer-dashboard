@@ -13,6 +13,7 @@ from backend.dash.driver_manager import DriverManager
 from backend.dash.chart_service import ChartDataService
 from backend.stint.timers import RaceTimer, StintTimer
 from backend.viewmodels.alerts import AlertsViewModel
+from backend.viewmodels.connectivity import ConnectivityViewModel
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
 from backend.viewmodels.race_info import RaceInfoViewModel
@@ -44,10 +45,15 @@ def _clear_qt_location_cache():
 _service_cleanup = None
 
 
-def context_properties(*, dash, alerts, gps, race_info, menu, timing):
-    """The names QML reads the view models and bridges by."""
-    return {"dash": dash, "alerts": alerts, "gps": gps, "raceInfo": race_info,
-            "menu": menu, "timing": timing}
+def context_properties(*, dash, alerts, gps, race_info, menu, timing, connectivity=None):
+    """The names QML reads the view models and bridges by. `connectivity`
+    (the Wi-Fi and link dots) is optional: the render tools leave it out and
+    the dash shows the dots off."""
+    out = {"dash": dash, "alerts": alerts, "gps": gps, "raceInfo": race_info,
+           "menu": menu, "timing": timing}
+    if connectivity is not None:
+        out["connectivity"] = connectivity
+    return out
 
 
 def run(argv):
@@ -193,7 +199,10 @@ def run(argv):
                          on_stop_entered=alerts.stop_entered,
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
     dash.set_controls(controls)
-    dash.set_kafka_service(kafka_service)   # None when KAFKA_ENABLED=0: link row "off"
+    # The status bar's dots: Wi-Fi (probed on a worker thread) and the
+    # Chronoracer link (None when KAFKA_ENABLED=0: the dot stays off).
+    connectivity = ConnectivityViewModel(kafka_service=kafka_service)
+    connectivity.start()
     gps = GpsViewModel(bus, replay_service=ReplayService(bus))
     race_info = RaceInfoViewModel(race_timer, stint_timer, bus, state_dir=state_dir,
                                   fuel=lambda: dash.fuelMain,
@@ -219,7 +228,8 @@ def run(argv):
     # Register context properties before loading any QML
     engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}
     for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=menu_bridge, timing=timing_bridge).items():
+                                        menu=menu_bridge, timing=timing_bridge,
+                                        connectivity=connectivity).items():
         engine.rootContext().setContextProperty(name, obj)
 
     # Load the (only) window: the car dashboard.
@@ -283,6 +293,7 @@ def run(argv):
         # the drive store below flushes it with its end time.
         for name, svc in (
             ("menu", menu), ("menu_bridge", menu_bridge), ("timing_bridge", timing_bridge),
+            ("connectivity", connectivity),
             ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
             ("kafka", kafka_service), ("sources", sources),
             ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
