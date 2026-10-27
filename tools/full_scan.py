@@ -16,7 +16,11 @@ before a byte reaches the car — no writes, no session or security changes.
 Stop the dash first: tools/dash_pause.sh pause (then resume).
     ./venv/bin/python tools/full_scan.py --out obd_logs/fullscan_$(date +%F_%H%M).txt
 """
-import argparse, re, sys, time, pathlib
+import argparse
+import re
+import sys
+import time
+import pathlib
 
 import serial
 

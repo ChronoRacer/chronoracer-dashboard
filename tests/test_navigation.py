@@ -1,4 +1,4 @@
-from backend.controls.commands import (next_view, VIEWS, gauge_menu_should_close, takeover_ok_consumes,
+from backend.controls.commands import (next_view, gauge_menu_should_close, takeover_ok_consumes,
                                        menu_action, menu_first_level, menu_payload, MENU_ACTIONS,
                                        module_menu_available,
                                        MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)

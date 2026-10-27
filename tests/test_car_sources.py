@@ -1,5 +1,4 @@
 # tests/test_car_sources.py
-import pathlib
 from backend.cars.profile import CarProfile
 from backend.cars.sources import start_sources
 from backend.data_bus.telemetry_bus import TelemetryBus

@@ -16,7 +16,11 @@ cleared. Stop the dash first (it owns the adapter):
                                             # so run the probe right after, or stop the supervisor
     ./venv/bin/python tools/obd_probe.py --seconds 10 | tee obd_logs/probe_$(date +%F).txt
 """
-import argparse, collections, re, sys, time
+import argparse
+import collections
+import re
+import sys
+import time
 
 import serial
 

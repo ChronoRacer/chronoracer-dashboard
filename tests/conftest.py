@@ -1,9 +1,11 @@
-import os, sys, pathlib
+import os
+import sys
+import pathlib
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-import pytest
+import pytest  # noqa: E402 — after the sys.path insert above
 
 @pytest.fixture(scope="session")
 def qapp():

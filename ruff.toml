@@ -1,0 +1,7 @@
+line-length = 120
+target-version = "py312"
+exclude = ["archive", "venv", ".superpowers", "obd_logs", ".pytest_cache"]
+
+[lint]
+select = ["E", "F", "W"]
+ignore = ["E501", "E731", "E741", "E701", "E702"]

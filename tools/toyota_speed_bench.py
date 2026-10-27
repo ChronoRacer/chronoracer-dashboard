@@ -14,7 +14,13 @@ obd_logs/corolla_bench_<date_time>.txt.
 
     ./venv/bin/python tools/toyota_speed_bench.py [--steer-seconds 10]
 """
-import argparse, datetime, os, pathlib, statistics, sys, time
+import argparse
+import datetime
+import os
+import pathlib
+import statistics
+import sys
+import time
 
 import serial
 
