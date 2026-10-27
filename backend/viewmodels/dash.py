@@ -150,6 +150,10 @@ class DashViewModel(QObject):
         # (channels, style). The one copy; modules report theirs with
         # set_slot_config() and read it back from slotConfigs.
         self._slotConfigs: list = _normalize_slots(driver_manager.get_slot_configs())
+        # Per slot, the last configuration each module reported there: an
+        # overshoot with ↑/↓ while editing a layout costs the driver nothing.
+        self._slot_memory: list = [{} for _ in range(_N_SECTIONS)]
+        self._remember_slots()
         # Slot editing (OK selects a slot, module menus, Menu) — only in the
         # menu's layout editor; in a drive or race the dash only switches
         # layouts (backend/app/dashboard_ports.py, set_editable()).
@@ -362,9 +366,11 @@ class DashViewModel(QObject):
             sensor_values = self._state_store.get_sensor_values()
             stamps = self._state_store.get_sensor_timestamps()
             now = time.monotonic()
-            self._values = {k: v for k, v in sensor_values.items()
-                            if now - stamps.get(k, 0.0) <= sensor_stale_after(k)}
-            self.valuesChanged.emit()
+            fresh = {k: v for k, v in sensor_values.items()
+                     if now - stamps.get(k, 0.0) <= sensor_stale_after(k)}
+            if fresh != self._values:          # a parked car does not repaint 24 times a second
+                self._values = fresh
+                self.valuesChanged.emit()
         except Exception as e:
             log.error("Error updating sensors: %s", e)
 
@@ -589,26 +595,40 @@ class DashViewModel(QObject):
             self.driverProfilesChanged.emit()
 
     # ---------- SLOT STATE ----------
-    @Slot(int, "QVariant")
-    def set_slot_config(self, index: int, config) -> None:
+    @Slot(int, int, "QVariant")
+    def set_slot_config(self, index: int, module_id: int, config) -> None:
         """A module reporting the configuration it shows (its channels, style)
         — the whole dict, on every change. Saved by saveCurrentConfig(),
         mirrored to the pit wall. Not announced back through
-        slotConfigsChanged: the module already shows it."""
+        slotConfigsChanged: the module already shows it.
+
+        `module_id` is the reporting module's identity (GaugeSlot sets it
+        when it loads the module): a push from a module that is not the
+        slot's module any more — the old one, still on screen while a layout
+        switch is announced — is dropped, or it would overwrite the new
+        module's saved channels."""
         if config is not None and hasattr(config, "toVariant"):
             config = config.toVariant()
         if not 0 <= int(index) < _N_SECTIONS or not isinstance(config, dict):
             return
         slot = self._slotConfigs[int(index)]
+        if int(module_id) != slot["module"]:
+            return
+        self._slot_memory[int(index)][slot["module"]] = dict(config)
         if slot["config"] != config:
             slot["config"] = dict(config)
             self._schedule_display_publish()
+
+    def _remember_slots(self) -> None:
+        for i, slot in enumerate(self._slotConfigs):
+            self._slot_memory[i] = {slot["module"]: dict(slot["config"])}
 
     def _take_slots_from_profile(self) -> None:
         """The active profile's active layout becomes the three slots: the
         modules (selectionChanged → the window loads them) and their
         configurations (slotConfigsChanged → a module that stays re-reads its)."""
         self._slotConfigs = _normalize_slots(self._driver_manager.get_slot_configs())
+        self._remember_slots()
         self.slotConfigsChanged.emit()
         self.selectionChanged.emit()
         self._publish_display_state()
@@ -852,11 +872,15 @@ class DashViewModel(QObject):
                 self.dashboardLevel = LEVEL_SECTION
 
     def _cycle_module(self, section: int, step: int) -> None:
-        """The slot's next/previous module (CYCLE_ORDER); it starts from its
-        defaults and reports them once it is on screen."""
-        cur = self._slotConfigs[section]["module"]
-        i = CYCLE_ORDER.index(cur) if cur in CYCLE_ORDER else 0
-        self._slotConfigs[section] = {"module": CYCLE_ORDER[(i + step) % _N_MODULES], "config": {}}
+        """The slot's next/previous module (CYCLE_ORDER). It starts from what
+        it last showed in this slot, else from the slot's current config
+        (a module applies the keys it knows — sensorKey carries from Nadzór
+        to Jeden kanał), and reports its own once it is on screen."""
+        slot = self._slotConfigs[section]
+        i = CYCLE_ORDER.index(slot["module"]) if slot["module"] in CYCLE_ORDER else 0
+        nxt = CYCLE_ORDER[(i + step) % _N_MODULES]
+        config = self._slot_memory[section].get(nxt, slot["config"])
+        self._slotConfigs[section] = {"module": nxt, "config": dict(config)}
         self.selectionChanged.emit()
         self._schedule_display_publish()
 

@@ -2,6 +2,9 @@ import QtQuick 6.8
 
 // The base of every slot module. It gives a module:
 //   sectionIndex   which of the three slots it sits in (the slot's Loader sets it)
+//   moduleId       which module it is (modules.py id; the slot sets it with
+//                  sectionIndex) — the dash drops a report from a module that is
+//                  no longer the slot's, e.g. the old one during a layout switch
 //   menuActive     whether this slot's module menu is open (dash.gaugeMenuActive)
 //   values         fresh readings by channel key, pushed by the dash every tick
 //                  (dash.values) — a module binds to it and never polls
@@ -17,6 +20,7 @@ Rectangle {
     color: "transparent"
 
     property int sectionIndex: -1
+    property int moduleId: -1
     readonly property bool dashReady: typeof dash !== "undefined" && dash !== null
     property bool menuActive: dashReady && sectionIndex >= 0 && dash.gaugeMenuActive.length > sectionIndex
                               ? dash.gaugeMenuActive[sectionIndex] : false
@@ -54,8 +58,8 @@ Rectangle {
     }
 
     function pushConfig() {
-        if (_applying || !dashReady || sectionIndex < 0) return
-        dash.set_slot_config(sectionIndex, currentConfig)
+        if (_applying || !dashReady || sectionIndex < 0 || moduleId < 0) return
+        dash.set_slot_config(sectionIndex, moduleId, currentConfig)
     }
 
     // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
