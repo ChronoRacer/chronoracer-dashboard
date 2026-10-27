@@ -431,7 +431,7 @@ class DashViewModel(QObject):
         so modules fall back to "—" instead of freezing on the last value."""
         values = self._state_store.get_sensor_values()
         stamps = self._state_store.get_sensor_timestamps()
-        now = time.time()
+        now = time.monotonic()
         return {k: v for k, v in values.items()
                 if now - stamps.get(k, 0.0) <= sensor_stale_after(k)}
 
@@ -451,7 +451,7 @@ class DashViewModel(QObject):
         try:
             sensor_values = self._state_store.get_sensor_values()
             stamps = self._state_store.get_sensor_timestamps()
-            now = time.time()
+            now = time.monotonic()
             new_list = list(self._sensorValues)
             avail = [False] * _N_SENSOR_SLOTS
             for key, value in sensor_values.items():

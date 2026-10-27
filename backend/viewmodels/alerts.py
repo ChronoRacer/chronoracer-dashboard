@@ -320,10 +320,11 @@ class AlertsViewModel(QObject):
         500 ms from tick(). Only emits + republishes display_state when
         the verdict actually changes."""
         from backend.dash.verdict import compute_verdict
-        values = self._state_store.get_sensor_values(); stamps = self._state_store.get_sensor_timestamps(); now = time.time()
+        values = self._state_store.get_sensor_values(); stamps = self._state_store.get_sensor_timestamps()
+        now, mono = time.time(), time.monotonic()
         channels = []
         for key, thr in self._registry.thresholds().items():
-            fresh = key in values and now - stamps.get(key, 0.0) <= sensor_stale_after(key)
+            fresh = key in values and mono - stamps.get(key, 0.0) <= sensor_stale_after(key)
             channels.append({"key": key, "label": thr["label"], "unit": thr["unit"], "value": values.get(key), "fresh": fresh, "threshold": thr, "stats": None})
         # C1: don't fetch stats() for every channel — it's a bounded-but-still-
         # not-free ring scan. Determine the verdict from value+threshold alone
