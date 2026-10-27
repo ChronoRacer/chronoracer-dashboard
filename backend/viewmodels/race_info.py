@@ -42,7 +42,7 @@ class RaceInfoViewModel(QObject):
         bus.subscribe("event/race_position", self._on_race_position)
 
         # Car-settings commands (tire_targets / fuel_per_lap / pit_target) —
-        # see backend/controls/commands.py. Marshalled onto the GUI thread before
+        # see backend/controls/controls.py. Marshalled onto the GUI thread before
         # touching _race_cfg / emitting raceInfoChanged.
         bus.subscribe("event/tire_targets", self._on_tire_targets)
         bus.subscribe("event/fuel_per_lap", self._on_fuel_per_lap)
@@ -364,7 +364,7 @@ class RaceInfoViewModel(QObject):
             )
 
     # ── Car settings (tire targets / fuel per lap / pit target) ────────────────
-    # Pushed by the pit wall (see backend/controls/commands.py: tire_targets,
+    # Pushed by the pit wall (see backend/controls/controls.py: tire_targets,
     # fuel_per_lap, pit_target) and persisted in race_config.json alongside the
     # other server-set values, same pattern as target/best lap above.
     _TIRE_CORNERS = ("fl", "fr", "rl", "rr")

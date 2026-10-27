@@ -1,16 +1,10 @@
 """
-route_extra_command — routing for the pit-wall commands added in Task 9
-(tire_targets, fuel_per_lap, pit_target, night). Kept separate from the
-big if/elif chain of the old uplink so it's trivially unit
-testable without a network client / Qt event loop.
-
-Each command maps `(ctype, body)` -> `(bus_topic, payload)` for
-TelemetryBus.publish, or None when the command/body isn't recognised (the
-caller falls back to the "unhandled command type" log line).
+The three-level module menu (style → position → channel) as pure rules,
+shared by every slot module: DashViewModel exposes menu_action() to QML,
+decides with gauge_menu_should_close() whether a press ends the flow, and
+assembles the pit-wall mirror's payload with menu_payload(). Unit tested
+without Qt in tests/test_navigation.py.
 """
-
-_TIRE_KEYS = ("fl", "fr", "rl", "rr")
-
 
 # ── Module menu: the three-level state machine (style → pozycja → kanał) ──
 # USER RULING 2026-09-08 (progress.md), task-8-followup-brief.md. The whole
@@ -194,91 +188,3 @@ def menu_payload(mode: str, title: str, items, index: int, style: int,
     elif mode == "pick":
         payload["cell"] = int(cell)
     return payload
-
-
-def takeover_ok_consumes(level: int, has_flag_overlay: bool, takeover_pending: bool,
-                          blocking_levels) -> bool:
-    """Whether OK/Cancel should be consumed by DashViewModel's
-    "ack a still-pending takeover whose OverlayManager entry already
-    auto-expired" fallback (task-9 fix round 2), pulled out of
-    `AlertsViewModel.consume_button` (formerly `Dashboard.handle_button`) so it's unit testable without Qt.
-
-    Only True when the takeover is actually the *visible top layer*: no
-    flag overlay already up (that's handled by a separate branch before
-    this one ever runs — belt-and-suspenders here), an inbox entry is
-    actually `pending`, and `level` isn't one of `blocking_levels` — the
-    caller passes every level where something else already owns the
-    driver's attention and would otherwise have its first OK/Cancel
-    silently swallowed: LEVEL_SECTION, LEVEL_GAUGE_MENU, and every legacy
-    overlay level (Settings/sensor list/driver profile/driver messages/GPS
-    map — those Loaders paint *above* Takeover as of fix round 1's z-order
-    fix, so a driver in one of them can't even see why their press did
-    nothing)."""
-    if has_flag_overlay or not takeover_pending:
-        return False
-    return level not in blocking_levels
-
-
-_TRUE_STRINGS = {"1", "true", "on", "yes"}
-_FALSE_STRINGS = {"0", "false", "off", "no"}
-
-
-def _to_float(val):
-    try:
-        return float(val)
-    except (TypeError, ValueError):
-        return None
-
-
-def _to_bool(val):
-    if isinstance(val, str):
-        s = val.strip().lower()
-        if s in _TRUE_STRINGS:
-            return True
-        if s in _FALSE_STRINGS:
-            return False
-        return None
-    return bool(val)
-
-
-def route_extra_command(ctype: str, body) -> "tuple[str, dict] | None":
-    ctype = (ctype or "").lower()
-
-    if ctype == "tire_targets":
-        if not isinstance(body, dict):
-            return None
-        payload = {}
-        for k in _TIRE_KEYS:
-            if k in body:
-                v = _to_float(body[k])
-                if v is not None:
-                    payload[k] = v
-        if not payload:
-            return None
-        return ("event/tire_targets", payload)
-
-    if ctype == "fuel_per_lap":
-        if isinstance(body, dict):
-            body = body.get("pct", body)
-        pct = _to_float(body)
-        if pct is None:
-            return None
-        return ("event/fuel_per_lap", {"pct": pct})
-
-    if ctype == "pit_target":
-        if isinstance(body, dict):
-            body = body.get("seconds", body)
-        secs = _to_float(body)
-        if secs is None:
-            return None
-        return ("event/pit_target", {"seconds": secs})
-
-    if ctype == "night":
-        if isinstance(body, dict):
-            body = body.get("night", body)
-        night = _to_bool(body)
-        if night is None:
-            return None
-        return ("event/night", {"night": night})
-
-    return None
