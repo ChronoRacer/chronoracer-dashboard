@@ -14,7 +14,6 @@ Writes OUT_DIR/NN_name.png and OUT_DIR/walk.json (step, title, what was pressed)
 """
 import argparse
 import json
-import math
 import os
 import sys
 import tempfile
@@ -83,7 +82,7 @@ def main(argv=None):
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickWindow  # noqa: F401 — rootObjects() as QQuickWindow
 
-    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])   # keeps the application alive
     from backend.dash.fonts import register_fonts
     register_fonts(str(REPO))
 

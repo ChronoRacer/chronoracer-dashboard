@@ -14,7 +14,12 @@ value received at or before that instant (what the dash showed then) — the
 shape a spreadsheet chart wants. Long = ts,key,value exactly as recorded.
 Output defaults to obd_logs/drive_<id>_<kind>.csv.
 """
-import argparse, csv, datetime, pathlib, sqlite3, sys
+import argparse
+import csv
+import datetime
+import pathlib
+import sqlite3
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))

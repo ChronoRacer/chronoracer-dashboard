@@ -25,7 +25,7 @@ def test_gauge_channels_have_a_scale():
 # Contract (chronoracer/docs/component-kafka.md): the Kafka message key is the
 # sensor id, at most 12 ASCII characters; it also becomes the Influx table name,
 # so only line-protocol-safe characters are allowed.
-import re
+import re  # noqa: E402
 
 _KAFKA_ID = re.compile(r"^[A-Za-z0-9_-]{1,12}$")
 

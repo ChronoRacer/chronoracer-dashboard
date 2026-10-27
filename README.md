@@ -1,0 +1,39 @@
+# Electra Racing Dashboard
+
+Aplikacja pokładowa zespołu Chrono Racer: zegary dla kierowcy na panelu 1280×400 w aucie
+(Raspberry Pi), zapis każdej wartości z auta do lokalnej bazy, pomiar okrążeń z GPS
+(RaceBox) i wysyłka odczytów do Chronoracera przez Kafkę.
+
+Pełny opis: [`docs/architektura-pokladowa.md`](docs/architektura-pokladowa.md). Specyfikacje
+funkcji z datami: [`docs/specs/`](docs/specs/).
+
+## Uruchomienie
+
+```sh
+python3 -m venv venv && venv/bin/pip install -r requirements.txt
+./venv/bin/python main.py                                  # auto z state/car_selection.json (domyślnie Corolla)
+CAR_PROFILE=symulator ./venv/bin/python main.py            # bez auta: symulator na biurku
+CAR_PROFILE=symulator KAFKA_ENABLED=1 KAFKA_SECURITY=plaintext KAFKA_BOOTSTRAP=localhost:9092 ./venv/bin/python main.py
+```
+
+Ustawienia sprzętu i włączniki: `config.py` (nadpisywane zmiennymi środowiska). W aucie
+aplikację uruchamia `start-dashboard.sh` z autostartu labwc; log w `app.log`.
+
+## Testy i lint
+
+```sh
+./venv/bin/python -m pytest      # z korzenia repo; katalog tests/
+./venv/bin/ruff check .
+```
+
+Podgląd ekranów bez auta: `./venv/bin/python tools/walk_menu.py OUT_DIR`.
+
+## Struktura
+
+| katalog | co |
+|---|---|
+| `backend/` | Python: źródła danych → szyna → zegary, zapis, Kafka; menu i ekrany bez Qt |
+| `frontend/` | QML: okno, zegary (`dash/`), menu (`menu/`) |
+| `cars/`, `config/` | profile aut i polityka sterowania (w git) |
+| `state/`, `obd_logs/`, `tracks/` | to, co aplikacja zapisuje w trakcie pracy (poza git) |
+| `tools/`, `scripts/` | narzędzia: eksport jazd, sondowanie OBD, render ekranów |

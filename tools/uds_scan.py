@@ -9,7 +9,10 @@ no session is changed.
 
     ./venv/bin/python tools/uds_scan.py --port /dev/serial/by-id/...  [--start 700 --end 7F7]
 """
-import argparse, re, sys, time
+import argparse
+import re
+import sys
+import time
 
 import serial
 

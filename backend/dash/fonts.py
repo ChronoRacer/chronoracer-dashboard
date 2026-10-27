@@ -1,5 +1,6 @@
 """Rejestracja fontów aplikacji (Saira + Aspire) w QFontDatabase."""
-import glob, os
+import glob
+import os
 from PySide6.QtGui import QFontDatabase
 
 

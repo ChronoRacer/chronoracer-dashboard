@@ -13,7 +13,10 @@ The 80-byte payload carries GNSS time, fix, lat/lon (1e-7 deg), altitude (mm),
 speed (mm/s), heading (1e-5 deg), accuracies, battery and the IMU (milli-g,
 centi-deg/s). Notifications arrive at 25 Hz while connected.
 """
-import argparse, asyncio, struct, time
+import argparse
+import asyncio
+import struct
+import time
 
 NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   # device -> host (notify)
 DATA_CLASS, DATA_ID, DATA_LEN = 0xFF, 0x01, 80

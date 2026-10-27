@@ -9,7 +9,11 @@ Survives the terminal going away when started with setsid/nohup:
     setsid nohup ./venv/bin/python tools/drive_record.py --minutes 15 \
         --out obd_logs/drive_$(date +%F_%H%M).csv > obd_logs/drive.out 2>&1 &
 """
-import argparse, csv, pathlib, sys, time
+import argparse
+import csv
+import pathlib
+import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from backend.data_sources.toyota_poll_service import (ToyotaPollService, parse_reply, resolve_port,  # noqa: E402

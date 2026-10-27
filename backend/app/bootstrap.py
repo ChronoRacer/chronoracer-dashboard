@@ -219,7 +219,7 @@ def run(argv):
         engine.rootContext().setContextProperty(name, obj)
 
     # Load the (only) window: the car dashboard.
-    dash_qml = os.path.abspath("frontend/DashWindow.qml")
+    dash_qml = os.path.join(ROOT, "frontend", "DashWindow.qml")
     engine.load(dash_qml)
     if not engine.rootObjects():
         print("Error: frontend/DashWindow.qml not loaded.")

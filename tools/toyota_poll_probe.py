@@ -6,7 +6,10 @@ Corolla profile.
 
     ./venv/bin/python tools/toyota_poll_probe.py --seconds 20
 """
-import argparse, pathlib, sys, time
+import argparse
+import pathlib
+import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from backend.data_sources.toyota_poll_service import ToyotaPollService  # noqa: E402
@@ -39,7 +42,7 @@ def main():
             vals = {k[7:]: v for k, v in bus.last.items() if k.startswith("sensor/")}
             print(f"{time.time() - t0:5.1f}s  "
                   + "  ".join(f"{k}={v:.1f}" for k, v in sorted(vals.items())
-                              if k in ("steering_angle", "brake_pressure_raw", 
+                              if k in ("steering_angle", "brake_pressure_raw",
                                        "accel_pedal", "speed", "rpm")))
     finally:
         svc.stop()
