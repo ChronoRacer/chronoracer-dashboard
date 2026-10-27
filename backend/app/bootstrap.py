@@ -70,13 +70,13 @@ def run(argv):
     # Everything the app writes while it runs goes to one directory
     # (backend/app/state_dir.py); files still loose in the root are moved there.
     from backend.app.state_dir import prepare_state_dir, state_path
-    state_dir = prepare_state_dir(ROOT, getattr(config, "STATE_DIR", "state"))
+    state_dir = prepare_state_dir(ROOT, config.STATE_DIR)
 
     # Every setting/action the car accepts, from its own inputs or the pit wall
     # (backend/controls/controls.py). Who may change what: config/controls_policy.json.
     from backend.controls.controls import build_control_center
     controls = build_control_center(bus, overlay_manager.push_flag, os.path.join(
-        ROOT, getattr(config, "CONTROLS_POLICY_PATH", "config/controls_policy.json")))
+        ROOT, config.CONTROLS_POLICY_PATH))
     driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
     chart_service = ChartDataService(bus)
     timer_state = state_path(state_dir, "timer_state.json")
@@ -85,7 +85,7 @@ def run(argv):
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
     kafka_service = None
-    if getattr(config, "KAFKA_ENABLED", False):
+    if config.KAFKA_ENABLED:
         try:
             kafka_service = KafkaTelemetryService(
                 bus,
@@ -118,12 +118,12 @@ def run(argv):
     root = ROOT
     cfg = {k: getattr(config, k) for k in dir(config) if k.isupper()}
     car_catalog = CarCatalog(root)
-    car_selection = JsonCarSelection(state_path(state_dir, getattr(config, "CAR_SELECTION_PATH", "car_selection.json")))
+    car_selection = JsonCarSelection(state_path(state_dir, config.CAR_SELECTION_PATH))
     env_car = os.environ.get("CAR_PROFILE")
     car_id = resolve_car(env_car, car_selection.load(), config.CAR_PROFILE, car_catalog)
     car_pinned = bool(env_car) and car_id == env_car     # the environment decided: the menu can't change it
     car = load_profile(car_id, root=root,
-                       limits_path=state_path(state_dir, getattr(config, "CAR_LIMITS_PATH", "car_limits.json")))
+                       limits_path=state_path(state_dir, config.CAR_LIMITS_PATH))
     print(f"[car] {car.name} (cars/{car_id}.json)", flush=True)
     sources = start_sources(car, bus, cfg)
 
@@ -140,7 +140,7 @@ def run(argv):
     csv_logger = LocalCsvLoggerService(
         state_store,
         os.path.join(ROOT, "obd_logs", "obd_full_log.csv"),
-        period=getattr(config, "CSV_LOG_PERIOD", 5.0),
+        period=config.CSV_LOG_PERIOD,
     )
     csv_logger.start()
 
@@ -150,13 +150,13 @@ def run(argv):
     # test drives, every sensor sample in a CSV per session.
     session_recorders = []
     raw_recorder = None
-    if getattr(config, "RAW_SAMPLE_LOG", False):
+    if config.RAW_SAMPLE_LOG:
         from backend.recording.raw_sample_recorder import RawSampleRecorder
         raw_recorder = RawSampleRecorder(bus, os.path.join(root, "obd_logs"))
         raw_recorder.start()
         session_recorders.append(raw_recorder)
     drive_store = None
-    if getattr(config, "DRIVE_STORE_ENABLED", True):
+    if config.DRIVE_STORE_ENABLED:
         from backend.recording.drive_store import DriveStore
         drive_store = DriveStore(bus, os.path.join(root, config.DRIVE_DB_PATH), car=car_id,
                                  channels=registry.catalog(), trigger_topic=None)
@@ -241,7 +241,7 @@ def run(argv):
                 return s
         return None
 
-    dash_screen = _find_screen(getattr(config, "DASH_SCREEN_NAME", None))
+    dash_screen = _find_screen(config.DASH_SCREEN_NAME)
     # Fallback to the configured index if the panel can't be matched by name
     # (e.g. an unknown display) so the dashboard never ends up with no screen.
     if dash_screen is None and n_screens:
@@ -262,7 +262,7 @@ def run(argv):
     # actions; they're marshalled to the GUI thread and go to the screen on
     # top (the app menu decides what a key may do there).
     from backend.inputs import make_inputs
-    inputs = make_inputs([n for n in getattr(config, "INPUTS", ["keyboard"]) if n.strip()],
+    inputs = make_inputs([n for n in config.INPUTS if n.strip()],
                          lambda a: QMetaObject.invokeMethod(menu_bridge, "input", Qt.QueuedConnection,
                                                             Q_ARG(str, a)))
     for inp in inputs:

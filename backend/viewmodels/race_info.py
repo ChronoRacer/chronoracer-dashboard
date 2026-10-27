@@ -48,7 +48,7 @@ class RaceInfoViewModel(QObject):
         self._lap_times: list[dict] = []
         self._position_in_class: int = 0
         self._last_position_update_ts: float = 0.0
-        self._position_decay_duration: float = float(getattr(config, "POSITION_DECAY_SECS", 60))
+        self._position_decay_duration: float = float(config.POSITION_DECAY_SECS)
 
         # Server-driven race clock. When the pit wall/server pushes the race time
         # (event/race_time, from a pit-wall `race_time` command), it becomes the

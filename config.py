@@ -89,6 +89,9 @@ STATE_DIR              = os.environ.get("STATE_DIR", "state")
 CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", os.path.join(CONFIG_DIR, "controls_policy.json"))
 # Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
+# Trend log: one CSV row of every live channel every CSV_LOG_PERIOD seconds
+# (backend/recording/local_csv_logger.py → obd_logs/obd_full_log.csv).
+CSV_LOG_PERIOD         = 5.0
 # Full-rate local record of every value + raw car reply, one row set per drive
 # (backend/recording/drive_store.py). Export with tools/drive_export.py.
 DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "1") == "1"
