@@ -46,14 +46,24 @@ def test_values_holds_only_fresh_readings(dash, monkeypatch):
 
 def test_slot_config_reported_by_module_replaces_the_slots_config(dash):
     d, _, _, _ = dash
-    d.set_slot_config(1, {"sensorKey": "rpm"})
+    d.set_slot_config(1, 7, {"sensorKey": "rpm"})
     assert d.slotConfigs[1]["config"] == {"sensorKey": "rpm"}
     assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp", "style": 1}   # untouched
 
 
+def test_a_push_from_a_module_that_is_not_in_the_slot_is_ignored(dash):
+    # A layout switch announces the new slot configs while the old module is
+    # still loaded; its push must not clobber the new module's saved channels.
+    d, _, _, _ = dash
+    d.set_slot_config(1, 4, {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp"]})
+    assert d.slotConfigs[1]["config"] == {}                          # slot 1 holds module 7
+    d.set_slot_config(0, -1, {"sensorKey": "speed"})                 # no identity yet: ignored too
+    assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp", "style": 1}
+
+
 def test_save_current_config_persists_what_the_modules_reported(dash):
     d, dm, _, _ = dash
-    d.set_slot_config(2, {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp"]})
+    d.set_slot_config(2, 4, {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp"]})
     d.saveCurrentConfig()
     assert dm.get_slot_configs()[2]["config"]["sensors"] == ["rpm", "speed", "oil_temp", "coolant_temp"]
 
@@ -72,22 +82,40 @@ def test_load_config_announces_slots_and_modules(dash):
     assert d.slotConfigs[0]["config"] == {"sensorKey": "speed"}
 
 
-def test_cycling_a_slot_changes_its_module_and_starts_it_from_defaults(dash):
+def test_cycling_a_slot_carries_its_config_and_cycling_back_restores_it(dash):
     d, _, _, _ = dash
     d._dashboardLevel = LEVEL_SECTION
     d.selectedSection = 0
-    before = d.sectionModuleIds[0]
+    before = dict(d.slotConfigs[0])
+    nxt = CYCLE_ORDER[(CYCLE_ORDER.index(before["module"]) + 1) % len(CYCLE_ORDER)]
     d.handle_button("Down")
-    assert d.sectionModuleIds[0] == CYCLE_ORDER[(CYCLE_ORDER.index(before) + 1) % len(CYCLE_ORDER)]
-    assert d.slotConfigs[0] == {"module": d.sectionModuleIds[0], "config": {}}
+    # the next module starts from the slot's config (it applies the keys it knows)
+    assert d.slotConfigs[0] == {"module": nxt, "config": before["config"]}
+    d.set_slot_config(0, nxt, {"sensorKey": "speed"})                # it reports its own
+    d.handle_button("Up")
+    assert d.slotConfigs[0] == before                                # an overshoot costs nothing
+    d.handle_button("Down")
+    assert d.slotConfigs[0] == {"module": nxt, "config": {"sensorKey": "speed"}}
 
 
 def test_display_state_reads_the_slots_without_a_qml_engine(dash):
     d, _, _, _ = dash
-    d.set_slot_config(1, {"sensorKey": "rpm"})
+    d.set_slot_config(1, 7, {"sensorKey": "rpm"})
     state = d._build_display_state()
     assert state["panels"] == d.sectionModuleIds
     assert state["panelSensors"][1] == "rpm"
+
+
+def test_values_changed_is_emitted_only_when_a_value_changes(dash, monkeypatch):
+    d, _, bus, clock = dash
+    import backend.viewmodels.dash as mod
+    monkeypatch.setattr(mod.time, "monotonic", lambda: clock[0])
+    got = []
+    d.valuesChanged.connect(lambda: got.append(1))
+    bus.publish("sensor/rpm", 1500.0)
+    d.update_data()
+    d.update_data()
+    assert len(got) == 1
 
 
 def test_saved_slots_the_registry_cannot_name_fall_back_to_module_one(qapp, tmp_repo):

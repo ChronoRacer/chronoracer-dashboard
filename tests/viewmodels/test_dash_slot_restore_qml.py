@@ -21,18 +21,19 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
+from backend.dash.modules import module_id_for_file
 
 FRONTEND = pathlib.Path(__file__).resolve().parents[2] / "frontend"
 DASH = FRONTEND / "dash"
 
-# Slot i loads the module, then gets its index — as DashView's loaders do.
+# Slot i loads the module, then gives it its index and identity — as GaugeSlot does.
 HARNESS = """
 import QtQuick 6.8
 Item {
     width: 1200; height: 400
-    Loader { objectName: "l0"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 0 }
-    Loader { objectName: "l1"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 1 }
-    Loader { objectName: "l2"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 2 }
+    Loader { objectName: "l0"; width: 400; height: 400; source: "%(src)s"; onLoaded: { item.moduleId = %(mid)d; item.sectionIndex = 0 } }
+    Loader { objectName: "l1"; width: 400; height: 400; source: "%(src)s"; onLoaded: { item.moduleId = %(mid)d; item.sectionIndex = 1 } }
+    Loader { objectName: "l2"; width: 400; height: 400; source: "%(src)s"; onLoaded: { item.moduleId = %(mid)d; item.sectionIndex = 2 } }
 }
 """
 
@@ -73,7 +74,8 @@ CASES = {
 def _load(qapp, tmp_repo, module, configs):
     bus = TelemetryBus()
     dm = DriverManager(bus)
-    dm.add_config(None, "Test", [{"module": 1, "config": c} for c in configs])
+    mid = module_id_for_file(module)
+    dm.add_config(None, "Test", [{"module": mid, "config": c} for c in configs])
     car = load_profile("corolla_hev", root=str(FRONTEND.parent), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay, store, charts = OverlayManager(bus, registry.thresholds()), StateStore(bus), ChartDataService(bus)
@@ -83,7 +85,7 @@ def _load(qapp, tmp_repo, module, configs):
     d.gps = GpsViewModel(bus)   # MapSlot.qml reads the `gps` context property
     engine.rootContext().setContextProperty("gps", d.gps)
     comp = QQmlComponent(engine)
-    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(DASH / module)).toString()}).encode(),
+    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(DASH / module)).toString(), "mid": mid}).encode(),
                  QUrl.fromLocalFile(str(DASH / "harness.qml")))
     root = comp.create()
     assert root is not None, comp.errors()
@@ -181,6 +183,18 @@ def test_load_config_with_same_module_reapplies_channel(qapp, tmp_repo):
     d.loadConfig(dm.get_active_config_idx())          # add_config made it active
     qapp.processEvents()
     assert [_single(g) for g in gauges] == ["speed", "speed", "speed"]
+
+
+def test_layout_switch_to_a_different_module_keeps_its_saved_channels(qapp, tmp_repo):
+    # The new slot configs are announced while the old modules are still on
+    # screen; what they push must not land in the new module's slot.
+    gauges, d = _load(qapp, tmp_repo, "modules/SingleGauge.qml", [{"sensorKey": "rpm"}] * 3)
+    dm = d._driver_manager
+    sensors = ["coolant_temp", "oil_temp", "speed", "fuel_litres"]
+    dm.add_config(None, "Cztery", [{"module": 4, "config": {"sensors": sensors}}] * 3)
+    d.loadConfig(dm.get_active_config_idx())
+    qapp.processEvents()
+    assert d.slotConfigs[0] == {"module": 4, "config": {"sensors": sensors}}
 
 
 def test_module_defaults_are_reported_for_empty_config(qapp, tmp_repo):

@@ -209,10 +209,10 @@ Item {
             if (!slot) continue
             var src = moduleFile(ids[i])
             if (_shown[i] < 0) {
-                slot.load(src)
+                slot.load(src, ids[i])
             } else if (_shown[i] !== ids[i]) {
                 var diff = ((order.indexOf(ids[i]) - order.indexOf(_shown[i])) + n) % n
-                slot.show(src, diff > n / 2)
+                slot.show(src, ids[i], diff > n / 2)
             }
         }
         _shown = [ids[0], ids[1], ids[2]]

@@ -25,13 +25,13 @@ def _logs_to_stdout():
 
     handler = _CurrentStdout()
     handler.setFormatter(logging.Formatter("%(message)s"))
-    root = logging.getLogger()
-    old_level = root.level
+    root, app = logging.getLogger(), logging.getLogger("backend")
+    old_level = app.level
     root.addHandler(handler)
-    root.setLevel(logging.DEBUG)
+    app.setLevel(logging.DEBUG)          # the app's loggers only; libraries keep their own level
     yield
     root.removeHandler(handler)
-    root.setLevel(old_level)
+    app.setLevel(old_level)
 
 
 @pytest.fixture(autouse=True)
