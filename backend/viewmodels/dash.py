@@ -17,11 +17,11 @@ from PySide6.QtCore import (QObject, Property, Signal, Slot,
 from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
                                   registry_for_qml)
 from backend.dash.verdict import CALM
-from backend.controls.commands import (gauge_menu_should_close,
-                                       menu_payload, module_menu_available, MENU_LEVEL_POSITION)
+from backend.dash.module_menu import (gauge_menu_should_close,
+                                      menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the DashViewModel slot below is also called menu_action (QML calls
 # it by that name), and the alias keeps the two visibly distinct.
-from backend.controls.commands import menu_action as menu_action_rule
+from backend.dash.module_menu import menu_action as menu_action_rule
 from backend.dash.ui_settings import UI_SETTINGS_FILE, load_ui_settings, save_ui_settings
 from backend.dash.display_state import build_display_state
 from backend.channels.stale import sensor_stale_after
@@ -160,7 +160,7 @@ class DashViewModel(QObject):
 
         self._gaugeMenuActive = [False, False, False]
         self._gaugeAdjusting = [False, False, False]
-        # Where the open module menu currently is (backend.controls.commands'
+        # Where the open module menu currently is (backend.dash.module_menu'
         # MENU_LEVEL_*): 1 style, 2 position, 3 channel. The level lives in
         # QML (the module owns its own cursor/lists) and is mirrored here by
         # set_gauge_menu_level() on every level change, because Python still
@@ -180,7 +180,7 @@ class DashViewModel(QObject):
         # so the rail shows the very same string the slot does.
         self._gauge_menu_hint = ""
 
-        # ── Night mode (pit-wall-driven, see backend/controls/commands.py) ──
+        # ── Night mode (pit-wall-driven, see backend/controls/controls.py) ──
         self._ui_settings_path = ui_settings_path
         self._nightMode = bool(load_ui_settings(ui_settings_path).get("night", False))
 
@@ -208,7 +208,7 @@ class DashViewModel(QObject):
         # physical Zigbee/keyboard press).
         bus.subscribe("event/remote_button",      self._on_remote_button)
         bus.subscribe("event/save_layout",        self._on_save_layout)
-        # Night mode (see backend/controls/commands.py).
+        # Night mode (see backend/controls/controls.py).
         bus.subscribe("event/night",              self._on_night)
         # Layout (active driver-profile config) — from the car's own inputs or
         # the pit wall, both via backend/controls/controls.py ("layout").
@@ -491,7 +491,7 @@ class DashViewModel(QObject):
 
     def _on_night(self, topic, data):
         """Bus callback (pit-wall link thread) for the pit wall's night command (see
-        backend/controls/commands.py: route_extra_command("night", ...)). Marshalled to
+        backend/controls/controls.py: route_extra_command("night", ...)). Marshalled to
         the GUI thread. data: {night: bool}."""
         night = data.get("night") if isinstance(data, dict) else data
         QMetaObject.invokeMethod(self, "set_night", Qt.QueuedConnection, Q_ARG(bool, bool(night)))
@@ -704,7 +704,7 @@ class DashViewModel(QObject):
     def menu_action(self, level: int, button: str, style_count: int,
                     position_count: int, cursor_cycles: bool) -> str:
         """What one button press means inside the module menu — the pure
-        state machine in backend.controls.commands.menu_action(), exposed to QML so
+        state machine in backend.dash.module_menu.menu_action(), exposed to QML so
         the seven modules share one copy of the rules and every transition
         stays unit testable without Qt (tests/test_navigation.py). The
         module passes its own counts and executes the returned action; it
@@ -717,7 +717,7 @@ class DashViewModel(QObject):
                     index: int, style: int, style_count: int, cell: int,
                     hint: str) -> None:
         """`report_ui("slot" + i, …)` for a module menu, with the payload
-        itself assembled by backend.controls.commands.menu_payload() — the contract
+        itself assembled by backend.dash.module_menu.menu_payload() — the contract
         the pit-wall mirror renders (mode ∈ style|positions|pick) lives in
         Python, covered by pytest, rather than only inside QML/JS. QML still
         supplies `items` ({name, value}), since only QML can resolve a

@@ -1,7 +1,8 @@
-from backend.controls.commands import (gauge_menu_should_close, takeover_ok_consumes,
-                                       menu_action, menu_first_level, menu_payload, MENU_ACTIONS,
-                                       module_menu_available,
-                                       MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)
+from backend.dash.module_menu import (gauge_menu_should_close,
+                                      menu_action, menu_first_level, menu_payload, MENU_ACTIONS,
+                                      module_menu_available,
+                                      MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)
+from backend.viewmodels.levels import takeover_ok_consumes
 
 
 # ── The three-level module menu (USER RULING 2026-09-08) ────────────────────

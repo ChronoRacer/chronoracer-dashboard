@@ -30,10 +30,79 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-from backend.controls.commands import route_extra_command
 import logging
 
 log = logging.getLogger(__name__)
+
+# ── pit-wall command routing (tire_targets, fuel_per_lap, pit_target, night) ──
+# (ctype, body) -> (bus topic, payload) for TelemetryBus.publish, or None when
+# the command or its body isn't recognised.
+_TIRE_KEYS = ("fl", "fr", "rl", "rr")
+
+_TRUE_STRINGS = {"1", "true", "on", "yes"}
+_FALSE_STRINGS = {"0", "false", "off", "no"}
+
+
+def _to_float(val):
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return None
+
+
+def _to_bool(val):
+    if isinstance(val, str):
+        s = val.strip().lower()
+        if s in _TRUE_STRINGS:
+            return True
+        if s in _FALSE_STRINGS:
+            return False
+        return None
+    return bool(val)
+
+
+def route_extra_command(ctype: str, body) -> "tuple[str, dict] | None":
+    ctype = (ctype or "").lower()
+
+    if ctype == "tire_targets":
+        if not isinstance(body, dict):
+            return None
+        payload = {}
+        for k in _TIRE_KEYS:
+            if k in body:
+                v = _to_float(body[k])
+                if v is not None:
+                    payload[k] = v
+        if not payload:
+            return None
+        return ("event/tire_targets", payload)
+
+    if ctype == "fuel_per_lap":
+        if isinstance(body, dict):
+            body = body.get("pct", body)
+        pct = _to_float(body)
+        if pct is None:
+            return None
+        return ("event/fuel_per_lap", {"pct": pct})
+
+    if ctype == "pit_target":
+        if isinstance(body, dict):
+            body = body.get("seconds", body)
+        secs = _to_float(body)
+        if secs is None:
+            return None
+        return ("event/pit_target", {"seconds": secs})
+
+    if ctype == "night":
+        if isinstance(body, dict):
+            body = body.get("night", body)
+        night = _to_bool(body)
+        if night is None:
+            return None
+        return ("event/night", {"night": night})
+
+    return None
+
 
 SOURCES = ("local", "remote")
 # value written into payloads that carry a "source" field (kept as before so

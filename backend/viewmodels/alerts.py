@@ -14,11 +14,10 @@ from typing import Callable
 from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, QMetaObject, Qt
 
 from backend.channels.stale import sensor_stale_after
-from backend.controls.commands import takeover_ok_consumes
 from backend.dash.ack_flash import AckFlash
 from backend.dash.inbox import Inbox
 from backend.dash.verdict import CALM
-from backend.viewmodels.levels import _TAKEOVER_BLOCKING_LEVELS
+from backend.viewmodels.levels import _TAKEOVER_BLOCKING_LEVELS, takeover_ok_consumes
 import logging
 
 log = logging.getLogger(__name__)
@@ -343,7 +342,7 @@ class AlertsViewModel(QObject):
         # the visible top layer — legacy overlay Loaders now paint above it
         # (fix round 1's z-order fix), and a driver navigating LEVEL_SECTION/
         # LEVEL_GAUGE_MENU has a real, visible thing under their cursor too.
-        # Pure decision in backend.controls.commands.takeover_ok_consumes (unit
+        # Pure decision in backend.viewmodels.levels.takeover_ok_consumes (unit
         # tested without Qt, tests/test_navigation.py).
         takeover_state = self.takeoverState
         if button in ("OK", "Cancel") and takeover_ok_consumes(

@@ -1,4 +1,4 @@
-from backend.controls.commands import route_extra_command as r
+from backend.controls.controls import route_extra_command as r
 
 
 def test_tire_targets():
