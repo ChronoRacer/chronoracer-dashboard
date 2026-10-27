@@ -160,7 +160,7 @@ def test_arrow_keys_in_a_menu_are_menu_keys(dash):
 
 
 def test_left_right_do_nothing_on_the_plain_dash_and_there_is_no_view_control(dash):
-    # The console's views are archived (archive/console/): ← → do nothing, the
+    # The console's views are retired (git f5b3be8:archive/console/): ← → do nothing, the
     # dash has no view state and `view` is not a control any more.
     d, controls, _, _, _ = dash
     d.input_action("Left")
