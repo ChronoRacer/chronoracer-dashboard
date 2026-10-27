@@ -5,7 +5,8 @@ DashViewModel._build_display_state so it can be unit tested without a QML engine
 The legacy keys (driver/configIndex/.../availableConfigs) are the original
 pit-wall-mirror contract, unchanged. The Konsola fields (mode/view/verdict/
 takeover/night/cycleOrder/moduleRegistry) were added for the console UI,
-now archived in archive/console/; a mirror of it would render from them
+now retired (in git history: commit f5b3be8, archive/console/); a mirror
+of it would render from them
 without a second round-trip.
 """
 
