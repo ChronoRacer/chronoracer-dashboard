@@ -19,6 +19,9 @@ import time
 from typing import Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class ReplayService:
@@ -42,7 +45,7 @@ class ReplayService:
         """Start replay from a session DB file. Stops any running replay first."""
         self.stop()
         if not os.path.isfile(db_path):
-            print(f"[ReplayService] file not found: {db_path}")
+            log.warning(f"[ReplayService] file not found: {db_path}")
             return False
         self._running = True
         self._thread = threading.Thread(
@@ -71,7 +74,7 @@ class ReplayService:
         try:
             self._do_replay(db_path, speed)
         except Exception as e:
-            print(f"[ReplayService] error: {e}")
+            log.warning(f"[ReplayService] error: {e}")
         finally:
             self._running = False
             self._bus.publish("event/replay_done", {})
@@ -94,7 +97,7 @@ class ReplayService:
             con.close()
 
         if not ch_rows:
-            print("[ReplayService] no GPS channels in DB — nothing to replay")
+            log.info("[ReplayService] no GPS channels in DB — nothing to replay")
             return
 
         ch_id_to_key: dict[int, str] = {
@@ -119,7 +122,7 @@ class ReplayService:
             con.close()
 
         if not rows:
-            print("[ReplayService] no GPS samples found in DB")
+            log.info("[ReplayService] no GPS samples found in DB")
             return
 
         # Group into 100 ms time buckets
@@ -141,7 +144,7 @@ class ReplayService:
         last_ts  = sorted_buckets[-1]
         span_ns  = max(last_ts - first_ts, 1)
 
-        print(f"[ReplayService] replaying {total} frames at {speed}× speed")
+        log.info(f"[ReplayService] replaying {total} frames at {speed}× speed")
 
         # Tell the lap-timing service to clear any carried-over state so this
         # replay run starts from a clean slate (lap count, distance, best lap).

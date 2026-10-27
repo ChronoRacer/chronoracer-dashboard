@@ -18,6 +18,9 @@ from backend.viewmodels.gps import GpsViewModel
 from backend.viewmodels.race_info import RaceInfoViewModel
 from backend.data_sources.replay_service import ReplayService
 from backend.kafka.kafka_service import KafkaTelemetryService
+import logging
+
+log = logging.getLogger(__name__)
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -53,12 +56,14 @@ def run(argv):
     # (real CAN → Picos, TPMS, GNSS and OBD). No fake/simulated data is ever
     # produced. The legacy --sim / --real-gps flags are accepted but ignored.
 
+    from backend.app.logsetup import setup_logging
+    setup_logging()
     _clear_qt_location_cache()
 
     # ── Qt application ────────────────────────────────────────────────────────
     app = QApplication(argv)
     from backend.dash.fonts import register_fonts
-    print("[fonts]", register_fonts(ROOT))
+    log.info("[fonts] %s", register_fonts(ROOT))
 
     # ── Service layer ─────────────────────────────────────────────────────────
     bus = TelemetryBus()
@@ -103,7 +108,7 @@ def run(argv):
         except Exception as e:
             # A missing secret or a bad setting must not take the dash down:
             # the car still drives, it just does not report to Chronoracer.
-            print("[kafka] not started:", e)
+            log.warning("[kafka] not started: %s", e)
             kafka_service = None
 
     # ── Acquisition: the car profile (cars/<car>.json) says which data sources
@@ -124,7 +129,7 @@ def run(argv):
     car_pinned = bool(env_car) and car_id == env_car     # the environment decided: the menu can't change it
     car = load_profile(car_id, root=root,
                        limits_path=state_path(state_dir, config.CAR_LIMITS_PATH))
-    print(f"[car] {car.name} (cars/{car_id}.json)", flush=True)
+    log.info(f"[car] {car.name} (cars/{car_id}.json)")
     sources = start_sources(car, bus, cfg)
 
     # One list of this car's channels, scales and limits for every consumer.
@@ -222,7 +227,7 @@ def run(argv):
     dash_qml = os.path.join(ROOT, "frontend", "DashWindow.qml")
     engine.load(dash_qml)
     if not engine.rootObjects():
-        print("Error: frontend/DashWindow.qml not loaded.")
+        log.error("frontend/DashWindow.qml not loaded")
         return -1
     dash_win = engine.rootObjects()[0]
 
@@ -251,10 +256,10 @@ def run(argv):
         dash_win.setScreen(dash_screen)
         dash_win.showFullScreen()
 
-    print("[main] screens=%d | dash=%s" % (
+    log.info("[main] screens=%d | dash=%s" % (
         n_screens,
         ("hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
-    ), flush=True)
+    ))
 
     dash._apply_profile()
 
@@ -290,7 +295,7 @@ def run(argv):
             try:
                 svc.stop()
             except Exception as e:
-                print(f"[shutdown] {name}.stop() failed: {e}")
+                log.warning(f"[shutdown] {name}.stop() failed: {e}")
 
     global _service_cleanup
     _service_cleanup = _cleanup_services

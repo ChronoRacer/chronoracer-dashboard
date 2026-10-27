@@ -13,6 +13,9 @@ import threading
 import time
 
 from backend.data_bus.state_store import StateStore
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class LocalCsvLoggerService:
@@ -36,7 +39,7 @@ class LocalCsvLoggerService:
         os.makedirs(os.path.dirname(self._path), exist_ok=True)
         self._thread = threading.Thread(target=self._run, name="csv-logger", daemon=True)
         self._thread.start()
-        print(f"[csvlog] logging {len(self._columns)} channels every "
+        log.info(f"[csvlog] logging {len(self._columns)} channels every "
               f"{self._period:.0f}s -> {self._path}")
 
     def stop(self) -> None:
@@ -62,15 +65,15 @@ class LocalCsvLoggerService:
                 archive = f"{self._path}.{time.strftime('%Y%m%d-%H%M%S')}.bak"
                 try:
                     os.rename(self._path, archive)
-                    print(f"[csvlog] column set changed — archived old log to {archive}")
+                    log.info(f"[csvlog] column set changed — archived old log to {archive}")
                 except Exception as e:
-                    print(f"[csvlog] header mismatch but archive failed: {e}")
+                    log.warning(f"[csvlog] header mismatch but archive failed: {e}")
                 new_file = True
 
         try:
             f = open(self._path, "a", newline="", buffering=1)
         except Exception as e:
-            print(f"[csvlog] cannot open {self._path}: {e}")
+            log.warning(f"[csvlog] cannot open {self._path}: {e}")
             return
         w = csv.writer(f)
         if new_file:
@@ -86,7 +89,7 @@ class LocalCsvLoggerService:
             try:
                 w.writerow(row)
             except Exception as e:
-                print(f"[csvlog] write error: {e}")
+                log.warning(f"[csvlog] write error: {e}")
             dt = self._period - (time.time() - t0)
             self._stop.wait(dt if dt > 0 else 0)
         try:

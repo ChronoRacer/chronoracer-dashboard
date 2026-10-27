@@ -6,6 +6,9 @@ changes kept in car_limits.json (device state in state/, not in git).
 import json
 import os
 import threading
+import logging
+
+log = logging.getLogger(__name__)
 
 _LIMIT_FIELDS = {"min", "max", "warning", "alarm", "warningHi", "alarmHi", "direction"}
 
@@ -48,7 +51,7 @@ class CarProfile:
         except (OSError, ValueError) as e:
             if strict:
                 raise OSError(f"car_limits file {self._limits_path} unreadable ({e}) — not saved") from e
-            print(f"[car] car_limits file {self._limits_path} unreadable ({e}) — ignored")
+            log.warning(f"[car] car_limits file {self._limits_path} unreadable ({e}) — ignored")
             return {}
 
     def _local(self) -> dict:

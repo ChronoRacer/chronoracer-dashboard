@@ -16,6 +16,9 @@ from typing import Callable, Optional
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from backend.menu.navigator import Navigator
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class MenuBridge(QObject):
@@ -63,4 +66,4 @@ class MenuBridge(QObject):
         try:
             self._mirror("menu", self._state)
         except Exception as e:
-            print(f"[menu] mirror failed: {e}")
+            log.warning(f"[menu] mirror failed: {e}")

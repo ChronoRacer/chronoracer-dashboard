@@ -13,6 +13,9 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, QMetaObject,
 import config
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.replay_service import ReplayService
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class GpsViewModel(QObject):
@@ -355,7 +358,7 @@ class GpsViewModel(QObject):
         # Official race start (pit wall's race_set for a NEW race — see
         # RaceInfoViewModel.setRaceRemaining): clear the dash lap display so laps
         # count from 1. Resends of the same race after a reconnect don't fire this.
-        print("[GpsViewModel] race started → lap display reset", flush=True)
+        log.info("[GpsViewModel] race started → lap display reset")
         self._lapCount       = 0
         self._currentLapTime = 0.0
         self._lastLapTime    = 0.0

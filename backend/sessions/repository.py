@@ -18,6 +18,9 @@ import sqlite3
 from typing import Optional
 
 from backend.sessions.model import LapRecord, SessionSummary
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class SqliteSessionRepository:
@@ -66,7 +69,7 @@ class SqliteSessionRepository:
             finally:
                 con.close()
         except sqlite3.Error as e:
-            print(f"[sessions] cannot read {self._path}: {e}")
+            log.warning(f"[sessions] cannot read {self._path}: {e}")
             return []
 
 

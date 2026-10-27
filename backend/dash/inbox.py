@@ -17,6 +17,9 @@ import json
 import os
 import time
 import uuid
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class Inbox:
@@ -43,7 +46,7 @@ class Inbox:
                 json.dump(self._items, f, indent=2)
             os.replace(tmp, self._path)
         except OSError as e:
-            print("[inbox] save error:", e)
+            log.warning("[inbox] save error: %s", e)
 
     def _append(self, entry: dict) -> None:
         self._items.append(entry)

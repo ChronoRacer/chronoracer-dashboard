@@ -23,6 +23,9 @@ from backend.channels.definitions import BY_KEY
 from backend.data_sources.racebox_service import bus_updates
 from backend.data_sources.sim.channels import CAR_KEYS, GPS_KEYS, SENSOR_KEYS
 from backend.gps.feed import WEEK_MS
+import logging
+
+log = logging.getLogger(__name__)
 
 MIN_HZ, MAX_HZ = 1, 2000
 DEFAULT_SENSOR_HZ, DEFAULT_GPS_HZ = 6, 25          # the Corolla's OBD polling, the RaceBox
@@ -92,7 +95,7 @@ class SimService:
                                                "via": "sim", "port": "", "ts": time.time()})
         self._thread = threading.Thread(target=self._run, name="SimThread", daemon=True)
         self._thread.start()
-        print(f"[sim] generator: czujniki {self.sensor_hz} Hz, GPS {self.gps_hz} Hz")
+        log.info(f"[sim] generator: czujniki {self.sensor_hz} Hz, GPS {self.gps_hz} Hz")
 
     def stop(self) -> None:
         self._running = False
@@ -144,6 +147,6 @@ class SimService:
                 due = min(self._next_sensor, self._next_gps)
                 self._sleep(max(0.0, min(due - self._clock(), 0.05)))
         except Exception as e:
-            print(f"[sim] generator error: {type(e).__name__}: {e}")
+            log.warning(f"[sim] generator error: {type(e).__name__}: {e}")
         finally:
             self._running = False

@@ -19,6 +19,9 @@ from backend.dash.ack_flash import AckFlash
 from backend.dash.inbox import Inbox
 from backend.dash.verdict import CALM
 from backend.viewmodels.levels import _TAKEOVER_BLOCKING_LEVELS
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class AlertsViewModel(QObject):
@@ -97,7 +100,7 @@ class AlertsViewModel(QObject):
                 self._ack_flash_active = False
                 self.takeoverAckFlashChanged.emit()
         except Exception as e:
-            print("Error updating alerts:", e)
+            log.error("Error updating alerts: %s", e)
 
     # ---------- VERDICT (top strip) ----------
     @Property(str, notify=verdictChanged)
