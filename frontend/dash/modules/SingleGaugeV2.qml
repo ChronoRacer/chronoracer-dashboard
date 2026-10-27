@@ -303,120 +303,13 @@ ModuleBase {
         Behavior on color { ColorAnimation { duration: 400 } }
     }
 
-    // ── Sensor selector menu ───────────────────────────────────────────────
-    Rectangle {
-        id: menuOverlay
-        anchors.fill: parent
-        color: "#0c0e14"
-        radius: 16
-        visible: root.menuActive
-
-        Item {
-            id: menuHdr
-            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-            height: 38
-            Rectangle {
-                id: mhBrand
-                anchors.left: parent.left; anchors.leftMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                width: 5; height: 17; color: "#E10600"
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1,-0.45,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
-            }
-            Text {
-                anchors.left: mhBrand.right; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "SELECT SENSOR"
-                color: "#FFFFFF"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 3
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left; anchors.leftMargin: 14
-                anchors.right: parent.right; anchors.rightMargin: 14
-                height: 2; color: "#181f2c"
-                Rectangle {
-                    height: parent.height; width: parent.width * 0.34
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: "#29ABE2" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                    SequentialAnimation on x {
-                        running: menuOverlay.visible; loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: parent.width - (parent.width * 0.34); duration: 2600; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 2600; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-        }
-        ListView {
-            anchors.top: menuHdr.bottom; anchors.topMargin: 8
-            anchors.left: parent.left; anchors.right: parent.right
-            anchors.bottom: menuHint.top; anchors.bottomMargin: 4
-            anchors.leftMargin: 6; anchors.rightMargin: 6
-            clip: true; spacing: 2
-            model: root.sensorProfiles
-            currentIndex: root.selectedProfileIndex
-            highlightFollowsCurrentItem: true
-            highlightMoveDuration: 160
-            highlightResizeDuration: 0
-            highlight: Item {
-                z: 0
-                Rectangle {
-                    anchors.fill: parent; radius: 8
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "#16334a" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-                Rectangle {
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    anchors.topMargin: 6; anchors.bottomMargin: 6
-                    width: 3; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: true; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0;  duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0.35; duration: 650; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-            delegate: Item {
-                required property int index
-                required property var modelData
-                width: ListView.view.width; height: 38
-                property bool current: index === root.selectedProfileIndex
-                Text {
-                    text: modelData.name; color: parent.current ? "#e8edf2" : "#3a4a5a"
-                    font.pixelSize: 12; font.bold: parent.current
-                    anchors.left: parent.left; anchors.leftMargin: 16
-                    anchors.verticalCenter: parent.verticalCenter
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                }
-                Text {
-                    text: root.liveText(modelData); color: parent.current ? "#e8edf2" : "#29506a"
-                    font.pixelSize: 11; font.family: "monospace"
-                    anchors.right: parent.right; anchors.rightMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        // Setting the index updates selectedSensorKey (see
-                        // onSelectedProfileIndexChanged), which Python captures on
-                        // save. There is no confirmGaugeSelection slot — calling it
-                        // threw a TypeError and aborted the selection.
-                        root.selectedProfileIndex = parent.index
-                    }
-                }
-            }
-        }
-        Text {
-            id: menuHint
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 8
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: "▲▼  NAVIGATE   ·   OK  CONFIRM"; color: "#26323e"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1
-        }
+    // The sensor picker (ChannelPicker.qml): the list is this car's channels.
+    ChannelPicker {
+        active: root.menuActive
+        items: root.sensorProfiles
+        currentIndex: root.selectedProfileIndex
+        values: root.values
+        onPicked: function (i) { root.selectedProfileIndex = i }
     }
 
     // ── Connections ────────────────────────────────────────────────────────

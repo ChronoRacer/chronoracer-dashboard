@@ -198,153 +198,22 @@ ModuleBase {
         }
     }
 
-    // === MENU OVERLAY (F1 style) ===
-    Rectangle {
-        id: menuOverlay
-        anchors.fill: parent
-        color: "#0a0e14"
-        visible: menuActive
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#0b1018" }
-                GradientStop { position: 1.0; color: "#11171f" }
-            }
-        }
-
-        Item {
-            id: menuHeader
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 40
-
-            Rectangle {
-                id: mhBrand
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                width: 5; height: 18; color: "#E10600"
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1,-0.45,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
-            }
-            Text {
-                anchors.left: mhBrand.right; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "CONFIGURE SENSORS"; color: "#FFFFFF"
-                font.pixelSize: 13; font.bold: true; font.letterSpacing: 3
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.right: parent.right; anchors.rightMargin: 12
-                height: 2; color: "#1e2a38"
-                Rectangle {
-                    height: parent.height; width: parent.width * 0.34
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: "#29ABE2" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                    SequentialAnimation on x {
-                        running: menuOverlay.visible; loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: parent.width - (parent.width * 0.34); duration: 2600; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 2600; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-        }
-
-        ListView {
-            id: slotList
-            anchors.top: menuHeader.bottom
-            anchors.topMargin: 6
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: menuHintBar.top
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 2
-            clip: true
-            model: 6
-            currentIndex: root.menuSlotIndex
-            highlightFollowsCurrentItem: true
-            highlightMoveDuration: 160
-            highlightResizeDuration: 0
-            highlight: Item {
-                z: 0
-                Rectangle {
-                    anchors.fill: parent; radius: 4
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "#16334a" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-                Rectangle {
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    width: 4; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: true; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0;  duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0.35; duration: 650; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-
-            delegate: Item {
-                required property int index
-                width: ListView.view.width
-                height: 42
-                property bool current: index === root.menuSlotIndex
-                property string currentKey: root.selectedSensors.length > index ? root.selectedSensors[index] : ""
-                property var sProf: root.profOf(currentKey)
-
-                Text {
-                    text: (index + 1).toString().padStart(2, "0")
-                    color: parent.current ? "#29ABE2" : "#2f3e4c"
-                    font.pixelSize: 11; font.bold: true; font.family: "monospace"
-                    anchors.left: parent.left; anchors.leftMargin: 16
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text: sProf ? sProf.name : currentKey
-                    color: parent.current ? "#FFFFFF" : "#5a6b7a"
-                    font.pixelSize: 14; font.bold: parent.current
-                    anchors.left: parent.left; anchors.leftMargin: 56
-                    anchors.verticalCenter: parent.verticalCenter
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                }
-                Row {
-                    anchors.right: parent.right; anchors.rightMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-                    Text { text: "\u25c0"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; visible: parent.parent.current }
-                    Text {
-                        // live reading of the sensor in this slot
-                        text: root.valueTextFor(currentKey)
-                        color: parent.parent.current ? "#e8edf2" : "#3a4a58"; font.pixelSize: 12; font.family: "monospace"
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                    Text { text: "\u25b6"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; visible: parent.parent.current }
-                }
-            }
-        }
-
-        Rectangle {
-            id: menuHintBar
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 24
-            color: "transparent"
-            Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: "#1e2a38" }
-            Text {
-                text: "\u25b2\u25bc  SLOT      \u25c0\u25b6  SENSOR      OK/CANCEL  CLOSE"
-                color: "#3a4a58"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 2
-                anchors.centerIn: parent
-            }
-        }
+    // The picker (ChannelPicker.qml) lists the six positions; ◀▶ steps the
+    // current one through this car's channels.
+    property var menuRows: selectedSensors.map(function (k) {
+        var p = profOf(k)
+        return { "key": k, "name": p ? p.name : String(k), "unit": p ? p.unit : "" }
+    })
+    ChannelPicker {
+        active: root.menuActive
+        title: "CONFIGURE SENSORS"
+        items: root.menuRows
+        currentIndex: root.menuSlotIndex
+        values: root.values
+        numbered: true
+        arrows: true
+        hint: "\u25b2\u25bc  SLOT      \u25c0\u25b6  SENSOR      OK/CANCEL  CLOSE"
+        onPicked: function (i) { root.menuSlotIndex = i }
     }
 
     Connections {

@@ -162,7 +162,10 @@ ma ich trzy z `Repeater`. Każdy moduł dziedziczy z `modules/ModuleBase.qml`, k
 `sectionIndex`, `menuActive`, `values` oraz obieg konfiguracji: moduł binduje `currentConfig`
 do swojego stanu (np. `{"sensorKey": ...}`), a baza zgłasza każdą zmianę do Pythona
 (`dash.set_slot_config`); w drugą stronę `applyRequested(cfg)` przychodzi przy załadowaniu i przy
-zmianie układu. Python nigdy nie czyta drzewa QML.
+zmianie układu. Python nigdy nie czyta drzewa QML. Menu modułu (wybór kanału po OK w edytorze
+układu) rysuje jeden komponent, `modules/ChannelPicker.qml`: nagłówek, lista wierszy z żywym
+odczytem, podpowiedź klawiszy; moduł daje mu tylko listę, bieżący indeks i ewentualnie własne
+kontrolki (komórki 1–4, TOP/BOTTOM, karty MIN/MAX) i odbiera `picked(index)`.
 
 Drugi, nowszy projekt zegarów („konsola”: 5 widoków, 7 modułów ze stylami, menu modułu w trzech
 krokach) jest w historii gita (`git show f5b3be8:archive/console/README.md`) i nie jest wpięty.

@@ -189,156 +189,43 @@ ModuleBase {
         }
     }
 
-    // ── Sensor-selector menu ──────────────────────────────────────────────────
-    Rectangle {
-        id: fgMenu
-        anchors.fill: parent
-        visible: root.menuActive
-        color: "#0a0e14"
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#0b1018" }
-                GradientStop { position: 1.0; color: "#11171f" }
-            }
-        }
-
-        // Header
-        Item {
-            id: menuHdr
-            anchors.top: parent.top
-            anchors.left: parent.left; anchors.right: parent.right
-            height: 36
-
-            Rectangle {
-                id: fgBrand
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                width: 5; height: 16; color: "#E10600"
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1,-0.45,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
-            }
-            Text {
-                anchors.left: fgBrand.right; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "GAUGE " + (root.menuCellIndex + 1) + " — SELECT SENSOR"
-                color: "#FFFFFF"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 2
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.right: parent.right; anchors.rightMargin: 12
-                height: 2; color: "#1e2a38"
-                Rectangle {
-                    height: parent.height; width: parent.width * 0.34
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: "#29ABE2" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                    SequentialAnimation on x {
-                        running: fgMenu.visible; loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: parent.width - (parent.width * 0.34); duration: 2600; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 2600; easing.type: Easing.InOutSine }
+    // The sensor picker (ChannelPicker.qml) for the cell chosen with ◀▶.
+    ChannelPicker {
+        active: root.menuActive
+        title: "GAUGE " + (root.menuCellIndex + 1) + " \u2014 SELECT SENSOR"
+        items: root.sensorProfilesList
+        currentIndex: root.profileIndexOf(root.selectedSensors[root.menuCellIndex])
+        values: root.values
+        hint: "\u25c0\u25b6  CELL      \u25b2\u25bc  SENSOR      OK/CANCEL  CLOSE"
+        extra: Component {
+            Row {
+                spacing: 6
+                Repeater {
+                    model: 4
+                    delegate: Rectangle {
+                        required property int index
+                        width: 26; height: 16; radius: 8
+                        color:        index === root.menuCellIndex ? "#29ABE2" : "#11171f"
+                        border.color: index === root.menuCellIndex ? "#29ABE2" : "#1e2a38"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text:  (parent.index + 1).toString()
+                            color: parent.index === root.menuCellIndex ? "#06121c" : "#566776"
+                            font.pixelSize: 9; font.bold: true
+                        }
                     }
                 }
             }
         }
+        onPicked: function (i) { root._assign(i) }
+    }
 
-        // Cell selector pills
-        Row {
-            id: cellPills
-            anchors.top: menuHdr.bottom; anchors.topMargin: 6
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 6
-
-            Repeater {
-                model: 4
-                delegate: Rectangle {
-                    required property int index
-                    width: 26; height: 16; radius: 8
-                    color:        index === root.menuCellIndex ? "#29ABE2" : "#11171f"
-                    border.color: index === root.menuCellIndex ? "#29ABE2" : "#1e2a38"
-                    border.width: 1
-                    Text {
-                        anchors.centerIn: parent
-                        text:  (parent.index + 1).toString()
-                        color: parent.index === root.menuCellIndex ? "#06121c" : "#566776"
-                        font.pixelSize: 9; font.bold: true
-                    }
-                }
-            }
-        }
-
-        ListView {
-            id: sensorMenuList
-            anchors.top: cellPills.bottom; anchors.topMargin: 6
-            anchors.left: parent.left; anchors.right: parent.right
-            anchors.bottom: menuHint.top
-            anchors.leftMargin: 8; anchors.rightMargin: 8
-            spacing: 2; clip: true
-            model: root.sensorProfilesList
-            currentIndex: root.profileIndexOf(root.selectedSensors[root.menuCellIndex])
-            highlightFollowsCurrentItem: true
-            highlightMoveDuration: 160
-            highlightResizeDuration: 0
-            highlight: Item {
-                z: 0
-                Rectangle {
-                    anchors.fill: parent; radius: 4
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "#16334a" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-                Rectangle {
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    width: 4; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: true; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0;  duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0.35; duration: 650; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-
-            delegate: Item {
-                required property int    index
-                required property var    modelData
-                width: ListView.view.width; height: 34
-                property bool current: index === sensorMenuList.currentIndex
-
-                Text {
-                    text:  modelData.name
-                    color: parent.current ? "#FFFFFF" : "#5a6b7a"
-                    font.pixelSize: 12; font.bold: parent.current
-                    anchors.left: parent.left; anchors.leftMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                }
-                Text {
-                    text:  root.liveText(modelData)
-                    color: parent.current ? "#e8edf2" : "#3a4a58"; font.pixelSize: 11; font.family: "monospace"
-                    anchors.right: parent.right; anchors.rightMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-        }
-
-        Rectangle {
-            id: menuHint
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left; anchors.right: parent.right
-            height: 22; color: "transparent"
-            Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: "#1e2a38" }
-            Text {
-                anchors.centerIn: parent
-                text: "◀▶  CELL      ▲▼  SENSOR      OK/CANCEL  CLOSE"
-                color: "#3a4a58"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1
-            }
-        }
+    // The picked row becomes the current cell's channel.
+    function _assign(i) {
+        var ns = root.selectedSensors.slice()
+        ns[root.menuCellIndex] = root.sensorProfilesList[i].key
+        root.selectedSensors = ns
     }
 
     // ── Button handling ───────────────────────────────────────────────────────
@@ -349,24 +236,12 @@ ModuleBase {
             if (dash.selectedSection !== root.sectionIndex) return
             if (dash.dashboardLevel !== 3 || !root.menuActive) return
 
-            if (btn === "Left") {
-                root.menuCellIndex = (root.menuCellIndex - 1 + 4) % 4
-                sensorMenuList.currentIndex = root.profileIndexOf(root.selectedSensors[root.menuCellIndex])
-            } else if (btn === "Right") {
-                root.menuCellIndex = (root.menuCellIndex + 1) % 4
-                sensorMenuList.currentIndex = root.profileIndexOf(root.selectedSensors[root.menuCellIndex])
-            } else if (btn === "Up") {
-                var ci = (sensorMenuList.currentIndex - 1 + root.sensorProfilesList.length) % root.sensorProfilesList.length
-                sensorMenuList.currentIndex = ci
-                var ns = root.selectedSensors.slice()
-                ns[root.menuCellIndex] = root.sensorProfilesList[ci].key
-                root.selectedSensors = ns
-            } else if (btn === "Down") {
-                var ci2 = (sensorMenuList.currentIndex + 1) % root.sensorProfilesList.length
-                sensorMenuList.currentIndex = ci2
-                var ns2 = root.selectedSensors.slice()
-                ns2[root.menuCellIndex] = root.sensorProfilesList[ci2].key
-                root.selectedSensors = ns2
+            var n = root.sensorProfilesList.length
+            if (btn === "Left")       root.menuCellIndex = (root.menuCellIndex - 1 + 4) % 4
+            else if (btn === "Right") root.menuCellIndex = (root.menuCellIndex + 1) % 4
+            else if (n > 0 && (btn === "Up" || btn === "Down")) {
+                var cur = root.profileIndexOf(root.selectedSensors[root.menuCellIndex])
+                root._assign((cur + (btn === "Up" ? -1 : 1) + n) % n)
             }
         }
 
