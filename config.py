@@ -43,9 +43,6 @@ POSITION_DECAY_SECS = 60
 DASH_SCREEN_NAME  = "HDMI-A-1"   # car-dash panel (WSH Waveshare-079, 1280x400)
 DASH_SCREEN_INDEX = 0
 
-# ── Logging ───────────────────────────────────────────────────────────────────
-LOG_DIR = "logs"
-
 # ── Lap timing from GPS (RaceBox) ─────────────────────────────────────────────
 GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossing triggers
 GPS_MIN_LAP_TIME       = 10.0   # seconds — shorter crossings ignored

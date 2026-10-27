@@ -17,7 +17,6 @@ from backend.viewmodels.connectivity import ConnectivityViewModel
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
 from backend.viewmodels.race_info import RaceInfoViewModel
-from backend.data_sources.replay_service import ReplayService
 from backend.kafka.kafka_service import KafkaTelemetryService
 import logging
 
@@ -199,7 +198,7 @@ def run(argv):
     # Chronoracer link (None when KAFKA_ENABLED=0: the dot stays off).
     connectivity = ConnectivityViewModel(kafka_service=kafka_service)
     connectivity.start()
-    gps = GpsViewModel(bus, replay_service=ReplayService(bus))
+    gps = GpsViewModel(bus)
     race_info = RaceInfoViewModel(race_timer, stint_timer, bus, state_dir=state_dir,
                                   fuel=lambda: dash.fuelMain,
                                   lap_times=lambda: gps.gpsLapTimes)

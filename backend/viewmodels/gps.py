@@ -1,18 +1,15 @@
-"""GPS position, lap timing and session replay for the driver dash.
+"""GPS position and lap timing for the driver dash.
 
 Exposed to QML as the `gps` context property. Fed by the sensor/gps_* and
-event/{gps_fix,lap_completed,sector_crossed,crossing_debug,replay_progress,
-replay_done,race_started} bus topics; bus callbacks run on producer threads and
+event/{gps_fix,lap_completed,sector_crossed,crossing_debug,race_started}
+bus topics; bus callbacks run on producer threads and
 are marshalled to the GUI thread before any signal is emitted.
 """
-import os
 import time
 
 from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, QMetaObject, Qt
 
-import config
 from backend.data_bus.telemetry_bus import TelemetryBus
-from backend.data_sources.replay_service import ReplayService
 import logging
 
 log = logging.getLogger(__name__)
@@ -24,13 +21,11 @@ class GpsViewModel(QObject):
     gpsFixChanged = Signal()
     gpsDataChanged = Signal()
     gpsExtChanged = Signal()
-    replayChanged = Signal()
     lapTimingChanged = Signal()
 
-    def __init__(self, bus: TelemetryBus, *, replay_service: "ReplayService | None" = None):
+    def __init__(self, bus: TelemetryBus):
         super().__init__()
         self._bus = bus
-        self._replay_service = replay_service
 
         # ── GPS state ────────────────────────────────────────────────────────
         self._currentLat  = 0.0
@@ -50,9 +45,6 @@ class GpsViewModel(QObject):
         self._gpsPredictedTime   = 0.0
         self._gpsTrackProgress   = 0.0
 
-        # ── Replay state ──────────────────────────────────────────────────────
-        self._replayActive   = False
-        self._replayProgress = 0.0
 
         # ── Lap timing state ─────────────────────────────────────────────────
         self._lapCount        = 0
@@ -73,8 +65,6 @@ class GpsViewModel(QObject):
         bus.subscribe("event/lap_completed",      self._on_lap_completed)
         bus.subscribe("event/sector_crossed",     self._on_sector_crossed)
         bus.subscribe("event/crossing_debug",     self._on_crossing_debug)
-        bus.subscribe("event/replay_progress",    self._on_replay_progress)
-        bus.subscribe("event/replay_done",        self._on_replay_done)
         bus.subscribe("event/race_started",       self._on_race_started)
 
         # Ticks the running lap time (split out of the old Dashboard.update_data tick).
@@ -148,14 +138,6 @@ class GpsViewModel(QObject):
     def gpsTrackProgress(self):
         return self._gpsTrackProgress
 
-    @Property(bool, notify=replayChanged)
-    def replayActive(self):
-        return self._replayActive
-
-    @Property(float, notify=replayChanged)
-    def replayProgress(self):
-        return self._replayProgress
-
     # ---------- LAP TIMING PROPERTIES ----------
     @Property(int, notify=lapTimingChanged)
     def lapCount(self):
@@ -185,66 +167,6 @@ class GpsViewModel(QObject):
     def gpsLastCrossings(self):
         return list(self._gpsLastCrossings)
 
-    # ---------- SESSION FILES / REPLAY ----------
-    @Slot(result="QVariantList")
-    def getSessionFiles(self) -> list:
-        """Return list of available session DB files from LOG_DIR."""
-        import glob as _glob
-        import sqlite3 as _sqlite3
-        result = []
-        pattern = os.path.join(config.LOG_DIR, "session_*.db")
-        for path in sorted(_glob.glob(pattern), reverse=True):
-            con = None
-            try:
-                con = _sqlite3.connect(path, check_same_thread=False)
-                cur = con.cursor()
-                cur.execute(
-                    "SELECT started_ts, ended_ts, car, track, driver, notes "
-                    "FROM sessions LIMIT 1"
-                )
-                row = cur.fetchone()
-                if row:
-                    result.append({
-                        "path":       path,
-                        "filename":   os.path.basename(path),
-                        "started_ts": float(row[0] or 0.0),
-                        "ended_ts":   float(row[1] or 0.0),
-                        "car":        str(row[2] or ""),
-                        "track":      str(row[3] or ""),
-                        "driver":     str(row[4] or ""),
-                        "notes":      str(row[5] or ""),
-                    })
-            except Exception:
-                pass
-            finally:
-                # A corrupt/partial session_*.db can make execute() raise before
-                # the old in-try close() ran, leaking a connection/FD per call.
-                if con is not None:
-                    try:
-                        con.close()
-                    except Exception:
-                        pass
-        return result
-
-    @Slot(str, float)
-    def startReplay(self, db_path: str, speed: float):
-        if self._replay_service is None:
-            return
-        ok = self._replay_service.load_and_play(db_path, speed)
-        if ok:
-            self._replayActive   = True
-            self._replayProgress = 0.0
-            QMetaObject.invokeMethod(self, "_emit_replay_changed", Qt.QueuedConnection)
-
-    @Slot()
-    def stopReplay(self):
-        if self._replay_service:
-            self._replay_service.stop()
-        self._replayActive   = False
-        self._replayProgress = 0.0
-        QMetaObject.invokeMethod(self, "_emit_replay_changed", Qt.QueuedConnection)
-
-    # ---------- GPS BUS CALLBACKS ----------
     def _on_gps_sensor(self, topic: str, data) -> None:
         try:
             val = float(data)
@@ -318,21 +240,6 @@ class GpsViewModel(QObject):
     @Slot()
     def _emit_gps_ext_changed(self):
         self.gpsExtChanged.emit()
-
-    @Slot()
-    def _emit_replay_changed(self):
-        self.replayChanged.emit()
-
-    def _on_replay_progress(self, topic: str, data) -> None:
-        if not isinstance(data, dict):
-            return
-        self._replayProgress = float(data.get("session_pct", 0.0))
-        QMetaObject.invokeMethod(self, "_emit_replay_changed", Qt.QueuedConnection)
-
-    def _on_replay_done(self, topic: str, data) -> None:
-        self._replayActive   = False
-        self._replayProgress = 1.0
-        QMetaObject.invokeMethod(self, "_emit_replay_changed", Qt.QueuedConnection)
 
     def _on_lap_completed(self, topic: str, data) -> None:
         if not isinstance(data, dict):
