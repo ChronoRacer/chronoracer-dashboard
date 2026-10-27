@@ -30,15 +30,6 @@ Rectangle {
 
     property bool _applying: false
 
-    // "12 °C", "—" without a fresh reading: the live column of a sensor picker.
-    function liveText(prof) {
-        if (!prof) return "—"
-        var v = values[prof.key]
-        if (v === undefined) return "—"
-        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-        return prof.unit ? s + " " + prof.unit : s
-    }
-
     // The slot's saved configuration ({} when the profile has none).
     function savedConfig() {
         if (!dashReady || sectionIndex < 0) return null
