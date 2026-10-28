@@ -22,6 +22,10 @@ aplikację uruchamia `start-dashboard.sh` z autostartu labwc; log w `app.log`. W
 wyłącza. Sekret Auth0 do Kafki: w `.env` `CAR_SA_KEY=/ścieżka/car-sa.json` (klucz konta serwisowego
 `chronoracer-car`, aplikacja sama czyta nim sekret z Secret Managera przy starcie, ponawia gdy nie ma
 sieci) albo wprost `OKTA_CLIENT_SECRET=...` (laptop).
+Restart całości (pętla startowa + aplikacja, z nowym `.env` i kodem): `./restart-dashboard.sh`
+(działa też przez SSH; flagi jak w `start-dashboard.sh`). Zapis lokalny (`drives.db`, `obd_full_log.csv`,
+`sesja_*.csv`) jest domyślnie wyłączony; włącza go w `.env` `DRIVE_STORE_ENABLED=1`, `CSV_LOG_ENABLED=1`,
+`RAW_SAMPLE_LOG=1`.
 
 ## Testy i lint
 
