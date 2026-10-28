@@ -88,3 +88,27 @@ def test_dash_listens_to_no_remote_setting():
 def test_limits_port_needs_only_the_registry():
     from backend.app.dashboard_ports import RegistryLimitsPort
     assert list(inspect.signature(RegistryLimitsPort.__init__).parameters) == ["self", "registry"]
+
+
+# ── RaceInfo / race & stint timers ───────────────────────────────────────────
+@pytest.mark.parametrize("name", ["backend.viewmodels.race_info", "backend.stint.timers", "backend.timing.parse"])
+def test_race_info_modules_do_not_exist(name):
+    _gone(name)
+
+
+def test_race_info_module_is_not_in_the_registry():
+    from backend.dash.modules import MODULES, CYCLE_ORDER, module_id_for_file
+    assert all(m["name"] != "wyscig" and m["id"] != 7 for m in MODULES)
+    assert 7 not in CYCLE_ORDER
+    assert module_id_for_file("RaceInfo.qml") == 0
+    assert not (ROOT / "frontend" / "dash" / "modules" / "RaceInfo.qml").exists()
+
+
+def test_no_race_info_context_property():
+    from backend.app.bootstrap import context_properties
+    assert "race_info" not in inspect.signature(context_properties).parameters
+
+
+def test_state_dir_lists_no_timer_files():
+    from backend.app.state_dir import STATE_FILES
+    assert "race_config.json" not in STATE_FILES and "timer_state.json" not in STATE_FILES

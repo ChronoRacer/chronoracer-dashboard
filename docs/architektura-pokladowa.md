@@ -140,7 +140,7 @@ frontend/
   dash/
     DashView.qml             zegary: 3 sekcje + alarmy i flagi — Jazda/Wyścig i edycja układu
     modules/                 kafelki do slotów: SingleGauge (okrągły zegar), SingleGaugeV2,
-                             TwoSlot, FourGauges (4 kafle), SixData, TirePressure, RaceInfo, MapSlot
+                             TwoSlot, FourGauges (4 kafle), SixData, TirePressure, MapSlot
   menu/
     MenuView.qml             menu główne: strona + dialog + toast nad nią
     components/              części tylko MenuView: Header, HintBar, Toast, ConfirmDialog, MessageDialog
@@ -153,7 +153,7 @@ Drzewo = zależności: komponent leży obok podfolderu z tym, z czego się skła
 pojawia się na tym poziomie, na którym coś jest wspólne. Moduły QML (`qmldir`): `common`,
 `dash`, `menu`; części importowane katalogiem (`import "components"`).
 Kontekst QML: `dash` (zegary i sloty), `alerts` (alarmy, flagi, skrzynka), `gps` (pozycja,
-okrążenia), `raceInfo` (czasy wyścigu z pit-wallu), `connectivity` (Wi-Fi i łącze z boksem,
+okrążenia), `connectivity` (Wi-Fi i łącze z boksem,
 sonda w osobnym wątku), `menu` (stan menu, `backend/menu/bridge.py`), `timing` (pasek okrążeń,
 `backend/app/timing_bridge.py`).
 
@@ -182,9 +182,9 @@ startuje samo: żaden tryb, żaden zapis sesji, pomiar okrążeń rozbrojony. Ź
 (OBD, RaceBox) łączą się od razu — to nie tryb.
 
 ```
-klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")      pit-wall ─► przycisk ─┐
-                                 ▼  (wątek GUI)                                                   │
-                     MenuBridge ─► Navigator ─► route() ─► ekran na wierzchu ◄───────────────────┘
+klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")
+                                 ▼  (wątek GUI)
+                     MenuBridge ─► Navigator ─► route() ─► ekran na wierzchu
                                     stos ekranów (Python)      │ zależy tylko od kontraktów:
                                                                ├─ Mode (DriveMode / RaceMode)
                                                                │    ├─ SessionManager ─► SessionRecorder[]: DriveStore, RawSampleRecorder
@@ -194,8 +194,7 @@ klawiatura ─► InputSource ─► akcje ("Up", "OK", "text:a", "config:+1")  
 ```
 
 - **Ekrany w Pythonie** (`backend/menu/` szkielet, `backend/screens/` ekrany aplikacji): każdy
-  ekran ma stan i obsługę klawiszy, a QML (`frontend/menu/`) rysuje tylko słownik `view()`. Testy bez Qt;
-  ten sam stan idzie do lustra pit-wallu (`display_state.ui.menu`).
+  ekran ma stan i obsługę klawiszy, a QML (`frontend/menu/`) rysuje tylko słownik `view()`. Testy bez Qt.
 - **Tryb = tylko jazda**: w Jeździe i Wyścigu klawisze zmieniają układ (↑↓, 7/9, cyfry 1–8),
   potwierdzają alarm (OK/ESC, gdy jest) albo pytają o koniec (ESC bez alarmu, +). Edycja zegarów jest
   wyłącznie w Ustawienia › Układy zegarów (`Dashboard.set_editable`).
@@ -244,7 +243,6 @@ Trzy katalogi, trzy cykle życia. Kod (`backend/`, `frontend/`) niczego w sobie 
 | katalog | co | kto zapisuje | w git |
 |---|---|---|---|
 | `config.py` | ustawienia sprzętu i infrastruktury (ekran, CAN, RaceBox, Kafka), nadpisywane zmiennymi środowiska | programista | tak |
-| `config/` | `controls_policy.json`: kto może zmieniać które ustawienie (auto / pit-wall) | mechanik, pit-wall | tak |
 | `cars/` | `<auto>.json`: profil auta — źródła danych i domyślne limity kanałów | programista | tak |
 | `state/` | wszystko, co aplikacja zapisuje w trakcie pracy (poniżej) | aplikacja | nie (`.gitignore`) |
 
@@ -253,12 +251,10 @@ Zawartość `state/` (`backend/app/state_dir.py`, `STATE_FILES`):
 | plik | co | moduł |
 |---|---|---|
 | `driver_profiles.json` | profile kierowców i układy ekranu; kopie `.pre-v2` / `.pre-v3` sprzed migracji | `backend/dash/driver_manager.py` |
-| `car_limits.json` | progi ostrzeżeń i alarmów zmienione z ekranu lub zdalnie, nakładane na `cars/<auto>.json` | `backend/cars/profile.py` |
+| `car_limits.json` | progi ostrzeżeń i alarmów zmienione z ekranu (Ustawienia › Progi), nakładane na `cars/<auto>.json` | `backend/cars/profile.py` |
 | `car_selection.json` | auto wybrane w menu | `backend/cars/selection.py` |
-| `race_config.json` | start wyścigu, korekta, cele dla kierowcy; czytany na żywo | `backend/viewmodels/race_info.py` |
 | `ui_settings.json` | ustawienia ekranu auta: tryb nocny (Ustawienia › Tryb nocny przyciemnia cały ekran) | `backend/dash/ui_settings.py` |
-| `timer_state.json` | stan zegarów wyścigu i stintu do odtworzenia po awarii | `backend/stint/timers.py` |
-| `inbox.json` | skrzynka wiadomości z pit-wallu | `backend/dash/inbox.py` |
+| `inbox.json` | skrzynka flag i wiadomości dla kierowcy (dziś bez nadawcy, patrz ⑥) | `backend/dash/inbox.py` |
 | `sensor_profiles.json` | wycofany 2026-10-06; przy starcie migrowany raz do `car_limits.json` i przemianowany na `.migrated` | `backend/channels/registry.py` |
 
 Katalog wskazuje `STATE_DIR` w `config.py` (domyślnie `state/`, względem korzenia repo; może być
@@ -297,39 +293,14 @@ Klawiatura czyta klawisze bezpośrednio z `/dev/input`, ze **wszystkich** podł�
 | prawy Alt + a c e l n o s x z | ą ć ę ł ń ó ś ź ż |
 | Backspace | w polu tekstowym usuwa znak; poza nim Cancel |
 
-## Ustawienia i akcje: `backend/controls/controls.py`
+## Ustawienia z menu
 
-Każde ustawienie i każda akcja, którą auto przyjmuje (widok, tryb nocny, układ ekranu, profil
-kierowcy, flagi i wiadomości, czasy wyścigu i stintu, cele dla kierowcy…), jest zadeklarowana raz,
-w tabeli `CONTROLS`: nazwa, aliasy, sprawdzenie wartości, dokąd ją dostarczyć, opis dla menu.
-
-Wszystko wchodzi jednym punktem, bez względu na źródło:
-```python
-controls.apply("layout", "+1", source="local")    # klawiatura w aucie
-controls.apply("layout", "+1", source="remote")   # komenda z pit-wallu
-```
-`apply` rozpoznaje nazwę, sprawdza politykę dla źródła (`config/controls_policy.json`), sprawdza wartość,
-dostarcza ją (zdarzenie na busie albo komunikat na ekranie) i ogłasza zmianę (`control/applied`,
-dla każdego, kto chce je odsyłać na zewnątrz). Nigdy nie rzuca wyjątku: zwraca wynik z powodem
-(`ok`, `unknown`, `bad_source`, `invalid`, `not_allowed`, `busy`, `rate_limited`, `error`), który trafia do
-potwierdzenia.
-
-Zabezpieczenia:
-- komendy zdalne: najwyżej 20 na sekundę, liczone zegarem monotonicznym (cofnięcie zegara systemowego
-  niczego nie blokuje); flagi, zjazd i wiadomości nigdy nie są ograniczane;
-- zmiany ciężkie dla ekranu (układ, profil, zapis układu, tryb nocny, widok) wymagają odstępu między
-  komendami zdalnymi; zmiany z samego auta nie są ograniczane;
-- **strażnicy** u odbiorcy odrzucają od razu to, czego ekran nie przyjmie (np. zmiana układu przy
-  otwartym menu → `busy`, nieistniejący układ albo profil → `invalid`);
-- układ jest zgłaszany na zewnątrz dopiero po faktycznej zmianie, z numerem pokazanego układu;
-- informacje okresowe z pit-wallu (czas wyścigu, pozycja, czasy okrążeń) nie trafiają do logu ani
-  z powrotem na zewnątrz.
-
-**Polityka** (`config/controls_policy.json`) mówi, kto może zmieniać co: `local` (auto) i `remote`
-(pit-wall), `true`/`false`. Brak pliku albo wpisu oznacza „wolno z obu stron”. Zmiana polityki nie
-wymaga programowania.
-
-**Nowe ustawienie** = jeden wpis w `CONTROLS` (i jego obsługa u odbiorcy zdarzenia).
+Każde ustawienie kierowcy przechodzi przez port (`backend/app/ports.py`) do swojego właściciela,
+bez pośrednika: progi kanałów → `ChannelRegistry.set_limit` (zapis do `state/car_limits.json`,
+zegary i alarmy odświeżają się przez `registry.on_change`), układ ekranu → `DashViewModel.apply_layout_action`
+(także z klawiszy ↑↓ i cyfr w trybie jazdy; odrzucany przy otwartym menu), tryb nocny → `DashViewModel.set_night`
+(`state/ui_settings.json`), profile i układy → `DriverManager`. Zdalnych ustawień nie ma: Chronoracer
+nie ma kanału serwer → auto (patrz ⑥).
 
 ## ⑤ Zapis lokalny
 
@@ -402,8 +373,13 @@ Broker musi ogłaszać adres osiągalny z Pi (`KAFKA_ADVERTISED_LISTENERS` z IP 
 Pełny projekt symulatora (wirtualny kierowca po torze, panel w przeglądarce laptopa, awarie):
 `docs/specs/2026-10-22-symulator-design.md`.
 
-Komend z pit-wallu dziś nic nie dowozi: `backend/controls/` przyjmuje je ze źródłem `remote`,
-ale nie ma dziś transportu, który by je dowoził.
+Kanału serwer → auto nie ma i kod go nie udaje. Zostały tylko mechanizmy po stronie kierowcy,
+które kiedyś taki kanał mógłby zasilać: flagi i wiadomości na ekranie (`OverlayManager.push_flag`,
+`PRIORITY_FLAG`), ich skrzynka (`backend/dash/inbox.py`), potwierdzenie OK z migotaniem
+(`ack_flash.py`) i ekran „Wiadomość do boksu” (`event/driver_message`, dziś bez odbiorcy).
+Usunięte 2026-10-28, bo nie miały ani nadawcy, ani odbiorcy: lustro ekranu `event/display_state`
+z zdalnym przyciskiem, `backend/controls/` z polityką local/remote, moduł „Wyścig” z timerami
+wyścigu i stintu (`backend/stint/`), werdykt z historią wykresów.
 
 ## Uruchamianie w aucie
 
@@ -438,17 +414,16 @@ menu i układy — https://claude.ai/artifact/2kHpvUc88r9U5bJj9QoJhb.
 
 ## Struktura `backend/`
 
-Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka/`, `stint/`, `dash/`).
+Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka/`, `dash/`).
 
 | Katalog | Co tam jest |
 |---|---|
 | `config.py` (korzeń repo) | ustawienia startowe: adresy sprzętu, włączniki (`RACEBOX_ENABLED`, `KAFKA_ENABLED`, …), dane Kafki. Czyta go tylko `main.py` |
 | `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py`) |
-| `backend/controls/` | ustawienia i akcje z uprawnieniami local/remote oraz trasowanie komend pit-wallu (`controls.py`) |
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, symulator |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
 | `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, diagnostyki i zapisu |
-| `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `state/car_limits.json` |
+| `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu w `state/car_limits.json` |
 | `backend/recording/` | zapis lokalny: baza sesji (SQLite), surowy CSV sesji, log CSV trendu |
 | `backend/tracks/` | tory: model (bramki a→b, linia środka), geometria, format pliku `electra-track`, repozytorium SQLite z migracją starej bazy, źródła torów (pendrive), nagrywanie toru przejazdem |
 | `backend/gps/` | próbki GPS (`GpsSample`) i ich rozsyłanie (`GpsFeed`) — wspólne dla torów i pomiaru okrążeń |
@@ -458,9 +433,8 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/menu/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |
 | `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
 | `backend/app/` | `bootstrap.py` (start), `wiring.py` (złożenie menu), porty do zegarów, `TimingBridge`, status menu, restart, logowanie, sonda Wi-Fi |
-| `backend/viewmodels/` | obiekty dla QML: `dash` (sloty, układy, profile), `alerts`, `gps`, `race_info`, `connectivity` |
+| `backend/viewmodels/` | obiekty dla QML: `dash` (sloty, układy, profile), `alerts`, `gps`, `connectivity` |
 | `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
-| `backend/stint/` | timery wyścigu i stintu (pit-wall) |
 | `backend/dash/` | to, co widzi kierowca: overlaye, inbox, moduły slotów i reguły ich menu (`module_menu.py`), profile kierowców, czcionki, tryb nocny |
 
 Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.

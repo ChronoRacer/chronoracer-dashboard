@@ -1,7 +1,7 @@
 """
 Car-side UI settings (currently just night mode) persisted to ui_settings.json
-in the state directory next to the other runtime JSON files (race_config.json,
-driver_profiles.json, ...; backend/app/state_dir.py). Device-local, not in git.
+in the state directory next to the other runtime JSON files (driver_profiles.json,
+...; backend/app/state_dir.py). Device-local, not in git.
 """
 
 import json

@@ -42,7 +42,7 @@ LAYOUTS = [
                 {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}},
                 {"module": 2, "config": {"sensorKey": "coolant_temp", "style": 2}}]),
     # The "Default" layout most profiles in the car have: one gauge, race info, four gauges.
-    ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 7, "config": {}},
+    ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 2, "config": {"sensorKey": "speed"}},
                   {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}}]),
 ]
 
@@ -95,7 +95,6 @@ def main(argv=None):
     from backend.viewmodels.alerts import AlertsViewModel
     from backend.viewmodels.dash import DashViewModel
     from backend.viewmodels.gps import GpsViewModel
-    from backend.viewmodels.race_info import RaceInfoViewModel
     from backend.app.timing_bridge import TimingBridge
     from backend.app.wiring import build_menu
     from backend.cars.catalog import CarCatalog
@@ -108,7 +107,6 @@ def main(argv=None):
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.racebox_service import RaceBoxService
     from backend.data_sources.toyota_poll_service import poll_channels
-    from backend.stint.timers import RaceTimer, StintTimer
     from backend.recording.drive_store import DriveStore
     from backend.sessions.model import SessionInfo
     from backend.menu.bridge import MenuBridge
@@ -136,9 +134,6 @@ def main(argv=None):
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning)
     gps = GpsViewModel(bus)
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(work),
-                                  fuel=lambda: dash.fuelMain,
-                                  lap_times=lambda: gps.gpsLapTimes)
 
     # ── demo data: older sessions, the pendrive, tracks ──────────────────────
     db = work / "obd_logs" / "drives.db"
@@ -191,8 +186,7 @@ def main(argv=None):
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=menu_bridge, timing=timing).items():
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing).items():
         ctx.setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     win = engine.rootObjects()[0]
@@ -311,7 +305,7 @@ def main(argv=None):
         drive_gps(pts[:int(len(pts) * 0.45)], 30.0)
         shot("wyscig_okrazenia", "po 2 okrążeniach: okrążenie 3, ostatnie/najlepsze, delta, sektory")
         press("text:4")
-        shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” (moduł informacji wyścigowych) pod paskiem")
+        shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” pod paskiem")
         press("Menu")
         shot("wyscig_zakonczyc", "+ albo ESC: pytanie o koniec wyścigu")
         press("Left", "OK")

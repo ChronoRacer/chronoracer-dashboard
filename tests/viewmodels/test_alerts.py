@@ -39,13 +39,6 @@ def test_expired_overlay_takeover_is_still_dismissed_by_ok(alerts):
     assert vm.consume_button("OK") is True
     assert vm.takeoverState["state"] == "acked"
 
-def test_race_clear_from_the_pit_wall_clears_the_inbox(alerts):
-    bus, vm, _, _, qapp = alerts
-    vm._inbox.add_incoming("t1", "pit", "Box")
-    bus.publish("event/inbox_clear", {})
-    for _ in range(3): qapp.processEvents()
-    assert vm.inbox == []
-
 def test_inbox_file_path_can_be_given(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))

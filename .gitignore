@@ -13,7 +13,7 @@ venv/
 
 # ── Runtime state (device-local) ──────────────────────────────────────────
 # Everything the app writes while it runs — driver profiles, limits, car
-# choice, race config, timers, inbox and their backups (backend/app/state_dir.py).
+# choice, inbox and their backups (backend/app/state_dir.py).
 state/
 *.db
 *.db-shm

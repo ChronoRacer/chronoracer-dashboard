@@ -1,7 +1,6 @@
 """
 state/ — the one directory for every file the app writes while it runs:
-driver profiles, the driver's car choice and threshold edits, race config,
-timer state, the inbox. Device state, not in git (.gitignore: state/).
+driver profiles, the driver's car choice and threshold edits, the inbox. Device state, not in git (.gitignore: state/).
 config.STATE_DIR names it (relative to the repo root, or absolute).
 
 Shipped configuration edited by people lives elsewhere: config/ (who may
@@ -23,9 +22,7 @@ STATE_FILES = (
     "driver_profiles.json",   # backend/dash/driver_manager.py
     "car_limits.json",        # backend/cars/profile.py
     "car_selection.json",     # backend/cars/selection.py
-    "race_config.json",       # backend/viewmodels/race_info.py
     "ui_settings.json",       # backend/dash/ui_settings.py
-    "timer_state.json",       # backend/stint/timers.py
     "inbox.json",             # backend/dash/inbox.py
     "sensor_profiles.json",   # retired; migrated once by backend/channels/registry.py
 )
@@ -33,6 +30,7 @@ STATE_FILES = (
 # Backups and leftovers the app made next to those files.
 _LEGACY_GLOBS = (
     "driver_profiles.json.pre-v*", "driver_profiles.json.bak*",
+    "race_config.json", "timer_state.json",            # retired 2026-10-28 with the RaceInfo module
     "sensor_profiles.json.migrated", "sensor_profiles.json.bak*",
 )
 

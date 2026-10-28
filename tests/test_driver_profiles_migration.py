@@ -28,7 +28,8 @@ def test_numeric_sensors_become_keys(tmp_repo):
 
 def test_default_profile_after_migration_uses_new_ids(tmp_repo):
     m = _mgr(tmp_repo)
-    assert [s["module"] for s in m.get_slot_configs("Default")] == [1, 7, 4]
+    # the v1 centre panel was the retired race-info module: it becomes Nadzór
+    assert [s["module"] for s in m.get_slot_configs("Default")] == [1, 1, 4]
 
 def test_migration_is_idempotent(tmp_repo):
     _mgr(tmp_repo)
@@ -73,7 +74,7 @@ def test_new_file_is_created_at_current_version(tmp_repo):
     DriverManager()
     data = json.loads((tmp_repo / "driver_profiles.json").read_text())
     assert data["version"] == 3
-    assert [s["module"] for s in _DEFAULT_SLOTS] == [1, 7, 4]
+    assert [s["module"] for s in _DEFAULT_SLOTS] == [1, 2, 4]
 
 
 # M2: if the pre-v2 backup copy can't be written, the destructive on-disk
@@ -98,7 +99,8 @@ def test_backup_failure_skips_on_disk_migration(tmp_repo, monkeypatch):
 
     # In-memory data is migrated for this session, and flagged as such.
     assert m._migrated_in_memory is True
-    assert [s["module"] for s in m.get_slot_configs("Default")] == [1, 7, 4]
+    # the v1 centre panel was the retired race-info module: it becomes Nadzór
+    assert [s["module"] for s in m.get_slot_configs("Default")] == [1, 1, 4]
 
 
 def test_profiles_file_path_can_be_given_and_backups_sit_next_to_it(tmp_repo):

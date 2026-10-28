@@ -10,12 +10,10 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
-from backend.stint.timers import RaceTimer, StintTimer
 from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.connectivity import ConnectivityViewModel
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
-from backend.viewmodels.race_info import RaceInfoViewModel
 from backend.kafka.kafka_service import KafkaTelemetryService
 import logging
 
@@ -43,12 +41,11 @@ def _clear_qt_location_cache():
 _service_cleanup = None
 
 
-def context_properties(*, dash, alerts, gps, race_info, menu, timing, connectivity=None):
+def context_properties(*, dash, alerts, gps, menu, timing, connectivity=None):
     """The names QML reads the view models and bridges by. `connectivity`
     (the Wi-Fi and link dots) is optional: the render tools leave it out and
     the dash shows the dots off."""
-    out = {"dash": dash, "alerts": alerts, "gps": gps, "raceInfo": race_info,
-           "menu": menu, "timing": timing}
+    out = {"dash": dash, "alerts": alerts, "gps": gps, "menu": menu, "timing": timing}
     if connectivity is not None:
         out["connectivity"] = connectivity
     return out
@@ -82,9 +79,6 @@ def run(argv):
     state_dir = prepare_state_dir(ROOT, config.STATE_DIR)
 
     driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
-    timer_state = state_path(state_dir, "timer_state.json")
-    race_timer = RaceTimer(bus, state_file=timer_state)
-    stint_timer = StintTimer(bus, state_file=timer_state)
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
     kafka_service = None
@@ -173,7 +167,6 @@ def run(argv):
     # own timer, i.e. once `dash` exists and the event loop runs. The None guards
     # cover a timer tick that lands between the constructors.
     dash = None
-    race_info = None
     alerts = AlertsViewModel(bus, state_store, overlay_manager, registry,
                              dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
                              active_profile=lambda: dash.activeProfileName if dash is not None else "",
@@ -189,9 +182,6 @@ def run(argv):
     connectivity = ConnectivityViewModel(kafka_service=kafka_service)
     connectivity.start()
     gps = GpsViewModel(bus)
-    race_info = RaceInfoViewModel(race_timer, stint_timer, bus, state_dir=state_dir,
-                                  fuel=lambda: dash.fuelMain,
-                                  lap_times=lambda: gps.gpsLapTimes)
     # The app menu: main menu, drive/race modes, tracks, car, sessions,
     # settings (backend/app/wiring.py). Starts on the main menu; nothing runs
     # or records until the driver enters a mode.
@@ -211,8 +201,7 @@ def run(argv):
 
     # Register context properties before loading any QML
     engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=menu_bridge, timing=timing_bridge,
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing_bridge,
                                         connectivity=connectivity).items():
         engine.rootContext().setContextProperty(name, obj)
 

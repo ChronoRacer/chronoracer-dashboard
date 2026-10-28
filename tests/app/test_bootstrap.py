@@ -26,7 +26,6 @@ from backend.tracks.model import Gate, Track
 from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
-from backend.viewmodels.race_info import RaceInfoViewModel
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
@@ -141,19 +140,16 @@ def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
     from PySide6.QtQml import QQmlApplicationEngine, QQmlExpression
     from PySide6.QtQuick import QQuickWindow  # noqa: F401
     from backend.app.timing_bridge import TimingBridge
-    from backend.stint.timers import RaceTimer, StintTimer
     from backend.menu.bridge import MenuBridge
     menu, drives, con, dash, alerts = app
     bus = dash._bus
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(tmp_repo))
     gps = GpsViewModel(bus)
     bridge, timing = MenuBridge(menu.navigator), TimingBridge(bus)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=bridge, timing=timing).items():
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=bridge, timing=timing).items():
         engine.rootContext().setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     assert engine.rootObjects(), "frontend/DashWindow.qml did not load"

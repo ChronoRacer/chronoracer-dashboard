@@ -1,15 +1,14 @@
 """Alarms, pit-wall flags, the takeover and the driver's message inbox.
 
 Exposed to QML as the `alerts` context property. Fed by OverlayManager (sensor
-alarms and pit-wall flags, polled every 42 ms by tick()), the StateStore and
-the event/inbox_clear bus topic (marshalled to the GUI thread). It knows nothing of the dash itself: the dash's level and the
+alarms and pit-wall flags, polled every 42 ms by tick()) and the StateStore. It knows nothing of the dash itself: the dash's level and the
 active driver come in as callables, and the dash reaches it the same way
 (consume_button, recall_warning, ...).
 """
 import time
 from typing import Callable
 
-from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, QMetaObject, Qt
+from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer
 
 from backend.dash.ack_flash import AckFlash
 from backend.dash.inbox import Inbox
@@ -56,11 +55,6 @@ class AlertsViewModel(QObject):
         # (see there), not a new one.
         self._ack_flash = AckFlash()
         self._ack_flash_active = False
-
-        # RaceInfoViewModel has no direct reference to the inbox, so a race_clear
-        # command (see RaceInfoViewModel._on_race_cmd) reaches it via the bus
-        # instead — marshalled to the GUI thread (see _on_inbox_clear).
-        bus.subscribe("event/inbox_clear", self._on_inbox_clear)
 
         # Alarm/flag polling (split out of the old Dashboard.update_data tick).
         self.timer = QTimer()
@@ -187,11 +181,6 @@ class AlertsViewModel(QObject):
     def clear_inbox(self):
         self._inbox.clear()
         self.inboxChanged.emit()
-
-    def _on_inbox_clear(self, topic, data):
-        """Bus callback (pit-wall link thread) for the pit wall's race-clear command:
-        wipe the driver message inbox. Marshalled to the GUI thread."""
-        QMetaObject.invokeMethod(self, "clear_inbox", Qt.QueuedConnection)
 
     def check_warnings(self):
         overlays = self._overlay_manager.get_active_overlays()

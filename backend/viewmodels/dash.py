@@ -218,7 +218,7 @@ class DashViewModel(QObject):
     def selectedModuleHasMenu(self):
         """Whether OK on the currently selected slot opens a module menu at
         all — False for a single-style module with no positions
-        (Opony/Wyścig). The rail says so instead of the press doing nothing
+        (Opony). The rail says so instead of the press doing nothing
         unexplained."""
         if not 0 <= self._selectedSection < _N_SECTIONS:
             return True
@@ -431,7 +431,7 @@ class DashViewModel(QObject):
         """The open module's menu telling Python which of the three levels
         it is now showing, plus its own shape (`first_level` — level 1 is
         skipped for a single-style module; `has_positions` — False for
-        Opony/Wyścig, which have no channels). Called on every level change
+        Opony, which have no channels). Called on every level change
         and on every fresh open, from the module's own render step, so
         handle_button's LEVEL_GAUGE_MENU branch can decide whether a press
         ends the flow (gauge_menu_should_close) without duplicating the
@@ -553,7 +553,7 @@ class DashViewModel(QObject):
             # — and makes it from the level that was on screen when the
             # button went down (snapshotted above, before the emit): Cancel
             # on the first shown level, or OK on a module with nothing
-            # deeper than that level (Opony/Wyścig have no channels).
+            # deeper than that level (Opony have no channels).
             if gauge_menu_should_close(button, menu_level, menu_first, menu_has_positions):
                 self._gaugeMenuActive[self._selectedSection] = False
                 self.gaugeMenuActiveChanged.emit()
