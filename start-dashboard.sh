@@ -19,8 +19,10 @@ if pgrep -f "venv/bin/python -u main.py" > /dev/null 2>&1; then
 fi
 
 # Settings that stay out of the repo (gitignored .env next to this script):
-# OKTA_CLIENT_SECRET for the Chronoracer uplink, optionally KAFKA_ENABLED=1
-# to send by default. Lines are plain NAME=value.
+# CAR_SA_KEY=/path/to/car-sa.json (the car service account key: the app reads
+# the Auth0 client secret from Secret Manager with it) or OKTA_CLIENT_SECRET
+# itself; optionally KAFKA_ENABLED=1 to send by default. Lines are plain
+# NAME=value.
 if [ -f .env ]; then
     set -a
     . ./.env

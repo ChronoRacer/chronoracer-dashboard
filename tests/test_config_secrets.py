@@ -49,3 +49,20 @@ def test_no_secret_anywhere_is_empty_not_an_error(monkeypatch, reload_config):
     monkeypatch.setitem(sys.modules, "backend.secrets_local", None)
     monkeypatch.setitem(sys.modules, "secrets_local", None)
     assert reload_config().KAFKA_OAUTH_CLIENT_SECRET == ""
+
+
+# ── The car service account key: the secret read from Secret Manager instead ─
+
+def test_car_sa_key_path_comes_from_the_environment(monkeypatch, reload_config):
+    monkeypatch.setenv("CAR_SA_KEY", "/home/pi/.config/chronoracer/car-sa.json")
+    assert reload_config().CAR_SA_KEY == "/home/pi/.config/chronoracer/car-sa.json"
+
+
+def test_car_sa_key_defaults_to_unset(monkeypatch, reload_config):
+    monkeypatch.delenv("CAR_SA_KEY", raising=False)
+    cfg = reload_config()
+    assert cfg.CAR_SA_KEY == ""
+    # Contract values from chronoracer/infra/contract/names.json.
+    assert cfg.GCP_PROJECT == "chronoracer"
+    assert cfg.OKTA_SECRET_NAME == "chronoracer-okta-oauth"
+    assert cfg.KAFKA_SECRET_RETRY_S == 30.0
