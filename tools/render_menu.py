@@ -40,7 +40,7 @@ def build_arg_parser():
 
 
 SAMPLE_VALUES = {"rpm": 3420.0, "speed": 112.0, "coolant_temp": 92.0, "oil_temp": 101.0,
-                 "fuel_litres": 31.4, "hv_battery_soc": 61.0, "intake_temp": 24.0, "throttle": 38.0,
+                 "fuel_l": 31.4, "hv_battery_soc": 61.0, "intake_temp": 24.0, "throttle": 38.0,
                  "accel_pedal": 46.0, "steering_angle": -12.5, "accel_lat": 3.1, "accel_long": 1.2,
                  "battery_voltage": 14.1, "ambient_temp": 15.0, "engine_load": 52.0}
 

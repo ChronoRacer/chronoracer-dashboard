@@ -24,10 +24,10 @@ def test_symulator_profile_is_listed_and_not_hidden():
 def _status(fresh: bool, fix: bool = True) -> dict:
     now = 1000.0
     age = 1.0 if fresh else 60.0
-    stamps = {"speed": now - age, "gps_latitude": now - age}
+    stamps = {"speed": now - age, "gps_lat": now - age}
     sample = GpsSample(t=1.0, lat=50.0, lon=20.0, fix=fix, sats=14)
     status = AppStatus("Symulator (biurko)", lambda: sample, lambda: stamps,
-                       {"speed": "sim", "gps_latitude": "sim"}, lambda: [], clock=lambda: now)
+                       {"speed": "sim", "gps_lat": "sim"}, lambda: [], clock=lambda: now)
     return status.status()
 
 

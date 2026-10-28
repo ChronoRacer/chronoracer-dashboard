@@ -92,10 +92,10 @@ def test_symulator_profile_is_listed_and_not_hidden():
 
 def _status(fresh: bool, fix=True):
     now = 1000.0
-    stamps = {"speed": now - (1.0 if fresh else 60.0), "gps_latitude": now - (1.0 if fresh else 60.0)}
+    stamps = {"speed": now - (1.0 if fresh else 60.0), "gps_lat": now - (1.0 if fresh else 60.0)}
     sample = GpsSample(t=1.0, lat=50.0, lon=20.0, fix=fix, sats=14)
     st = AppStatus("Symulator (biurko)", lambda: sample, lambda: stamps,
-                   {"speed": "sim", "gps_latitude": "sim"}, lambda: [], clock=lambda: now)
+                   {"speed": "sim", "gps_lat": "sim"}, lambda: [], clock=lambda: now)
     return st.status()
 
 def test_both_role_counts_as_obd_and_gps():
@@ -329,7 +329,7 @@ def test_time_to_finish():
   - `TIMING_KEYS: frozenset` (the five), `SENSOR_KEYS: tuple[str, ...]` (CHANNELS order minus TIMING_KEYS; 60), `GPS_KEYS: frozenset` (the 8 `gps_*` in SENSOR_KEYS), `FAST_KEYS: frozenset`, `SLOW_KEYS: frozenset` (`SENSOR_KEYS − FAST − GPS`).
   - Constants: `WHEELBASE_M = 2.7`, `STEER_RATIO = 14.0`, `TRACK_WIDTH_M = 1.5`, `AMBIENT_C = 22.0`, `FUEL_START_L = 40.0`, `FUEL_L_PER_100KM = 12.0`, `TANK_L = 45.0`.
   - `fast_values(st: DriverState) -> dict[str, float]` with exactly `FAST_KEYS` = `speed, wheel_speed_fl/fr/rl/rr, accel_long, accel_lat, steering_angle, accel_pedal, throttle, engine_load, brake_pressure, brake_pressure_raw, brake_pressure_raw_b, brake_switch, rpm, clutch_switch`. Rules: `speed = v·3.6`; outer wheels `speed·(1 + κ·TRACK_WIDTH/2)`, inner `(1 − …)` (left turn: right wheels outer), fronts `×1.005`; `accel_lat = v²·κ`; `steering_angle = degrees(κ·WHEELBASE)·STEER_RATIO`; accelerating (`a_long ≥ −0.3`): `pedal = clamp(100·(0.15·v/V_MAX + a_long/A_ACC), 0, 100)`, `throttle = 0.9·pedal`, `engine_load = pedal`, brakes 0; braking: pedal/throttle/load 0, `b = clamp(−a_long/A_DEC, 0, 1)`, `brake_pressure = 150·b`, `brake_pressure_raw = brake_pressure_raw_b = 100·b`, `brake_switch = 1`; `rpm`: accelerating `1100 + 25·speed`, else `max(0, 900 + 10·speed)`, `0` when `speed < 20` and not accelerating, clamp 0–6500; `clutch_switch = 0`. Paused/pit: all zeros except `rpm = 0`.
-  - `class SlowState(ambient_c=AMBIENT_C, rng=None)` with `step(dt, st, fast) -> dict[str, float]` returning exactly `SLOW_KEYS`, first-order approach `x += (target − x)·dt/τ` with the spec's targets and τ (load = pedal/100, braking = brake_pressure/150), fuel from `st.distance_m`, SOC from pedal/brake, random-walk channels bounded to `BY_KEY[key]["min"/"max"]` (±2 % of range per second), `fuel_level = fuel_litres / TANK_L · 100`.
+  - `class SlowState(ambient_c=AMBIENT_C, rng=None)` with `step(dt, st, fast) -> dict[str, float]` returning exactly `SLOW_KEYS`, first-order approach `x += (target − x)·dt/τ` with the spec's targets and τ (load = pedal/100, braking = brake_pressure/150), fuel from `st.distance_m`, SOC from pedal/brake, random-walk channels bounded to `BY_KEY[key]["min"/"max"]` (±2 % of range per second), `fuel_level = fuel_l / TANK_L · 100`.
   - `gps_message(st, itow_ms: int, fix: bool) -> dict` — the decoded-RaceBox shape `bus_updates` reads: `fix` 3/0, `sats` 14/3, `pdop` 0.9/9.9, `lat, lon, speed_kmh, heading_deg, alt_m=300.0, itow_ms, hacc_m=1.0`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -371,15 +371,15 @@ def test_slow_state_warms_up_and_burns_fuel():
     for i in range(6000):                     # 10 minutes at 0.1 s
         last = s.step(0.1, st(dist=i * 3.0), f)
     assert 85.0 <= last["coolant_temp"] <= 101.0 and last["oil_temp"] > 80.0
-    assert last["fuel_litres"] < C.FUEL_START_L and last["fuel_level"] == pytest.approx(last["fuel_litres"] / C.TANK_L * 100)
+    assert last["fuel_l"] < C.FUEL_START_L and last["fuel_level"] == pytest.approx(last["fuel_l"] / C.TANK_L * 100)
     assert 40.0 <= last["hv_battery_soc"] <= 80.0 and 0.7 <= last["lambda"] <= 1.3
 
 def test_gps_message_feeds_bus_updates():
     ups = dict(bus_updates(C.gps_message(st(), itow_ms=40_000, fix=True)))
-    assert ups["sensor/gps_latitude"] == 50.0 and ups["sensor/gps_fix_quality"] == 3.0
+    assert ups["sensor/gps_lat"] == 50.0 and ups["sensor/gps_fix_quality"] == 3.0
     assert ups["event/gps_sample"]["itow_ms"] == 40_000 and ups["event/gps_sample"]["fix"] is True
     down = dict(bus_updates(C.gps_message(st(), itow_ms=40_040, fix=False)))
-    assert "sensor/gps_latitude" not in down and down["sensor/gps_fix_quality"] == 0.0
+    assert "sensor/gps_lat" not in down and down["sensor/gps_fix_quality"] == 0.0
     assert down["event/gps_sample"]["fix"] is False
 ```
 
@@ -579,7 +579,7 @@ def test_overrides_and_faults_reach_the_bus():
     run(clock, svc, 1.0)
     assert all(d == 114.0 for t, d in got if t == "sensor/coolant_temp") and not any(t == "sensor/speed" for t, _ in got)
     got.clear(); svc.start_gps_loss(2.0); run(clock, svc, 1.0)
-    assert not any(t == "sensor/gps_latitude" for t, _ in got)
+    assert not any(t == "sensor/gps_lat" for t, _ in got)
     assert all(d["fix"] is False for t, d in got if t == "event/gps_sample")
     got.clear(); svc.start_obd_silence(2.0); run(clock, svc, 1.0)
     assert not any(t == "sensor/coolant_temp" for t, _ in got)

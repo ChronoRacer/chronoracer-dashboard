@@ -194,14 +194,14 @@ def _msg(**overrides):
 def test_bus_updates_no_fix_omits_position_but_keeps_diagnostics():
     updates = dict(bus_updates(_msg(fix=0)))
 
-    assert "sensor/gps_latitude" not in updates
+    assert "sensor/gps_lat" not in updates
     assert "sensor/gps_longitude" not in updates
     assert "sensor/gps_speed" not in updates
     assert "sensor/gps_heading" not in updates
-    assert "sensor/gps_altitude" not in updates
+    assert "sensor/gps_alt" not in updates
 
     assert updates["sensor/gps_sats"] == 5.0
-    assert updates["sensor/gps_hdop"] == 2.5
+    assert updates["sensor/gps_pdop"] == 2.5
     assert updates["event/gps_fix"] == {
         "fix": False, "quality": 0, "sats": 5, "hdop": 2.5,
     }
@@ -213,13 +213,13 @@ def test_bus_updates_3d_fix_publishes_everything():
         speed_kmh=87.3, heading_deg=45.0, pdop=1.2,
     )))
 
-    assert updates["sensor/gps_latitude"] == 51.5
+    assert updates["sensor/gps_lat"] == 51.5
     assert updates["sensor/gps_longitude"] == 20.25
     assert updates["sensor/gps_speed"] == 87.3
     assert updates["sensor/gps_heading"] == 45.0
-    assert updates["sensor/gps_altitude"] == 150.0
+    assert updates["sensor/gps_alt"] == 150.0
     assert updates["sensor/gps_sats"] == 11.0
-    assert updates["sensor/gps_hdop"] == 1.2
+    assert updates["sensor/gps_pdop"] == 1.2
     assert updates["event/gps_fix"] == {
         "fix": True, "quality": 2, "sats": 11, "hdop": 1.2,
     }
@@ -228,7 +228,7 @@ def test_bus_updates_3d_fix_publishes_everything():
 def test_bus_updates_2d_fix_has_position_and_quality_one():
     updates = dict(bus_updates(_msg(fix=2, sats=6)))
 
-    assert "sensor/gps_latitude" in updates
+    assert "sensor/gps_lat" in updates
     assert updates["event/gps_fix"]["fix"] is True
     assert updates["event/gps_fix"]["quality"] == 1
 
@@ -363,8 +363,8 @@ def test_bus_updates_gps_sample_types_from_a_decoded_frame():
 def test_bus_updates_existing_topics_unchanged_by_the_sample():
     topics = [t for t, _ in bus_updates(_msg(fix=3))]
     assert topics[:-1] == [
-        "sensor/gps_latitude", "sensor/gps_longitude", "sensor/gps_speed",
-        "sensor/gps_heading", "sensor/gps_altitude", "sensor/gps_sats",
-        "sensor/gps_hdop", "sensor/gps_fix_quality", "event/gps_fix",
+        "sensor/gps_lat", "sensor/gps_longitude", "sensor/gps_speed",
+        "sensor/gps_heading", "sensor/gps_alt", "sensor/gps_sats",
+        "sensor/gps_pdop", "sensor/gps_fix_quality", "event/gps_fix",
     ]
     assert topics[-1] == "event/gps_sample"

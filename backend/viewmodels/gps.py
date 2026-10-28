@@ -173,7 +173,7 @@ class GpsViewModel(QObject):
             return
         key = topic[len("sensor/"):]
         changed_lat = changed_lon = changed_data = changed_ext = False
-        if key == "gps_latitude":
+        if key == "gps_lat":
             if val != self._currentLat:
                 self._currentLat = val
                 changed_lat = True
@@ -185,9 +185,9 @@ class GpsViewModel(QObject):
             self._gpsSpeed = val;             changed_data = True
         elif key == "gps_heading":
             self._gpsHeading = val;           changed_data = True
-        elif key == "gps_altitude":
+        elif key == "gps_alt":
             self._gpsAltitude = val;          changed_data = True
-        elif key == "gps_hdop":
+        elif key == "gps_pdop":
             self._gpsHdop = val;              changed_ext = True
         elif key == "gps_lap_distance":
             self._gpsLapDistance = val;       changed_ext = True

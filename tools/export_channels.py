@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 export_channels.py — the Corolla's measurements as JSON (docs/corolla_channels.json),
-the template for data sent on to an analysis server: per sensor a name (max 12
-ASCII chars), unit, range and what it is. Built from the code (poll tables,
-channel descriptions) plus the notes in META, so the file can't drift from what
-the app reads — tests/test_export_channels.py checks it. META also keeps how
+the template for data sent on to an analysis server: per sensor a name (the
+channel's kafka_id, the same key the Kafka producer sends it under), unit,
+range and what it is. Built from the code (poll tables, channel definitions)
+plus the notes in META, so the file can't drift from what the app reads or
+sends — tests/test_export_channels.py checks it. META also keeps how
 each value is decoded and how sure we are (for the docs, not in the JSON).
 
     ./venv/bin/python tools/export_channels.py            # rewrite the JSON
@@ -62,7 +63,7 @@ META = {
     "intake_temp": ("Temperatura powietrza w dolocie.", "bajt 0 − 40 °C", "pewne", ""),
     "throttle": ("Otwarcie przepustnicy (ustawia sterownik, nie kierowca).", "bajt 0 × 100 / 255 %", "pewne", ""),
     "engine_load": ("Obciążenie silnika spalinowego.", "bajt 0 × 100 / 255 %", "pewne", "0 gdy silnik stoi"),
-    "air_flow": ("Przepływ powietrza do silnika (MAF).", "bajty 0–1 (u16) / 100 g/s", "pewne", ""),
+    "maf": ("Przepływ powietrza do silnika (MAF).", "bajty 0–1 (u16) / 100 g/s", "pewne", ""),
     "ignition_timing": ("Wyprzedzenie zapłonu.", "bajt 0 / 2 − 64 °", "pewne", "diagnostyka"),
     "fuel_trim_short": ("Korekta paliwa krótkoterminowa.", "(bajt 0 − 128) × 100 / 128 %", "pewne", "diagnostyka"),
     "fuel_trim_long": ("Korekta paliwa długoterminowa.", "(bajt 0 − 128) × 100 / 128 %", "pewne", "diagnostyka"),
@@ -74,36 +75,21 @@ META = {
     "battery_voltage": ("Napięcie instalacji 12 V.", "bajty 0–1 (u16) / 1000 V", "pewne", ""),
     "ambient_temp": ("Temperatura na zewnątrz.", "bajt 0 − 40 °C", "pewne",
                      "brana ze sterownika hybrydy — sterownik silnika podaje ~34 °C zamiast 15"),
-    "fuel_litres": ("Paliwo w baku.", "bajty 0–1 (u16) / 100 L, średnia z ostatnich 10 odczytów (~pół minuty)",
+    "fuel_l": ("Paliwo w baku.", "bajty 0–1 (u16) / 100 L, średnia z ostatnich 10 odczytów (~pół minuty)",
                     "pewne", "tankowanie 2026-10-06: 9,0 → 45,1 L po zatankowaniu 36 L; faluje ±5 L w jeździe"),
 }
 
 
-# Name on the wire: at most 12 ASCII characters, unique.
-NAMES = {
-    "steering_angle": "steer_angle", "brake_pressure_raw": "brake_prs", "brake_pressure_raw_b": "brake_prs_b",
-    "wheel_speed_fr": "wheel_fr", "wheel_speed_fl": "wheel_fl", "wheel_speed_rr": "wheel_rr",
-    "wheel_speed_rl": "wheel_rl", "accel_long": "accel_long", "accel_lat": "accel_lat",
-    "accel_pedal": "accel_pedal", "speed": "speed", "rpm": "rpm", "steering_torque_raw": "steer_torque", "hv_battery_soc": "hv_soc", "coolant_temp": "coolant_temp",
-    "oil_temp": "oil_temp", "intake_temp": "intake_temp", "throttle": "throttle",
-    "engine_load": "engine_load", "air_flow": "maf", "ignition_timing": "ign_timing",
-    "fuel_trim_short": "stft", "fuel_trim_long": "ltft", "lambda_target": "lambda_cmd",
-    "lambda": "lambda", "o2_current": "o2_current", "baro_pressure": "baro",
-    "battery_voltage": "batt_volt", "ambient_temp": "ambient_temp", "fuel_litres": "fuel_l",
-    "gps_latitude": "gps_lat", "gps_longitude": "gps_lon", "gps_speed": "gps_speed",
-    "gps_heading": "gps_heading", "gps_altitude": "gps_alt", "gps_sats": "gps_sats",
-    "gps_hdop": "gps_pdop", "gps_fix_quality": "gps_fix",
-}
 
 # GPS (RaceBox Mini, ~25 Hz): range and description (unit from the channel description).
 GPS = {
-    "gps_latitude": (-90, 90, "Szerokość geograficzna (WGS84); tylko przy fixie."),
+    "gps_lat": (-90, 90, "Szerokość geograficzna (WGS84); tylko przy fixie."),
     "gps_longitude": (-180, 180, "Długość geograficzna (WGS84); tylko przy fixie."),
     "gps_speed": (0, 300, "Prędkość nad ziemią z GPS; tylko przy fixie."),
     "gps_heading": (0, 360, "Kierunek jazdy z GPS, 0 = północ, zgodnie z zegarem; tylko przy fixie."),
-    "gps_altitude": (-500, 9000, "Wysokość nad poziomem morza; tylko przy fixie."),
+    "gps_alt": (-500, 9000, "Wysokość nad poziomem morza; tylko przy fixie."),
     "gps_sats": (0, 40, "Liczba satelitów użytych do pozycji."),
-    "gps_hdop": (0, 99.99, "PDOP: rozrzut satelitów na niebie, im mniej tym dokładniej (poniżej 2 dobrze)."),
+    "gps_pdop": (0, 99.99, "PDOP: rozrzut satelitów na niebie, im mniej tym dokładniej (poniżej 2 dobrze)."),
     "gps_fix_quality": (0, 3, "Jakość pozycji: 0 brak, 2 = 2D, 3 = 3D (pełna)."),
 }
 
@@ -117,12 +103,12 @@ def build() -> dict:
             dec.reset()
         for k in keys:
             d = BY_KEY[k]
-            rows.append({"name": NAMES[k], "unit": d["unit"], "min": d["min"], "max": d["max"],
+            rows.append({"name": BY_KEY[k]["kafka_id"], "unit": d["unit"], "min": d["min"], "max": d["max"],
                          "description": META[k][0]})
     from backend.data_sources.racebox_service import RaceBoxService
     for k in sorted(RaceBoxService.channels(None), key=list(GPS).index):
         lo, hi, desc = GPS[k]
-        rows.append({"name": NAMES[k], "unit": BY_KEY[k]["unit"], "min": lo, "max": hi, "description": desc})
+        rows.append({"name": BY_KEY[k]["kafka_id"], "unit": BY_KEY[k]["unit"], "min": lo, "max": hi, "description": desc})
     return {"car": "Toyota Corolla 2.0 Hybrid 2023", "sensors": rows}
 
 
