@@ -17,7 +17,6 @@ from backend.cars.profile import load_profile
 from backend.cars.selection import JsonCarSelection
 from backend.channels.registry import ChannelRegistry
 from backend.controls.controls import build_control_center
-from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -53,12 +52,12 @@ def app(qapp, tmp_repo):
     registry = ChannelRegistry(car, poll_channels())
     overlay = OverlayManager(bus, registry.thresholds())
     dm = DriverManager(bus)
-    store, charts = StateStore(bus), ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, charts, registry,
+    store = StateStore(bus)
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
                              active_profile=lambda: dash.activeProfileName,
                              request_display_publish=lambda: dash._schedule_display_publish())
-    dash = DashViewModel(bus, store, overlay, dm, charts, registry=registry,
+    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
@@ -202,7 +201,7 @@ def test_dash_writes_ui_settings_to_the_given_path(qapp, tmp_repo):
     p = tmp_repo / "state" / "ui_settings.json"
     p.parent.mkdir()
     dash = DashViewModel(bus, StateStore(bus), overlay, DriverManager(path=str(tmp_repo / "state" / "driver_profiles.json")),
-                         ChartDataService(bus), registry=registry, ui_settings_path=str(p))
+                         registry=registry, ui_settings_path=str(p))
     dash.set_night(True)
     assert p.is_file() and not (tmp_repo / "ui_settings.json").exists()
     assert (tmp_repo / "state" / "driver_profiles.json").is_file()

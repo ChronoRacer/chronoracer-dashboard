@@ -7,7 +7,6 @@ import pytest
 
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
-from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
 from backend.dash.modules import CYCLE_ORDER
 from backend.dash.overlay_manager import OverlayManager
@@ -28,7 +27,7 @@ def dash(qapp, tmp_repo):
     clock = [1000.0]
     store = StateStore(bus, clock=lambda: clock[0])
     dm = DriverManager(bus)
-    d = DashViewModel(bus, store, OverlayManager(bus, registry.thresholds()), dm, ChartDataService(bus),
+    d = DashViewModel(bus, store, OverlayManager(bus, registry.thresholds()), dm,
                       registry=registry)
     return d, dm, bus, clock
 
@@ -122,7 +121,7 @@ def test_saved_slots_the_registry_cannot_name_fall_back_to_module_one(qapp, tmp_
     bus = TelemetryBus()
     dm = DriverManager(bus)
     dm.add_config(None, "Stare", [{"module": 99, "config": {}}, {"module": "x"}, {}])
-    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, {}), dm, ChartDataService(bus))
+    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, {}), dm)
     assert d.sectionModuleIds == [1, 1, 1]
     assert all(s["config"] == {} for s in d.slotConfigs)
 

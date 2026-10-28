@@ -13,7 +13,6 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
-from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -78,8 +77,8 @@ def _load(qapp, tmp_repo, module, configs):
     dm.add_config(None, "Test", [{"module": mid, "config": c} for c in configs])
     car = load_profile("corolla_hev", root=str(FRONTEND.parent), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay, store, charts = OverlayManager(bus, registry.thresholds()), StateStore(bus), ChartDataService(bus)
-    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry)
+    overlay, store = OverlayManager(bus, registry.thresholds()), StateStore(bus)
+    d = DashViewModel(bus, store, overlay, dm, registry=registry)
     engine = QQmlEngine()
     engine.rootContext().setContextProperty("dash", d)
     d.gps = GpsViewModel(bus)   # MapSlot.qml reads the `gps` context property

@@ -1,5 +1,5 @@
 """How long a channel's last reading still counts as live — shared by the
-dash (value freshness, the pit-stop detector's speed) and the alerts' verdict."""
+dash (value freshness)."""
 
 # A sensor counts as "no reading" (dash shows "—") until its bus key has been
 # received, and again once it stops updating for this long. TPMS sensors only

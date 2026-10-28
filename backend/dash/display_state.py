@@ -3,7 +3,7 @@ event/display_state (for a pit-wall mirror). Pulled out of
 DashViewModel._build_display_state so it can be unit tested without a QML engine.
 
 The legacy keys (driver/configIndex/.../availableConfigs) are the original
-pit-wall-mirror contract, unchanged. The Konsola fields (mode/view/verdict/
+pit-wall-mirror contract, unchanged. The Konsola fields (mode/view/
 takeover/night/cycleOrder/moduleRegistry) were added for the console UI,
 now retired (in git history: commit f5b3be8, archive/console/); a mirror
 of it would render from them
@@ -14,7 +14,7 @@ from backend.dash.modules import module_by_id
 
 
 def build_display_state(*, driver, config_index, config_name, level, selected_section, seq, ts, gauge_menu, ui,
-                         slots, available_profiles, available_configs, view, verdict, takeover, night,
+                         slots, available_profiles, available_configs, view, takeover, night,
                          module_registry, cycle_order) -> dict:
     """Full snapshot of what the driver dash is currently showing, so the
     server can reconstruct the layout exactly: active driver, active config,
@@ -68,7 +68,6 @@ def build_display_state(*, driver, config_index, config_name, level, selected_se
         # ── Konsola fields ───────────────────────────────────────────────
         "mode":            "console",
         "view":            view,
-        "verdict":         {"level": verdict.get("level"), "text": verdict.get("text")},
         "takeover":        takeover,   # None, or {id, kind, text, state}
         "night":           night,
         "cycleOrder":       list(cycle_order),

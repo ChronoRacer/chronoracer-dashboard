@@ -1,9 +1,7 @@
 import pathlib
-import time
 import pytest
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
-from backend.dash.chart_service import ChartDataService
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
@@ -19,7 +17,7 @@ def alerts(qapp, tmp_repo):
     registry = ChannelRegistry(car, poll_channels())
     overlay = OverlayManager(bus, registry.thresholds())
     published = []
-    vm = AlertsViewModel(bus, StateStore(bus), overlay, ChartDataService(bus), registry,
+    vm = AlertsViewModel(bus, StateStore(bus), overlay, registry,
                          request_display_publish=lambda: published.append(1))
     return bus, vm, overlay, published, qapp
 
@@ -52,11 +50,10 @@ def test_race_clear_from_the_pit_wall_clears_the_inbox(alerts):
 
 def test_alert_changes_ask_the_dash_to_republish(alerts):
     _, vm, overlay, published, _ = alerts
-    vm.tick()                                        # verdict settles at calm: nothing to republish
+    vm.tick()                                        # nothing changed: nothing to republish
     assert published == []
-    vm._verdict_last_ts = time.time()                # verdict "just ran": the tick below stays inside its 0.5 s
     overlay.push_flag("pit", "Box now", source="admin")
-    vm.tick()                                        # the verdict waits out its 0.5 s
+    vm.tick()
     assert published == [1]
 
 
@@ -67,7 +64,7 @@ def test_inbox_file_path_can_be_given(qapp, tmp_repo):
     p = tmp_repo / "state" / "inbox.json"
     p.parent.mkdir()
     vm = AlertsViewModel(bus, StateStore(bus), OverlayManager(bus, registry.thresholds()),
-                         ChartDataService(bus), registry, inbox_path=str(p))
+                         registry, inbox_path=str(p))
     vm._inbox.add_incoming("f1", "pit", "Box", ts=1.0)
     assert p.is_file()
     assert not (tmp_repo / "inbox.json").exists()

@@ -1,7 +1,7 @@
 """
 registry.py — the one list every consumer uses: channel descriptions
 (definitions.py) + this car's limits (CarProfile) + what the running sources
-publish. Dash menus, alarms, the status-strip verdict, diagnostics, the drive
+publish. Dash menus, alarms, diagnostics, the drive
 store and the uplink all read from here.
 """
 import json
@@ -53,7 +53,7 @@ class ChannelRegistry:
 
     @staticmethod
     def _threshold(e: dict) -> dict:
-        # One shape for every reader: the verdict / ETA code (label, direction)
+        # One shape for every reader: the ETA code (label, direction)
         # and OverlayManager (displayName, alarmDirection).
         return {"label": e["name"], "displayName": e["name"], "unit": e["unit"],
                 "min": e["min"], "max": e["max"], "direction": e["alarmDirection"],
@@ -65,8 +65,7 @@ class ChannelRegistry:
         return self._threshold(e) if e else None
 
     def thresholds(self) -> dict:
-        """Channels of this car that have at least one threshold — alarms and
-        the status-strip verdict."""
+        """Channels of this car that have at least one threshold — alarms."""
         return {e["key"]: self._threshold(e) for e in self.entries()
                 if any(e[f] is not None for f in _FIELDS)}
 

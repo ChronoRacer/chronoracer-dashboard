@@ -10,7 +10,6 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
-from backend.dash.chart_service import ChartDataService
 from backend.stint.timers import RaceTimer, StintTimer
 from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.connectivity import ConnectivityViewModel
@@ -88,7 +87,6 @@ def run(argv):
     controls = build_control_center(bus, overlay_manager.push_flag, os.path.join(
         ROOT, config.CONTROLS_POLICY_PATH))
     driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
-    chart_service = ChartDataService(bus)
     timer_state = state_path(state_dir, "timer_state.json")
     race_timer = RaceTimer(bus, state_file=timer_state)
     stint_timer = StintTimer(bus, state_file=timer_state)
@@ -175,18 +173,18 @@ def run(argv):
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
-    # Alarms, flags, the takeover, the inbox and the verdict. Built before the
+    # Alarms, flags, the takeover and the inbox. Built before the
     # dash it reads from: its lambdas only run from DashViewModel methods or its
     # own timer, i.e. once `dash` exists and the event loop runs. The None guards
     # cover a timer tick that lands between the constructors.
     dash = None
     race_info = None
-    alerts = AlertsViewModel(bus, state_store, overlay_manager, chart_service, registry,
+    alerts = AlertsViewModel(bus, state_store, overlay_manager, registry,
                              dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
                              active_profile=lambda: dash.activeProfileName if dash is not None else "",
                              request_display_publish=lambda: dash._schedule_display_publish() if dash is not None else None,
                              inbox_path=state_path(state_dir, "inbox.json"))
-    dash = DashViewModel(bus, state_store, overlay_manager, driver_manager, chart_service,
+    dash = DashViewModel(bus, state_store, overlay_manager, driver_manager,
                          registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,

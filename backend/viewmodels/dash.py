@@ -4,7 +4,7 @@ and the event/display_state mirror for the pit wall. The Wi-Fi and the
 Chronoracer link dots are ConnectivityViewModel's (connectivity.py).
 
 Exposed to QML as the `dash` context property. Alarms, flags, the takeover,
-the inbox and the verdict are AlertsViewModel's (backend/viewmodels/alerts.py);
+and the inbox are AlertsViewModel's (backend/viewmodels/alerts.py);
 what the dash needs of them is handed in as callables, so view models never
 import each other.
 """
@@ -16,7 +16,6 @@ from PySide6.QtCore import (QObject, Property, Signal, Slot,
 
 from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
                                   registry_for_qml)
-from backend.dash.verdict import CALM
 from backend.dash.module_menu import (gauge_menu_should_close,
                                       menu_payload, module_menu_available, MENU_LEVEL_POSITION)
 # Aliased: the DashViewModel slot below is also called menu_action (QML calls
@@ -30,7 +29,6 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
-from backend.dash.chart_service import ChartDataService
 from backend.viewmodels.levels import LEVEL_NORMAL, LEVEL_SECTION, LEVEL_GAUGE_MENU
 import logging
 
@@ -104,13 +102,12 @@ class DashViewModel(QObject):
         state_store: StateStore,
         overlay_manager: OverlayManager,
         driver_manager: DriverManager,
-        chart_service: ChartDataService,
         registry=None,
         *,
         consume_button=lambda b: False,
         recall_warning_pending=lambda: False,
         recall_warning=lambda: None,
-        alerts_snapshot=lambda: {"verdict": {"level": "calm", "text": CALM, "key": None}, "takeover": None},
+        alerts_snapshot=lambda: {"takeover": None},
         ui_settings_path: str = UI_SETTINGS_FILE,
     ):
         super().__init__()
@@ -120,13 +117,12 @@ class DashViewModel(QObject):
             from backend.channels.registry import ChannelRegistry
             registry = ChannelRegistry(CarProfile("none", {}, os.devnull), set())
         # The channels this car has, their scales and limits — menus, alarms,
-        # verdict, diagnostics (backend/channels/registry.py).
+        # diagnostics (backend/channels/registry.py).
         self._registry = registry
         self._state_store = state_store
         self._overlay_manager = overlay_manager
         self._driver_manager = driver_manager
-        self._chart_service = chart_service
-        # Alarms, flags, the takeover, the inbox and the verdict live in
+        # Alarms, flags, the takeover and the inbox live in
         # AlertsViewModel (backend/viewmodels/alerts.py); main() hands in what
         # the dash needs of them.
         self._consume_button = consume_button
@@ -373,16 +369,6 @@ class DashViewModel(QObject):
                 self.valuesChanged.emit()
         except Exception as e:
             log.error("Error updating sensors: %s", e)
-
-    @Slot(str, float, int, result="QVariantList")
-    def getChartDataWindowed(self, sensor_key: str, window_secs: float, n_points: int = 200):
-        """Last `window_secs` of data as [[x_offset_secs, value], ...] where
-        x_offset 0 = window start (now - window_secs) and ≈window_secs = newest."""
-        return self._chart_service.get_chart_data_windowed(sensor_key, window_secs, n_points)
-
-    @Slot(str, float, result="QVariantMap")
-    def channelStats(self, key: str, window_secs: float):
-        return self._chart_service.stats(key, window_secs) or {}
 
     # ---------- DRIVER PROFILES ----------
     @Property("QVariantList", notify=driverProfilesChanged)
@@ -657,7 +643,6 @@ class DashViewModel(QObject):
             available_profiles=self._driver_manager.get_profiles(),       # valid profile names the server may switch to
             available_configs=[c.get("name", "") for c in configs],       # active driver's layout config names
             view="overview",                      # the console's views are archived; the key stays for the mirror
-            verdict=snap["verdict"],
             takeover=snap["takeover"],
             night=self._nightMode,
             module_registry=registry_for_qml(),

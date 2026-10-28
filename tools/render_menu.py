@@ -66,7 +66,6 @@ def _render_window(args, state, width, height):
     from backend.viewmodels.race_info import RaceInfoViewModel
     from backend.cars.profile import load_profile
     from backend.channels.registry import ChannelRegistry
-    from backend.dash.chart_service import ChartDataService
     from backend.dash.driver_manager import DriverManager
     from backend.dash.overlay_manager import OverlayManager
     from backend.data_bus.state_store import StateStore
@@ -78,12 +77,12 @@ def _render_window(args, state, width, height):
     store = StateStore(bus)
     car = load_profile("corolla_hev", root=str(REPO), limits_path="car_limits.json")
     registry = ChannelRegistry(car, poll_channels())
-    overlay, dm, chart_service = OverlayManager(bus, registry.thresholds()), DriverManager(bus), ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, chart_service, registry,
+    overlay, dm = OverlayManager(bus, registry.thresholds()), DriverManager(bus)
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
                              active_profile=lambda: dash.activeProfileName,
                              request_display_publish=lambda: dash._schedule_display_publish())
-    dash = DashViewModel(bus, store, overlay, dm, chart_service, registry=registry,
+    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
