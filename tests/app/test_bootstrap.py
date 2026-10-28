@@ -180,6 +180,16 @@ def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
     for _ in range(5):
         qapp.processEvents()
     assert menu.navigator.snapshot()["base"]["kind"] == "mode" and warnings == []
+    # Night mode dims the whole screen (menu and dash alike), under the splash.
+    dim = window.findChild(QObject, "nightDim")
+    assert dim is not None and dim.property("opacity") == 0
+    dash.set_night(True)
+    import time as _t
+    t0 = _t.monotonic()
+    while _t.monotonic() - t0 < 0.5:                                   # the dim fades in over 300 ms
+        qapp.processEvents()
+    assert dim.property("opacity") > 0 and warnings == []
+    dash.set_night(False)
     bridge.stop()
     timing.stop()
 

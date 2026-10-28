@@ -45,6 +45,18 @@ Window {
         anchors.fill: parent
     }
 
+    // Tryb nocny (Ustawienia): the whole screen dimmed, menu and dash alike.
+    // Under the splash, over everything else; the panel's own backlight is
+    // not controllable from here.
+    Rectangle {
+        objectName: "nightDim"
+        anchors.fill: parent
+        z: 50000
+        color: "black"
+        opacity: (typeof dash !== "undefined" && dash && dash.nightMode) ? 0.55 : 0
+        Behavior on opacity { NumberAnimation { duration: 300 } }
+    }
+
     SplashScreen {
         objectName: "splash"
         anchors.fill: parent

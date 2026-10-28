@@ -241,6 +241,13 @@ def _catalog(tmp_path):
     return CarCatalog(str(tmp_path))
 
 
+class Night:
+    """NightPort fake: the dash's night mode as a switch."""
+    def __init__(self): self.on = False
+    def is_on(self): return self.on
+    def set(self, on): self.on = bool(on)
+
+
 @pytest.fixture
 def app(tmp_path):
     log = []
@@ -251,11 +258,12 @@ def app(tmp_path):
         layouts=Layouts([LayoutInfo("Wyścig", ("Prędkość", "Obroty", "Okrążenia")),
                          LayoutInfo("Silnik", ("Temp. płynu", "Olej", "Napięcie")),
                          LayoutInfo("Opony", ("Opony", "Mapa", "Paliwo"))], active=1),
-        limits=Limits([COOLANT, OIL, FUEL, VOLTAGE, INTAKE]), messages=Messages(), cars=_catalog(tmp_path))
+        limits=Limits([COOLANT, OIL, FUEL, VOLTAGE, INTAKE]), messages=Messages(), cars=_catalog(tmp_path),
+        night=Night())
     deps = AppDeps("corolla_hev", COROLLA, a.dash, a.status, None, None, None, None, None,
                    session_repo=a.sessions, cars=a.cars, car_selection=a.selection,
                    restarter=a.restarter, profiles=a.profiles, layouts=a.layouts, limits=a.limits,
-                   messages=a.messages)
+                   messages=a.messages, night=a.night)
     a.nav = Navigator(AppScreens(deps).home())
     return a
 
@@ -478,7 +486,7 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     assert page["kind"] == "menu" and page["title"] == "Ustawienia"
     assert [(i["label"], i["detail"], i["enabled"]) for i in page["items"]] == [
         ("Profil kierowcy", "Szymon", True), ("Układy zegarów", "3 układy", True),
-        ("Progi alarmów", "5 kanałów", True), ("Wiadomość do boksu", "", True)]
+        ("Progi alarmów", "5 kanałów", True), ("Wiadomość do boksu", "", True), ("Tryb nocny", "wyłączony", True)]
     nav.handle("OK")                                         # Profil kierowcy
     nav.handle("Down")                                       # Ania
     nav.handle("OK")
@@ -495,7 +503,22 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     nav.handle("Cancel")
     page = _base(nav)
     assert page["index"] == 1
-    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", ""]
+    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", "", "wyłączony"]
+
+
+def test_night_mode_toggles_from_settings(app):
+    nav = app.nav
+    open_tile(nav, "settings")
+    for _ in range(4):
+        nav.handle("Down")                                   # Tryb nocny
+    assert _base(nav)["items"][4] == {"label": "Tryb nocny", "detail": "wyłączony", "enabled": True}
+    nav.handle("OK")
+    assert app.night.on is True
+    page = _base(nav)
+    assert page["title"] == "Ustawienia" and page["index"] == 4   # a switch, not a sub-screen
+    assert page["items"][4]["detail"] == "włączony"
+    nav.handle("OK")
+    assert app.night.on is False and _base(nav)["items"][4]["detail"] == "wyłączony"
 
 
 def test_settings_entries_without_a_port_are_off(app):
@@ -504,7 +527,7 @@ def test_settings_entries_without_a_port_are_off(app):
                    profiles=app.profiles, layouts=app.layouts)
     nav = Navigator(AppScreens(deps).home())
     open_tile(nav, "settings")
-    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False]
+    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False, False]
     nav.handle("Up")
     nav.handle("OK")
     assert _base(nav)["title"] == "Ustawienia" and _toast(nav) is None

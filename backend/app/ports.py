@@ -78,6 +78,12 @@ class MessagesPort(Protocol):
     def send(self, text: str) -> None: ...
 
 
+class NightPort(Protocol):
+    """Night mode: the whole screen dimmed for driving in the dark."""
+    def is_on(self) -> bool: ...
+    def set(self, on: bool) -> None: ...
+
+
 class StatusProvider(Protocol):
     def status(self) -> dict:
         """{"car": str, "gpsFix": bool, "gpsSats": int, "obd": bool, "alarm": str,
