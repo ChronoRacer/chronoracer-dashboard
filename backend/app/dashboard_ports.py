@@ -6,7 +6,7 @@ channel registry and the control center.
 
 They are thin on purpose: every change still goes through the same code the
 old screens used (DashViewModel slots, the "limit" control with its local/remote
-policy), so the pit-wall mirror and the QML stay in sync.
+policy), so the QML stays in sync.
 """
 from typing import Optional
 

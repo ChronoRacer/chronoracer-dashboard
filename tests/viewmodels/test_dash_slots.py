@@ -97,14 +97,6 @@ def test_cycling_a_slot_carries_its_config_and_cycling_back_restores_it(dash):
     assert d.slotConfigs[0] == {"module": nxt, "config": {"sensorKey": "speed"}}
 
 
-def test_display_state_reads_the_slots_without_a_qml_engine(dash):
-    d, _, _, _ = dash
-    d.set_slot_config(1, 7, {"sensorKey": "rpm"})
-    state = d._build_display_state()
-    assert state["panels"] == d.sectionModuleIds
-    assert state["panelSensors"][1] == "rpm"
-
-
 def test_values_changed_is_emitted_only_when_a_value_changes(dash, monkeypatch):
     d, _, bus, clock = dash
     import backend.viewmodels.dash as mod

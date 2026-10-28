@@ -55,13 +55,11 @@ def app(qapp, tmp_repo):
     store = StateStore(bus)
     alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName,
-                             request_display_publish=lambda: dash._schedule_display_publish())
+                             active_profile=lambda: dash.activeProfileName)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot)
+                         recall_warning=alerts.recall_warning)
     controls = build_control_center(bus, overlay.push_flag)
     dash.set_controls(controls)
     drives = DriveStore(bus, str(tmp_repo / "obd_logs" / "drives.db"), car="corolla_hev", trigger_topic=None)
@@ -152,7 +150,7 @@ def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
     bus = dash._bus
     race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(tmp_repo))
     gps = GpsViewModel(bus)
-    bridge, timing = MenuBridge(menu.navigator, mirror=dash.report_ui), TimingBridge(bus)
+    bridge, timing = MenuBridge(menu.navigator), TimingBridge(bus)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []

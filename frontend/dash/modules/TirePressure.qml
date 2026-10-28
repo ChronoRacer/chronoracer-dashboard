@@ -9,17 +9,6 @@ ModuleBase {
 
     property int selectedOptionIndex: 0
 
-    // Pit-wall mirror of this slot's menu: the two range options + cursor.
-    function reportMenu() {
-        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
-        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "TIRE PRESSURE",
-                                                     "items": ["MIN  " + minPressure.toFixed(2) + " bar", "MAX  " + maxPressure.toFixed(2) + " bar"],
-                                                     "index": selectedOptionIndex })
-    }
-    onMenuActiveChanged: reportMenu()
-    onSelectedOptionIndexChanged: if (menuActive) reportMenu()
-    onMinPressureChanged: if (menuActive) reportMenu()
-    onMaxPressureChanged: if (menuActive) reportMenu()
 
     property real minPressure: 2.0
     property real maxPressure: 3.0

@@ -182,14 +182,12 @@ def run(argv):
     alerts = AlertsViewModel(bus, state_store, overlay_manager, registry,
                              dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
                              active_profile=lambda: dash.activeProfileName if dash is not None else "",
-                             request_display_publish=lambda: dash._schedule_display_publish() if dash is not None else None,
                              inbox_path=state_path(state_dir, "inbox.json"))
     dash = DashViewModel(bus, state_store, overlay_manager, driver_manager,
                          registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot,
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
     dash.set_controls(controls)
     # The status bar's dots: Wi-Fi (probed on a worker thread) and the
@@ -213,10 +211,9 @@ def run(argv):
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
                         restarter=restarter, car_pinned=car_pinned)
-    menu_bridge = MenuBridge(menu.navigator, mirror=dash.report_ui)
+    menu_bridge = MenuBridge(menu.navigator)
     timing_bridge = TimingBridge(bus)
     dash.set_editable(False)
-    dash.set_remote_router(menu_bridge.input_action)
 
     # Register context properties before loading any QML
     engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}

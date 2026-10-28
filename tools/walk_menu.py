@@ -131,14 +131,11 @@ def main(argv=None):
     dm.create_driver("Ola")
     alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName,
-                             request_display_publish=lambda: dash._schedule_display_publish())
+                             active_profile=lambda: dash.activeProfileName)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot,
-)
+                         recall_warning=alerts.recall_warning)
     controls = build_control_center(bus, overlay.push_flag)
     dash.set_controls(controls)
     gps = GpsViewModel(bus)
@@ -189,10 +186,9 @@ def main(argv=None):
         menu.tracks.save(track)
 
     gps_now = [0.0]
-    menu_bridge = MenuBridge(menu.navigator, mirror=dash.report_ui)
+    menu_bridge = MenuBridge(menu.navigator)
     timing = TimingBridge(bus, clock=lambda: gps_now[0])
     dash.set_editable(False)
-    dash.set_remote_router(menu_bridge.input_action)
 
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))

@@ -39,13 +39,11 @@ def app(qapp, tmp_repo):
     store = StateStore(bus)
     alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: d.dashboardLevel,
-                             active_profile=lambda: d.activeProfileName,
-                             request_display_publish=lambda: d._schedule_display_publish())
+                             active_profile=lambda: d.activeProfileName)
     d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
-                      recall_warning=alerts.recall_warning,
-                      alerts_snapshot=alerts.snapshot)
+                      recall_warning=alerts.recall_warning)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry, "controls": controls,
@@ -74,14 +72,6 @@ def test_layout_editor_may_edit_and_leaving_resets(app):
     assert port.level() == "section"
     port.set_editable(False)                         # e.g. editor left without Cancel
     assert port.level() == "rest" and d.selectedSection == -1
-
-
-def test_remote_buttons_go_through_the_router(app):
-    d = app["d"]
-    routed = []
-    d.set_remote_router(routed.append)
-    d.handle_remote_button("Down", "")
-    assert routed == ["Down"]
 
 
 def test_layouts_port_add_rename_delete(app):

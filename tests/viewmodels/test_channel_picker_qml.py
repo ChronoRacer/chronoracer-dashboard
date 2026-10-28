@@ -1,7 +1,7 @@
 """The module menu (channel picker) is one component, frontend/dash/modules/
 ChannelPicker.qml: every slot module shows it when its menu opens, moves its
-cursor with ↑↓ through the dash's buttonPressed and mirrors the cursor to
-the pit wall. Offscreen, real modules, real DashViewModel."""
+cursor with ↑↓ through the dash's buttonPressed. Offscreen, real modules,
+real DashViewModel."""
 import pathlib
 import re
 
@@ -50,7 +50,7 @@ def test_every_module_menu_is_the_shared_picker(qapp, tmp_repo, module, cfg):
 
 
 @pytest.mark.parametrize("module", ["modules/SingleGauge.qml", "modules/SingleGaugeV2.qml"])
-def test_down_moves_the_cursor_and_the_pit_wall_sees_it(qapp, tmp_repo, module):
+def test_down_moves_the_cursor(qapp, tmp_repo, module):
     gauges, d = _load(qapp, tmp_repo, module, [{"sensorKey": "rpm"}] * 3)
     _open_menu(d, qapp)
     before = gauges[0].property("selectedProfileIndex")
@@ -58,7 +58,6 @@ def test_down_moves_the_cursor_and_the_pit_wall_sees_it(qapp, tmp_repo, module):
     qapp.processEvents()
     assert gauges[0].property("selectedProfileIndex") == before + 1
     assert _picker(gauges[0]).property("currentIndex") == before + 1
-    assert d._ui_state["slot0"]["index"] == before + 1
 
 
 def test_four_gauges_cells_and_cursor_follow_the_keys(qapp, tmp_repo):
@@ -72,7 +71,6 @@ def test_four_gauges_cells_and_cursor_follow_the_keys(qapp, tmp_repo):
     qapp.processEvents()
     keys = [p["key"] for p in _js(gauges[0].property("sensorProfilesList"))]
     assert list(_js(gauges[0].property("selectedSensors")))[1] == keys[keys.index("speed") + 1]
-    assert d._ui_state["slot0"]["cell"] == 1
 
 
 def test_six_data_rows_are_the_six_channels(qapp, tmp_repo):
