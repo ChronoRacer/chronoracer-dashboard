@@ -12,8 +12,8 @@ import os
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence
 
-from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPort, DriverLayoutsPort,
-                                        DriverProfilesPort, RegistryLimitsPort)
+from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPort, DashboardNightPort,
+                                        DriverLayoutsPort, DriverProfilesPort, RegistryLimitsPort)
 from backend.app.restart import AppRestarter
 from backend.app.status import AppStatus
 from backend.cars.contracts import CarDirectory, CarSelectionStore
@@ -72,6 +72,7 @@ def build_menu(*, bus, dash, alerts, driver_manager, registry, controls, state_s
         layouts=DriverLayoutsPort(dash, driver_manager),
         limits=RegistryLimitsPort(registry, controls),
         messages=DashboardMessagesPort(alerts),
+        night=DashboardNightPort(dash),
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),
     )
     screens = AppScreens(deps)

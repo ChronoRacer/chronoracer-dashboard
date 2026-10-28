@@ -9,6 +9,7 @@ lap or records a session):
                        gauges are edited (driver ruling 2026-10-07)
   ChannelLimitsScreen  warning/alarm thresholds per channel
   MessagesScreen       a ready-made message to the pit wall
+  Tryb nocny           a switch on the Ustawienia menu itself (no sub-screen)
 
 Every change goes through a port (backend/app/ports.py), so the dash, the
 pit-wall mirror and the controls policy see it exactly as before.
@@ -17,7 +18,8 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Callable, Optional, Sequence
 
-from backend.app.ports import ChannelLimit, DashPort, LayoutsPort, LimitsPort, MessagesPort, ProfilesPort
+from backend.app.ports import (ChannelLimit, DashPort, LayoutsPort, LimitsPort, MessagesPort, NightPort,
+                               ProfilesPort)
 from backend.menu import formatting
 from backend.menu.screen import Screen
 from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem, MenuScreen, Row,
@@ -33,11 +35,12 @@ STALE_LAYOUT = "Lista układów zmieniła się — wybierz układ jeszcze raz"
 @dataclass(frozen=True)
 class SettingsEntry:
     """One line of Ustawienia: its name, what it holds now (beside the name)
-    and the screen it opens — None when the app has nothing behind it: the
-    line is shown, greyed out."""
+    and either the screen it opens or, for a switch, what OK toggles.
+    Neither means the app has nothing behind it: the line is shown, greyed out."""
     label: str
     detail: Callable[[], str]
     open: Optional[Callable[[], Screen]]
+    toggle: Optional[Callable[[], None]] = None
 
 
 class SettingsScreen(MenuScreen):
@@ -49,11 +52,22 @@ class SettingsScreen(MenuScreen):
         super().__init__("Ustawienia", self._items())
 
     def _items(self) -> list[MenuItem]:
-        return [MenuItem(e.label, partial(self._enter, e), e.detail()) if e.open is not None
-                else MenuItem(e.label, lambda: None, "niedostępne", False) for e in self._entries]
+        out = []
+        for e in self._entries:
+            if e.open is not None:
+                out.append(MenuItem(e.label, partial(self._enter, e), e.detail()))
+            elif e.toggle is not None:
+                out.append(MenuItem(e.label, partial(self._flip, e), e.detail()))
+            else:
+                out.append(MenuItem(e.label, lambda: None, "niedostępne", False))
+        return out
 
     def _enter(self, entry: SettingsEntry) -> None:
         self.nav.push(entry.open())
+
+    def _flip(self, entry: SettingsEntry) -> None:
+        entry.toggle()
+        self.items = self._items()           # the detail beside the switch shows the new state
 
     def on_resume(self) -> None:
         self.items = self._items()
@@ -77,6 +91,14 @@ def limits_entry(limits: Optional[LimitsPort]) -> SettingsEntry:
 def messages_entry(messages: Optional[MessagesPort]) -> SettingsEntry:
     return SettingsEntry("Wiadomość do boksu", lambda: "",
                          (lambda: MessagesScreen(messages)) if messages is not None else None)
+
+
+def night_entry(night: Optional[NightPort]) -> SettingsEntry:
+    """Tryb nocny: OK flips it, the detail says włączony / wyłączony."""
+    if night is None:
+        return SettingsEntry("Tryb nocny", lambda: "", None)
+    return SettingsEntry("Tryb nocny", lambda: "włączony" if night.is_on() else "wyłączony", None,
+                         toggle=lambda: night.set(not night.is_on()))
 
 
 # ── driver profiles ──────────────────────────────────────────────────────────

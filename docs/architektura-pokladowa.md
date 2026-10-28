@@ -256,7 +256,7 @@ Zawartość `state/` (`backend/app/state_dir.py`, `STATE_FILES`):
 | `car_limits.json` | progi ostrzeżeń i alarmów zmienione z ekranu lub zdalnie, nakładane na `cars/<auto>.json` | `backend/cars/profile.py` |
 | `car_selection.json` | auto wybrane w menu | `backend/cars/selection.py` |
 | `race_config.json` | start wyścigu, korekta, cele dla kierowcy; czytany na żywo | `backend/viewmodels/race_info.py` |
-| `ui_settings.json` | ustawienia ekranu auta (tryb nocny) | `backend/dash/ui_settings.py` |
+| `ui_settings.json` | ustawienia ekranu auta: tryb nocny (Ustawienia › Tryb nocny przyciemnia cały ekran) | `backend/dash/ui_settings.py` |
 | `timer_state.json` | stan zegarów wyścigu i stintu do odtworzenia po awarii | `backend/stint/timers.py` |
 | `inbox.json` | skrzynka wiadomości z pit-wallu | `backend/dash/inbox.py` |
 | `sensor_profiles.json` | wycofany 2026-10-06; przy starcie migrowany raz do `car_limits.json` i przemianowany na `.migrated` | `backend/channels/registry.py` |

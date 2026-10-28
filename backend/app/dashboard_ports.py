@@ -164,6 +164,19 @@ class RegistryLimitsPort:
         return None
 
 
+class DashboardNightPort:
+    """NightPort over DashViewModel.nightMode (persisted in ui_settings.json)."""
+
+    def __init__(self, dash):
+        self._d = dash
+
+    def is_on(self) -> bool:
+        return bool(self._d.nightMode)
+
+    def set(self, on: bool) -> None:
+        self._d.set_night(bool(on))
+
+
 class DashboardMessagesPort:
     """MessagesPort: driver → pit-wall messages."""
 
