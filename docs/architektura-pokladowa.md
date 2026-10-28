@@ -384,6 +384,8 @@ wyścigu i stintu (`backend/stint/`), werdykt z historią wykresów.
 ## Uruchamianie w aucie
 
 - Autostart: `~/.config/labwc/autostart` → `~/dashboard_app_corolla/start-dashboard.sh`.
+  Skrypt wczytuje gitignorowany `.env` obok siebie (`OKTA_CLIENT_SECRET`, opcjonalnie `KAFKA_ENABLED=1`);
+  `--kafka` / `--no-kafka` nadpisuje.
 - Skrypt pilnuje jednej kopii aplikacji i restartuje ją po awarii. Restart = zabić proces aplikacji
   (`python -u main.py`), a skrypt uruchomi go ponownie po ~2 s.
 - Log aplikacji: `app.log` w katalogu aplikacji; każda linia z datą, czasem i literą poziomu
