@@ -13,6 +13,9 @@ import os
 from typing import Optional
 
 from backend.cars.contracts import CarDirectory
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class JsonCarSelection:
@@ -28,7 +31,7 @@ class JsonCarSelection:
         except FileNotFoundError:
             return None
         except (OSError, ValueError) as e:
-            print(f"[car] {self._path} unreadable ({e}) — ignored")
+            log.warning(f"[car] {self._path} unreadable ({e}) — ignored")
             return None
         car = data.get("car") if isinstance(data, dict) else None
         return car if isinstance(car, str) and car else None
@@ -46,5 +49,5 @@ def resolve_car(env: Optional[str], stored: Optional[str], default: str, catalog
             continue
         if catalog.get(car) is not None:
             return car
-        print(f"[car] {origin} names {car!r}, but there is no cars/{car}.json — ignored")
+        log.warning(f"[car] {origin} names {car!r}, but there is no cars/{car}.json — ignored")
     return default

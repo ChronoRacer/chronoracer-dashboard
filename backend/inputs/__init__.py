@@ -12,6 +12,9 @@ from typing import Callable
 
 from backend.inputs.base import (BUTTONS, TEXT_BACKSPACE, TEXT_PREFIX, TEXT_SPACE, Emit, InputSource,
                                  config_index, is_action, text_action, text_char)
+import logging
+
+log = logging.getLogger(__name__)
 
 __all__ = ["BUTTONS", "Emit", "InputSource", "SOURCES", "TEXT_BACKSPACE", "TEXT_PREFIX", "TEXT_SPACE",
            "config_index", "is_action", "make_inputs", "text_action", "text_char"]
@@ -36,7 +39,7 @@ def make_inputs(names, emit: Emit) -> list:
         if is_action(action):
             emit(action)
         else:
-            print(f"[inputs] ignoring unknown action {action!r}")
+            log.warning(f"[inputs] ignoring unknown action {action!r}")
 
     out = []
     for name in names:
@@ -45,7 +48,7 @@ def make_inputs(names, emit: Emit) -> list:
             continue
         factory = SOURCES.get(name)
         if factory is None:
-            print(f"[inputs] unknown input {name!r} — known: {', '.join(SOURCES)}")
+            log.warning(f"[inputs] unknown input {name!r} — known: {', '.join(SOURCES)}")
             continue
         out.append(factory(checked))
     return out

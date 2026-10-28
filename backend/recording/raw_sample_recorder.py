@@ -21,6 +21,9 @@ import time
 from typing import Optional
 
 from backend.sessions.model import SessionInfo
+import logging
+
+log = logging.getLogger(__name__)
 
 QUEUE_MAX = 200_000
 
@@ -43,7 +46,7 @@ class RawSampleRecorder:
         self._thread = threading.Thread(target=self._run, name="raw-recorder", daemon=True)
         self._thread.start()
         self._bus.subscribe_prefix("sensor/", self._on_sample)
-        print(f"[raw-recorder] every sensor sample of a session → {self._dir}/sesja_*.csv")
+        log.info(f"[raw-recorder] every sensor sample of a session → {self._dir}/sesja_*.csv")
 
     def stop(self) -> None:
         self._bus.unsubscribe_prefix("sensor/", self._on_sample)
@@ -118,7 +121,7 @@ class RawSampleRecorder:
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             f = open(path, "a", newline="")
         except OSError as e:
-            print(f"[raw-recorder] cannot write {path}: {e} — this session's samples are not kept")
+            log.warning(f"[raw-recorder] cannot write {path}: {e} — this session's samples are not kept")
             return None, None
         writer = csv.writer(f)
         if f.tell() == 0:

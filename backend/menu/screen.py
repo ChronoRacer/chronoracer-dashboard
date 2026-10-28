@@ -3,8 +3,7 @@ Screen — one page of the app menu (or a dialog drawn over one), owning its
 state and its key handling.
 
 Screens are plain Python, no Qt: QML only draws the dict a screen returns from
-view(), so every screen is testable with pytest and the pit-wall mirror can
-show exactly what the driver sees. A screen moves around through the Nav it is
+view(), so every screen is testable with pytest. A screen moves around through the Nav it is
 given when pushed (push a sub-screen, pop itself, show a toast) and gets its
 data from the narrow contracts handed to its constructor.
 """

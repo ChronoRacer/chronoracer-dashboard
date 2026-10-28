@@ -5,6 +5,9 @@ sources goes to the first in the profile (logged) unless the profile says
 "skip" for it.
 """
 from dataclasses import dataclass, field
+import logging
+
+log = logging.getLogger(__name__)
 
 
 def _toyota(bus, spec, cfg):
@@ -26,8 +29,12 @@ def _pico(bus, spec, cfg):
     from backend.data_sources.can_service import CANService
     return CANService(bus, cfg.get("CAN_INTERFACE", "can0"), cfg.get("CAN_BITRATE", 500000))
 
+def _sim(bus, spec, cfg):
+    from backend.data_sources.sim.service import SimService
+    return SimService(bus, cfg)
+
 FACTORIES = {"toyota_poll": _toyota, "racebox": _racebox, "tpms_rtl433": _tpms,
-             "pico_can": _pico}
+             "pico_can": _pico, "sim": _sim}
 _SWITCH = {"racebox": "RACEBOX_ENABLED"}
 
 
@@ -59,7 +66,7 @@ class StartedSources:
             try:
                 svc.stop()
             except Exception as e:
-                print(f"[car] stop error: {e}")
+                log.warning(f"[car] stop error: {e}")
 
 
 def start_sources(profile, bus, cfg: dict) -> StartedSources:
@@ -67,11 +74,11 @@ def start_sources(profile, bus, cfg: dict) -> StartedSources:
     for spec in profile.sources:
         kind = spec.get("type", "")
         if kind in _SWITCH and not cfg.get(_SWITCH[kind], True):
-            print(f"[car] source {kind} off ({_SWITCH[kind]}=0)")
+            log.info(f"[car] source {kind} off ({_SWITCH[kind]}=0)")
             continue
         factory = FACTORIES.get(kind)
         if factory is None:
-            print(f"[car] source type {kind!r} not available on this build — skipped")
+            log.warning(f"[car] source type {kind!r} not available on this build — skipped")
             continue
         sbus = _SourceBus(bus)
         svc = factory(sbus, spec, cfg)
@@ -80,12 +87,12 @@ def start_sources(profile, bus, cfg: dict) -> StartedSources:
         sbus.blocked = announced & skip
         for k in sorted(announced - skip):
             if k in st.owner:
-                print(f"[car] {k} announced by {st.owner[k]} and {kind} — using {st.owner[k]}")
+                log.info(f"[car] {k} announced by {st.owner[k]} and {kind} — using {st.owner[k]}")
                 sbus.blocked.add(k)
             else:
                 st.owner[k] = kind
         st.services[kind] = svc
         svc.start()
     st.available = set(st.owner)
-    print(f"[car] {profile.name}: {len(st.available)} channels from {', '.join(st.services) or 'nothing'}")
+    log.info(f"[car] {profile.name}: {len(st.available)} channels from {', '.join(st.services) or 'nothing'}")
     return st

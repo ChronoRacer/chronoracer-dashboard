@@ -24,11 +24,10 @@ class Counter(Screen):
         self.ticks += 1
 
 
-def test_bridge_state_signal_mirror_and_tick(qapp):
+def test_bridge_state_signal_and_tick(qapp):
     screen = Counter()
     nav = Navigator(screen)
-    mirrored = []
-    bridge = MenuBridge(nav, tick_hz=50, mirror=lambda name, state: mirrored.append((name, state)))
+    bridge = MenuBridge(nav, tick_hz=50)
     emitted = []
     bridge.stateChanged.connect(lambda: emitted.append(1))
     assert bridge.state["base"]["n"] == 0
@@ -37,7 +36,6 @@ def test_bridge_state_signal_mirror_and_tick(qapp):
     assert bridge.state["base"]["nested"] == {"list": [1, 2, None]}
     bridge.input_action("Up")
     assert bridge.property("state")["base"]["n"] == 2
-    assert mirrored[0][0] == "menu" and mirrored[-1][1]["base"]["n"] == 2
     from PySide6.QtCore import QEventLoop, QTimer
     loop = QEventLoop()
     QTimer.singleShot(120, loop.quit)

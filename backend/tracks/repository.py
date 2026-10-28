@@ -28,6 +28,9 @@ from backend.tracks.format import ElectraTrackJson
 from backend.tracks.geo import LocalProjection, gate_across, simplify_latlon
 from backend.tracks.model import (MAX_CENTERLINE_POINTS, MAX_GATE_M, MAX_NAME_LEN, MIN_GATE_M, Gate,
                                   Track, TrackError, TrackInfo, name_sort_key, slugify)
+import logging
+
+log = logging.getLogger(__name__)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS tracks (
@@ -75,7 +78,7 @@ class SqliteTrackRepository:
             with self._connect() as conn:
                 self._migrate_legacy(conn)
         except sqlite3.Error as e:            # a damaged old table must not stop the app
-            print(f"[tracks] old track list not migrated: {e}")
+            log.info(f"[tracks] old track list not migrated: {e}")
 
     # ── TrackRepository ──────────────────────────────────────────────────
 
@@ -156,7 +159,7 @@ class SqliteTrackRepository:
         try:
             item = reader(data.encode("utf-8"))
         except TrackError as e:
-            print(f"[tracks] stored track {track_id!r} can't be read, skipped: {e}")
+            log.warning(f"[tracks] stored track {track_id!r} can't be read, skipped: {e}")
             return None
         return item if item.id == track_id else replace(item, id=track_id)
 
@@ -213,10 +216,10 @@ class SqliteTrackRepository:
                 migrated += 1
             except (TrackError, KeyError, IndexError, TypeError, ValueError) as e:
                 failed += 1
-                print(f"[tracks] old track {_row_name(row)!r} not migrated: {e}")
+                log.info(f"[tracks] old track {_row_name(row)!r} not migrated: {e}")
         conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", (_LEGACY_MARKER, json.dumps(
             {"at": self._clock(), "tracks": migrated, "noStartLine": unconfigured, "failed": failed})))
-        print(f"[tracks] migrated {migrated} old track(s); skipped {unconfigured} without a start "
+        log.warning(f"[tracks] migrated {migrated} old track(s); skipped {unconfigured} without a start "
               f"line, {failed} unusable")
 
 

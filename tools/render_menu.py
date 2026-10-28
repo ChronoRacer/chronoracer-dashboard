@@ -63,37 +63,27 @@ def _render_window(args, state, width, height):
     from backend.viewmodels.alerts import AlertsViewModel
     from backend.viewmodels.dash import DashViewModel
     from backend.viewmodels.gps import GpsViewModel
-    from backend.viewmodels.race_info import RaceInfoViewModel
     from backend.cars.profile import load_profile
     from backend.channels.registry import ChannelRegistry
-    from backend.dash.chart_service import ChartDataService
     from backend.dash.driver_manager import DriverManager
     from backend.dash.overlay_manager import OverlayManager
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.toyota_poll_service import poll_channels
-    from backend.stint.timers import RaceTimer, StintTimer
 
     bus = TelemetryBus()
     store = StateStore(bus)
     car = load_profile("corolla_hev", root=str(REPO), limits_path="car_limits.json")
     registry = ChannelRegistry(car, poll_channels())
-    overlay, dm, chart_service = OverlayManager(bus, registry.thresholds()), DriverManager(bus), ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, chart_service, registry,
+    overlay, dm = OverlayManager(bus, registry.thresholds()), DriverManager(bus)
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName,
-                             request_display_publish=lambda: dash._schedule_display_publish())
-    dash = DashViewModel(bus, store, overlay, dm, chart_service, registry=registry,
+                             active_profile=lambda: dash.activeProfileName)
+    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot,
-                         stint_started=lambda: race_info.stintStarted,
-                         on_stop_entered=alerts.stop_entered)
+                         recall_warning=alerts.recall_warning)
     gps = GpsViewModel(bus)
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(REPO / "state"),
-                                  fuel=lambda: dash.fuelMain,
-                                  lap_times=lambda: gps.gpsLapTimes)
     for key, value in SAMPLE_VALUES.items():
         bus.publish(f"sensor/{key}", value)
 
@@ -131,10 +121,8 @@ def _render_window(args, state, width, height):
     engine.warnings.connect(lambda errs: warnings.extend(errs))
     menu, timing = FakeMenu(state), FakeTiming()
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=menu, timing=timing).items():
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu, timing=timing).items():
         ctx.setContextProperty(name, obj)
-    dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     if not engine.rootObjects():
         print("[render_menu] frontend/DashWindow.qml did not load", file=sys.stderr)
@@ -145,7 +133,6 @@ def _render_window(args, state, width, height):
         splash.setProperty("visible", False)
     win.resize(width, height)
     win.show()
-    dash._apply_profile()
     out = Path(args.out_png)
     out.parent.mkdir(parents=True, exist_ok=True)
     ok = {"v": True}

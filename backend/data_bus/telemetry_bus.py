@@ -14,6 +14,9 @@ Subscription types:
 import threading
 from collections import defaultdict
 from typing import Any, Callable
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class TelemetryBus:
@@ -68,4 +71,4 @@ class TelemetryBus:
             try:
                 cb(topic, data)
             except Exception as e:
-                print(f"[TelemetryBus] subscriber error on '{topic}': {e}")
+                log.warning(f"[TelemetryBus] subscriber error on '{topic}': {e}")

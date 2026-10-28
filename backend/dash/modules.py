@@ -8,15 +8,15 @@ MODULES = [
     {"id": 4, "name": "cztery", "label": "Cztery kanały", "file": "modules/FourGauges.qml", "styles": 1, "configKind": "multi4"},
     {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "modules/SixData.qml", "styles": 2, "configKind": "multi6"},
     {"id": 6, "name": "opony",  "label": "Opony",         "file": "modules/TirePressure.qml", "styles": 1, "configKind": "none"},
-    {"id": 7, "name": "wyscig", "label": "Wyścig",        "file": "modules/RaceInfo.qml", "styles": 1, "configKind": "none"},
     # Map with the car's live GPS position.
     {"id": 8, "name": "mapa",   "label": "Mapa",          "file": "modules/MapSlot.qml", "styles": 1, "configKind": "none"},
 ]
 CYCLE_ORDER = [m["id"] for m in MODULES]
 
-_LEGACY = {0: (1, 1), 4: (1, 2), 7: (2, 1), 8: (3, 1), 6: (4, 1), 3: (5, 1), 2: (5, 2), 1: (6, 1), 5: (7, 1)}
+# Old index 5 was the race-info panel, retired 2026-10-28: it falls back to Nadzór.
+_LEGACY = {0: (1, 1), 4: (1, 2), 7: (2, 1), 8: (3, 1), 6: (4, 1), 3: (5, 1), 2: (5, 2), 1: (6, 1), 5: (1, 1)}
 # Every historical filename that has ever named a module slot, keyed to the
-# new 1-7 id — module_id_for_file() also matches m["file"] directly, so most
+# new id — module_id_for_file() also matches m["file"] directly, so most
 # of these are redundant today, but this table is the one place that stays
 # correct if a name is reused across two historical schemes.
 LEGACY_FILE_TO_ID = {
@@ -26,7 +26,6 @@ LEGACY_FILE_TO_ID = {
     "FourGauges.qml": 4, "four_gauges.qml": 4,
     "SixData.qml": 5, "six_data.qml": 5, "temp_bars.qml": 5,
     "TirePressure.qml": 6, "tire_pressure.qml": 6,
-    "RaceInfo.qml": 7, "race_info.qml": 7,
     "MapSlot.qml": 8, "map_slot.qml": 8,
 }
 # How many positions a module's menu lists on level 2 (pozycja), by

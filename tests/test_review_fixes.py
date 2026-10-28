@@ -5,7 +5,6 @@ import pathlib
 from backend.cars.profile import CarProfile, load_profile
 from backend.cars.sources import start_sources
 from backend.channels.registry import ChannelRegistry
-from backend.controls.controls import build_control_center
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 
@@ -21,11 +20,6 @@ def _car(tmp_path, limits=None):
 
 # Important 2 — a partial limit keeps the other side
 def test_limit_with_one_field_keeps_the_other(tmp_path):
-    bus = TelemetryBus(); got = []
-    bus.subscribe("event/set_limit", lambda t, d: got.append(d))
-    build_control_center(bus, lambda *a, **k: None).apply(
-        "limit", {"key": "coolant_temp", "warning": 100}, source="remote")
-    assert got[-1] == {"key": "coolant_temp", "warning": 100.0}
     reg = ChannelRegistry(_car(tmp_path), poll_channels())
     reg.set_limit("coolant_temp", {"warning": 100.0})
     assert (reg.threshold("coolant_temp")["warning"], reg.threshold("coolant_temp")["alarm"]) == (100.0, 113)

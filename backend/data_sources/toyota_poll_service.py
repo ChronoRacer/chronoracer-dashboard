@@ -40,6 +40,9 @@ from collections import deque
 from typing import Callable, Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 _INIT_CMDS = ["ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP6", "ATCAF1", "ATAT2", "ATST19"]
 
@@ -170,7 +173,7 @@ def set_low_latency(ser) -> bool:
         ser.set_low_latency_mode(True)
         return True
     except Exception as e:                 # not FTDI / not permitted
-        print(f"[ToyotaPoll] low-latency mode unavailable: {e}")
+        log.info(f"[ToyotaPoll] low-latency mode unavailable: {e}")
         return False
 
 
@@ -251,7 +254,7 @@ class ToyotaPollService:
         self._running = True
         self._thread = threading.Thread(target=self._run, name="ToyotaPoll", daemon=True)
         self._thread.start()
-        print(f"[ToyotaPoll] started (prefer {self._port_pref})")
+        log.info(f"[ToyotaPoll] started (prefer {self._port_pref})")
 
     def stop(self) -> None:
         self._running = False
@@ -276,7 +279,7 @@ class ToyotaPollService:
             except Exception as e:
                 msg = str(e)
                 if self._running and msg != getattr(self, "_last_err", None):   # once per new problem
-                    print(f"[ToyotaPoll] {msg} — retrying every 5 s")
+                    log.warning(f"[ToyotaPoll] {msg} — retrying every 5 s")
                     self._last_err = msg
             finally:
                 self._set_connected(False)
@@ -312,7 +315,7 @@ class ToyotaPollService:
         for cmd in _INIT_CMDS:
             resp = self._send(cmd, 2.5 if cmd == "ATZ" else 1.0).upper()
             if cmd == "ATZ" and "ELM327" not in resp:
-                print(f"[ToyotaPoll] ATZ unexpected: {resp!r}")
+                log.info(f"[ToyotaPoll] ATZ unexpected: {resp!r}")
                 return False
         self._header = None
         self._h1 = False                 # _INIT_CMDS set ATH0
@@ -376,12 +379,12 @@ class ToyotaPollService:
                 self._last_err = None
                 self._set_connected(True)
             elif now - last_ok > _STALE_SECS:
-                print("[ToyotaPoll] no replies — re-initialising link")
+                log.info("[ToyotaPoll] no replies — re-initialising link")
                 return
             n_rate += 1
             if now - t_rate >= 60.0:
                 self.rate_hz = n_rate / (now - t_rate)
-                print(f"[ToyotaPoll] fast cycle {self.rate_hz:.1f} Hz")
+                log.info(f"[ToyotaPoll] fast cycle {self.rate_hz:.1f} Hz")
                 t_rate, n_rate = now, 0
 
     def _next_slow(self) -> Optional[Item]:
@@ -404,4 +407,4 @@ class ToyotaPollService:
             "port":      self._port,
             "ts":        time.time(),
         })
-        print(f"[ToyotaPoll] {'connected' if ok else 'disconnected'}")
+        log.warning(f"[ToyotaPoll] {'connected' if ok else 'disconnected'}")

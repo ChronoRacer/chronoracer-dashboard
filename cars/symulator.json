@@ -1,0 +1,28 @@
+{
+    "name": "Symulator (biurko)",
+    "_note": "Desk simulator: no car, no RaceBox. One source generates every channel so the dash, recording and the Chronoracer uplink can be tested without the car (docs/specs/2026-10-22-symulator-design.md).",
+    "sources": [
+        {"type": "sim"}
+    ],
+    "limits": {
+        "rpm":              {"max": 6500},
+        "speed":            {"max": 200},
+        "wheel_speed_fl":   {"max": 200},
+        "wheel_speed_fr":   {"max": 200},
+        "wheel_speed_rl":   {"max": 200},
+        "wheel_speed_rr":   {"max": 200},
+        "coolant_temp":     {"warning": 105, "alarm": 113},
+        "oil_temp":         {"warning": 120, "alarm": 130},
+        "intake_temp":      {"warning": 60,  "alarm": 70},
+        "fuel_litres":      {"max": 45},
+        "oil_pressure":     {"warning": 1.5, "alarm": 0.8},
+        "brake_temp_fl":    {"warning": 500, "alarm": 600},
+        "brake_temp_fr":    {"warning": 500, "alarm": 600},
+        "brake_temp_rl":    {"warning": 500, "alarm": 600},
+        "brake_temp_rr":    {"warning": 500, "alarm": 600},
+        "tire_pressure_fl": {"warning": 1.8, "alarm": 1.5},
+        "tire_pressure_fr": {"warning": 1.8, "alarm": 1.5},
+        "tire_pressure_rl": {"warning": 1.7, "alarm": 1.4},
+        "tire_pressure_rr": {"warning": 1.7, "alarm": 1.4}
+    }
+}

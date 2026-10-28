@@ -1,7 +1,7 @@
 """
 registry.py — the one list every consumer uses: channel descriptions
 (definitions.py) + this car's limits (CarProfile) + what the running sources
-publish. Dash menus, alarms, the status-strip verdict, diagnostics, the drive
+publish. Dash menus, alarms, diagnostics, the drive
 store and the uplink all read from here.
 """
 import json
@@ -9,6 +9,9 @@ import os
 import threading
 
 from backend.channels.definitions import BY_KEY, CHANNELS, GROUPS, rename
+import logging
+
+log = logging.getLogger(__name__)
 
 _FIELDS = ("warning", "alarm", "warningHi", "alarmHi")
 _OLD_DEFAULTS = {   # sensor_profiles.DEFAULT_SENSOR_PROFILES (warning, alarm) before 2026-10-06
@@ -50,7 +53,7 @@ class ChannelRegistry:
 
     @staticmethod
     def _threshold(e: dict) -> dict:
-        # One shape for every reader: the verdict / ETA code (label, direction)
+        # One shape for every reader: the ETA code (label, direction)
         # and OverlayManager (displayName, alarmDirection).
         return {"label": e["name"], "displayName": e["name"], "unit": e["unit"],
                 "min": e["min"], "max": e["max"], "direction": e["alarmDirection"],
@@ -62,8 +65,7 @@ class ChannelRegistry:
         return self._threshold(e) if e else None
 
     def thresholds(self) -> dict:
-        """Channels of this car that have at least one threshold — alarms and
-        the status-strip verdict."""
+        """Channels of this car that have at least one threshold — alarms."""
         return {e["key"]: self._threshold(e) for e in self.entries()
                 if any(e[f] is not None for f in _FIELDS)}
 
@@ -103,7 +105,7 @@ def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> No
         with open(path) as f:
             old = json.load(f)
     except (OSError, ValueError) as e:
-        print(f"[channels] {path} unreadable ({e}) — not migrated")
+        log.warning(f"[channels] {path} unreadable ({e}) — not migrated")
         return
     for key, p in (old or {}).items():
         if not isinstance(p, dict):
@@ -117,4 +119,4 @@ def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> No
                 vals[f] = p[f]
         profile.set_limit(rename(key), vals)
     os.replace(path, path + ".migrated")
-    print(f"[channels] {path} → car_limits.json ({owner_car})")
+    log.info(f"[channels] {path} → car_limits.json ({owner_car})")

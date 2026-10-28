@@ -2,7 +2,9 @@
 """One-off: rewrite old channel keys to the new names (backend/channels/
 definitions.py RENAMES) in code, QML, tests and docs. Whole-word matches only,
 so obd_status / obd_logs / obd/raw are untouched. Run from the repo root."""
-import pathlib, re, sys
+import pathlib
+import re
+import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from backend.channels.definitions import RENAMES  # noqa: E402
 

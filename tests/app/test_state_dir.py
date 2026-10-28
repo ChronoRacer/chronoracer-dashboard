@@ -15,7 +15,7 @@ def test_creates_the_directory_and_returns_its_path(tmp_path):
 
 
 def test_moves_loose_runtime_files_and_their_backups_out_of_root(tmp_path):
-    loose = ["driver_profiles.json", "driver_profiles.json.pre-v3", "timer_state.json",
+    loose = ["driver_profiles.json", "driver_profiles.json.pre-v3", "timer_state.json", "race_config.json",
              "sensor_profiles.json.migrated", "car_selection.json"]
     for n in loose:
         (tmp_path / n).write_text("{}")
@@ -50,5 +50,5 @@ def test_absolute_state_dir_is_used_as_is(tmp_path):
 
 
 def test_every_runtime_json_the_app_writes_is_listed():
-    assert {"driver_profiles.json", "car_limits.json", "car_selection.json", "race_config.json",
-            "ui_settings.json", "timer_state.json", "inbox.json", "sensor_profiles.json"} <= set(STATE_FILES)
+    assert {"driver_profiles.json", "car_limits.json", "car_selection.json",
+            "ui_settings.json", "inbox.json", "sensor_profiles.json"} <= set(STATE_FILES)

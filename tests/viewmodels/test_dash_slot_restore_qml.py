@@ -13,7 +13,6 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
-from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -21,18 +20,19 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
+from backend.dash.modules import module_id_for_file
 
 FRONTEND = pathlib.Path(__file__).resolve().parents[2] / "frontend"
 DASH = FRONTEND / "dash"
 
-# Slot i loads the module, then gets its index — as DashView's loaders do.
+# Slot i loads the module, then gives it its index and identity — as GaugeSlot does.
 HARNESS = """
 import QtQuick 6.8
 Item {
     width: 1200; height: 400
-    Loader { objectName: "l0"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 0 }
-    Loader { objectName: "l1"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 1 }
-    Loader { objectName: "l2"; width: 400; height: 400; source: "%(src)s"; onLoaded: item.sectionIndex = 2 }
+    Loader { objectName: "l0"; width: 400; height: 400; source: "%(src)s"; onLoaded: { item.moduleId = %(mid)d; item.sectionIndex = 0 } }
+    Loader { objectName: "l1"; width: 400; height: 400; source: "%(src)s"; onLoaded: { item.moduleId = %(mid)d; item.sectionIndex = 1 } }
+    Loader { objectName: "l2"; width: 400; height: 400; source: "%(src)s"; onLoaded: { item.moduleId = %(mid)d; item.sectionIndex = 2 } }
 }
 """
 
@@ -73,17 +73,18 @@ CASES = {
 def _load(qapp, tmp_repo, module, configs):
     bus = TelemetryBus()
     dm = DriverManager(bus)
-    dm.add_config(None, "Test", [{"module": 1, "config": c} for c in configs])
+    mid = module_id_for_file(module)
+    dm.add_config(None, "Test", [{"module": mid, "config": c} for c in configs])
     car = load_profile("corolla_hev", root=str(FRONTEND.parent), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay, store, charts = OverlayManager(bus, registry.thresholds()), StateStore(bus), ChartDataService(bus)
-    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry)
+    overlay, store = OverlayManager(bus, registry.thresholds()), StateStore(bus)
+    d = DashViewModel(bus, store, overlay, dm, registry=registry)
     engine = QQmlEngine()
     engine.rootContext().setContextProperty("dash", d)
     d.gps = GpsViewModel(bus)   # MapSlot.qml reads the `gps` context property
     engine.rootContext().setContextProperty("gps", d.gps)
     comp = QQmlComponent(engine)
-    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(DASH / module)).toString()}).encode(),
+    comp.setData((HARNESS % {"src": QUrl.fromLocalFile(str(DASH / module)).toString(), "mid": mid}).encode(),
                  QUrl.fromLocalFile(str(DASH / "harness.qml")))
     root = comp.create()
     assert root is not None, comp.errors()
@@ -147,3 +148,65 @@ def test_six_data_without_reading_shows_dash_and_missing_shows_text(qapp, tmp_re
 def test_six_data_menu_is_the_cars_channel_list(qapp, tmp_repo):
     gauges, d = _load(qapp, tmp_repo, "modules/SixData.qml", [{"sensors": SIX[0]}] * 3)
     assert [p["key"] for p in _js(gauges[0].property("channels"))] == [c["key"] for c in d.gaugeChannelsWith([])]
+
+
+# ── The module reports its configuration; the dash owns it ──────────────────
+
+def _no_timers(item):
+    return [c for c in item.findChildren(QObject) if c.metaObject().className().startswith("QQmlTimer")]
+
+
+@pytest.mark.parametrize("module", list(CASES))
+def test_modules_have_no_timers(qapp, tmp_repo, module):
+    # Values are pushed (dash.values); a module that polls would be a second clock.
+    gauges, _ = _load(qapp, tmp_repo, module, CASES[module][0])
+    assert _no_timers(gauges[0]) == []
+
+
+def test_slot_config_reported_by_module_is_what_gets_saved(qapp, tmp_repo):
+    configs = [{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")]
+    gauges, d = _load(qapp, tmp_repo, "modules/SingleGauge.qml", configs)
+    profiles = _js(gauges[1].property("sensorProfiles"))
+    gauges[1].setProperty("selectedProfileIndex", next(i for i, p in enumerate(profiles) if p["key"] == "speed"))
+    qapp.processEvents()
+    assert d.slotConfigs[1]["config"] == {"sensorKey": "speed"}
+    assert d.slotConfigs[0]["config"] == {"sensorKey": "rpm"}
+    d.saveCurrentConfig()
+    assert d._driver_manager.get_slot_configs()[1]["config"] == {"sensorKey": "speed"}
+
+
+def test_load_config_with_same_module_reapplies_channel(qapp, tmp_repo):
+    gauges, d = _load(qapp, tmp_repo, "modules/SingleGaugeV2.qml", [{"sensorKey": "rpm"}] * 3)
+    dm = d._driver_manager
+    dm.add_config(None, "Inny", [{"module": 2, "config": {"sensorKey": "speed"}}] * 3)
+    d.loadConfig(dm.get_active_config_idx())          # add_config made it active
+    qapp.processEvents()
+    assert [_single(g) for g in gauges] == ["speed", "speed", "speed"]
+
+
+def test_layout_switch_to_a_different_module_keeps_its_saved_channels(qapp, tmp_repo):
+    # The new slot configs are announced while the old modules are still on
+    # screen; what they push must not land in the new module's slot.
+    gauges, d = _load(qapp, tmp_repo, "modules/SingleGauge.qml", [{"sensorKey": "rpm"}] * 3)
+    dm = d._driver_manager
+    sensors = ["coolant_temp", "oil_temp", "speed", "fuel_litres"]
+    dm.add_config(None, "Cztery", [{"module": 4, "config": {"sensors": sensors}}] * 3)
+    d.loadConfig(dm.get_active_config_idx())
+    qapp.processEvents()
+    assert d.slotConfigs[0] == {"module": 4, "config": {"sensors": sensors}}
+
+
+def test_module_defaults_are_reported_for_empty_config(qapp, tmp_repo):
+    gauges, d = _load(qapp, tmp_repo, "modules/FourGauges.qml", [{}] * 3)
+    qapp.processEvents()
+    assert d.slotConfigs[2]["config"] == {"sensors": list(_js(gauges[2].property("selectedSensors")))}
+    assert len(d.slotConfigs[2]["config"]["sensors"]) == 4
+
+
+def test_tire_pressure_reads_values_by_key(qapp, tmp_repo):
+    gauges, d = _load(qapp, tmp_repo, "modules/TirePressure.qml", [{}] * 3)
+    d._bus.publish("sensor/tire_pressure_fl", 2.35)
+    d.update_data()
+    qapp.processEvents()
+    assert gauges[0].property("aFL") is True and abs(gauges[0].property("pFL") - 2.35) < 1e-9
+    assert gauges[0].property("aRR") is False

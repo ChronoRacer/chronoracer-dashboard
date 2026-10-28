@@ -1,64 +1,34 @@
 import QtQuick 6.8
 import QtQuick.Controls 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
-
-    property int sectionIndex: 0
 
     // The 6 channels shown, by key; `channels` = this car's list
     // (dash.gaugeChannelsWith) plus saved keys the car lacks.
     property var selectedSensors: []
     property var channels: []
-    property var cachedByKey: ({})   // live values by bus key (dash.sensorValuesByKey)
-    Component.onCompleted: { cachedByKey = dash.sensorValuesByKey(); applySlotConfig() }
-
-    property bool menuActive: {
-        if (dash.gaugeMenuActive.length > sectionIndex) {
-            return dash.gaugeMenuActive[sectionIndex]
-        }
-        return false
-    }
+    currentConfig: ({ "sensors": selectedSensors.slice(0, 6) })
+    Component.onCompleted: buildList()
 
     // Menu state
     property int menuSlotIndex: 0  // Which of the 6 slots is selected in menu
 
-    // Pit-wall mirror of this slot's menu: the 6 cells (current sensor names) + cursor.
-    function reportMenu() {
-        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
-        var names = []
-        for (var i = 0; i < selectedSensors.length; i++) {
-            var p = profOf(selectedSensors[i])
-            names.push(p ? p.name : String(selectedSensors[i]))
-        }
-        dash.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "SIX DATA", "cells": names, "cell": menuSlotIndex })
-    }
-    onMenuActiveChanged: reportMenu()
-    onMenuSlotIndexChanged: if (menuActive) reportMenu()
-    onSelectedSensorsChanged: if (menuActive) reportMenu()
 
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: applySlotConfig()
-
-    function applySlotConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        if (cfg.config.sensors && cfg.config.sensors.length === 6) {
+    onApplyRequested: function (cfg) {
+        if (cfg.sensors && cfg.sensors.length === 6) {
             // Old saves hold indices into the retired analog registry.
             var keys = []
             for (var i = 0; i < 6; i++) {
-                var k = cfg.config.sensors[i]
+                var k = cfg.sensors[i]
                 keys.push(typeof k === "number" ? dash.keyForIndex(k) : String(k))
             }
             selectedSensors = keys
         }
         buildList()
+        if (selectedSensors.length !== 6 && channels.length >= 6)   // nothing saved: the car's first six
+            selectedSensors = channels.slice(0, 6).map(function (c) { return c.key })
     }
 
     function buildList() {
@@ -77,7 +47,7 @@ Rectangle {
         var p = profOf(key)
         if (!p) return "—"
         if (p.available === false) return "brak w tym aucie"
-        var v = cachedByKey[key]
+        var v = values[key]
         if (v === undefined) return "—"
         return (p.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()) + (p.unit ? " " + p.unit : "")
     }
@@ -117,8 +87,8 @@ Rectangle {
 
                     property string sKey: root.selectedSensors.length > index ? root.selectedSensors[index] : ""
                     property var prof: root.profOf(sKey)
-                    property bool sAvail: !!prof && prof.available !== false && root.cachedByKey[sKey] !== undefined
-                    property real sValue: sAvail ? root.cachedByKey[sKey] : 0
+                    property bool sAvail: !!prof && prof.available !== false && root.values[sKey] !== undefined
+                    property real sValue: sAvail ? root.values[sKey] : 0
                     property string displayName: prof ? prof.name : sKey
                     property string unit: prof ? prof.unit : ""
                     property real minVal: prof ? prof.min : 0
@@ -215,158 +185,22 @@ Rectangle {
         }
     }
 
-    // === MENU OVERLAY (F1 style) ===
-    Rectangle {
-        id: menuOverlay
-        anchors.fill: parent
-        color: "#0a0e14"
-        visible: menuActive
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#0b1018" }
-                GradientStop { position: 1.0; color: "#11171f" }
-            }
-        }
-
-        Item {
-            id: menuHeader
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 40
-
-            Rectangle {
-                id: mhBrand
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                width: 5; height: 18; color: "#E10600"
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1,-0.45,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
-            }
-            Text {
-                anchors.left: mhBrand.right; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "CONFIGURE SENSORS"; color: "#FFFFFF"
-                font.pixelSize: 13; font.bold: true; font.letterSpacing: 3
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.right: parent.right; anchors.rightMargin: 12
-                height: 2; color: "#1e2a38"
-                Rectangle {
-                    height: parent.height; width: parent.width * 0.34
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: "#29ABE2" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                    SequentialAnimation on x {
-                        running: menuOverlay.visible; loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: parent.width - (parent.width * 0.34); duration: 2600; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 2600; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-        }
-
-        ListView {
-            id: slotList
-            anchors.top: menuHeader.bottom
-            anchors.topMargin: 6
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: menuHintBar.top
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 2
-            clip: true
-            model: 6
-            currentIndex: root.menuSlotIndex
-            highlightFollowsCurrentItem: true
-            highlightMoveDuration: 160
-            highlightResizeDuration: 0
-            highlight: Item {
-                z: 0
-                Rectangle {
-                    anchors.fill: parent; radius: 4
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "#16334a" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-                Rectangle {
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    width: 4; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: true; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0;  duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0.35; duration: 650; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-
-            delegate: Item {
-                required property int index
-                width: ListView.view.width
-                height: 42
-                property bool current: index === root.menuSlotIndex
-                property string currentKey: root.selectedSensors.length > index ? root.selectedSensors[index] : ""
-                property var sProf: root.profOf(currentKey)
-
-                Text {
-                    text: (index + 1).toString().padStart(2, "0")
-                    color: parent.current ? "#29ABE2" : "#2f3e4c"
-                    font.pixelSize: 11; font.bold: true; font.family: "monospace"
-                    anchors.left: parent.left; anchors.leftMargin: 16
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text: sProf ? sProf.name : currentKey
-                    color: parent.current ? "#FFFFFF" : "#5a6b7a"
-                    font.pixelSize: 14; font.bold: parent.current
-                    anchors.left: parent.left; anchors.leftMargin: 56
-                    anchors.verticalCenter: parent.verticalCenter
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                }
-                Row {
-                    anchors.right: parent.right; anchors.rightMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-                    Text { text: "\u25c0"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; visible: parent.parent.current }
-                    Text {
-                        // live reading of the sensor in this slot
-                        text: root.valueTextFor(currentKey)
-                        color: parent.parent.current ? "#e8edf2" : "#3a4a58"; font.pixelSize: 12; font.family: "monospace"
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                    Text { text: "\u25b6"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; visible: parent.parent.current }
-                }
-            }
-        }
-
-        Rectangle {
-            id: menuHintBar
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 24
-            color: "transparent"
-            Rectangle { anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right; height: 1; color: "#1e2a38" }
-            Text {
-                text: "\u25b2\u25bc  SLOT      \u25c0\u25b6  SENSOR      OK/CANCEL  CLOSE"
-                color: "#3a4a58"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 2
-                anchors.centerIn: parent
-            }
-        }
-    }
-
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: cachedByKey = dash.sensorValuesByKey()
+    // The picker (ChannelPicker.qml) lists the six positions; ◀▶ steps the
+    // current one through this car's channels.
+    property var menuRows: selectedSensors.map(function (k) {
+        var p = profOf(k)
+        return { "key": k, "name": p ? p.name : String(k), "unit": p ? p.unit : "" }
+    })
+    ChannelPicker {
+        active: root.menuActive
+        title: "CONFIGURE SENSORS"
+        items: root.menuRows
+        currentIndex: root.menuSlotIndex
+        values: root.values
+        numbered: true
+        arrows: true
+        hint: "\u25b2\u25bc  SLOT      \u25c0\u25b6  SENSOR      OK/CANCEL  CLOSE"
+        onPicked: function (i) { root.menuSlotIndex = i }
     }
 
     Connections {
@@ -394,9 +228,6 @@ Rectangle {
             }
         }
 
-        function onSlotConfigsChanged() {
-            applySlotConfig()
-        }
         function onGaugeChannelsChanged() { buildList() }
     }
 }

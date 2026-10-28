@@ -7,7 +7,11 @@ bytes move with steering / brake / throttle while the driver follows a script.
     ./venv/bin/python tools/kwp21_record.py --port ... --seconds 90 --out obd_logs/rec.csv \
         7B0:03,04*,05,06 7A1:07,08,0A
 """
-import argparse, csv, re, sys, time
+import argparse
+import csv
+import re
+import sys
+import time
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from uds_scan import Elm

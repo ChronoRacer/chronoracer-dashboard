@@ -31,10 +31,6 @@ RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]
 # Example: {"0xABCD1234": "fl", "0xDEAD5678": "fr", ...}
 TPMS_ID_MAP: dict[str, str] = {}
 
-# ── Race info ─────────────────────────────────────────────────────────────────
-# How long (seconds) before the "Position in class" freshness bar fully decays to gray.
-POSITION_DECAY_SECS = 60
-
 # ── Display screens ───────────────────────────────────────────────────────────
 # The dashboard is bound to a SPECIFIC physical output by connector name (matched
 # against QScreen.name(), case-insensitive substring — also manufacturer/model).
@@ -42,9 +38,6 @@ POSITION_DECAY_SECS = 60
 # index is only a fallback.
 DASH_SCREEN_NAME  = "HDMI-A-1"   # car-dash panel (WSH Waveshare-079, 1280x400)
 DASH_SCREEN_INDEX = 0
-
-# ── Logging ───────────────────────────────────────────────────────────────────
-LOG_DIR = "logs"
 
 # ── Lap timing from GPS (RaceBox) ─────────────────────────────────────────────
 GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossing triggers
@@ -77,24 +70,32 @@ CAR_SELECTION_PATH     = "car_selection.json"
 
 # ── Where files live ──────────────────────────────────────────────────────────
 # Shipped configuration people edit (in git): config/ and cars/. Everything
-# the app writes while running (driver profiles, limits, race config, timers,
-# inbox — backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
+# the app writes while running (driver profiles, limits, inbox —
+# backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
 # in git. Relative paths are taken from the repo root.
 CONFIG_DIR             = "config"
 STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
-# ── Controls, UI, local recording ─────────────────────────────────────────────
-# Who may change which setting/action — the car itself ("local") or the pit
-# wall ("remote"). See backend/controls/controls.py; missing file = everything allowed.
-CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", os.path.join(CONFIG_DIR, "controls_policy.json"))
+# ── Inputs, UI, local recording ───────────────────────────────────────────────
 # Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
+# Trend log: one CSV row of every live channel every CSV_LOG_PERIOD seconds
+# (backend/recording/local_csv_logger.py → obd_logs/obd_full_log.csv).
+CSV_LOG_PERIOD         = 5.0
 # Full-rate local record of every value + raw car reply, one row set per drive
 # (backend/recording/drive_store.py). Export with tools/drive_export.py.
 DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "1") == "1"
 DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
 # The car's name towards the outside (Kafka client id).
 CAR_KEY                = "car-95"
+
+# ── Symulator (cars/symulator.json) ──────────────────────────────────────────
+# The desk simulator stands in for the car and the RaceBox
+# (backend/data_sources/sim/). How often it samples its state: ×1 is the real
+# car (OBD ~6 Hz per channel, RaceBox 25 Hz); raise it to load the bus, the
+# recorders and the Kafka uplink. The drive itself does not change with Hz.
+SIM_SENSOR_HZ          = int(os.environ.get("SIM_SENSOR_HZ", "6"))
+SIM_GPS_HZ             = int(os.environ.get("SIM_GPS_HZ", "25"))
 
 # ── Chronoracer ingest (Kafka) ────────────────────────────────────────────────
 # Every sensor reading, Avro-encoded, to the race Kafka's public listener
