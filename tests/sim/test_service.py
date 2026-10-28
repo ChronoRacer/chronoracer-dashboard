@@ -78,7 +78,7 @@ def test_gps_frames_follow_the_racebox_contract():
     itow = [f["itow_ms"] for f in frames]
     assert all(b - a == 40 for a, b in zip(itow, itow[1:])) and all(0 <= x < WEEK_MS for x in itow)
     assert all(f["fix"] is True and f["sats"] >= 4 for f in frames)
-    lats = [d for t, d in got if t == "sensor/gps_latitude"]
+    lats = [d for t, d in got if t == "sensor/gps_lat"]
     assert lats and all(abs(v - 50.8130) < 0.01 for v in lats)
     assert all(d == 3.0 for t, d in got if t == "sensor/gps_fix_quality")
 

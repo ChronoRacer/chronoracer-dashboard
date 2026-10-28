@@ -27,13 +27,13 @@ publish bus_updates() for each decoded frame, and reconnect with backoff.
 
 Bus topics published
 ────────────────────────────────────────────────────────────────────────────
-  sensor/gps_latitude   float  decimal degrees (+ = N)      — only with fix
+  sensor/gps_lat   float  decimal degrees (+ = N)      — only with fix
   sensor/gps_longitude  float  decimal degrees (+ = E)      — only with fix
   sensor/gps_speed      float  km/h                         — only with fix
   sensor/gps_heading    float  degrees 0-360                — only with fix
-  sensor/gps_altitude   float  metres (MSL)                 — only with fix
+  sensor/gps_alt   float  metres (MSL)                 — only with fix
   sensor/gps_fix_quality  float  0 = no fix, 2 = 2D, 3 = 3D
-  sensor/gps_hdop       float  RaceBox does not report HDOP; this carries
+  sensor/gps_pdop       float  RaceBox does not report HDOP; this carries
                                 **PDOP** instead (lower = better, same as
                                 HDOP semantics). Published even with no
                                 fix, so diagnostics can see dilution improve.
@@ -49,7 +49,7 @@ Bus topics published
                                timing and track recording (backend/gps/feed.py)
 
 "fix" gating (R2): position/speed/heading/altitude are only published when
-the RaceBox reports fix >= 2 (2D or 3D). Without a fix, gps_sats, gps_hdop
+the RaceBox reports fix >= 2 (2D or 3D). Without a fix, gps_sats, gps_pdop
 (PDOP) and event/gps_fix keep flowing so the dash/logs can see the device is
 alive and searching. event/gps_sample flows too, with fix False, so its
 listeners see the dropout itself (the lap timer skips those positions and
@@ -183,14 +183,14 @@ def bus_updates(msg: dict) -> list[tuple[str, object]]:
 
     updates: list[tuple[str, object]] = []
     if has_fix:
-        updates.append(("sensor/gps_latitude", msg["lat"]))
+        updates.append(("sensor/gps_lat", msg["lat"]))
         updates.append(("sensor/gps_longitude", msg["lon"]))
         updates.append(("sensor/gps_speed", msg["speed_kmh"]))
         updates.append(("sensor/gps_heading", msg["heading_deg"]))
-        updates.append(("sensor/gps_altitude", msg["alt_m"]))
+        updates.append(("sensor/gps_alt", msg["alt_m"]))
 
     updates.append(("sensor/gps_sats", float(sats)))
-    updates.append(("sensor/gps_hdop", pdop))
+    updates.append(("sensor/gps_pdop", pdop))
     # Fix quality as a *sensor* too (0 = none, 2 = 2D, 3 = 3D): event/gps_fix
     # never leaves the car, so this is what the pit wall sees in telemetry
     # `extra` when it wants to tell a 2D fix from a 3D one.
@@ -287,8 +287,8 @@ class RaceBoxService:
         log.info("[racebox] started")
 
     def channels(self) -> set:
-        return {"gps_latitude", "gps_longitude", "gps_speed", "gps_heading", "gps_altitude",
-                "gps_fix_quality", "gps_hdop", "gps_sats"}
+        return {"gps_lat", "gps_longitude", "gps_speed", "gps_heading", "gps_alt",
+                "gps_fix_quality", "gps_pdop", "gps_sats"}
 
     def stop(self) -> None:
         """Ends the loop and disconnects. Cancels whatever the BLE thread is

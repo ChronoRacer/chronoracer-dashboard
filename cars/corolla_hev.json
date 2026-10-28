@@ -14,6 +14,6 @@
         "coolant_temp":   {"warning": 105, "alarm": 113},
         "oil_temp":       {"warning": 120, "alarm": 130},
         "intake_temp":    {"warning": 60,  "alarm": 70},
-        "fuel_litres":    {"max": 45}
+        "fuel_l":    {"max": 45}
     }
 }
