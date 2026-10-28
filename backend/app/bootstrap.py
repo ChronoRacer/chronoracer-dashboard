@@ -10,14 +10,14 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.overlay_manager import OverlayManager
 from backend.dash.driver_manager import DriverManager
-from backend.dash.chart_service import ChartDataService
-from backend.stint.timers import RaceTimer, StintTimer
 from backend.viewmodels.alerts import AlertsViewModel
+from backend.viewmodels.connectivity import ConnectivityViewModel
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
-from backend.viewmodels.race_info import RaceInfoViewModel
-from backend.data_sources.replay_service import ReplayService
 from backend.kafka.kafka_service import KafkaTelemetryService
+import logging
+
+log = logging.getLogger(__name__)
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -41,10 +41,14 @@ def _clear_qt_location_cache():
 _service_cleanup = None
 
 
-def context_properties(*, dash, alerts, gps, race_info, menu, timing):
-    """The names QML reads the view models and bridges by."""
-    return {"dash": dash, "alerts": alerts, "gps": gps, "raceInfo": race_info,
-            "menu": menu, "timing": timing}
+def context_properties(*, dash, alerts, gps, menu, timing, connectivity=None):
+    """The names QML reads the view models and bridges by. `connectivity`
+    (the Wi-Fi and link dots) is optional: the render tools leave it out and
+    the dash shows the dots off."""
+    out = {"dash": dash, "alerts": alerts, "gps": gps, "menu": menu, "timing": timing}
+    if connectivity is not None:
+        out["connectivity"] = connectivity
+    return out
 
 
 def run(argv):
@@ -53,12 +57,14 @@ def run(argv):
     # (real CAN → Picos, TPMS, GNSS and OBD). No fake/simulated data is ever
     # produced. The legacy --sim / --real-gps flags are accepted but ignored.
 
+    from backend.app.logsetup import setup_logging
+    setup_logging()
     _clear_qt_location_cache()
 
     # ── Qt application ────────────────────────────────────────────────────────
     app = QApplication(argv)
     from backend.dash.fonts import register_fonts
-    print("[fonts]", register_fonts(ROOT))
+    log.info("[fonts] %s", register_fonts(ROOT))
 
     # ── Service layer ─────────────────────────────────────────────────────────
     bus = TelemetryBus()
@@ -70,22 +76,13 @@ def run(argv):
     # Everything the app writes while it runs goes to one directory
     # (backend/app/state_dir.py); files still loose in the root are moved there.
     from backend.app.state_dir import prepare_state_dir, state_path
-    state_dir = prepare_state_dir(ROOT, getattr(config, "STATE_DIR", "state"))
+    state_dir = prepare_state_dir(ROOT, config.STATE_DIR)
 
-    # Every setting/action the car accepts, from its own inputs or the pit wall
-    # (backend/controls/controls.py). Who may change what: config/controls_policy.json.
-    from backend.controls.controls import build_control_center
-    controls = build_control_center(bus, overlay_manager.push_flag, os.path.join(
-        ROOT, getattr(config, "CONTROLS_POLICY_PATH", "config/controls_policy.json")))
     driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
-    chart_service = ChartDataService(bus)
-    timer_state = state_path(state_dir, "timer_state.json")
-    race_timer = RaceTimer(bus, state_file=timer_state)
-    stint_timer = StintTimer(bus, state_file=timer_state)
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
     kafka_service = None
-    if getattr(config, "KAFKA_ENABLED", False):
+    if config.KAFKA_ENABLED:
         try:
             kafka_service = KafkaTelemetryService(
                 bus,
@@ -103,7 +100,7 @@ def run(argv):
         except Exception as e:
             # A missing secret or a bad setting must not take the dash down:
             # the car still drives, it just does not report to Chronoracer.
-            print("[kafka] not started:", e)
+            log.warning("[kafka] not started: %s", e)
             kafka_service = None
 
     # ── Acquisition: the car profile (cars/<car>.json) says which data sources
@@ -118,13 +115,13 @@ def run(argv):
     root = ROOT
     cfg = {k: getattr(config, k) for k in dir(config) if k.isupper()}
     car_catalog = CarCatalog(root)
-    car_selection = JsonCarSelection(state_path(state_dir, getattr(config, "CAR_SELECTION_PATH", "car_selection.json")))
+    car_selection = JsonCarSelection(state_path(state_dir, config.CAR_SELECTION_PATH))
     env_car = os.environ.get("CAR_PROFILE")
     car_id = resolve_car(env_car, car_selection.load(), config.CAR_PROFILE, car_catalog)
     car_pinned = bool(env_car) and car_id == env_car     # the environment decided: the menu can't change it
     car = load_profile(car_id, root=root,
-                       limits_path=state_path(state_dir, getattr(config, "CAR_LIMITS_PATH", "car_limits.json")))
-    print(f"[car] {car.name} (cars/{car_id}.json)", flush=True)
+                       limits_path=state_path(state_dir, config.CAR_LIMITS_PATH))
+    log.info(f"[car] {car.name} (cars/{car_id}.json)")
     sources = start_sources(car, bus, cfg)
 
     # One list of this car's channels, scales and limits for every consumer.
@@ -140,7 +137,7 @@ def run(argv):
     csv_logger = LocalCsvLoggerService(
         state_store,
         os.path.join(ROOT, "obd_logs", "obd_full_log.csv"),
-        period=getattr(config, "CSV_LOG_PERIOD", 5.0),
+        period=config.CSV_LOG_PERIOD,
     )
     csv_logger.start()
 
@@ -150,13 +147,13 @@ def run(argv):
     # test drives, every sensor sample in a CSV per session.
     session_recorders = []
     raw_recorder = None
-    if getattr(config, "RAW_SAMPLE_LOG", False):
+    if config.RAW_SAMPLE_LOG:
         from backend.recording.raw_sample_recorder import RawSampleRecorder
         raw_recorder = RawSampleRecorder(bus, os.path.join(root, "obd_logs"))
         raw_recorder.start()
         session_recorders.append(raw_recorder)
     drive_store = None
-    if getattr(config, "DRIVE_STORE_ENABLED", True):
+    if config.DRIVE_STORE_ENABLED:
         from backend.recording.drive_store import DriveStore
         drive_store = DriveStore(bus, os.path.join(root, config.DRIVE_DB_PATH), car=car_id,
                                  channels=registry.catalog(), trigger_topic=None)
@@ -165,35 +162,26 @@ def run(argv):
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
-    # Alarms, flags, the takeover, the inbox and the verdict. Built before the
+    # Alarms, flags, the takeover and the inbox. Built before the
     # dash it reads from: its lambdas only run from DashViewModel methods or its
     # own timer, i.e. once `dash` exists and the event loop runs. The None guards
     # cover a timer tick that lands between the constructors.
     dash = None
-    race_info = None
-    alerts = AlertsViewModel(bus, state_store, overlay_manager, chart_service, registry,
+    alerts = AlertsViewModel(bus, state_store, overlay_manager, registry,
                              dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
                              active_profile=lambda: dash.activeProfileName if dash is not None else "",
-                             request_display_publish=lambda: dash._schedule_display_publish() if dash is not None else None,
                              inbox_path=state_path(state_dir, "inbox.json"))
-    dash = DashViewModel(bus, state_store, overlay_manager, driver_manager, chart_service,
+    dash = DashViewModel(bus, state_store, overlay_manager, driver_manager,
                          registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot,
-                         # late-bound: race_info is built below, read only once the event loop runs;
-                         # the None guard covers a timer tick that lands between the constructors
-                         stint_started=lambda: race_info.stintStarted if race_info is not None else False,
-                         on_stop_entered=alerts.stop_entered,
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
-    dash.set_controls(controls)
-    dash.set_kafka_service(kafka_service)   # None when KAFKA_ENABLED=0: link row "off"
-    dash.set_app_engine(engine)
-    gps = GpsViewModel(bus, replay_service=ReplayService(bus))
-    race_info = RaceInfoViewModel(race_timer, stint_timer, bus, state_dir=state_dir,
-                                  fuel=lambda: dash.fuelMain,
-                                  lap_times=lambda: gps.gpsLapTimes)
+    # The status bar's dots: Wi-Fi (probed on a worker thread) and the
+    # Chronoracer link (None when KAFKA_ENABLED=0: the dot stays off).
+    connectivity = ConnectivityViewModel(kafka_service=kafka_service)
+    connectivity.start()
+    gps = GpsViewModel(bus)
     # The app menu: main menu, drive/race modes, tracks, car, sessions,
     # settings (backend/app/wiring.py). Starts on the main menu; nothing runs
     # or records until the driver enters a mode.
@@ -203,26 +191,25 @@ def run(argv):
     from backend.menu.bridge import MenuBridge
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
     menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=driver_manager, registry=registry,
-                        controls=controls, state_store=state_store, car_id=car_id, car_name=car.name,
+                        state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
                         restarter=restarter, car_pinned=car_pinned)
-    menu_bridge = MenuBridge(menu.navigator, mirror=dash.report_ui)
+    menu_bridge = MenuBridge(menu.navigator)
     timing_bridge = TimingBridge(bus)
     dash.set_editable(False)
-    dash.set_remote_router(menu_bridge.input_action)
 
     # Register context properties before loading any QML
     engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=menu_bridge, timing=timing_bridge).items():
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing_bridge,
+                                        connectivity=connectivity).items():
         engine.rootContext().setContextProperty(name, obj)
 
     # Load the (only) window: the car dashboard.
-    dash_qml = os.path.abspath("frontend/DashWindow.qml")
+    dash_qml = os.path.join(ROOT, "frontend", "DashWindow.qml")
     engine.load(dash_qml)
     if not engine.rootObjects():
-        print("Error: frontend/DashWindow.qml not loaded.")
+        log.error("frontend/DashWindow.qml not loaded")
         return -1
     dash_win = engine.rootObjects()[0]
 
@@ -241,7 +228,7 @@ def run(argv):
                 return s
         return None
 
-    dash_screen = _find_screen(getattr(config, "DASH_SCREEN_NAME", None))
+    dash_screen = _find_screen(config.DASH_SCREEN_NAME)
     # Fallback to the configured index if the panel can't be matched by name
     # (e.g. an unknown display) so the dashboard never ends up with no screen.
     if dash_screen is None and n_screens:
@@ -251,18 +238,16 @@ def run(argv):
         dash_win.setScreen(dash_screen)
         dash_win.showFullScreen()
 
-    print("[main] screens=%d | dash=%s" % (
+    log.info("[main] screens=%d | dash=%s" % (
         n_screens,
         ("hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
-    ), flush=True)
-
-    dash._apply_profile()
+    ))
 
     # Driver controls (backend/inputs/): each configured input emits
     # actions; they're marshalled to the GUI thread and go to the screen on
     # top (the app menu decides what a key may do there).
     from backend.inputs import make_inputs
-    inputs = make_inputs([n for n in getattr(config, "INPUTS", ["keyboard"]) if n.strip()],
+    inputs = make_inputs([n for n in config.INPUTS if n.strip()],
                          lambda a: QMetaObject.invokeMethod(menu_bridge, "input", Qt.QueuedConnection,
                                                             Q_ARG(str, a)))
     for inp in inputs:
@@ -281,6 +266,7 @@ def run(argv):
         # the drive store below flushes it with its end time.
         for name, svc in (
             ("menu", menu), ("menu_bridge", menu_bridge), ("timing_bridge", timing_bridge),
+            ("connectivity", connectivity),
             ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
             ("kafka", kafka_service), ("sources", sources),
             ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
@@ -290,7 +276,7 @@ def run(argv):
             try:
                 svc.stop()
             except Exception as e:
-                print(f"[shutdown] {name}.stop() failed: {e}")
+                log.warning(f"[shutdown] {name}.stop() failed: {e}")
 
     global _service_cleanup
     _service_cleanup = _cleanup_services
@@ -308,6 +294,5 @@ def run(argv):
     # The QML scene goes first: freed later, at interpreter exit, it would
     # outlive the objects its bindings read (dash, menu, timing) and log
     # a TypeError for every binding as they disappear.
-    dash.set_app_engine(None)
     del engine
     return ret

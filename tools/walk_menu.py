@@ -14,7 +14,6 @@ Writes OUT_DIR/NN_name.png and OUT_DIR/walk.json (step, title, what was pressed)
 """
 import argparse
 import json
-import math
 import os
 import sys
 import tempfile
@@ -43,7 +42,7 @@ LAYOUTS = [
                 {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}},
                 {"module": 2, "config": {"sensorKey": "coolant_temp", "style": 2}}]),
     # The "Default" layout most profiles in the car have: one gauge, race info, four gauges.
-    ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 7, "config": {}},
+    ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 2, "config": {"sensorKey": "speed"}},
                   {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}}]),
 ]
 
@@ -83,7 +82,7 @@ def main(argv=None):
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickWindow  # noqa: F401 — rootObjects() as QQuickWindow
 
-    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])   # keeps the application alive
     from backend.dash.fonts import register_fonts
     register_fonts(str(REPO))
 
@@ -96,22 +95,18 @@ def main(argv=None):
     from backend.viewmodels.alerts import AlertsViewModel
     from backend.viewmodels.dash import DashViewModel
     from backend.viewmodels.gps import GpsViewModel
-    from backend.viewmodels.race_info import RaceInfoViewModel
     from backend.app.timing_bridge import TimingBridge
     from backend.app.wiring import build_menu
     from backend.cars.catalog import CarCatalog
     from backend.cars.profile import load_profile
     from backend.cars.selection import JsonCarSelection
     from backend.channels.registry import ChannelRegistry
-    from backend.controls.controls import build_control_center
-    from backend.dash.chart_service import ChartDataService
     from backend.dash.driver_manager import DriverManager
     from backend.dash.overlay_manager import OverlayManager
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.racebox_service import RaceBoxService
     from backend.data_sources.toyota_poll_service import poll_channels
-    from backend.stint.timers import RaceTimer, StintTimer
     from backend.recording.drive_store import DriveStore
     from backend.sessions.model import SessionInfo
     from backend.menu.bridge import MenuBridge
@@ -131,24 +126,14 @@ def main(argv=None):
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    chart_service = ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, chart_service, registry,
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName,
-                             request_display_publish=lambda: dash._schedule_display_publish())
-    dash = DashViewModel(bus, store, overlay, dm, chart_service, registry=registry,
+                             active_profile=lambda: dash.activeProfileName)
+    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot,
-                         stint_started=lambda: race_info.stintStarted,
-                         on_stop_entered=alerts.stop_entered)
-    controls = build_control_center(bus, overlay.push_flag)
-    dash.set_controls(controls)
+                         recall_warning=alerts.recall_warning)
     gps = GpsViewModel(bus)
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(work),
-                                  fuel=lambda: dash.fuelMain,
-                                  lap_times=lambda: gps.gpsLapTimes)
 
     # ── demo data: older sessions, the pendrive, tracks ──────────────────────
     db = work / "obd_logs" / "drives.db"
@@ -181,8 +166,7 @@ def main(argv=None):
     drives = DriveStore(bus, str(db), car="corolla_hev", channels=registry.catalog(), trigger_topic=None,
                         flush_secs=0.05)
     drives.start()
-    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry, controls=controls,
-                        state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
+    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry, state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
                         root=str(work), cfg={"TRACK_PROFILES_DB": "tracks/track_profiles.db",
                                              "DRIVE_DB_PATH": "obd_logs/drives.db", "GPS_MIN_LAP_TIME": 10.0,
                                              "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},
@@ -193,20 +177,17 @@ def main(argv=None):
         menu.tracks.save(track)
 
     gps_now = [0.0]
-    menu_bridge = MenuBridge(menu.navigator, mirror=dash.report_ui)
+    menu_bridge = MenuBridge(menu.navigator)
     timing = TimingBridge(bus, clock=lambda: gps_now[0])
     dash.set_editable(False)
-    dash.set_remote_router(menu_bridge.input_action)
 
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=menu_bridge, timing=timing).items():
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing).items():
         ctx.setContextProperty(name, obj)
-    dash.set_app_engine(engine)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     win = engine.rootObjects()[0]
     splash = win.findChild(QObject, "splash")
@@ -214,7 +195,6 @@ def main(argv=None):
         splash.setProperty("visible", False)
     win.resize(1280, 400)
     win.show()
-    dash._apply_profile()
 
     def publish_values():
         for key, value in SAMPLE_VALUES.items():
@@ -325,7 +305,7 @@ def main(argv=None):
         drive_gps(pts[:int(len(pts) * 0.45)], 30.0)
         shot("wyscig_okrazenia", "po 2 okrążeniach: okrążenie 3, ostatnie/najlepsze, delta, sektory")
         press("text:4")
-        shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” (moduł informacji wyścigowych) pod paskiem")
+        shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” pod paskiem")
         press("Menu")
         shot("wyscig_zakonczyc", "+ albo ESC: pytanie o koniec wyścigu")
         press("Left", "OK")
@@ -444,7 +424,6 @@ def main(argv=None):
     (out / "walk.json").write_text(json.dumps({"steps": steps, "qmlWarnings": sorted(set(warnings))},
                                               ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[walk] {len(steps)} screenshots in {out}; QML warnings: {len(set(warnings))}")
-    dash.set_app_engine(None)                 # the scene before what it binds to, as bootstrap.run() does
     del engine
     return 0
 

@@ -61,6 +61,9 @@ import time
 from typing import Callable, Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 # ── protocol constants ───────────────────────────────────────────────────────
 
@@ -281,7 +284,7 @@ class RaceBoxService:
             target=self._run, name="RaceBoxService", daemon=True
         )
         self._thread.start()
-        print("[racebox] started")
+        log.info("[racebox] started")
 
     def channels(self) -> set:
         return {"gps_latitude", "gps_longitude", "gps_speed", "gps_heading", "gps_altitude",
@@ -308,7 +311,7 @@ class RaceBoxService:
         if thread is not None and thread.is_alive():
             thread.join(timeout=self._JOIN_TIMEOUT)
             if thread.is_alive():
-                print("[racebox] stop() timed out waiting for the BLE thread")
+                log.info("[racebox] stop() timed out waiting for the BLE thread")
         with self._lock:
             self._connected = False
 
@@ -326,7 +329,7 @@ class RaceBoxService:
         except asyncio.CancelledError:
             pass
         except Exception as exc:
-            print(f"[racebox] fatal error in BLE thread: {type(exc).__name__}: {exc}")
+            log.warning(f"[racebox] fatal error in BLE thread: {type(exc).__name__}: {exc}")
         finally:
             try:
                 loop.run_until_complete(loop.shutdown_asyncgens())
@@ -345,7 +348,7 @@ class RaceBoxService:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                print(f"[racebox] error: {exc}")
+                log.warning(f"[racebox] error: {exc}")
                 connected_ok = False
 
             if not self._running.is_set():
@@ -354,7 +357,7 @@ class RaceBoxService:
             if connected_ok:
                 backoff = self._RECONNECT_MIN
             else:
-                print(f"[racebox] retrying in {backoff:.0f}s")
+                log.warning(f"[racebox] retrying in {backoff:.0f}s")
 
             try:
                 await asyncio.sleep(backoff)
@@ -377,7 +380,7 @@ class RaceBoxService:
             device = await self._find_device()
         if device is None:
             if not getattr(self, "_reported_missing", False):    # once per absence
-                print(f"[racebox] device not found "
+                log.warning(f"[racebox] device not found "
                       f"(address={self._address!r} prefix={self._name_prefix!r}) — still looking")
                 self._reported_missing = True
             return False
@@ -393,7 +396,7 @@ class RaceBoxService:
             connected_ok = True
             with self._lock:
                 self._connected = True
-            print(f"[racebox] connected {getattr(device, 'address', device)}")
+            log.info(f"[racebox] connected {getattr(device, 'address', device)}")
 
             await client.start_notify(
                 NUS_TX_UUID, lambda _handle, data: framer.feed(bytes(data))
@@ -407,17 +410,17 @@ class RaceBoxService:
                 except Exception:
                     pass
         except Exception as exc:
-            print(f"[racebox] connection error: {type(exc).__name__}: {exc}")
+            log.warning(f"[racebox] connection error: {type(exc).__name__}: {exc}")
         finally:
             with self._lock:
                 self._connected = False
             try:
                 await asyncio.wait_for(client.disconnect(), timeout=2.0)
             except Exception as exc:
-                print(f"[racebox] disconnect error: {type(exc).__name__}: {exc}")
+                log.warning(f"[racebox] disconnect error: {type(exc).__name__}: {exc}")
 
         if connected_ok:
-            print("[racebox] disconnected")
+            log.warning("[racebox] disconnected")
         return connected_ok
 
     async def _drop_stale_link(self) -> bool:
@@ -456,14 +459,14 @@ class RaceBoxService:
                 connected = dev.get("Connected")
                 if connected is None or not connected.value:
                     return False
-                print(f"[racebox] {wanted} is held by a stale link — dropping it")
+                log.warning(f"[racebox] {wanted} is held by a stale link — dropping it")
                 dev_introspection = await bus.introspect("org.bluez", path)
                 dev_obj = bus.get_proxy_object("org.bluez", path, dev_introspection)
                 await dev_obj.get_interface("org.bluez.Device1").call_disconnect()
                 return True
             return False
         except Exception as exc:
-            print(f"[racebox] could not inspect BlueZ: {type(exc).__name__}: {exc}")
+            log.info(f"[racebox] could not inspect BlueZ: {type(exc).__name__}: {exc}")
             return False
         finally:
             if bus is not None:
@@ -491,7 +494,7 @@ class RaceBoxService:
         try:
             msg = decode_data_message(payload)
         except Exception as exc:
-            print(f"[racebox] decode error: {type(exc).__name__}: {exc}")
+            log.warning(f"[racebox] decode error: {type(exc).__name__}: {exc}")
             return
 
         self._frame_count += 1
@@ -513,7 +516,7 @@ class RaceBoxService:
         self._last_has_fix = has_fix
         self._last_log = now
         if has_fix:
-            print(f"[racebox] fix={msg['fix']} sats={msg['sats']} "
+            log.info(f"[racebox] fix={msg['fix']} sats={msg['sats']} "
                   f"{msg['lat']:.6f},{msg['lon']:.6f} pdop={msg['pdop']:.2f}")
         else:
-            print(f"[racebox] no fix — sats={msg['sats']} pdop={msg['pdop']:.2f}")
+            log.info(f"[racebox] no fix — sats={msg['sats']} pdop={msg['pdop']:.2f}")

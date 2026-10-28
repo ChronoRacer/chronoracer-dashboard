@@ -13,6 +13,9 @@ from typing import Callable, Optional, Sequence
 
 from backend.sessions.model import SessionInfo
 from backend.sessions.contracts import SessionRecorder
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class SessionManager:
@@ -61,4 +64,4 @@ class SessionManager:
         try:
             getattr(recorder, method)(*args)
         except Exception as e:
-            print(f"[sessions] {type(recorder).__name__}.{method} failed: {e}")
+            log.warning(f"[sessions] {type(recorder).__name__}.{method} failed: {e}")

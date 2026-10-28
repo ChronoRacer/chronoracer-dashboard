@@ -1,64 +1,27 @@
 import QtQuick 6.8
 import QtQuick.Controls 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
 
-    property int sectionIndex: 0
-
-    property bool adjusting: {
-        if (dash.gaugeAdjusting.length > sectionIndex)
-            return dash.gaugeAdjusting[sectionIndex]
-        return false
-    }
-
-    property bool menuActive: {
-        if (dash.gaugeMenuActive.length > sectionIndex)
-            return dash.gaugeMenuActive[sectionIndex]
-        return false
-    }
+    property bool adjusting: dashReady && sectionIndex >= 0 && dash.gaugeAdjusting.length > sectionIndex
+                             ? dash.gaugeAdjusting[sectionIndex] : false
 
     property int selectedOptionIndex: 0
 
-    // Pit-wall mirror of this slot's menu: the two range options + cursor.
-    function reportMenu() {
-        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
-        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "TIRE PRESSURE",
-                                                     "items": ["MIN  " + minPressure.toFixed(2) + " bar", "MAX  " + maxPressure.toFixed(2) + " bar"],
-                                                     "index": selectedOptionIndex })
-    }
-    onMenuActiveChanged: reportMenu()
-    onSelectedOptionIndexChanged: if (menuActive) reportMenu()
-    onMinPressureChanged: if (menuActive) reportMenu()
-    onMaxPressureChanged: if (menuActive) reportMenu()
 
     property real minPressure: 2.0
     property real maxPressure: 3.0
 
-    // Sensor indices from central registry: FL=7, FR=8, RL=9, RR=10
-    property var cachedValues: []
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    property real pFL: cachedValues.length > 7  ? cachedValues[7]  : 0
-    property real pFR: cachedValues.length > 8  ? cachedValues[8]  : 0
-    property real pRL: cachedValues.length > 9  ? cachedValues[9]  : 0
-    property real pRR: cachedValues.length > 10 ? cachedValues[10] : 0
-    property bool aFL: cachedAvail.length > 7  && cachedAvail[7]  === true
-    property bool aFR: cachedAvail.length > 8  && cachedAvail[8]  === true
-    property bool aRL: cachedAvail.length > 9  && cachedAvail[9]  === true
-    property bool aRR: cachedAvail.length > 10 && cachedAvail[10] === true
-
-    Component.onCompleted: cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: {
-            var v = dash.getSensorValues()
-            if (v && v.length > 0) cachedValues = v
-            cachedAvail = dash.getSensorAvailable()
-        }
-    }
+    // The four pressures by channel key; a corner without a fresh reading shows "—".
+    property bool aFL: values["tire_pressure_fl"] !== undefined
+    property bool aFR: values["tire_pressure_fr"] !== undefined
+    property bool aRL: values["tire_pressure_rl"] !== undefined
+    property bool aRR: values["tire_pressure_rr"] !== undefined
+    property real pFL: aFL ? values["tire_pressure_fl"] : 0
+    property real pFR: aFR ? values["tire_pressure_fr"] : 0
+    property real pRL: aRL ? values["tire_pressure_rl"] : 0
+    property real pRR: aRR ? values["tire_pressure_rr"] : 0
 
     function pressureColor(val) {
         if (val <= 0) return "#555555"
@@ -299,137 +262,54 @@ Rectangle {
         }
     }
 
-    // === MENU OVERLAY (F1 style) ===
-    Rectangle {
-        id: menuOverlay
-        anchors.fill: parent
-        color: "#0a0e14"
-        visible: menuActive
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#0b1018" }
-                GradientStop { position: 1.0; color: "#11171f" }
-            }
-        }
-
-        // Header
-        Item {
-            id: tpHeader
-            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-            height: 40
-            Rectangle {
-                id: tpBrand
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                width: 5; height: 18; color: "#E10600"
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1,-0.45,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
-            }
-            Text {
-                anchors.left: tpBrand.right; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: adjusting ? "ADJUST PRESSURE" : "TIRE PRESSURE"
-                color: "#FFFFFF"; font.pixelSize: 13; font.bold: true; font.letterSpacing: 3
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.right: parent.right; anchors.rightMargin: 12
-                height: 2; color: "#1e2a38"
-                Rectangle {
-                    height: parent.height; width: parent.width * 0.34
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: "#29ABE2" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                    SequentialAnimation on x {
-                        running: menuOverlay.visible; loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: parent.width - (parent.width * 0.34); duration: 2600; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 2600; easing.type: Easing.InOutSine }
+    // The menu (ChannelPicker.qml) has no channel list here: its body is the
+    // two threshold cards, MIN and MAX.
+    ChannelPicker {
+        active: root.menuActive
+        title: root.adjusting ? "ADJUST PRESSURE" : "TIRE PRESSURE"
+        hint: "\u25b2\u25bc  SELECT   \u00b7   \u25c0\u25b6  ADJUST   \u00b7   OK/CANCEL  CLOSE"
+        extra: Component {
+            Item {
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 14
+                    Repeater {
+                        model: [{ "label": "MIN", "value": root.minPressure }, { "label": "MAX", "value": root.maxPressure }]
+                        delegate: Rectangle {
+                            required property int index
+                            required property var modelData
+                            readonly property bool current: root.selectedOptionIndex === index
+                            width: 260; height: 56; radius: 6
+                            color: current ? "#16334a" : "#0f141b"
+                            border.color: current ? "#29ABE2" : "#1e2a38"
+                            border.width: current ? 2 : 1
+                            scale: current ? 1.0 : 0.97
+                            Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                            Behavior on border.color { ColorAnimation { duration: 130 } }
+                            Rectangle {
+                                visible: parent.current
+                                anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
+                                width: 4; radius: 2; color: "#29ABE2"
+                                SequentialAnimation on opacity {
+                                    running: parent.visible; loops: Animation.Infinite
+                                    NumberAnimation { to: 1.0; duration: 600 }
+                                    NumberAnimation { to: 0.4; duration: 600 }
+                                }
+                            }
+                            Text {
+                                text: parent.modelData.label; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; font.letterSpacing: 2
+                                anchors.left: parent.left; anchors.leftMargin: 18; anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                text: parent.modelData.value.toFixed(2) + " bar"
+                                color: parent.current ? "#FFFFFF" : "#566776"
+                                font.pixelSize: 24; font.bold: true; font.family: "monospace"
+                                anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
                     }
                 }
             }
-        }
-
-        // Min / Max value cards
-        Column {
-            anchors.centerIn: parent
-            spacing: 14
-
-            // MIN
-            Rectangle {
-                width: 260; height: 56; radius: 6
-                anchors.horizontalCenter: parent.horizontalCenter
-                color: selectedOptionIndex === 0 ? "#16334a" : "#0f141b"
-                border.color: selectedOptionIndex === 0 ? "#29ABE2" : "#1e2a38"
-                border.width: selectedOptionIndex === 0 ? 2 : 1
-                scale: selectedOptionIndex === 0 ? 1.0 : 0.97
-                Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-                Behavior on border.color { ColorAnimation { duration: 130 } }
-                Rectangle {
-                    visible: selectedOptionIndex === 0
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    width: 4; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: selectedOptionIndex === 0; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0; duration: 600 }
-                        NumberAnimation { to: 0.4; duration: 600 }
-                    }
-                }
-                Text {
-                    text: "MIN"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; font.letterSpacing: 2
-                    anchors.left: parent.left; anchors.leftMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text: minPressure.toFixed(2) + " bar"
-                    color: selectedOptionIndex === 0 ? "#FFFFFF" : "#566776"
-                    font.pixelSize: 24; font.bold: true; font.family: "monospace"
-                    anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-
-            // MAX
-            Rectangle {
-                width: 260; height: 56; radius: 6
-                anchors.horizontalCenter: parent.horizontalCenter
-                color: selectedOptionIndex === 1 ? "#16334a" : "#0f141b"
-                border.color: selectedOptionIndex === 1 ? "#29ABE2" : "#1e2a38"
-                border.width: selectedOptionIndex === 1 ? 2 : 1
-                scale: selectedOptionIndex === 1 ? 1.0 : 0.97
-                Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-                Behavior on border.color { ColorAnimation { duration: 130 } }
-                Rectangle {
-                    visible: selectedOptionIndex === 1
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    width: 4; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: selectedOptionIndex === 1; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0; duration: 600 }
-                        NumberAnimation { to: 0.4; duration: 600 }
-                    }
-                }
-                Text {
-                    text: "MAX"; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; font.letterSpacing: 2
-                    anchors.left: parent.left; anchors.leftMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text: maxPressure.toFixed(2) + " bar"
-                    color: selectedOptionIndex === 1 ? "#FFFFFF" : "#566776"
-                    font.pixelSize: 24; font.bold: true; font.family: "monospace"
-                    anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-        }
-
-        // Hint
-        Text {
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: "▲▼  SELECT   ·   ◀▶  ADJUST   ·   OK/CANCEL  CLOSE"
-            color: "#3a4a58"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 2
         }
     }
 

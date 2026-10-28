@@ -35,6 +35,9 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from backend.inputs.base import TEXT_BACKSPACE, TEXT_PREFIX, TEXT_SPACE
+import logging
+
+log = logging.getLogger(__name__)
 
 EV_KEY = 0x01
 RELEASE, PRESS, REPEAT = 0, 1, 2       # autorepeat (2) never types or presses
@@ -167,11 +170,11 @@ class KeyboardInput:
         try:
             paths = (self._find or find_keyboards)()
         except OSError as e:
-            print(f"[keyboard] can't list keyboards: {e}")
+            log.warning(f"[keyboard] can't list keyboards: {e}")
             return
         if not paths:
             if not self._announced_none:
-                print("[keyboard] no USB keyboard — waiting for one")
+                log.info("[keyboard] no USB keyboard — waiting for one")
                 self._announced_none = True
             return
         self._announced_none = False
@@ -194,7 +197,7 @@ class KeyboardInput:
             fd = (self._open or open_device)(path)
         except OSError as e:                  # permission (not in the `input` group), gone again…
             if node not in self._unopenable:
-                print(f"[keyboard] can't open {path}: {e}")
+                log.warning(f"[keyboard] can't open {path}: {e}")
                 self._unopenable.add(node)
             return
         self._unopenable.discard(node)
@@ -205,11 +208,11 @@ class KeyboardInput:
 
     def _reader(self, path: str, node: str, fd: int) -> None:
         name = os.path.basename(path)
-        print(f"[keyboard] reading {name}")
+        log.info(f"[keyboard] reading {name}")
         try:
             self._read(fd)
         except OSError as e:                  # unplugged (ENODEV) or a read error
-            print(f"[keyboard] {name}: {e}")
+            log.info(f"[keyboard] {name}: {e}")
         finally:
             try:
                 os.close(fd)
@@ -235,8 +238,8 @@ class KeyboardInput:
             pending = pending[whole:]
 
     def _emit(self, code: int, action: str) -> None:
-        print(f"[keyboard] key {code} → {action}", flush=True)   # driver presses are rare; useful trackside
+        log.info(f"[keyboard] key {code} → {action}")   # driver presses are rare; useful trackside
         try:
             self._on_action(action)
         except Exception as e:
-            print(f"[keyboard] action {action} failed: {e}")
+            log.warning(f"[keyboard] action {action} failed: {e}")

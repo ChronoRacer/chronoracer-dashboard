@@ -14,8 +14,6 @@ from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPor
 from backend.app.status import AppStatus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
-from backend.controls.controls import build_control_center
-from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import MAX_CONFIGS, DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -37,20 +35,15 @@ def app(qapp, tmp_repo):
     dm = DriverManager(bus)
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
-    store, charts = StateStore(bus), ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, charts, registry,
+    store = StateStore(bus)
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: d.dashboardLevel,
-                             active_profile=lambda: d.activeProfileName,
-                             request_display_publish=lambda: d._schedule_display_publish())
-    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry,
+                             active_profile=lambda: d.activeProfileName)
+    d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
-                      recall_warning=alerts.recall_warning,
-                      alerts_snapshot=alerts.snapshot,
-                      on_stop_entered=alerts.stop_entered)
-    controls = build_control_center(bus, overlay.push_flag)
-    d.set_controls(controls)
-    return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry, "controls": controls,
+                      recall_warning=alerts.recall_warning)
+    return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry,
             "overlay": overlay, "dir": tmp_repo}
 
 
@@ -76,14 +69,6 @@ def test_layout_editor_may_edit_and_leaving_resets(app):
     assert port.level() == "section"
     port.set_editable(False)                         # e.g. editor left without Cancel
     assert port.level() == "rest" and d.selectedSection == -1
-
-
-def test_remote_buttons_go_through_the_router(app):
-    d = app["d"]
-    routed = []
-    d.set_remote_router(routed.append)
-    d.handle_remote_button("Down", "")
-    assert routed == ["Down"]
 
 
 def test_layouts_port_add_rename_delete(app):
@@ -123,15 +108,15 @@ def test_profiles_port(app):
     assert profiles.delete(active) in (None, "Profilu Default nie można usunąć")
 
 
-def test_limits_port_goes_through_the_limit_control(app):
-    port = RegistryLimitsPort(app["registry"], app["controls"])
+def test_limits_port_writes_the_registry(app):
+    port = RegistryLimitsPort(app["registry"])
     coolant = next(c for c in port.channels() if c.key == "coolant_temp")
     assert (coolant.warning, coolant.alarm, coolant.direction) == (105, 113, "high")
     assert port.apply("coolant_temp", 110.0, 108.0) == "Ostrzeżenie musi być niżej niż alarm"
-    applied = []
-    app["bus"].subscribe("control/applied", lambda t, data: applied.append(data))
     assert port.apply("coolant_temp", 100.0, None) is None
-    assert applied and applied[-1]["name"] == "limit"
+    thr = app["registry"].threshold("coolant_temp")
+    assert (thr["warning"], thr["alarm"]) == (100.0, None)
+    assert app["d"].thresholdFor("coolant_temp")["warning"] == 100.0
     assert port.apply("nope", 1.0, 2.0) == "Nieznany kanał"
 
 
@@ -175,24 +160,3 @@ def test_with_several_car_sources_each_answers_for_itself():
                        lambda: [], clock=lambda: 1000.0)
     assert status.status()["sources"] == {"mx5_can_sniff": True, "analog_addons": False, "tpms_rtl433": False}
 
-
-def test_server_dot_follows_the_kafka_producer(app):
-    """The dash's serverConnected dot comes from KafkaTelemetryService.link_state();
-    with no producer it is off."""
-    d = app["d"]
-    d.set_kafka_service(None)
-    d._refresh_link()
-    assert d.serverConnected is False
-
-    class Kafka:
-        def __init__(self): self.state = {"running": True, "healthy": True, "batches": 7, "readings": 50,
-                                          "skipped": 0, "dropped": 0, "delivery_errors": 0}
-        def link_state(self): return dict(self.state)
-
-    k = Kafka()
-    d.set_kafka_service(k)
-    d._refresh_link()
-    assert d.serverConnected is True
-    k.state.update(healthy=False, delivery_errors=2)
-    d._refresh_link()
-    assert d.serverConnected is False

@@ -92,8 +92,8 @@ def test_tool_scripts_still_start(tool):
     assert r.returncode == 0, r.stderr
 
 
-PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "channels", "cars",
-            "recording", "kafka", "stint", "dash", "tracks", "timing", "sessions", "app", "menu", "modes", "screens", "gps")
+PACKAGES = ("inputs", "data_sources", "data_bus", "channels", "cars",
+            "recording", "kafka", "dash", "tracks", "timing", "sessions", "app", "menu", "modes", "screens", "gps")
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -109,3 +109,13 @@ def test_no_loose_modules_in_backend():
 
 def test_services_package_is_gone():
     assert not list((BACKEND / "services").glob("*.py"))
+
+
+def test_commands_module_is_split_by_its_readers():
+    # Module-menu rules next to the modules, the takeover rule next to the levels.
+    import importlib
+    assert not (BACKEND / "controls").exists()
+    menu = importlib.import_module("backend.dash.module_menu")
+    assert callable(menu.menu_action) and callable(menu.gauge_menu_should_close)
+    from backend.viewmodels.levels import takeover_ok_consumes
+    assert callable(takeover_ok_consumes)

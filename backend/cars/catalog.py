@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from typing import Optional
 
 from backend.tracks.model import name_sort_key
+import logging
+
+log = logging.getLogger(__name__)
 
 # Data source types (cars/<car>.json "sources") as the driver reads them.
 SOURCE_LABELS = {
@@ -20,14 +23,16 @@ SOURCE_LABELS = {
     "pico_can": "moduły CAN (Pico)",
     "mx5_can_sniff": "CAN Mazdy (nasłuch)",
     "analog_addons": "czujniki dodatkowe",
+    "sim": "symulacja (biurko)",
 }
-# What a source type delivers: positions ("gps"), or — every other type,
-# including ones added later — the car's own data ("car").
-SOURCE_ROLES = {"racebox": "gps"}
+# What a source type delivers: positions ("gps"), both the car's data and
+# positions ("both": the desk simulator), or — every other type, including
+# ones added later — the car's own data ("car").
+SOURCE_ROLES = {"racebox": "gps", "sim": "both"}
 
 
 def source_role(source_type: str) -> str:
-    """"car" or "gps" (see SOURCE_ROLES)."""
+    """"car", "gps" or "both" (see SOURCE_ROLES)."""
     return SOURCE_ROLES.get(source_type, "car")
 
 
@@ -54,7 +59,7 @@ class CarCatalog:
             if not isinstance(data, dict):
                 raise ValueError("not an object")
         except (OSError, ValueError) as e:
-            print(f"[car] cars/{car_id}.json unreadable ({e}) — left out")
+            log.warning(f"[car] cars/{car_id}.json unreadable ({e}) — left out")
             return None
         sources = tuple(str(s.get("type", "")) for s in data.get("sources", []) if isinstance(s, dict))
         return CarInfo(car_id, str(data.get("name") or car_id), sources, bool(data.get("hidden", False)))

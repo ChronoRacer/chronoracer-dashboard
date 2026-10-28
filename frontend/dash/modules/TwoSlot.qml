@@ -1,68 +1,23 @@
 import QtQuick 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
-
-    property int sectionIndex: 0
-    property var cachedValues: []
 
     // ── Two independent sensor selections ────────────────────────────────────
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
     property string _keyA: ""
     property string _keyB: ""
     property var sensorProfiles: []
-    property var cachedByKey: ({})   // live values by bus key (dash.sensorValuesByKey)
-
-    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
-    // so the driver can compare sensors before choosing one.
-    function liveText(prof) {
-        if (!prof) return "—"
-        var v
-        if (prof.byKey) {
-            v = cachedByKey[prof.key]
-            if (v === undefined) return "—"
-        } else {
-            var i = prof.sensorIndex
-            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
-            v = cachedValues[i]
-        }
-        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-        return prof.unit ? s + " " + prof.unit : s
-    }
+    currentConfig: ({ "sensorKeyA": _keyA, "sensorKeyB": _keyB })
 
     // Which slot is being configured in the menu (0=top, 1=bottom)
     property int _menuSlot: 0
     property int _menuIndexA: 0
     property int _menuIndexB: 1   // default to second sensor
 
-    property bool _menuActive: {
-        if (!dash.gaugeMenuActive || dash.gaugeMenuActive.length <= sectionIndex) return false
-        return dash.gaugeMenuActive[sectionIndex]
-    }
+    property bool _menuActive: menuActive
 
-    // Pit-wall mirror of this slot's menu: TOP/BOTTOM cell + the sensor list cursor.
-    function reportMenu() {
-        if (!_menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
-        var items = []
-        for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
-        var nA = sensorProfiles[_menuIndexA] ? sensorProfiles[_menuIndexA].name : _keyA
-        var nB = sensorProfiles[_menuIndexB] ? sensorProfiles[_menuIndexB].name : _keyB
-        dash.report_ui("slot" + sectionIndex, { "kind": "cells", "title": _menuSlot === 0 ? "TOP SLOT" : "BOTTOM SLOT",
-                                                     "cells": [nA, nB], "cell": _menuSlot,
-                                                     "items": items, "index": _menuSlot === 0 ? _menuIndexA : _menuIndexB })
-    }
-    on_MenuActiveChanged: reportMenu()
-    on_MenuSlotChanged: if (_menuActive) reportMenu()
-    on_MenuIndexAChanged: if (_menuActive) reportMenu()
-    on_MenuIndexBChanged: if (_menuActive) reportMenu()
 
-    Component.onCompleted: {
-        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-        _buildSensorList()
-        _applySlotConfig()
-    }
+    Component.onCompleted: _buildSensorList()
 
     // This car's channels; saved channels the car lacks are appended (available:false).
     function _buildSensorList() {
@@ -75,7 +30,7 @@ Rectangle {
     function valueTextFor(prof) {
         if (!prof) return "—"
         if (prof.available === false) return "brak w tym aucie"
-        var v = cachedByKey[prof.key]
+        var v = values[prof.key]
         if (v === undefined) return "—"
         return prof.unit === "bar" ? v.toFixed(2) : v.toFixed(1)
     }
@@ -87,29 +42,18 @@ Rectangle {
         }
     }
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: _applySlotConfig()
-
-    function _applySlotConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        if (cfg.config.sensorKeyA && cfg.config.sensorKeyA !== "") _keyA = cfg.config.sensorKeyA
-        if (cfg.config.sensorKeyB && cfg.config.sensorKeyB !== "") _keyB = cfg.config.sensorKeyB
+    onApplyRequested: function (cfg) {
+        if (cfg.sensorKeyA) _keyA = cfg.sensorKeyA
+        if (cfg.sensorKeyB) _keyB = cfg.sensorKeyB
         _buildSensorList()
+        if (_keyA === "" && sensorProfiles.length > 0) _keyA = sensorProfiles[0].key
+        if (_keyB === "" && sensorProfiles.length > 1) _keyB = sensorProfiles[1].key
     }
 
     function _profFor(key) {
         for (var i = 0; i < sensorProfiles.length; i++)
             if (sensorProfiles[i].key === key) return sensorProfiles[i]
         return sensorProfiles.length > 0 ? sensorProfiles[0] : null
-    }
-
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: cachedByKey = dash.sensorValuesByKey()
     }
 
     // ── Layout ────────────────────────────────────────────────────────────────
@@ -125,7 +69,7 @@ Rectangle {
             height: (parent.height - 1) / 2
             sensorKey: root._keyA
             profiles: root.sensorProfiles
-            values: root.cachedByKey
+            values: root.values
 
             MouseArea {
                 anchors.fill: parent
@@ -149,7 +93,7 @@ Rectangle {
             height: (parent.height - 1) / 2
             sensorKey: root._keyB
             profiles: root.sensorProfiles
-            values: root.cachedByKey
+            values: root.values
 
             MouseArea {
                 anchors.fill: parent
@@ -160,162 +104,44 @@ Rectangle {
         }
     }
 
-    // ── Sensor menu overlay ───────────────────────────────────────────────────
-    Rectangle {
-        id: menuOverlay
-        anchors.fill: parent
-        color: "#0d1018"
-        radius: 14
-        visible: root._menuActive
-
-        // Header showing which slot is being configured
-        Rectangle {
-            id: menuHeaderBar
-            anchors.top: parent.top
-            anchors.left: parent.left; anchors.right: parent.right
-            height: 38
-            color: "transparent"
-
-            Rectangle {
-                id: tsBrand
-                anchors.left: parent.left; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                width: 5; height: 17; color: "#E10600"
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1,-0.45,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
-            }
-
+    // The sensor picker (ChannelPicker.qml) for the slot chosen with ◀▶ (TOP / BOTTOM).
+    ChannelPicker {
+        active: root._menuActive
+        title: root._menuSlot === 0 ? "TOP SLOT" : "BOTTOM SLOT"
+        items: root.sensorProfiles
+        currentIndex: root._menuSlot === 0 ? root._menuIndexA : root._menuIndexB
+        values: root.values
+        hint: "\u25c0\u25b6  SLOT      \u25b2\u25bc  SENSOR      OK/CANCEL  CLOSE"
+        extra: Component {
             Row {
-                anchors.centerIn: parent
                 spacing: 6
-
-                Rectangle {
-                    width: 8; height: 8; radius: 4
-                    color: "#29ABE2"
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text: root._menuSlot === 0 ? "TOP SLOT" : "BOTTOM SLOT"
-                    color: "#FFFFFF"; font.pixelSize: 11; font.bold: true; font.letterSpacing: 3
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-        }
-
-        // Slot toggle buttons
-        Row {
-            anchors.top: menuHeaderBar.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 6
-
-            Repeater {
-                model: ["TOP", "BOTTOM"]
-                delegate: Rectangle {
-                    required property int   index
-                    required property string modelData
-                    width: 70; height: 22; radius: 11
-                    color: root._menuSlot === index ? "#162030" : "#111620"
-                    border.color: root._menuSlot === index ? "#29ABE2" : "#1e2535"
-                    border.width: 1
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData
-                        color: root._menuSlot === index ? "#29ABE2" : "#3a4a5a"
-                        font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root._menuSlot = index
-                    }
-                }
-            }
-        }
-
-        Rectangle {
-            anchors.top: menuHeaderBar.bottom; anchors.topMargin: 30
-            anchors.left: parent.left; anchors.right: parent.right
-            anchors.leftMargin: 14; anchors.rightMargin: 14
-            height: 2; color: "#1a2535"
-            Rectangle {
-                height: parent.height; width: parent.width * 0.34
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.5; color: "#29ABE2" }
-                    GradientStop { position: 1.0; color: "transparent" }
-                }
-                SequentialAnimation on x {
-                    running: menuOverlay.visible; loops: Animation.Infinite
-                    NumberAnimation { from: 0; to: parent.width - (parent.width * 0.34); duration: 2600; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 0; duration: 2600; easing.type: Easing.InOutSine }
-                }
-            }
-        }
-
-        // Sensor list
-        ListView {
-            id: menuList
-            anchors.top: menuHeaderBar.bottom; anchors.topMargin: 38
-            anchors.left: parent.left; anchors.right: parent.right
-            anchors.bottom: menuHint.top; anchors.bottomMargin: 4
-            clip: true; spacing: 2
-            model: root.sensorProfiles
-
-            property int _curIdx: root._menuSlot === 0 ? root._menuIndexA : root._menuIndexB
-
-            delegate: Rectangle {
-                required property int index
-                required property var modelData
-                width: ListView.view.width; height: 36
-                color: index === menuList._curIdx ? "#0f1a26" : "transparent"
-                radius: 7
-
-                Rectangle {
-                    visible: index === menuList._curIdx
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    anchors.topMargin: 5; anchors.bottomMargin: 5
-                    width: 3; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: index === menuList._curIdx; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0;  duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0.35; duration: 650; easing.type: Easing.InOutSine }
-                    }
-                }
-                Text {
-                    text: modelData.name
-                    color: index === menuList._curIdx ? "#e8edf2" : "#3a4a5a"
-                    font.pixelSize: 12
-                    anchors.left: parent.left; anchors.leftMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text: root.liveText(modelData)
-                    color: index === menuList._curIdx ? "#e8edf2" : "#29506a"; font.pixelSize: 11; font.family: "monospace"
-                    anchors.right: parent.right; anchors.rightMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        if (root._menuSlot === 0) {
-                            root._menuIndexA = index
-                            root._keyA = modelData.key
-                        } else {
-                            root._menuIndexB = index
-                            root._keyB = modelData.key
+                Repeater {
+                    model: ["TOP", "BOTTOM"]
+                    delegate: Rectangle {
+                        required property int    index
+                        required property string modelData
+                        width: 70; height: 22; radius: 11
+                        color: root._menuSlot === index ? "#162030" : "#111620"
+                        border.color: root._menuSlot === index ? "#29ABE2" : "#1e2535"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: parent.modelData
+                            color: root._menuSlot === parent.index ? "#29ABE2" : "#3a4a5a"
+                            font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5
                         }
+                        MouseArea { anchors.fill: parent; onClicked: root._menuSlot = parent.index }
                     }
                 }
             }
         }
+        onPicked: function (i) { root._select(i) }
+    }
 
-        Text {
-            id: menuHint
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 8
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: "↑↓ navigate  ·  OK confirm  ·  select slot above"
-            color: "#1a2535"; font.pixelSize: 9
-        }
+    // The picked row goes to the slot the menu is on.
+    function _select(i) {
+        if (root._menuSlot === 0) { root._menuIndexA = i; root._keyA = root.sensorProfiles[i].key }
+        else                      { root._menuIndexB = i; root._keyB = root.sensorProfiles[i].key }
     }
 
     // ── Connections ───────────────────────────────────────────────────────────
@@ -324,23 +150,14 @@ Rectangle {
         function onButtonPressed(btn) {
             if (dash.selectedSection !== root.sectionIndex) return
             if (!root._menuActive) return
+            if (btn === "Left" || btn === "Right") { root._menuSlot = 1 - root._menuSlot; return }
             var curIdx = root._menuSlot === 0 ? root._menuIndexA : root._menuIndexB
             var len = root.sensorProfiles.length
-            if (btn === "Up") {
-                curIdx = (curIdx - 1 + len) % len
-            } else if (btn === "Down") {
-                curIdx = (curIdx + 1) % len
-            }
-            if (root._menuSlot === 0) {
-                root._menuIndexA = curIdx
-                root._keyA = root.sensorProfiles[curIdx].key
-            } else {
-                root._menuIndexB = curIdx
-                root._keyB = root.sensorProfiles[curIdx].key
-            }
+            if (len === 0) return
+            if (btn === "Up")        root._select((curIdx - 1 + len) % len)
+            else if (btn === "Down") root._select((curIdx + 1) % len)
         }
         function onGaugeChannelsChanged() { root._buildSensorList() }
-        function onSlotConfigsChanged() { root._applySlotConfig() }
     }
 
     // ── Slot card inline component ────────────────────────────────────────────

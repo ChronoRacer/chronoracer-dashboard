@@ -16,6 +16,9 @@ import time
 from typing import Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 
 # PSI to bar conversion
@@ -82,10 +85,10 @@ class TPMSService:
             try:
                 self._launch_rtl433()
             except FileNotFoundError:
-                print("[TPMSService] rtl_433 not found — TPMS disabled")
+                log.warning("[TPMSService] rtl_433 not found — TPMS disabled")
                 return
             except Exception as e:
-                print(f"[TPMSService] error: {e} — restarting in 5s")
+                log.warning(f"[TPMSService] error: {e} — restarting in 5s")
             # rtl_433 exited (crash, EOF, or transient) — back off before respawn
             # so a device that fails immediately can't pin the CPU in a tight loop.
             if self._running:
@@ -100,7 +103,7 @@ class TPMSService:
             text=True,
         )
         self._proc = proc
-        print("[TPMSService] rtl_433 started")
+        log.info("[TPMSService] rtl_433 started")
         try:
             for line in proc.stdout:  # type: ignore[union-attr]
                 if not self._running:
@@ -117,7 +120,7 @@ class TPMSService:
                 try:
                     self._handle_payload(payload)
                 except (ValueError, TypeError) as e:
-                    print(f"[TPMSService] bad reading skipped: {e}")
+                    log.warning(f"[TPMSService] bad reading skipped: {e}")
         finally:
             try:
                 proc.terminate()

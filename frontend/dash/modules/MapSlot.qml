@@ -4,11 +4,9 @@ import QtPositioning 6.8
 
 // Slot module: OSM map following the car's GPS position (RaceBox), with the
 // fix / satellites / speed in a corner. No editing — that is the track screen.
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
     color: "#0e0e0e"
-    property int sectionIndex: 0
     property var pos: QtPositioning.coordinate(gps.currentLat, gps.currentLon)
 
     Map {

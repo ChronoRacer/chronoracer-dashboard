@@ -17,6 +17,9 @@ import json
 import os
 import time
 import uuid
+import logging
+
+log = logging.getLogger(__name__)
 
 
 class Inbox:
@@ -43,7 +46,7 @@ class Inbox:
                 json.dump(self._items, f, indent=2)
             os.replace(tmp, self._path)
         except OSError as e:
-            print("[inbox] save error:", e)
+            log.warning("[inbox] save error: %s", e)
 
     def _append(self, entry: dict) -> None:
         self._items.append(entry)
@@ -126,8 +129,7 @@ class Inbox:
         return None
 
     def takeover_state(self) -> dict:
-        """{id, kind, text, state} for display_state.takeover / the QML
-        overlay-animation trigger, derived solely from `pending()` — the
+        """{id, kind, text, state} for the QML overlay-animation trigger, derived solely from `pending()` — the
         inbox is the single source of truth (no OverlayManager dependency).
         `state` is "acked" if the pending entry is acked, else "pending".
         `{"state": "none"}` when nothing is pending."""

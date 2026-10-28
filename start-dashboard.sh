@@ -35,6 +35,8 @@ rotate_log() {
 
 while [ -n "$(pidof labwc)" ]; do
     rotate_log
+    # The app writes its log to stderr with a date, time and level on every
+    # line (backend/app/logsetup.py); this file is where it lands.
     # -u: unbuffered stdout/stderr. Redirected to a file, Python block-buffers,
     # so `tail -f app.log` lags minutes behind the car — useless exactly when
     # something is going wrong trackside.

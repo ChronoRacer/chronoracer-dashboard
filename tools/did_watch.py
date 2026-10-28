@@ -8,7 +8,12 @@ reopen. Built to watch the fuel level appear while refuelling.
     ./venv/bin/python tools/did_watch.py --scan obd_logs/corolla_2026-10-06_fullscan.txt \
         --modules 7C0,700,7D2 --out obd_logs/fuel_watch_$(date +%F_%H%M).csv
 """
-import argparse, csv, pathlib, re, sys, time
+import argparse
+import csv
+import pathlib
+import re
+import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from tools.full_scan import Elm, classify, spaced  # noqa: E402

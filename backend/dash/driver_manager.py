@@ -26,6 +26,9 @@ import threading
 from typing import Any, Optional
 
 from backend.data_bus.telemetry_bus import TelemetryBus
+import logging
+
+log = logging.getLogger(__name__)
 
 # Default file, relative to the CWD; main() passes the one in the state
 # directory (backend/app/state_dir.py). Pre-migration backups sit next to it.
@@ -37,7 +40,7 @@ PROFILE_VERSION = 3
 
 _DEFAULT_SLOTS = [
     {"module": 1, "config": {"sensorKey": "coolant_temp", "style": 1}},   # left = coolant gauge (OBD)
-    {"module": 7, "config": {}},   # centre = RaceInfo (shows race position) by default
+    {"module": 2, "config": {"sensorKey": "speed", "style": 1}},        # centre = speed
     {"module": 4, "config": {"sensors": [                         # right = 4 OBD dials
         "rpm", "throttle", "coolant_temp", "intake_temp"]}},
 ]
@@ -65,7 +68,7 @@ _LEGACY_INDEX_KEYS = ["oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl
 
 
 def _migrate_v1_to_v2(data: dict) -> dict:
-    """Remap legacy module indices (0-8) to the new module ids (1-7), carrying
+    """Remap legacy module indices (0-8) to the new module ids, carrying
     a per-slot `style` and turning numeric sensor indices into sensor keys."""
     from backend.dash.modules import migrate_legacy_slot
     idx_to_key = dict(enumerate(_LEGACY_INDEX_KEYS))
@@ -152,7 +155,7 @@ class DriverManager:
                     try:
                         shutil.copyfile(self._path, backup)
                     except Exception as e:
-                        print(f"[DriverManager] backup error: {e}")
+                        log.warning(f"[DriverManager] backup error: {e}")
                         # Can't guarantee a pre-migration backup was written —
                         # don't run the destructive on-disk rewrite. Migrate in
                         # memory only, for this session; driver_profiles.json
@@ -165,7 +168,7 @@ class DriverManager:
                 self._save(data)
             return data
         except Exception as e:
-            print(f"[DriverManager] load error: {e}")
+            log.warning(f"[DriverManager] load error: {e}")
             return copy.deepcopy(_DEFAULT_DATA)
 
     def _save(self, data: dict) -> None:
@@ -176,7 +179,7 @@ class DriverManager:
                 json.dump(data, f, indent=4)
             os.replace(tmp_path, self._path)
         except Exception as e:
-            print(f"[DriverManager] save error: {e}")
+            log.warning(f"[DriverManager] save error: {e}")
 
     def _profile(self, name: str) -> dict:
         """Return profile dict, creating it with defaults if absent."""

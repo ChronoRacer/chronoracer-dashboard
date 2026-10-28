@@ -1,49 +1,17 @@
 import QtQuick 6.8
 
-Rectangle {
+ModuleBase {
     id: root
-    anchors.fill: parent
-    color: "transparent"
 
-    property int    sectionIndex:        0
     property string selectedSensorKey:   ""
     property var    sensorProfiles:      []
     property int    selectedProfileIndex: 0
-    property var    cachedValues:        []
+    currentConfig: selectedSensorKey !== "" ? ({ "sensorKey": selectedSensorKey }) : ({})
 
-    // Pit-wall mirror of this slot's sensor menu (only while open).
-    property var cachedAvail: []   // per index: fresh reading present (else show "—")
-    property bool   _menuOpen: dash.gaugeMenuActive && dash.gaugeMenuActive.length > sectionIndex
-                               ? dash.gaugeMenuActive[sectionIndex] : false
-    function reportMenu() {
-        if (!_menuOpen) { dash.report_ui("slot" + sectionIndex, null); return }
-        var items = []
-        for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
-        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
-    }
-    on_MenuOpenChanged: reportMenu()
 
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
     property bool _hasVal: false   // fresh reading for the selected sensor
-    property var  cachedByKey: ({})  // live values by bus key (dash.sensorValuesByKey)
-
-    // Live reading for a sensor-picker row ("—" when there is no fresh reading),
-    // so the driver can compare sensors before choosing one.
-    function liveText(prof) {
-        if (!prof) return "—"
-        var v
-        if (prof.byKey) {
-            v = cachedByKey[prof.key]
-            if (v === undefined) return "—"
-        } else {
-            var i = prof.sensorIndex
-            if (!(i >= 0 && cachedAvail.length > i && cachedAvail[i] === true)) return "—"
-            v = cachedValues[i]
-        }
-        var s = prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
-        return prof.unit ? s + " " + prof.unit : s
-    }
     Behavior on _animVal { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
 
     property var   _prof:    sensorProfiles.length > 0 ? sensorProfiles[selectedProfileIndex] : null
@@ -70,11 +38,7 @@ Rectangle {
     property color _fuelColor: _fuelAnim > 25 ? "#29ABE2" : _fuelAnim > 10 ? "#F39C12" : "#E74C3C"
 
     // ── Init ───────────────────────────────────────────────────────────────
-    Component.onCompleted: {
-        cachedValues = dash.getSensorValues(); cachedAvail = dash.getSensorAvailable()
-        _buildList()
-        _applyConfig()
-    }
+    Component.onCompleted: _buildList()
 
     // This car's channels; a saved channel the car lacks is appended (available:false).
     function _buildList() {
@@ -84,20 +48,10 @@ Rectangle {
                 if (sensorProfiles[j].key === selectedSensorKey) { selectedProfileIndex = j; return }
     }
 
-    // The slot's Loader sets sectionIndex in onLoaded, i.e. AFTER
-    // Component.onCompleted, which therefore read slot 0's config (issue #2).
-    onSectionIndexChanged: _applyConfig()
-
-    function _applyConfig() {
-        var configs = dash.slotConfigs
-        if (!configs || configs.length <= sectionIndex) return
-        var cfg = configs[sectionIndex]
-        if (!cfg || !cfg.config) return
-        var key = cfg.config.sensorKey
-        if (key && key !== "") {
-            selectedSensorKey = key
-            _buildList()
-        }
+    onApplyRequested: function (cfg) {
+        if (cfg.sensorKey) selectedSensorKey = cfg.sensorKey
+        _buildList()
+        if (selectedSensorKey === "" && sensorProfiles.length > 0) selectedSensorKey = sensorProfiles[0].key
     }
 
     // Large readout: value, "—" with no fresh reading, or a note that this car
@@ -105,7 +59,7 @@ Rectangle {
     function valueTextFor(prof) {
         if (!prof) return "—"
         if (prof.available === false) return "brak w tym aucie"
-        var v = cachedByKey[prof.key]
+        var v = values[prof.key]
         if (v === undefined) return "—"
         return prof.unit === "bar" ? v.toFixed(2) : Math.round(v).toString()
     }
@@ -116,19 +70,16 @@ Rectangle {
         if (sensorProfiles.length > 0)
             selectedSensorKey = sensorProfiles[selectedProfileIndex].key
         gaugeCanvas.requestPaint()
-        if (_menuOpen) reportMenu()   // pit-wall mirror
     }
 
-    Timer {
-        interval: 50; running: true; repeat: true
-        onTriggered: {
-            cachedByKey = dash.sensorValuesByKey()
-            if (!root._prof) return
-            var v = cachedByKey[root._prof.key]
-            root._hasVal = v !== undefined
-            root._animVal = root._hasVal ? Math.min(Math.max(v, root._prof.min), root._prof.max) : root._prof.min
-        }
+    function _track() {
+        if (!root._prof) return
+        var v = values[root._prof.key]
+        root._hasVal = v !== undefined
+        root._animVal = root._hasVal ? Math.min(Math.max(v, root._prof.min), root._prof.max) : root._prof.min
     }
+    onValuesChanged: _track()
+    on_ProfChanged: _track()
 
     // ── Layer 1: dark circular face ────────────────────────────────────────
     Rectangle {
@@ -342,123 +293,13 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: 400 } }
     }
 
-    // ── Sensor selector menu ───────────────────────────────────────────────
-    Rectangle {
-        id: menuOverlay
-        anchors.fill: parent
-        color: "#0c0e14"
-        radius: 16
-        visible: {
-            if (!dash.gaugeMenuActive || dash.gaugeMenuActive.length <= sectionIndex) return false
-            return dash.gaugeMenuActive[sectionIndex]
-        }
-
-        Item {
-            id: menuHdr
-            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-            height: 38
-            Rectangle {
-                id: mhBrand
-                anchors.left: parent.left; anchors.leftMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                width: 5; height: 17; color: "#E10600"
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1,-0.45,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) }
-            }
-            Text {
-                anchors.left: mhBrand.right; anchors.leftMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "SELECT SENSOR"
-                color: "#FFFFFF"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 3
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left; anchors.leftMargin: 14
-                anchors.right: parent.right; anchors.rightMargin: 14
-                height: 2; color: "#181f2c"
-                Rectangle {
-                    height: parent.height; width: parent.width * 0.34
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: "#29ABE2" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                    SequentialAnimation on x {
-                        running: menuOverlay.visible; loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: parent.width - (parent.width * 0.34); duration: 2600; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0; duration: 2600; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-        }
-        ListView {
-            anchors.top: menuHdr.bottom; anchors.topMargin: 8
-            anchors.left: parent.left; anchors.right: parent.right
-            anchors.bottom: menuHint.top; anchors.bottomMargin: 4
-            anchors.leftMargin: 6; anchors.rightMargin: 6
-            clip: true; spacing: 2
-            model: root.sensorProfiles
-            currentIndex: root.selectedProfileIndex
-            highlightFollowsCurrentItem: true
-            highlightMoveDuration: 160
-            highlightResizeDuration: 0
-            highlight: Item {
-                z: 0
-                Rectangle {
-                    anchors.fill: parent; radius: 8
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "#16334a" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-                Rectangle {
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    anchors.topMargin: 6; anchors.bottomMargin: 6
-                    width: 3; radius: 2; color: "#29ABE2"
-                    SequentialAnimation on opacity {
-                        running: true; loops: Animation.Infinite
-                        NumberAnimation { to: 1.0;  duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 0.35; duration: 650; easing.type: Easing.InOutSine }
-                    }
-                }
-            }
-            delegate: Item {
-                required property int index
-                required property var modelData
-                width: ListView.view.width; height: 38
-                property bool current: index === root.selectedProfileIndex
-                Text {
-                    text: modelData.name; color: parent.current ? "#e8edf2" : "#3a4a5a"
-                    font.pixelSize: 12; font.bold: parent.current
-                    anchors.left: parent.left; anchors.leftMargin: 16
-                    anchors.verticalCenter: parent.verticalCenter
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                }
-                Text {
-                    text: root.liveText(modelData); color: parent.current ? "#e8edf2" : "#29506a"
-                    font.pixelSize: 11; font.family: "monospace"
-                    anchors.right: parent.right; anchors.rightMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        // Setting the index updates selectedSensorKey (see
-                        // onSelectedProfileIndexChanged), which Python captures on
-                        // save. There is no confirmGaugeSelection slot — calling it
-                        // threw a TypeError and aborted the selection.
-                        root.selectedProfileIndex = parent.index
-                    }
-                }
-            }
-        }
-        Text {
-            id: menuHint
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 8
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: "▲▼  NAVIGATE   ·   OK  CONFIRM"; color: "#26323e"; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1
-        }
+    // The sensor picker (ChannelPicker.qml): the list is this car's channels.
+    ChannelPicker {
+        active: root.menuActive
+        items: root.sensorProfiles
+        currentIndex: root.selectedProfileIndex
+        values: root.values
+        onPicked: function (i) { root.selectedProfileIndex = i }
     }
 
     // ── Connections ────────────────────────────────────────────────────────
@@ -475,6 +316,5 @@ Rectangle {
                 root.selectedProfileIndex = (root.selectedProfileIndex + 1) % sensorProfiles.length
         }
         function onGaugeChannelsChanged() { root._buildList() }
-        function onSlotConfigsChanged() { root._applyConfig() }
     }
 }

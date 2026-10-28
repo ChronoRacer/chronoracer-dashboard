@@ -1,5 +1,7 @@
 # tests/test_car_profile.py
-import json, pathlib, pytest
+import json
+import pathlib
+import pytest
 from backend.cars.profile import load_profile
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
