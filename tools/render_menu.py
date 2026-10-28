@@ -63,7 +63,6 @@ def _render_window(args, state, width, height):
     from backend.viewmodels.alerts import AlertsViewModel
     from backend.viewmodels.dash import DashViewModel
     from backend.viewmodels.gps import GpsViewModel
-    from backend.viewmodels.race_info import RaceInfoViewModel
     from backend.cars.profile import load_profile
     from backend.channels.registry import ChannelRegistry
     from backend.dash.driver_manager import DriverManager
@@ -71,7 +70,6 @@ def _render_window(args, state, width, height):
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.toyota_poll_service import poll_channels
-    from backend.stint.timers import RaceTimer, StintTimer
 
     bus = TelemetryBus()
     store = StateStore(bus)
@@ -86,9 +84,6 @@ def _render_window(args, state, width, height):
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning)
     gps = GpsViewModel(bus)
-    race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(REPO / "state"),
-                                  fuel=lambda: dash.fuelMain,
-                                  lap_times=lambda: gps.gpsLapTimes)
     for key, value in SAMPLE_VALUES.items():
         bus.publish(f"sensor/{key}", value)
 
@@ -126,8 +121,7 @@ def _render_window(args, state, width, height):
     engine.warnings.connect(lambda errs: warnings.extend(errs))
     menu, timing = FakeMenu(state), FakeTiming()
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, race_info=race_info,
-                                        menu=menu, timing=timing).items():
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu, timing=timing).items():
         ctx.setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     if not engine.rootObjects():

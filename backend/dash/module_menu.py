@@ -31,15 +31,14 @@ MENU_ACTIONS = (
     "back_style",       # Cancel at level 2 → level 1
     "back_positions",   # Cancel at level 3 → level 2
     "close_save",       # Cancel at the first shown level, or OK when the
-                        # module has nothing deeper (Opony/Wyścig)
+                        # module has nothing deeper (Opony)
 )
 
 
 def module_menu_available(style_count: int, has_positions: bool) -> bool:
     """Whether a module has a menu at all. A single style and no positions
     means there is nothing to configure, and opening a card that says so
-    costs the driver the live reading underneath it (Opony's four pressures,
-    Wyścig's race data) for no gain — so OK on such a slot opens nothing
+    costs the driver the live reading underneath it (Opony's four pressures) for no gain — so OK on such a slot opens nothing
     and the module stays on screen (ruling 2026-09-12). Only zero-vs-nonzero
     positions matters here, which no style change can alter (see
     backend.dash.modules.CONFIG_KIND_POSITIONS)."""
@@ -58,7 +57,7 @@ def menu_action(level: int, button: str, style_count: int, position_count: int,
     """What one button press means inside the module menu.
 
     `level` is the level currently on screen, `style_count`/`position_count`
-    the active module's own counts (`position_count == 0` for Opony/Wyścig,
+    the active module's own counts (`position_count == 0` for Opony,
     which have no channels at all), `cursor_cycles` whether the level-2 row
     under the cursor is a value row that OK cycles in place instead of a
     channel row that OK opens level 3 for (Nadzór's "okno": 5/20/60 min).
@@ -116,7 +115,7 @@ def gauge_menu_should_close(button: str, level: int, first_level: int,
 
     The module owns every other transition; the only two presses that end
     the whole flow are Cancel on the first shown level and OK on a module
-    with nothing deeper than that level (Opony/Wyścig). Kept consistent with
+    with nothing deeper than that level (Opony). Kept consistent with
     `menu_action()` above by construction — both derive "am I at the first
     level" from `menu_first_level()`."""
     if button == "Cancel":

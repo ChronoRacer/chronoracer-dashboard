@@ -31,10 +31,6 @@ RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]
 # Example: {"0xABCD1234": "fl", "0xDEAD5678": "fr", ...}
 TPMS_ID_MAP: dict[str, str] = {}
 
-# ── Race info ─────────────────────────────────────────────────────────────────
-# How long (seconds) before the "Position in class" freshness bar fully decays to gray.
-POSITION_DECAY_SECS = 60
-
 # ── Display screens ───────────────────────────────────────────────────────────
 # The dashboard is bound to a SPECIFIC physical output by connector name (matched
 # against QScreen.name(), case-insensitive substring — also manufacturer/model).
@@ -74,8 +70,8 @@ CAR_SELECTION_PATH     = "car_selection.json"
 
 # ── Where files live ──────────────────────────────────────────────────────────
 # Shipped configuration people edit (in git): config/ and cars/. Everything
-# the app writes while running (driver profiles, limits, race config, timers,
-# inbox — backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
+# the app writes while running (driver profiles, limits, inbox —
+# backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
 # in git. Relative paths are taken from the repo root.
 CONFIG_DIR             = "config"
 STATE_DIR              = os.environ.get("STATE_DIR", "state")

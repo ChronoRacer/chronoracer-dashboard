@@ -45,7 +45,7 @@ def test_values_holds_only_fresh_readings(dash, monkeypatch):
 
 def test_slot_config_reported_by_module_replaces_the_slots_config(dash):
     d, _, _, _ = dash
-    d.set_slot_config(1, 7, {"sensorKey": "rpm"})
+    d.set_slot_config(1, 2, {"sensorKey": "rpm"})
     assert d.slotConfigs[1]["config"] == {"sensorKey": "rpm"}
     assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp", "style": 1}   # untouched
 
@@ -55,7 +55,7 @@ def test_a_push_from_a_module_that_is_not_in_the_slot_is_ignored(dash):
     # still loaded; its push must not clobber the new module's saved channels.
     d, _, _, _ = dash
     d.set_slot_config(1, 4, {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp"]})
-    assert d.slotConfigs[1]["config"] == {}                          # slot 1 holds module 7
+    assert d.slotConfigs[1]["config"] == {"sensorKey": "speed", "style": 1}   # slot 1 holds module 2
     d.set_slot_config(0, -1, {"sensorKey": "speed"})                 # no identity yet: ignored too
     assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp", "style": 1}
 

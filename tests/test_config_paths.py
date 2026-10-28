@@ -31,7 +31,7 @@ def _config_reads(path):
 def test_every_setting_bootstrap_reads_exists_in_config():
     # One place for defaults: config.py declares every setting; the readers
     # use it directly instead of repeating a fallback in getattr(config, X, d).
-    for rel in ("backend/app/bootstrap.py", "backend/viewmodels/race_info.py"):
+    for rel in ("backend/app/bootstrap.py",):
         names, getattrs = _config_reads(REPO / rel)
         assert getattrs == [], f"{rel}: getattr(config, ...) at lines {getattrs}"
         missing = sorted(n for n in names if not hasattr(config, n))

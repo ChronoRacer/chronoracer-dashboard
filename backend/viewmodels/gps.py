@@ -1,7 +1,7 @@
 """GPS position and lap timing for the driver dash.
 
 Exposed to QML as the `gps` context property. Fed by the sensor/gps_* and
-event/{gps_fix,lap_completed,sector_crossed,crossing_debug,race_started}
+event/{gps_fix,lap_completed,sector_crossed,crossing_debug}
 bus topics; bus callbacks run on producer threads and
 are marshalled to the GUI thread before any signal is emitted.
 """
@@ -65,7 +65,6 @@ class GpsViewModel(QObject):
         bus.subscribe("event/lap_completed",      self._on_lap_completed)
         bus.subscribe("event/sector_crossed",     self._on_sector_crossed)
         bus.subscribe("event/crossing_debug",     self._on_crossing_debug)
-        bus.subscribe("event/race_started",       self._on_race_started)
 
         # Ticks the running lap time (split out of the old Dashboard.update_data tick).
         self._lap_timer = QTimer()
@@ -259,21 +258,6 @@ class GpsViewModel(QObject):
             self._gpsLapTimes = self._gpsLapTimes[:200]
         self._lapStartTs     = time.monotonic()   # duration anchor (see tick())
         self._currentSector  = 0
-        QMetaObject.invokeMethod(self, "_emit_lap_timing_changed", Qt.QueuedConnection)
-
-    def _on_race_started(self, topic: str, data) -> None:
-        # Official race start (pit wall's race_set for a NEW race — see
-        # RaceInfoViewModel.setRaceRemaining): clear the dash lap display so laps
-        # count from 1. Resends of the same race after a reconnect don't fire this.
-        log.info("[GpsViewModel] race started → lap display reset")
-        self._lapCount       = 0
-        self._currentLapTime = 0.0
-        self._lastLapTime    = 0.0
-        self._bestLapTime    = 0.0
-        self._currentSector  = 0
-        self._lastSectorTime = 0.0
-        self._gpsLapTimes    = []
-        self._lapStartTs     = None
         QMetaObject.invokeMethod(self, "_emit_lap_timing_changed", Qt.QueuedConnection)
 
     def _on_sector_crossed(self, topic: str, data) -> None:

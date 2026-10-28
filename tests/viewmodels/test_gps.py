@@ -25,11 +25,3 @@ def test_lap_completed_updates_the_lap_display(qapp):
     assert vm.gpsLapTimes[0]["lap_num"] == 1
 
 
-def test_race_started_resets_the_lap_display(qapp):
-    bus = TelemetryBus()
-    vm = GpsViewModel(bus)
-    bus.publish("event/lap_completed", {"lap_num": 3, "lap_time": 61.0})
-    _pump(qapp)
-    bus.publish("event/race_started", {"source": "pitwall"})
-    _pump(qapp)
-    assert (vm.lapCount, vm.gpsLapTimes) == (0, [])
