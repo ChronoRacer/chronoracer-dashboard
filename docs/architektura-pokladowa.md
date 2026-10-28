@@ -341,8 +341,11 @@ Auto jest producentem na publicznym listenerze Kafki wyścigu (kontrakt:
 `chronoracer/docs/component-kafka.md`). Każda wartość z `sensor/*` dostaje znacznik czasu w chwili
 publikacji na szynie, trafia do batcha swojego czujnika (okno ≤ 2 s) i co 0,5 s wychodzi jako jeden
 rekord Avro `SensorBatch` na topic `data`. Klucz wiadomości to `kafka_id` kanału
-(`backend/channels/definitions.py`, maks. 12 znaków ASCII). TLS i token Auth0 (client credentials,
-sekret z `OKTA_CLIENT_SECRET` albo `secrets_local.py`) robi sama librdkafka.
+(`backend/channels/definitions.py`, maks. 12 znaków ASCII). TLS i token Auth0 (client credentials)
+robi sama librdkafka. Sekret klienta: z `OKTA_CLIENT_SECRET` / `secrets_local.py`, a w aucie bez
+niego z Google Secret Managera, czytany kluczem konta serwisowego `chronoracer-car` (`CAR_SA_KEY`,
+`backend/kafka/gcp_secret.py`). `backend/kafka/uplink.py` ponawia ten odczyt co 30 s, gdy auto
+wystartowało bez sieci; dash działa bez uplinku, producent pojawia się sam po udanym odczycie.
 
 Wysyłane są wszystkie odczyty, nie migawki: Core potrzebuje prawdziwych czasów próbek, a powtórzona
 stara wartość byłaby fałszywym odczytem w bazie wyścigu. Kanały bez opisu w `definitions.py` są
@@ -384,6 +387,9 @@ wyścigu i stintu (`backend/stint/`), werdykt z historią wykresów.
 ## Uruchamianie w aucie
 
 - Autostart: `~/.config/labwc/autostart` → `~/dashboard_app_corolla/start-dashboard.sh`.
+  Skrypt wczytuje gitignorowany `.env` obok siebie (`CAR_SA_KEY` albo `OKTA_CLIENT_SECRET`,
+  opcjonalnie `KAFKA_ENABLED=1`);
+  `--kafka` / `--no-kafka` nadpisuje.
 - Skrypt pilnuje jednej kopii aplikacji i restartuje ją po awarii. Restart = zabić proces aplikacji
   (`python -u main.py`), a skrypt uruchomi go ponownie po ~2 s.
 - Log aplikacji: `app.log` w katalogu aplikacji; każda linia z datą, czasem i literą poziomu

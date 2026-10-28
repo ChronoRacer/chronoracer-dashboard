@@ -10,7 +10,7 @@ def _pump(qapp):
 def test_position_from_the_bus(qapp):
     bus = TelemetryBus()
     vm = GpsViewModel(bus)
-    bus.publish("sensor/gps_latitude", 52.1)
+    bus.publish("sensor/gps_lat", 52.1)
     bus.publish("sensor/gps_longitude", 21.0)
     _pump(qapp)
     assert (vm.currentLat, vm.currentLon) == (52.1, 21.0)

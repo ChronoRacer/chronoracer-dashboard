@@ -27,23 +27,23 @@ if str(REPO) not in sys.path:
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 SAMPLE_VALUES = {"rpm": 3420.0, "speed": 112.0, "coolant_temp": 92.0, "oil_temp": 101.0,
-                 "fuel_litres": 31.4, "hv_battery_soc": 61.0, "intake_temp": 24.0, "throttle": 38.0,
+                 "fuel_l": 31.4, "hv_battery_soc": 61.0, "intake_temp": 24.0, "throttle": 38.0,
                  "accel_pedal": 46.0, "steering_angle": -12.5, "accel_lat": 3.1, "accel_long": 1.2,
                  "battery_voltage": 14.1, "ambient_temp": 15.0, "engine_load": 52.0}
 
 LAYOUTS = [
     ("Jazda", [{"module": 2, "config": {"sensorKey": "speed"}}, {"module": 8, "config": {}},
-               {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}}]),
+               {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_l"]}}]),
     ("Silnik", [{"module": 1, "config": {"sensorKey": "coolant_temp"}},
                 {"module": 3, "config": {"sensorKeyA": "rpm", "sensorKeyB": "engine_load"}},
                 {"module": 5, "config": {"sensors": ["oil_temp", "intake_temp", "throttle", "accel_pedal",
                                                      "battery_voltage", "hv_battery_soc"]}}]),
     ("Wyścig", [{"module": 2, "config": {"sensorKey": "speed"}},
-                {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}},
+                {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_l"]}},
                 {"module": 2, "config": {"sensorKey": "coolant_temp", "style": 2}}]),
     # The "Default" layout most profiles in the car have: one gauge, race info, four gauges.
     ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 2, "config": {"sensorKey": "speed"}},
-                  {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_litres"]}}]),
+                  {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_l"]}}]),
 ]
 
 

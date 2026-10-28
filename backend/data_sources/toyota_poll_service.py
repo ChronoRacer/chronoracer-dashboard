@@ -128,7 +128,7 @@ SLOW: list[Item] = [
     (0x7DF, "010F", 3, lambda d: {"intake_temp": d[0] - 40.0}),
     (0x7DF, "0111", 3, lambda d: {"throttle": d[0] * 100.0 / 255.0}),
     (0x7DF, "0104", 3, lambda d: {"engine_load": d[0] * 100.0 / 255.0}),
-    (0x7DF, "0110", 1, lambda d: {"air_flow": _u16(d, 0) / 100.0}),
+    (0x7DF, "0110", 1, lambda d: {"maf": _u16(d, 0) / 100.0}),
     (0x7DF, "010E", 1, lambda d: {"ignition_timing": d[0] / 2.0 - 64.0}),
     (0x7DF, "0106", 1, lambda d: {"fuel_trim_short": _trim(d)}),
     (0x7DF, "0107", 1, lambda d: {"fuel_trim_long": _trim(d)}),
@@ -139,7 +139,7 @@ SLOW: list[Item] = [
     (0x7DF, "0142", 3, lambda d: {"battery_voltage": _u16(d, 0) / 1000.0}),
     (0x7DF, "0146", 3, lambda d: {"ambient_temp": d[0] - 40.0}),
     # ~10 readings x ~3.3 s ≈ the last half-minute
-    (0x7C0, "221022", 1, _Averaged("fuel_litres", lambda d: _u16(d, 0) / 100.0, 10)),
+    (0x7C0, "221022", 1, _Averaged("fuel_l", lambda d: _u16(d, 0) / 100.0, 10)),
 ]
 
 

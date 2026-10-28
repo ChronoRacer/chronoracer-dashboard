@@ -36,7 +36,7 @@ bez Mazdy i bez powtórek; zapisany kanał, którego auto nie ma, pokazuje „br
 | `obd_accel_pos` | `accel_pedal` |
 | `obd_throttle_pos` | `throttle` |
 | `obd_engine_load` | `engine_load` |
-| `obd_maf` | `air_flow` |
+| `obd_maf` | `maf` |
 | `obd_timing_adv` | `ignition_timing` |
 | `obd_short_fuel_trim`, `obd_long_fuel_trim` | `fuel_trim_short`, `fuel_trim_long` |
 | `obd_lambda_o2`, `obd_lambda_cmd`, `obd_o2_current` | `lambda`, `lambda_target`, `o2_current` |
@@ -45,7 +45,7 @@ bez Mazdy i bez powtórek; zapisany kanał, którego auto nie ma, pokazuje „br
 
 Bez zmian: `steering_angle`, `steering_torque_raw`, `wheel_speed_*`, `accel_long`, `accel_lat`,
 `brake_switch`, `brake_pressure` (bary, Mazda), `brake_pressure_raw` (Corolla, bez jednostki, do
-kalibracji), `hv_battery_soc`, `fuel_litres`, `fuel_level` (Pico, %), `oil_pressure`,
+kalibracji), `hv_battery_soc`, `fuel_l`, `fuel_level` (Pico, %), `oil_pressure`,
 `brake_temp_*`, `tire_pressure_*`, `gps_*`, kanały Pico (`cabin_temperature` …).
 
 Kanały, których dziś nie ma w żadnym źródle ani opisie (`obd_map`, `obd_fuel_status`), znikają.
@@ -84,7 +84,7 @@ wartości (`_KEY_TO_INDEX`, `getSensorValues`) zostają dla `TirePressure.qml`, 
     "coolant_temp": {"warning": 105, "alarm": 113},
     "oil_temp": {"warning": 120, "alarm": 130},
     "intake_temp": {"warning": 60, "alarm": 70},
-    "fuel_litres": {"max": 45}
+    "fuel_l": {"max": 45}
   }
 }
 ```
@@ -138,7 +138,7 @@ wartości (`_KEY_TO_INDEX`, `getSensorValues`) zostają dla `TirePressure.qml`, 
 
 - `driver_profiles.json`: migracja v2 → v3 (nazwy kluczy w `sensorKey`, `sensors`,
   `sensorKeyA/B`) w `DriverManager`; plus poprawki układów Corolli z obrazka: „Jazda” środek
-  `[oil_temp, coolant_temp, fuel_litres, ambient_temp]`, „Jazda” prawy pierwszy `wheel_speed_fl`,
+  `[oil_temp, coolant_temp, fuel_l, ambient_temp]`, „Jazda” prawy pierwszy `wheel_speed_fl`,
   „Dynamika” prawy `ambient_temp`.
 - `sensor_profiles.json`: progi różne od dawnych domyślnych przenoszone do `car_limits.json`
   (z nowymi nazwami), plik usuwany z repo.

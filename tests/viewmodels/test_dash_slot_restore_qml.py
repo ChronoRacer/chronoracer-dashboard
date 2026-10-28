@@ -46,26 +46,26 @@ def _single(g):
 
 
 FOUR = [["rpm", "coolant_temp", "oil_temp", "hv_battery_soc"],
-        ["fuel_litres", "intake_temp", "rpm", "coolant_temp"],
-        ["accel_lat", "accel_long", "rpm", "fuel_litres"]]
+        ["fuel_l", "intake_temp", "rpm", "coolant_temp"],
+        ["accel_lat", "accel_long", "rpm", "fuel_l"]]
 
-SIX = [["rpm", "coolant_temp", "oil_temp", "fuel_litres", "hv_battery_soc", "speed"],
+SIX = [["rpm", "coolant_temp", "oil_temp", "fuel_l", "hv_battery_soc", "speed"],
        ["speed", "rpm", "throttle", "accel_pedal", "steering_angle", "brake_pressure_raw"],
-       ["intake_temp", "ambient_temp", "engine_load", "air_flow", "lambda", "battery_voltage"]]
+       ["intake_temp", "ambient_temp", "engine_load", "maf", "lambda", "battery_voltage"]]
 
 CASES = {
     # module file: (config per slot, what the slot shows, expected per slot)
-    "modules/SingleGauge.qml": ([{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")],
-                         _single, ["rpm", "fuel_litres", "coolant_temp"]),
-    "modules/SingleGaugeV2.qml": ([{"sensorKey": k} for k in ("oil_temp", "coolant_temp", "fuel_litres")],
+    "modules/SingleGauge.qml": ([{"sensorKey": k} for k in ("rpm", "fuel_l", "coolant_temp")],
+                         _single, ["rpm", "fuel_l", "coolant_temp"]),
+    "modules/SingleGaugeV2.qml": ([{"sensorKey": k} for k in ("oil_temp", "coolant_temp", "fuel_l")],
                             lambda g: _js(g.property("sensorProfiles"))[g.property("selectedProfileIndex")]["key"],
-                            ["oil_temp", "coolant_temp", "fuel_litres"]),
+                            ["oil_temp", "coolant_temp", "fuel_l"]),
     "modules/FourGauges.qml": ([{"sensors": s} for s in FOUR],
                         lambda g: list(_js(g.property("selectedSensors"))), FOUR),
     "modules/TwoSlot.qml": ([{"sensorKeyA": a, "sensorKeyB": b} for a, b in
-                      (("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm"))],
+                      (("rpm", "fuel_l"), ("accel_lat", "accel_long"), ("oil_temp", "rpm"))],
                      lambda g: (g.property("_keyA"), g.property("_keyB")),
-                     [("rpm", "fuel_litres"), ("accel_lat", "accel_long"), ("oil_temp", "rpm")]),
+                     [("rpm", "fuel_l"), ("accel_lat", "accel_long"), ("oil_temp", "rpm")]),
     "modules/SixData.qml": ([{"sensors": s} for s in SIX], lambda g: list(_js(g.property("selectedSensors"))), SIX),
 }
 
@@ -116,7 +116,7 @@ def test_each_slot_shows_its_own_channels_after_start(qapp, tmp_repo, module):
     ("modules/FourGauges.qml", "sensorProfilesList")])
 def test_menu_is_the_cars_channel_list(qapp, tmp_repo, module, prop):
     cfg = {"sensorKey": "rpm", "sensors": ["rpm", "coolant_temp", "oil_temp", "speed"],
-           "sensorKeyA": "rpm", "sensorKeyB": "fuel_litres"}
+           "sensorKeyA": "rpm", "sensorKeyB": "fuel_l"}
     gauges, d = _load(qapp, tmp_repo, module, [cfg] * 3)
     assert [p["key"] for p in _js(gauges[0].property(prop))] == [c["key"] for c in d.gaugeChannelsWith([])]
 
@@ -164,7 +164,7 @@ def test_modules_have_no_timers(qapp, tmp_repo, module):
 
 
 def test_slot_config_reported_by_module_is_what_gets_saved(qapp, tmp_repo):
-    configs = [{"sensorKey": k} for k in ("rpm", "fuel_litres", "coolant_temp")]
+    configs = [{"sensorKey": k} for k in ("rpm", "fuel_l", "coolant_temp")]
     gauges, d = _load(qapp, tmp_repo, "modules/SingleGauge.qml", configs)
     profiles = _js(gauges[1].property("sensorProfiles"))
     gauges[1].setProperty("selectedProfileIndex", next(i for i, p in enumerate(profiles) if p["key"] == "speed"))
@@ -189,7 +189,7 @@ def test_layout_switch_to_a_different_module_keeps_its_saved_channels(qapp, tmp_
     # screen; what they push must not land in the new module's slot.
     gauges, d = _load(qapp, tmp_repo, "modules/SingleGauge.qml", [{"sensorKey": "rpm"}] * 3)
     dm = d._driver_manager
-    sensors = ["coolant_temp", "oil_temp", "speed", "fuel_litres"]
+    sensors = ["coolant_temp", "oil_temp", "speed", "fuel_l"]
     dm.add_config(None, "Cztery", [{"module": 4, "config": {"sensors": sensors}}] * 3)
     d.loadConfig(dm.get_active_config_idx())
     qapp.processEvents()

@@ -47,3 +47,10 @@ def test_short_keys_keep_their_key_as_kafka_id():
     for c in CHANNELS:
         if len(c["key"]) <= 12:
             assert c["kafka_id"] == c["key"], c["key"]
+
+def test_gps_keys_match_the_server_channel_names():
+    # chronoracer/analysis/corolla_channels-2.json names them this way; the
+    # old names are kept in RENAMES for recordings made before the change.
+    from backend.channels.definitions import BY_KEY, rename
+    for old, new in {"gps_latitude": "gps_lat", "gps_altitude": "gps_alt", "gps_hdop": "gps_pdop"}.items():
+        assert rename(old) == new and BY_KEY[new]["kafka_id"] == new, old

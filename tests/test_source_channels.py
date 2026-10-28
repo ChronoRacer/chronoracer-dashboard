@@ -9,7 +9,7 @@ from backend.channels.definitions import BY_KEY
 
 def test_toyota_announces_its_poll_tables_all_described():
     ch = ToyotaPollService(TelemetryBus(), "").channels()
-    assert ch == poll_channels() and {"fuel_litres", "steering_angle", "coolant_temp"} <= ch
+    assert ch == poll_channels() and {"fuel_l", "steering_angle", "coolant_temp"} <= ch
     assert ch <= set(BY_KEY)
 
 def test_tpms_only_with_rtl433(monkeypatch):

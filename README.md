@@ -17,7 +17,11 @@ CAR_PROFILE=symulator KAFKA_ENABLED=1 KAFKA_SECURITY=plaintext KAFKA_BOOTSTRAP=l
 ```
 
 Ustawienia sprzętu i włączniki: `config.py` (nadpisywane zmiennymi środowiska). W aucie
-aplikację uruchamia `start-dashboard.sh` z autostartu labwc; log w `app.log`.
+aplikację uruchamia `start-dashboard.sh` z autostartu labwc; log w `app.log`. Wysyłka do Chronoracera:
+`./start-dashboard.sh --kafka` (albo `KAFKA_ENABLED=1` w gitignorowanym `.env` obok skryptu); `--no-kafka`
+wyłącza. Sekret Auth0 do Kafki: w `.env` `CAR_SA_KEY=/ścieżka/car-sa.json` (klucz konta serwisowego
+`chronoracer-car`, aplikacja sama czyta nim sekret z Secret Managera przy starcie, ponawia gdy nie ma
+sieci) albo wprost `OKTA_CLIENT_SECRET=...` (laptop).
 
 ## Testy i lint
 

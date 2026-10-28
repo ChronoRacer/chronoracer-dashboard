@@ -14,7 +14,7 @@ from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.connectivity import ConnectivityViewModel
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
-from backend.kafka.kafka_service import KafkaTelemetryService
+from backend.kafka import uplink as kafka_uplink
 import logging
 
 log = logging.getLogger(__name__)
@@ -81,27 +81,16 @@ def run(argv):
     driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
+    # The producer needs the Auth0 client secret: from the environment, or
+    # read from Secret Manager with the car service account key, retried in
+    # the background while the car has no network (backend/kafka/uplink.py).
+    # A missing secret or a bad setting must not take the dash down: the car
+    # still drives, it just does not report to Chronoracer.
     kafka_service = None
     if config.KAFKA_ENABLED:
-        try:
-            kafka_service = KafkaTelemetryService(
-                bus,
-                bootstrap=config.KAFKA_BOOTSTRAP,
-                topic=config.KAFKA_DATA_TOPIC,
-                security=config.KAFKA_SECURITY,
-                client_id=config.KAFKA_CLIENT_ID,
-                oauth={"client_id": config.KAFKA_OAUTH_CLIENT_ID,
-                       "client_secret": config.KAFKA_OAUTH_CLIENT_SECRET,
-                       "token_url": config.KAFKA_OAUTH_TOKEN_URL,
-                       "audience": config.KAFKA_OAUTH_AUDIENCE},
-                flush_interval=config.KAFKA_FLUSH_INTERVAL,
-            )
+        kafka_service = kafka_uplink.from_config(bus, config)
+        if kafka_service is not None:
             kafka_service.start()
-        except Exception as e:
-            # A missing secret or a bad setting must not take the dash down:
-            # the car still drives, it just does not report to Chronoracer.
-            log.warning("[kafka] not started: %s", e)
-            kafka_service = None
 
     # ── Acquisition: the car profile (cars/<car>.json) says which data sources
     # run; each announces the channels it publishes. RaceBox (GPS) is a

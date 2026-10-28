@@ -37,7 +37,7 @@ def _picker(item):
     ("modules/SingleGaugeV2.qml", {"sensorKey": "rpm"}),
     ("modules/TwoSlot.qml", {"sensorKeyA": "rpm", "sensorKeyB": "speed"}),
     ("modules/FourGauges.qml", {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp"]}),
-    ("modules/SixData.qml", {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp", "intake_temp", "fuel_litres"]}),
+    ("modules/SixData.qml", {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp", "intake_temp", "fuel_l"]}),
     ("modules/TirePressure.qml", {}),
 ])
 def test_every_module_menu_is_the_shared_picker(qapp, tmp_repo, module, cfg):
@@ -74,7 +74,7 @@ def test_four_gauges_cells_and_cursor_follow_the_keys(qapp, tmp_repo):
 
 
 def test_six_data_rows_are_the_six_channels(qapp, tmp_repo):
-    sensors = ["rpm", "speed", "oil_temp", "coolant_temp", "intake_temp", "fuel_litres"]
+    sensors = ["rpm", "speed", "oil_temp", "coolant_temp", "intake_temp", "fuel_l"]
     gauges, d = _load(qapp, tmp_repo, "modules/SixData.qml", [{"sensors": sensors}] * 3)
     _open_menu(d, qapp)
     rows = _js(_picker(gauges[0]).property("items"))
