@@ -13,7 +13,7 @@ auto (moduły ABS / silnik / hybryda)
 ② TelemetryBus        ogłasza "sensor/<klucz>" = wartość (i "obd/raw" = surowe bajty)
 ③ StateStore          ostatnia wartość + czas jej przyjścia, w RAM
   ├─ ④ ekran (QML)    czyta co 42-50 ms
-  ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s)
+  ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s) — domyślnie wyłączony
   └─ ⑥ Kafka          każdy odczyt, batch co 0,5 s → Chronoracer (KAFKA_ENABLED=1)
 ```
 
@@ -304,6 +304,11 @@ nie ma kanału serwer → auto (patrz ⑥).
 
 ## ⑤ Zapis lokalny
 
+Od 2026-10-28 wszystkie trzy zapisy są **domyślnie wyłączone**. Włącza je `NAME=1` w środowisku
+albo w `.env` obok `start-dashboard.sh`: `DRIVE_STORE_ENABLED` (baza jazd; bez niej jazdy i wyścigi
+nie są zapisywane, ekran Sesje pokazuje tylko to, co już jest w bazie), `CSV_LOG_ENABLED` (log CSV
+co 5 s) i `RAW_SAMPLE_LOG` (każda próbka do CSV).
+
 **Baza jazd** (`backend/recording/drive_store.py` → `obd_logs/drives.db`, SQLite): każda wartość
 z busa (`sensor/...`) i każda surowa odpowiedź auta (`obd/raw`), z czasem. Od 2026-10-07 wiersz w
 `drives` to **sesja**: otwiera ją wejście w tryb Jazda/Wyścig, zamyka wyjście z trybu albo zamknięcie
@@ -332,7 +337,7 @@ ostatnia sekunda, a plik zostaje cały. Eksport:
 ./venv/bin/python tools/drive_export.py 7 --raw         # surowe odpowiedzi auta
 ```
 
-**Log CSV** (`backend/recording/local_csv_logger.py`): nadal co 5 s jeden wiersz do
+**Log CSV** (`backend/recording/local_csv_logger.py`, `CSV_LOG_ENABLED=1`): co 5 s jeden wiersz do
 `obd_logs/obd_full_log.csv`. Zostaje jako prosty podgląd trendów.
 
 ## ⑥ Interfejs na zewnątrz: Kafka do Chronoracera (`backend/kafka/kafka_service.py`)
