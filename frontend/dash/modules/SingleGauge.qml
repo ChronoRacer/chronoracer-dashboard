@@ -13,14 +13,6 @@ ModuleBase {
     property var sensorProfiles: []
     property int selectedProfileIndex: 0
 
-    // Pit-wall mirror of this slot's sensor menu (only while open).
-    function reportMenu() {
-        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
-        var items = []
-        for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
-        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
-    }
-    onMenuActiveChanged: reportMenu()
 
     Component.onCompleted: buildSensorList()
 
@@ -75,7 +67,6 @@ ModuleBase {
             selectedSensorKey = sensorProfiles[selectedProfileIndex].key
         }
         gaugeCanvas.requestPaint()
-        if (menuActive) reportMenu()   // pit-wall mirror
     }
 
     Canvas {

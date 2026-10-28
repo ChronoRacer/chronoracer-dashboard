@@ -346,8 +346,8 @@ def test_the_gps_source_shows_its_fix():
 
 
 def test_the_car_panel_follows_the_sources_without_a_key_press(app):
-    """The car screen is live: a source going quiet reaches the screen (and
-    the pit-wall mirror) on the next tick, not on the next key."""
+    """The car screen is live: a source going quiet reaches the screen on the
+    next tick, not on the next key."""
     seen = []
     app.nav.add_listener(seen.append)
     open_tile(app.nav, "car")

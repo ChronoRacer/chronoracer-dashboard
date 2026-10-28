@@ -80,14 +80,11 @@ def _render_window(args, state, width, height):
     overlay, dm = OverlayManager(bus, registry.thresholds()), DriverManager(bus)
     alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName,
-                             request_display_publish=lambda: dash._schedule_display_publish())
+                             active_profile=lambda: dash.activeProfileName)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning,
-                         alerts_snapshot=alerts.snapshot,
-)
+                         recall_warning=alerts.recall_warning)
     gps = GpsViewModel(bus)
     race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(REPO / "state"),
                                   fuel=lambda: dash.fuelMain,

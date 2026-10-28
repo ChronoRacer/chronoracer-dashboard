@@ -2,9 +2,9 @@
 
 Exposed to QML as the `alerts` context property. Fed by OverlayManager (sensor
 alarms and pit-wall flags, polled every 42 ms by tick()), the StateStore and
-the event/inbox_clear bus topic (marshalled to the GUI thread). It knows nothing of the dash itself: the dash's level, the
-active driver and "republish display_state" come in as callables, and the dash
-reaches it the same way (consume_button, recall_warning, snapshot, ...).
+the event/inbox_clear bus topic (marshalled to the GUI thread). It knows nothing of the dash itself: the dash's level and the
+active driver come in as callables, and the dash reaches it the same way
+(consume_button, recall_warning, ...).
 """
 import time
 from typing import Callable
@@ -34,7 +34,6 @@ class AlertsViewModel(QObject):
         *,
         dashboard_level: Callable[[], int] = lambda: 1,
         active_profile: Callable[[], str] = lambda: "",
-        request_display_publish: Callable[[], None] = lambda: None,
         inbox_path: str = "inbox.json",
     ):
         super().__init__()
@@ -45,7 +44,6 @@ class AlertsViewModel(QObject):
         self._registry = registry
         self._dashboard_level = dashboard_level
         self._active_profile = active_profile
-        self._request_display_publish = request_display_publish
 
         self._activeWarnings = []
         self._warningAcknowledged = False
@@ -141,7 +139,6 @@ class AlertsViewModel(QObject):
         self._activeFlagOverlay = flag if flag else {}
         self.flagOverlayChanged.emit()
         self.inboxChanged.emit()
-        self._request_display_publish()
 
     def _trigger_ack_flash(self) -> None:
         """Common tail of acknowledge_flag() / _ack_expired_takeover(): starts
@@ -166,7 +163,6 @@ class AlertsViewModel(QObject):
         self._inbox.ack(entry_id)
         self._trigger_ack_flash()
         self.inboxChanged.emit()
-        self._request_display_publish()
 
     @Property(bool, notify=takeoverAckFlashChanged)
     def takeoverAckFlash(self):
@@ -186,7 +182,6 @@ class AlertsViewModel(QObject):
     def inbox_mark_done(self, id: str):
         if self._inbox.mark_done(id):
             self.inboxChanged.emit()
-            self._request_display_publish()
 
     @Slot()
     def clear_inbox(self):
@@ -235,7 +230,6 @@ class AlertsViewModel(QObject):
                 kind, text = self._flag_kind_and_text(new_flag)
                 self._inbox.add_incoming(new_flag["id"], kind, text)
                 self.inboxChanged.emit()
-                self._request_display_publish()
             self._activeFlagOverlay = new_flag
             self.flagOverlayChanged.emit()
 
@@ -310,12 +304,6 @@ class AlertsViewModel(QObject):
         """An alarm, flag or pit message is on screen waiting for OK/Cancel."""
         return bool(self.isWarningActive or self.hasFlagOverlay
                     or self.takeoverState.get("state") == "pending")
-
-    def snapshot(self) -> dict:
-        """The takeover for the dash's display_state."""
-        takeover_state = self.takeoverState
-        takeover = None if takeover_state.get("state") == "none" else takeover_state
-        return {"takeover": takeover}
 
     # ---------- DRIVER MESSAGES ----------
     def post_driver_message(self, message: str) -> None:

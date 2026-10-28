@@ -16,10 +16,8 @@ def alerts(qapp, tmp_repo):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay = OverlayManager(bus, registry.thresholds())
-    published = []
-    vm = AlertsViewModel(bus, StateStore(bus), overlay, registry,
-                         request_display_publish=lambda: published.append(1))
-    return bus, vm, overlay, published, qapp
+    vm = AlertsViewModel(bus, StateStore(bus), overlay, registry)
+    return bus, vm, overlay, None, qapp
 
 def test_ack_pending_with_an_alarm(alerts):
     bus, vm, _, _, _ = alerts
@@ -47,15 +45,6 @@ def test_race_clear_from_the_pit_wall_clears_the_inbox(alerts):
     bus.publish("event/inbox_clear", {})
     for _ in range(3): qapp.processEvents()
     assert vm.inbox == []
-
-def test_alert_changes_ask_the_dash_to_republish(alerts):
-    _, vm, overlay, published, _ = alerts
-    vm.tick()                                        # nothing changed: nothing to republish
-    assert published == []
-    overlay.push_flag("pit", "Box now", source="admin")
-    vm.tick()
-    assert published == [1]
-
 
 def test_inbox_file_path_can_be_given(qapp, tmp_repo):
     bus = TelemetryBus()

@@ -40,13 +40,11 @@ def wired(qapp, tmp_repo):
     store = StateStore(bus)
     alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: d.dashboardLevel,
-                             active_profile=lambda: d.activeProfileName,
-                             request_display_publish=lambda: d._schedule_display_publish())
+                             active_profile=lambda: d.activeProfileName)
     d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
-                      recall_warning=alerts.recall_warning,
-                      alerts_snapshot=alerts.snapshot)
+                      recall_warning=alerts.recall_warning)
     controls = build_control_center(bus, overlay.push_flag)
     d.set_controls(controls)
     applied = []
@@ -215,20 +213,6 @@ def test_unknown_saved_channel_is_listed_as_missing_not_dropped(dash):
     assert (e["key"], e["name"], e["available"]) == ("obd_map", "obd_map", False)
 
 
-def test_remote_button_acks_an_alarm_and_reports_done(dash_alerts):
-    d, alerts, bus, qapp = dash_alerts      # fixtura zwraca (DashViewModel, AlertsViewModel, bus, qapp)
-    done = []
-    bus.subscribe("event/button_done", lambda t, data: done.append(data))
-    bus.publish("sensor/coolant_temp", 118.0)
-    alerts.tick()
-    assert alerts.ack_pending()
-    d.handle_remote_button("OK", "c1")
-    assert not alerts.ack_pending()
-    assert done and done[0]["id"] == "c1" and "seqBefore" in done[0] and "seq" in done[0]
-
-
-# Important 1 (review of the car-channels branch, 2026-10-06) — the settings
-# screen gets real (null) limits, not the gauge sentinel
 def test_settings_list_has_no_sentinel(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "l.json"))

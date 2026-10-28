@@ -8,15 +8,6 @@ ModuleBase {
     property int    selectedProfileIndex: 0
     currentConfig: selectedSensorKey !== "" ? ({ "sensorKey": selectedSensorKey }) : ({})
 
-    // Pit-wall mirror of this slot's sensor menu (only while open).
-    property bool   _menuOpen: menuActive
-    function reportMenu() {
-        if (!_menuOpen) { dash.report_ui("slot" + sectionIndex, null); return }
-        var items = []
-        for (var i = 0; i < sensorProfiles.length; i++) items.push(sensorProfiles[i].name + (sensorProfiles[i].unit ? "  " + sensorProfiles[i].unit : ""))
-        dash.report_ui("slot" + sectionIndex, { "kind": "list", "title": "SENSOR", "items": items, "index": selectedProfileIndex })
-    }
-    on_MenuOpenChanged: reportMenu()
 
     // ── Animated value ─────────────────────────────────────────────────────
     property real _animVal: 0
@@ -79,7 +70,6 @@ ModuleBase {
         if (sensorProfiles.length > 0)
             selectedSensorKey = sensorProfiles[selectedProfileIndex].key
         gaugeCanvas.requestPaint()
-        if (_menuOpen) reportMenu()   // pit-wall mirror
     }
 
     function _track() {

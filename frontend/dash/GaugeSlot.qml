@@ -84,7 +84,6 @@ Rectangle {
                 incoming.y = slot.height; incoming.z = 0
                 incoming.source = ""
                 slot._animating = false
-                dash.layout_changed()   // pit-wall mirror: module now really on screen
             }
         }
     }
@@ -102,7 +101,6 @@ Rectangle {
                 incoming.y = slot.height; incoming.z = 0
                 incoming.source = ""
                 slot._animating = false
-                dash.layout_changed()
             } else {
                 main._swapping = true
                 main.source = newSrc

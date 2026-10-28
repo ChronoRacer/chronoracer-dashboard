@@ -14,19 +14,6 @@ ModuleBase {
     // Menu state
     property int menuSlotIndex: 0  // Which of the 6 slots is selected in menu
 
-    // Pit-wall mirror of this slot's menu: the 6 cells (current sensor names) + cursor.
-    function reportMenu() {
-        if (!menuActive) { dash.report_ui("slot" + sectionIndex, null); return }
-        var names = []
-        for (var i = 0; i < selectedSensors.length; i++) {
-            var p = profOf(selectedSensors[i])
-            names.push(p ? p.name : String(selectedSensors[i]))
-        }
-        dash.report_ui("slot" + sectionIndex, { "kind": "cells", "title": "SIX DATA", "cells": names, "cell": menuSlotIndex })
-    }
-    onMenuActiveChanged: reportMenu()
-    onMenuSlotIndexChanged: if (menuActive) reportMenu()
-    onSelectedSensorsChanged: if (menuActive) reportMenu()
 
 
     onApplyRequested: function (cfg) {
