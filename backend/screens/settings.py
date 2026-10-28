@@ -11,8 +11,8 @@ lap or records a session):
   MessagesScreen       a ready-made message to the pit wall
   Tryb nocny           a switch on the Ustawienia menu itself (no sub-screen)
 
-Every change goes through a port (backend/app/ports.py), so the dash, the
-pit-wall mirror and the controls policy see it exactly as before.
+Every change goes through a port (backend/app/ports.py), so the dash sees it
+exactly as before.
 """
 from dataclasses import dataclass
 from functools import partial

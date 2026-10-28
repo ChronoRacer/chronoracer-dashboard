@@ -1,7 +1,7 @@
 """
 build_menu() — puts the app menu together (main menu, modes, tracks,
 sessions, settings) from the services main() has already started: the bus,
-the gauge dash and its alerts, the driver profiles, the channel registry, the controls.
+the gauge dash and its alerts, the driver profiles, the channel registry.
 
 Kept out of main() so the whole composition can be tested without a window
 or hardware (tests/test_main_wiring.py), and so main() reads as a list of
@@ -47,7 +47,7 @@ class Menu:
         self.gps.stop()
 
 
-def build_menu(*, bus, dash, alerts, driver_manager, registry, controls, state_store,
+def build_menu(*, bus, dash, alerts, driver_manager, registry, state_store,
                 car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
@@ -70,7 +70,7 @@ def build_menu(*, bus, dash, alerts, driver_manager, registry, controls, state_s
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
         profiles=DriverProfilesPort(dash, driver_manager),
         layouts=DriverLayoutsPort(dash, driver_manager),
-        limits=RegistryLimitsPort(registry, controls),
+        limits=RegistryLimitsPort(registry),
         messages=DashboardMessagesPort(alerts),
         night=DashboardNightPort(dash),
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),

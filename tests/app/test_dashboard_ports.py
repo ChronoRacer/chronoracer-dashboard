@@ -14,7 +14,6 @@ from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPor
 from backend.app.status import AppStatus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
-from backend.controls.controls import build_control_center
 from backend.dash.driver_manager import MAX_CONFIGS, DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -44,9 +43,7 @@ def app(qapp, tmp_repo):
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
                       recall_warning=alerts.recall_warning)
-    controls = build_control_center(bus, overlay.push_flag)
-    d.set_controls(controls)
-    return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry, "controls": controls,
+    return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry,
             "overlay": overlay, "dir": tmp_repo}
 
 
@@ -111,15 +108,15 @@ def test_profiles_port(app):
     assert profiles.delete(active) in (None, "Profilu Default nie można usunąć")
 
 
-def test_limits_port_goes_through_the_limit_control(app):
-    port = RegistryLimitsPort(app["registry"], app["controls"])
+def test_limits_port_writes_the_registry(app):
+    port = RegistryLimitsPort(app["registry"])
     coolant = next(c for c in port.channels() if c.key == "coolant_temp")
     assert (coolant.warning, coolant.alarm, coolant.direction) == (105, 113, "high")
     assert port.apply("coolant_temp", 110.0, 108.0) == "Ostrzeżenie musi być niżej niż alarm"
-    applied = []
-    app["bus"].subscribe("control/applied", lambda t, data: applied.append(data))
     assert port.apply("coolant_temp", 100.0, None) is None
-    assert applied and applied[-1]["name"] == "limit"
+    thr = app["registry"].threshold("coolant_temp")
+    assert (thr["warning"], thr["alarm"]) == (100.0, None)
+    assert app["d"].thresholdFor("coolant_temp")["warning"] == 100.0
     assert port.apply("nope", 1.0, 2.0) == "Nieznany kanał"
 
 

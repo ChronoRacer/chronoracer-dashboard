@@ -81,11 +81,6 @@ def run(argv):
     from backend.app.state_dir import prepare_state_dir, state_path
     state_dir = prepare_state_dir(ROOT, config.STATE_DIR)
 
-    # Every setting/action the car accepts, from its own inputs or the pit wall
-    # (backend/controls/controls.py). Who may change what: config/controls_policy.json.
-    from backend.controls.controls import build_control_center
-    controls = build_control_center(bus, overlay_manager.push_flag, os.path.join(
-        ROOT, config.CONTROLS_POLICY_PATH))
     driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
     timer_state = state_path(state_dir, "timer_state.json")
     race_timer = RaceTimer(bus, state_file=timer_state)
@@ -189,7 +184,6 @@ def run(argv):
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
-    dash.set_controls(controls)
     # The status bar's dots: Wi-Fi (probed on a worker thread) and the
     # Chronoracer link (None when KAFKA_ENABLED=0: the dot stays off).
     connectivity = ConnectivityViewModel(kafka_service=kafka_service)
@@ -207,7 +201,7 @@ def run(argv):
     from backend.menu.bridge import MenuBridge
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
     menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=driver_manager, registry=registry,
-                        controls=controls, state_store=state_store, car_id=car_id, car_name=car.name,
+                        state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
                         restarter=restarter, car_pinned=car_pinned)

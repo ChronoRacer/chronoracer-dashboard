@@ -1,12 +1,12 @@
 """
 Adapters from the menu's ports (backend/app/ports.py) to the parts of the
 app that predate the menu: DashViewModel (the gauge dash, its driver
-profiles and layouts), AlertsViewModel (alarms, the driver's messages), the
-channel registry and the control center.
+profiles and layouts), AlertsViewModel (alarms, the driver's messages) and the
+channel registry.
 
 They are thin on purpose: every change still goes through the same code the
-old screens used (DashViewModel slots, the "limit" control with its local/remote
-policy), so the QML stays in sync.
+old screens used (DashViewModel slots, ChannelRegistry.set_limit), so the QML
+stays in sync.
 """
 from typing import Optional
 
@@ -130,12 +130,11 @@ class DriverLayoutsPort:
 
 
 class RegistryLimitsPort:
-    """LimitsPort: thresholds of this car's channels; changes go through the
-    "limit" control, so the controls policy (local/remote) still applies."""
+    """LimitsPort: thresholds of this car's channels, written to car_limits.json
+    by the registry (the dash and the alarms follow through registry.on_change)."""
 
-    def __init__(self, registry, controls):
+    def __init__(self, registry):
         self._registry = registry
-        self._controls = controls
 
     def channels(self) -> list[ChannelLimit]:
         out = []
@@ -156,11 +155,10 @@ class RegistryLimitsPort:
             if (high and warning >= alarm) or (not high and warning <= alarm):
                 return ("Ostrzeżenie musi być niżej niż alarm" if high
                         else "Ostrzeżenie musi być wyżej niż alarm")
-        result = self._controls.apply("limit", {"key": key, "warning": warning, "alarm": alarm},
-                                      source="local")
-        if not result.ok:
-            return {"not_allowed": "Zmiana progów jest zablokowana w ustawieniach sterowania"
-                    }.get(result.reason, f"Nie zapisano ({result.reason})")
+        try:
+            self._registry.set_limit(key, {"warning": warning, "alarm": alarm})
+        except OSError as e:
+            return f"Nie zapisano ({e.strerror or e})"
         return None
 
 

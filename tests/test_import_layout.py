@@ -92,7 +92,7 @@ def test_tool_scripts_still_start(tool):
     assert r.returncode == 0, r.stderr
 
 
-PACKAGES = ("inputs", "controls", "data_sources", "data_bus", "channels", "cars",
+PACKAGES = ("inputs", "data_sources", "data_bus", "channels", "cars",
             "recording", "kafka", "stint", "dash", "tracks", "timing", "sessions", "app", "menu", "modes", "screens", "gps")
 
 
@@ -112,12 +112,10 @@ def test_services_package_is_gone():
 
 
 def test_commands_module_is_split_by_its_readers():
-    # Module-menu rules next to the modules, the takeover rule next to the
-    # levels, pit-wall command routing inside the control center.
+    # Module-menu rules next to the modules, the takeover rule next to the levels.
     import importlib
-    assert not (BACKEND / "controls" / "commands.py").exists()
+    assert not (BACKEND / "controls").exists()
     menu = importlib.import_module("backend.dash.module_menu")
     assert callable(menu.menu_action) and callable(menu.gauge_menu_should_close)
     from backend.viewmodels.levels import takeover_ok_consumes
-    from backend.controls.controls import route_extra_command
-    assert callable(takeover_ok_consumes) and callable(route_extra_command)
+    assert callable(takeover_ok_consumes)
