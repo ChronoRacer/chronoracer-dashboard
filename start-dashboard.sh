@@ -18,8 +18,24 @@ if pgrep -f "venv/bin/python -u main.py" > /dev/null 2>&1; then
     exit 0
 fi
 
-# Corolla build: the Chronoracer uplink stays off until the race setup is
-# decided (CAR_PROFILE already defaults to corolla_hev).
+# Settings that stay out of the repo (gitignored .env next to this script):
+# OKTA_CLIENT_SECRET for the Chronoracer uplink, optionally KAFKA_ENABLED=1
+# to send by default. Lines are plain NAME=value.
+if [ -f .env ]; then
+    set -a
+    . ./.env
+    set +a
+fi
+
+# Chronoracer uplink: ./start-dashboard.sh --kafka sends, --no-kafka does
+# not. Without a flag, KAFKA_ENABLED from .env or the environment; else off.
+for arg in "$@"; do
+    case "$arg" in
+        --kafka)    KAFKA_ENABLED=1 ;;
+        --no-kafka) KAFKA_ENABLED=0 ;;
+        *) echo "usage: $0 [--kafka|--no-kafka]" >&2; exit 2 ;;
+    esac
+done
 export KAFKA_ENABLED="${KAFKA_ENABLED:-0}"
 # Test drive 2026-10-07: record every sensor sample (obd_logs/sesja_*.csv). Set 0 when done.
 export RAW_SAMPLE_LOG="${RAW_SAMPLE_LOG:-1}"
