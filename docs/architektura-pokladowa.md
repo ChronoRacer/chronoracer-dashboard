@@ -447,7 +447,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/controls/` | ustawienia i akcje z uprawnieniami local/remote oraz trasowanie komend pit-wallu (`controls.py`) |
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, symulator |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
-| `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, werdyktu, diagnostyki i zapisu |
+| `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, diagnostyki i zapisu |
 | `backend/cars/` + `cars/*.json` | profil auta: które źródła danych uruchomić i limity silnika; zmiany progów z ekranu lub zdalnie w `state/car_limits.json` |
 | `backend/recording/` | zapis lokalny: baza sesji (SQLite), surowy CSV sesji, log CSV trendu |
 | `backend/tracks/` | tory: model (bramki a→b, linia środka), geometria, format pliku `electra-track`, repozytorium SQLite z migracją starej bazy, źródła torów (pendrive), nagrywanie toru przejazdem |
@@ -461,7 +461,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/viewmodels/` | obiekty dla QML: `dash` (sloty, układy, profile), `alerts`, `gps`, `race_info`, `connectivity` |
 | `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
 | `backend/stint/` | timery wyścigu i stintu (pit-wall) |
-| `backend/dash/` | to, co widzi kierowca: verdict, overlaye, inbox, moduły slotów i reguły ich menu (`module_menu.py`), wykresy, profile kierowców, czcionki, tryb nocny |
+| `backend/dash/` | to, co widzi kierowca: overlaye, inbox, moduły slotów i reguły ich menu (`module_menu.py`), profile kierowców, czcionki, tryb nocny |
 
 Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.
 Pilnuje tego `tests/test_import_layout.py`.

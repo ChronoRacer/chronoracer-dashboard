@@ -1,10 +1,8 @@
-"""Alarms, pit-wall flags, the takeover, the driver's message inbox and the
-one-sentence verdict for the driver dash.
+"""Alarms, pit-wall flags, the takeover and the driver's message inbox.
 
 Exposed to QML as the `alerts` context property. Fed by OverlayManager (sensor
 alarms and pit-wall flags, polled every 42 ms by tick()), the StateStore and
-ChartDataService (verdict), and the event/inbox_clear bus topic (marshalled to
-the GUI thread). It knows nothing of the dash itself: the dash's level, the
+the event/inbox_clear bus topic (marshalled to the GUI thread). It knows nothing of the dash itself: the dash's level, the
 active driver and "republish display_state" come in as callables, and the dash
 reaches it the same way (consume_button, recall_warning, snapshot, ...).
 """
@@ -13,10 +11,8 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer, QMetaObject, Qt
 
-from backend.channels.stale import sensor_stale_after
 from backend.dash.ack_flash import AckFlash
 from backend.dash.inbox import Inbox
-from backend.dash.verdict import CALM
 from backend.viewmodels.levels import _TAKEOVER_BLOCKING_LEVELS, takeover_ok_consumes
 import logging
 
@@ -27,7 +23,6 @@ class AlertsViewModel(QObject):
     warningStatusChanged = Signal()
     flagOverlayChanged = Signal()
     inboxChanged = Signal()
-    verdictChanged = Signal()
     takeoverAckFlashChanged = Signal()
 
     def __init__(
@@ -35,7 +30,6 @@ class AlertsViewModel(QObject):
         bus,
         state_store,
         overlay_manager,
-        chart_service,
         registry,
         *,
         dashboard_level: Callable[[], int] = lambda: 1,
@@ -47,8 +41,7 @@ class AlertsViewModel(QObject):
         self._bus = bus
         self._state_store = state_store
         self._overlay_manager = overlay_manager
-        self._chart_service = chart_service
-        # The channels this car has, their scales and limits — for the verdict.
+        # The channels this car has, their scales and limits.
         self._registry = registry
         self._dashboard_level = dashboard_level
         self._active_profile = active_profile
@@ -65,9 +58,6 @@ class AlertsViewModel(QObject):
         # (see there), not a new one.
         self._ack_flash = AckFlash()
         self._ack_flash_active = False
-
-        self._verdict = {"level": "calm", "text": CALM, "key": None}
-        self._verdict_last_ts = 0.0
 
         # RaceInfoViewModel has no direct reference to the inbox, so a race_clear
         # command (see RaceInfoViewModel._on_race_cmd) reaches it via the bus
@@ -88,27 +78,11 @@ class AlertsViewModel(QObject):
         try:
             self._overlay_manager.tick()
             self.check_warnings()
-            now = time.time()
-            if now - self._verdict_last_ts >= 0.5:
-                self._recompute_verdict()
-            if self._ack_flash_active and not self._ack_flash.active(now):
+            if self._ack_flash_active and not self._ack_flash.active(time.time()):
                 self._ack_flash_active = False
                 self.takeoverAckFlashChanged.emit()
         except Exception as e:
             log.error("Error updating alerts: %s", e)
-
-    # ---------- VERDICT (top strip) ----------
-    @Property(str, notify=verdictChanged)
-    def verdictLevel(self):
-        return self._verdict["level"]
-
-    @Property(str, notify=verdictChanged)
-    def verdictText(self):
-        return self._verdict["text"]
-
-    @Property(str, notify=verdictChanged)
-    def verdictKey(self):
-        return self._verdict["key"] or ""
 
     # ---------- WARNING SYSTEM ----------
     @Property("QVariantList", notify=warningStatusChanged)
@@ -290,35 +264,6 @@ class AlertsViewModel(QObject):
             "acked_ago_secs": (time.time() - p["ackedTs"]) if p["ackedTs"] else None,
         }
 
-    def _recompute_verdict(self):
-        """One-sentence verdict for the top strip, recomputed at most every
-        500 ms from tick(). Only emits + republishes display_state when
-        the verdict actually changes."""
-        from backend.dash.verdict import compute_verdict
-        values = self._state_store.get_sensor_values(); stamps = self._state_store.get_sensor_timestamps()
-        now, mono = time.time(), time.monotonic()
-        channels = []
-        for key, thr in self._registry.thresholds().items():
-            fresh = key in values and mono - stamps.get(key, 0.0) <= sensor_stale_after(key)
-            channels.append({"key": key, "label": thr["label"], "unit": thr["unit"], "value": values.get(key), "fresh": fresh, "threshold": thr, "stats": None})
-        # C1: don't fetch stats() for every channel — it's a bounded-but-still-
-        # not-free ring scan. Determine the verdict from value+threshold alone
-        # first (compute_verdict already handles stats=None), then fetch stats
-        # only for the single worst "watch" channel that _watch_text needs it
-        # for (none at all for alarm/calm).
-        v = compute_verdict(channels, self._takeover_summary())
-        if v["level"] == "watch" and v["key"] is not None:
-            st = self._chart_service.stats(v["key"], 1200)
-            if st is not None:
-                for c in channels:
-                    if c["key"] == v["key"]:
-                        c["stats"] = st
-                        break
-                v = compute_verdict(channels, self._takeover_summary())
-        self._verdict_last_ts = now
-        if v != self._verdict:
-            self._verdict = v; self.verdictChanged.emit(); self._request_display_publish()
-
     # ---------- THE DASH'S SIDE (injected into DashViewModel) ----------
     def consume_button(self, button: str) -> bool:
         """Whether an active alarm/flag/takeover takes this press: then it
@@ -367,10 +312,10 @@ class AlertsViewModel(QObject):
                     or self.takeoverState.get("state") == "pending")
 
     def snapshot(self) -> dict:
-        """The verdict and the takeover for the dash's display_state."""
+        """The takeover for the dash's display_state."""
         takeover_state = self.takeoverState
         takeover = None if takeover_state.get("state") == "none" else takeover_state
-        return {"verdict": self._verdict, "takeover": takeover}
+        return {"takeover": takeover}
 
     # ---------- DRIVER MESSAGES ----------
     def post_driver_message(self, message: str) -> None:

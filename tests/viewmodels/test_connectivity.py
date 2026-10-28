@@ -68,14 +68,13 @@ def test_server_dot_follows_the_kafka_producer(qapp):
 
 
 def test_the_dash_no_longer_owns_network_or_link_state(qapp, tmp_repo):
-    from backend.dash.chart_service import ChartDataService
     from backend.dash.driver_manager import DriverManager
     from backend.dash.overlay_manager import OverlayManager
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.viewmodels.dash import DashViewModel
     bus = TelemetryBus()
-    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, {}), DriverManager(bus), ChartDataService(bus))
+    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, {}), DriverManager(bus))
     for name in ("signalStrength", "serverConnected", "networkName", "update_network_status",
                  "set_kafka_service", "_refresh_link", "linkTimer", "networkTimer"):
         assert not hasattr(d, name), name

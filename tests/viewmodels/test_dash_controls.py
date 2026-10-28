@@ -13,7 +13,6 @@ import pathlib
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
-from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -38,12 +37,12 @@ def wired(qapp, tmp_repo):
     dm.add_config(None, "Silnik", slots)
     dm.add_config(None, "Dynamika", slots)
     dm.set_active_config(None, 0)                # add_config makes the new one active
-    store, charts = StateStore(bus), ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, charts, registry,
+    store = StateStore(bus)
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: d.dashboardLevel,
                              active_profile=lambda: d.activeProfileName,
                              request_display_publish=lambda: d._schedule_display_publish())
-    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry,
+    d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
                       recall_warning=alerts.recall_warning,
@@ -235,6 +234,6 @@ def test_settings_list_has_no_sentinel(qapp, tmp_repo):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "l.json"))
     reg = ChannelRegistry(car, poll_channels())
     d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, reg.thresholds()), DriverManager(bus),
-                      ChartDataService(bus), registry=reg)
+                      registry=reg)
     rpm = next(c for c in d.limitChannels() if c["key"] == "rpm")
     assert rpm["warning"] is None and rpm["alarm"] is None

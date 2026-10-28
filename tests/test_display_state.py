@@ -8,7 +8,7 @@ SLOTS = [{"module": 1, "config": {"sensorKey": "coolant_temp", "style": 2}},
 def _ds(**kw):
     base = dict(driver="Milosz", config_index=0, config_name="Default", level=1, selected_section=-1, seq=5, ts=1.0,
                 gauge_menu=[False]*3, ui={}, slots=SLOTS, available_profiles=["Milosz"], available_configs=["Default"],
-                view="overview", verdict={"level": "calm", "text": "Wszystko w normie", "key": None}, takeover=None,
+                view="overview", takeover=None,
                 night=False, module_registry=registry_for_qml(), cycle_order=CYCLE_ORDER)
     base.update(kw); return build_display_state(**base)
 
@@ -22,7 +22,7 @@ def test_legacy_keys_present_and_panels_length_3():
 def test_new_keys():
     d = _ds(takeover={"id": "f1", "kind": "pit", "text": "Box", "state": "pending"})
     assert d["mode"] == "console" and d["view"] == "overview" and d["night"] is False
-    assert d["verdict"]["text"] == "Wszystko w normie" and d["takeover"]["state"] == "pending"
+    assert d["takeover"]["state"] == "pending"
     assert d["cycleOrder"] == [1,2,3,4,5,6,7,8] and d["moduleRegistry"][1]["name"] == "jeden"
     assert d["slots"][0]["config"]["style"] == 2 and d["slots"][0]["moduleName"] == "nadzor"
 

@@ -103,7 +103,6 @@ def main(argv=None):
     from backend.cars.selection import JsonCarSelection
     from backend.channels.registry import ChannelRegistry
     from backend.controls.controls import build_control_center
-    from backend.dash.chart_service import ChartDataService
     from backend.dash.driver_manager import DriverManager
     from backend.dash.overlay_manager import OverlayManager
     from backend.data_bus.state_store import StateStore
@@ -130,12 +129,11 @@ def main(argv=None):
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    chart_service = ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, chart_service, registry,
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
                              active_profile=lambda: dash.activeProfileName,
                              request_display_publish=lambda: dash._schedule_display_publish())
-    dash = DashViewModel(bus, store, overlay, dm, chart_service, registry=registry,
+    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,

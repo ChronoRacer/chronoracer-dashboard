@@ -15,7 +15,6 @@ from backend.app.status import AppStatus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.controls.controls import build_control_center
-from backend.dash.chart_service import ChartDataService
 from backend.dash.driver_manager import MAX_CONFIGS, DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -37,12 +36,12 @@ def app(qapp, tmp_repo):
     dm = DriverManager(bus)
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
-    store, charts = StateStore(bus), ChartDataService(bus)
-    alerts = AlertsViewModel(bus, store, overlay, charts, registry,
+    store = StateStore(bus)
+    alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: d.dashboardLevel,
                              active_profile=lambda: d.activeProfileName,
                              request_display_publish=lambda: d._schedule_display_publish())
-    d = DashViewModel(bus, store, overlay, dm, charts, registry=registry,
+    d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
                       recall_warning=alerts.recall_warning,
