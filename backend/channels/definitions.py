@@ -39,20 +39,20 @@ K, P, T, S, H, O, G, PI = GROUPS
 CHANNELS = [
     # Kierowca
     _c("steering_angle",      "Steering Angle",          "Steering",   "°",    K, -540, 540, category="chassis", kafka_id="steer_angle"),
-    _c("steering_torque_raw", "Steering Torque (raw)",   "Str torque", "",     K, -500, 500, category="chassis", kafka_id="str_torq_raw"),
+    _c("steering_torque_raw", "Steering Torque (raw)",   "Str torque", "",     K, -500, 500, category="chassis", kafka_id="steer_torque"),
     _c("accel_pedal",         "Accelerator Pedal",       "Accel",      "%",    K, 0, 100, category="engine"),
     _c("throttle",            "Throttle Position",       "Throttle",   "%",    K, 0, 100, category="engine"),
-    _c("brake_pressure_raw",  "Brake Pressure (raw)",    "Brake",      "",     K, 0, 100, category="brakes", kafka_id="brk_prs_raw"),
-    _c("brake_pressure_raw_b","Brake Pressure B (raw)",  "Brake B",    "",     K, 0, 100, gauge=False, category="brakes", kafka_id="brk_prs_rawb"),
+    _c("brake_pressure_raw",  "Brake Pressure (raw)",    "Brake",      "",     K, 0, 100, category="brakes", kafka_id="brake_prs"),
+    _c("brake_pressure_raw_b","Brake Pressure B (raw)",  "Brake B",    "",     K, 0, 100, gauge=False, category="brakes", kafka_id="brake_prs_b"),
     _c("brake_pressure",      "Brake Pressure",          "Brake",      "bar",  K, 0, 150, category="brakes", kafka_id="brk_pressure"),
     _c("brake_switch",        "Brake Switch",            "Brake sw",   "",     K, gauge=False, category="brakes"),
     _c("clutch_switch",       "Clutch Switch",           "Clutch",     "",     K, gauge=False, category="driveline", kafka_id="clutch_sw"),
     # Prędkość i dynamika
     _c("speed",               "Vehicle Speed",           "Speed",      "km/h", P, 0, 220, category="speed"),
-    _c("wheel_speed_fl",      "Wheel Speed FL",          "Wheel FL",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_spd_fl"),
-    _c("wheel_speed_fr",      "Wheel Speed FR",          "Wheel FR",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_spd_fr"),
-    _c("wheel_speed_rl",      "Wheel Speed RL",          "Wheel RL",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_spd_rl"),
-    _c("wheel_speed_rr",      "Wheel Speed RR",          "Wheel RR",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_spd_rr"),
+    _c("wheel_speed_fl",      "Wheel Speed FL",          "Wheel FL",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_fl"),
+    _c("wheel_speed_fr",      "Wheel Speed FR",          "Wheel FR",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_fr"),
+    _c("wheel_speed_rl",      "Wheel Speed RL",          "Wheel RL",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_rl"),
+    _c("wheel_speed_rr",      "Wheel Speed RR",          "Wheel RR",   "km/h", P, 0, 220, category="speed", kafka_id="wheel_rr"),
     _c("accel_long",          "Longitudinal Accel",      "G long",     "m/s²", P, -12, 12, category="chassis"),
     _c("accel_lat",           "Lateral Accel",           "G lat",      "m/s²", P, -12, 12, category="chassis"),
     # Temperatury
@@ -67,20 +67,20 @@ CHANNELS = [
     # Silnik
     _c("rpm",                 "Engine RPM",              "RPM",        "rpm",  S, 0, 8000, category="engine"),
     _c("engine_load",         "Engine Load",             "Load",       "%",    S, 0, 100, category="engine"),
-    _c("air_flow",            "Mass Air Flow",           "MAF",        "g/s",  S, 0, 200, category="engine"),
+    _c("maf",            "Mass Air Flow",           "MAF",        "g/s",  S, 0, 200, category="engine"),
     _c("ignition_timing",     "Ignition Timing",         "Timing",     "°",    S, -20, 50, category="diagnostics", kafka_id="ign_timing"),
-    _c("fuel_trim_short",     "Short Fuel Trim",         "STFT",       "%",    S, -25, 25, category="diagnostics", kafka_id="fuel_trim_st"),
-    _c("fuel_trim_long",      "Long Fuel Trim",          "LTFT",       "%",    S, -25, 25, category="diagnostics", kafka_id="fuel_trim_lt"),
+    _c("fuel_trim_short",     "Short Fuel Trim",         "STFT",       "%",    S, -25, 25, category="diagnostics", kafka_id="stft"),
+    _c("fuel_trim_long",      "Long Fuel Trim",          "LTFT",       "%",    S, -25, 25, category="diagnostics", kafka_id="ltft"),
     _c("lambda",              "Lambda Measured",         "Lambda",     "λ",    S, 0.7, 1.3, category="diagnostics"),
-    _c("lambda_target",       "Lambda Commanded",        "Lambda cmd", "λ",    S, 0.7, 1.3, gauge=False, category="diagnostics", kafka_id="lambda_tgt"),
+    _c("lambda_target",       "Lambda Commanded",        "Lambda cmd", "λ",    S, 0.7, 1.3, gauge=False, category="diagnostics", kafka_id="lambda_cmd"),
     _c("o2_current",          "O2 Sensor Current",       "O2 mA",      "mA",   S, gauge=False, category="diagnostics"),
-    _c("baro_pressure",       "Barometric Pressure",     "Baro",       "kPa",  S, 80, 110, category="diagnostics", kafka_id="baro_prs"),
+    _c("baro_pressure",       "Barometric Pressure",     "Baro",       "kPa",  S, 80, 110, category="diagnostics", kafka_id="baro"),
     _c("oil_pressure",        "Oil Pressure",            "Oil prs",    "bar",  S, 0, 7, direction="low", source="analog", category="pressure"),
     # Hybryda i paliwo
-    _c("hv_battery_soc",      "Hybrid Battery",          "HV Batt",    "%",    H, 0, 100, category="hybrid", kafka_id="hv_batt_soc"),
-    _c("fuel_litres",         "Fuel in Tank",            "Fuel",       "L",    H, 0, 60, category="fuel"),
+    _c("hv_battery_soc",      "Hybrid Battery",          "HV Batt",    "%",    H, 0, 100, category="hybrid", kafka_id="hv_soc"),
+    _c("fuel_l",         "Fuel in Tank",            "Fuel",       "L",    H, 0, 60, category="fuel"),
     _c("fuel_level",          "Fuel Level",              "Fuel %",     "%",    H, 0, 100, source="rear", category="fuel"),
-    _c("battery_voltage",     "Battery Voltage (12 V)",  "Voltage",    "V",    H, 10, 16, category="diagnostics", kafka_id="batt_voltage"),
+    _c("battery_voltage",     "Battery Voltage (12 V)",  "Voltage",    "V",    H, 10, 16, category="diagnostics", kafka_id="batt_volt"),
     # Opony
     _c("tire_pressure_fl",    "Tire Pressure FL",        "Tire FL",    "bar",  O, 1.0, 3.0, direction="low", source="tpms", category="tires", kafka_id="tire_prs_fl"),
     _c("tire_pressure_fr",    "Tire Pressure FR",        "Tire FR",    "bar",  O, 1.0, 3.0, direction="low", source="tpms", category="tires", kafka_id="tire_prs_fr"),
@@ -89,10 +89,10 @@ CHANNELS = [
     # GPS (RaceBox) and lap timing — not gauges
     *[_c(k, l, l, u, G, gauge=False, source="main", category=cat, kafka_id=kid)
       for k, kid, l, u, cat in [
-        ("gps_latitude", None, "GPS Latitude", "°", "gps"),
+        ("gps_lat", None, "GPS Latitude", "°", "gps"),
         ("gps_longitude", "gps_lon", "GPS Longitude", "°", "gps"),
         ("gps_speed", None, "GPS Speed", "km/h", "gps"), ("gps_heading", None, "GPS Heading", "°", "gps"),
-        ("gps_altitude", None, "GPS Altitude", "m", "gps"), ("gps_hdop", None, "GPS HDOP", "", "gps"),
+        ("gps_alt", None, "GPS Altitude", "m", "gps"), ("gps_pdop", None, "GPS HDOP", "", "gps"),
         ("gps_sats", None, "GPS Satellites", "", "gps"), ("gps_fix_quality", "gps_fix", "GPS Fix", "", "gps"),
         ("gps_lap_distance", "gps_lap_dist", "Lap Distance", "m", "timing"),
         ("gps_session_distance", "gps_ses_dist", "Session Distance", "m", "timing"),
@@ -122,13 +122,17 @@ RENAMES = {
     "obd_ambient_temp": "ambient_temp", "ambient_temperature": "ambient_temp",
     "obd_intake_temp": "intake_temp", "obd_rpm": "rpm", "obd_vehicle_speed": "speed",
     "obd_accel_pos": "accel_pedal", "obd_throttle_pos": "throttle",
-    "obd_engine_load": "engine_load", "obd_maf": "air_flow", "obd_timing_adv": "ignition_timing",
+    "obd_engine_load": "engine_load", "obd_maf": "maf", "obd_timing_adv": "ignition_timing",
     "obd_short_fuel_trim": "fuel_trim_short", "obd_long_fuel_trim": "fuel_trim_long",
     "obd_lambda_o2": "lambda", "obd_lambda_cmd": "lambda_target", "obd_o2_current": "o2_current",
     "obd_baro": "baro_pressure", "obd_module_voltage": "battery_voltage",
     "cabin_temp": "cabin_temperature", "bay_temp": "bay_temperature",
     "trunk_temp": "trunk_temperature", "gearbox_temp": "gearbox_temperature",
     "diff_temp": "diff_temperature",
+    # Keys follow the server's channel names (docs/corolla_channels.json);
+    # the old gps_hdop was named hdop but always carried PDOP.
+    "gps_latitude": "gps_lat", "gps_altitude": "gps_alt", "gps_hdop": "gps_pdop",
+    "air_flow": "maf", "fuel_litres": "fuel_l",
 }
 
 

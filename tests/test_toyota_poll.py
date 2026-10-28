@@ -205,13 +205,13 @@ def test_parse_uds22_reply_skips_the_two_byte_did():
     assert parse_reply("7F2231\r", "221022") is None
 
 
-def test_fuel_litres_is_averaged_and_reset_on_a_new_link():
+def test_fuel_l_is_averaged_and_reset_on_a_new_link():
     item = _item("221022", 0x7C0)
     item[3].reset()
-    assert item[3]([0x03, 0x86])["fuel_litres"] == pytest.approx(9.02)      # tank low
+    assert item[3]([0x03, 0x86])["fuel_l"] == pytest.approx(9.02)      # tank low
     item[3].reset()                                                         # car off, refuelled
-    assert item[3]([0x11, 0xA0])["fuel_litres"] == pytest.approx(45.12)
-    slosh = item[3]([0x0F, 0xED])["fuel_litres"]                            # 40.77 L reading
+    assert item[3]([0x11, 0xA0])["fuel_l"] == pytest.approx(45.12)
+    slosh = item[3]([0x0F, 0xED])["fuel_l"]                            # 40.77 L reading
     assert 40.77 < slosh < 45.12
     item[3].reset()
 

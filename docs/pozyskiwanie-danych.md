@@ -128,7 +128,7 @@ Cykl aplikacji (`backend/data_sources/toyota_poll_service.py`):
 Zmierzone na aucie: **5,4–5,9 cyklu na sekundę** (~170–185 ms na cykl). Każdy kanał FAST odświeża się
 więc ~5,5 razy na sekundę, a każda pozycja SLOW co ~3,1 s (17 cykli).
 
-**Paliwo** (kanał `fuel_litres`, litry) jest 17. pozycją SLOW, odświeżaną co ~3,1 s; ekran pokazuje
+**Paliwo** (kanał `fuel_l`, litry) jest 17. pozycją SLOW, odświeżaną co ~3,1 s; ekran pokazuje
 średnią z ostatnich 10 odczytów (~pół minuty), zerowaną przy każdym ponownym połączeniu z autem. To w zupełności wystarczy:
 poziom paliwa zmienia się powoli, a odczyt i tak trzeba uśredniać, bo paliwo faluje w zbiorniku
 (±5 l przy ruszaniu i hamowaniu). Koszt: raz na 17 cykli dwa dodatkowe przełączenia adresu (na 7C0

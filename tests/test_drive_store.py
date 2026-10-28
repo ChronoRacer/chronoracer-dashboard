@@ -59,7 +59,7 @@ def test_values_without_the_car_link_open_nothing(store):
     for i in range(100):
         clock.t = 1000 + i * 0.04
         s._on_sensor("sensor/gps_sats", 0)
-        s._on_sensor("sensor/gps_hdop", 99.99)
+        s._on_sensor("sensor/gps_pdop", 99.99)
     s.flush(con)
     assert drives(con) == []
     assert con.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 0

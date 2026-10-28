@@ -236,11 +236,11 @@ builder może je dostroić, byle zegary wyglądały jak jazda):
 | `brake_pressure`, `brake_pressure_raw`, `brake_pressure_raw_b`, `brake_switch` | z `−accel_long / a_dec`: bar 0–150, raw 0–100, switch 1/0 |
 | `rpm` | eCVT: przyspieszając `1100 + 25·speed`, inaczej `max(0, 900 + 10·speed)`; 0 poniżej 20 km/h bez gazu (jazda elektryczna); clamp 0–6500 |
 | `clutch_switch` | 0 |
-| `gps_latitude/longitude` | `to_latlon(point_at(s))` |
+| `gps_lat/longitude` | `to_latlon(point_at(s))` |
 | `gps_heading` | z `direction_at(s)` |
 | `gps_speed` | `speed` |
-| `gps_altitude` | 300 m |
-| `gps_sats`, `gps_hdop`, `gps_fix_quality` | 14, 0,9, 3 (przy zaniku GPS: 3, 9,9, 0) |
+| `gps_alt` | 300 m |
+| `gps_sats`, `gps_pdop`, `gps_fix_quality` | 14, 0,9, 3 (przy zaniku GPS: 3, 9,9, 0) |
 
 **Kanały wolne** (stan z krokiem `dt`, pierwszy rząd ku wartości docelowej:
 `x += (cel − x)·dt/τ`):
@@ -254,15 +254,15 @@ builder może je dostroić, byle zegary wyglądały jak jazda):
 | `gearbox_temperature`, `diff_temperature` | 70, 80 | 400 s | ambient |
 | `bay_temperature`, `trunk_temperature`, `cabin_temperature` | coolant − 25, ambient + 5, 23 | 200 s | ambient |
 | `hv_battery_soc` | brak celu: −0,02 %/s·gaz, +0,05 %/s·hamowanie, clamp 40–80 | — | 60 |
-| `fuel_litres`, `fuel_level` | brak celu: −12 l/100 km z przejechanych metrów; level = litry/45·100 | — | 40 l |
+| `fuel_l`, `fuel_level` | brak celu: −12 l/100 km z przejechanych metrów; level = litry/45·100 | — | 40 l |
 | `tire_pressure_*` | 2,3 + 0,2·(brake_temp−ambient)/400 bar | 60 s | 2,2 |
 
 `ambient_temp` = 22 °C. Kanały bez fizyki (`steering_torque_raw`,
 `fuel_trim_short/long`, `lambda`, `lambda_target`, `o2_current`, `afr`,
-`ignition_timing`, `air_flow`, `baro_pressure`, `oil_pressure`,
+`ignition_timing`, `maf`, `baro_pressure`, `oil_pressure`,
 `battery_voltage`, `*_humidity`): powolny spacer losowy wokół typowej wartości
 (Mój wybór: lambda 1,00, afr 14,7, baro 1013, battery_voltage 14,1,
-oil_pressure 1,5 + rpm/2000, ignition 10 + 20·obciążenie, air_flow
+oil_pressure 1,5 + rpm/2000, ignition 10 + 20·obciążenie, maf
 ∝ rpm·obciążenie, trimy 0, wilgotności 40), zawsze w zakresie `min..max` z
 `definitions.py`.
 
@@ -279,7 +279,7 @@ od `speed`) ręczne `speed` **nie** zmienia jazdy (pozycja GPS dalej z
 kierowcy); Mój wybór, bo inaczej "ręcznie" miałoby ukryte skutki. Zapisano
 to w HELP.md.
 
-**Awarie.** `zanik GPS N s`: przez N s nie idą `sensor/gps_latitude/longitude/
+**Awarie.** `zanik GPS N s`: przez N s nie idą `sensor/gps_lat/longitude/
 speed/heading/altitude`, `gps_fix_quality`=0, `event/gps_fix {fix: False}`,
 `event/gps_sample` z `fix: 0` (tak jak RaceBox bez fixa: `GpsFeed` dalej
 dostaje próbki). Pomiar okrążeń (`gate_timer.py`) uznaje okrążenie za

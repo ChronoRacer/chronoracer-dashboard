@@ -1,8 +1,12 @@
 # ── Secrets (NEVER commit) ────────────────────────────────────────────────
 backend/secrets_local.py
 secrets_local.py
+.env
 *.pem
 *.key
+# Google service account keys (the car's CAR_SA_KEY lives outside the repo anyway)
+*-sa.json
+*.iam.gserviceaccount.com.json
 
 # ── Python ────────────────────────────────────────────────────────────────
 __pycache__/

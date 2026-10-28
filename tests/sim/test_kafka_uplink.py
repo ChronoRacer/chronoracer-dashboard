@@ -27,7 +27,7 @@ def test_every_simulated_channel_reaches_kafka_as_a_sensor_batch():
     batches = {k: avro_codec.decode(v) for _, k, v in producer.sent}
     assert all(b["sensor_id"] == k for k, b in batches.items())
     assert 5 <= len(batches["speed"]["readings"]) <= 7                  # 6 Hz for one second
-    assert 24 <= len(batches[BY_KEY["gps_latitude"]["kafka_id"]]["readings"]) <= 26
+    assert 24 <= len(batches[BY_KEY["gps_lat"]["kafka_id"]]["readings"]) <= 26
     for b in batches.values():
         deltas = [r["delta"] for r in b["readings"]]
         assert deltas == sorted(deltas) and 0 <= deltas[-1] <= 2_000_000_000

@@ -9,6 +9,9 @@ bleak==3.0.2
 # chronoracer/core/dev-only/dev-load-test/requirements.txt.
 confluent-kafka==2.15.0
 fastavro==1.12.2
+# Signs the JWT that buys a Google token for the car service account, so the
+# car reads the Auth0 client secret from Secret Manager (backend/kafka/gcp_secret.py).
+cryptography==46.0.3
 # tests
 pytest==9.1.1
 # linter (ruff check .)

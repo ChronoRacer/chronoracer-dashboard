@@ -14,7 +14,7 @@
         "coolant_temp":     {"warning": 105, "alarm": 113},
         "oil_temp":         {"warning": 120, "alarm": 130},
         "intake_temp":      {"warning": 60,  "alarm": 70},
-        "fuel_litres":      {"max": 45},
+        "fuel_l":      {"max": 45},
         "oil_pressure":     {"warning": 1.5, "alarm": 0.8},
         "brake_temp_fl":    {"warning": 500, "alarm": 600},
         "brake_temp_fr":    {"warning": 500, "alarm": 600},

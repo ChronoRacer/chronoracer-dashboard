@@ -7,11 +7,17 @@ from tools.export_channels import OUT, build
 
 
 def test_every_corolla_channel_is_described_once():
-    from tools.export_channels import NAMES
+    from backend.channels.definitions import BY_KEY
     sensors = build()["sensors"]
     from backend.data_sources.racebox_service import RaceBoxService
     car_and_gps = poll_channels() | RaceBoxService.channels(None)
-    assert sorted(NAMES[k] for k in car_and_gps) == sorted(s["name"] for s in sensors)
+    assert sorted(BY_KEY[k]["kafka_id"] for k in car_and_gps) == sorted(s["name"] for s in sensors)
+
+
+def test_wire_names_are_what_the_producer_sends():
+    # One source of truth: the name promised to the server is the kafka_id.
+    from backend.channels.definitions import BY_KAFKA_ID
+    assert all(s["name"] in BY_KAFKA_ID for s in build()["sensors"])
 
 
 def test_names_are_short_unique_ascii():

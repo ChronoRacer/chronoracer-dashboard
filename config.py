@@ -129,6 +129,16 @@ if not KAFKA_OAUTH_CLIENT_SECRET:
             continue
         if KAFKA_OAUTH_CLIENT_SECRET:
             break
+# The car service account key (chronoracer-car@…, the JSON from Google):
+# without OKTA_CLIENT_SECRET the car reads the secret from Secret Manager
+# with it at start (backend/kafka/gcp_secret.py), retrying every
+# KAFKA_SECRET_RETRY_S while the network is down. Path to the key file, kept
+# outside the repo; empty = no key. Project and secret name are contract
+# values (chronoracer/infra/contract/names.json).
+CAR_SA_KEY             = os.environ.get("CAR_SA_KEY", "")
+GCP_PROJECT            = "chronoracer"
+OKTA_SECRET_NAME       = "chronoracer-okta-oauth"
+KAFKA_SECRET_RETRY_S   = 30.0
 # Seconds between flushes: every tick sends one SensorBatch per sensor that
 # had readings. The Avro window caps a batch at 2 s regardless.
 KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
