@@ -80,10 +80,7 @@ CAR_SELECTION_PATH     = "car_selection.json"
 CONFIG_DIR             = "config"
 STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
-# ── Controls, UI, local recording ─────────────────────────────────────────────
-# Who may change which setting/action — the car itself ("local") or the pit
-# wall ("remote"). See backend/controls/controls.py; missing file = everything allowed.
-CONTROLS_POLICY_PATH   = os.environ.get("CONTROLS_POLICY_PATH", os.path.join(CONFIG_DIR, "controls_policy.json"))
+# ── Inputs, UI, local recording ───────────────────────────────────────────────
 # Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # Trend log: one CSV row of every live channel every CSV_LOG_PERIOD seconds

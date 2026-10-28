@@ -16,7 +16,6 @@ from backend.cars.catalog import CarCatalog
 from backend.cars.profile import load_profile
 from backend.cars.selection import JsonCarSelection
 from backend.channels.registry import ChannelRegistry
-from backend.controls.controls import build_control_center
 from backend.dash.driver_manager import DriverManager
 from backend.dash.overlay_manager import OverlayManager
 from backend.data_bus.state_store import StateStore
@@ -60,8 +59,6 @@ def app(qapp, tmp_repo):
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning)
-    controls = build_control_center(bus, overlay.push_flag)
-    dash.set_controls(controls)
     drives = DriveStore(bus, str(tmp_repo / "obd_logs" / "drives.db"), car="corolla_hev", trigger_topic=None)
     (tmp_repo / "obd_logs").mkdir()
     con = connect(str(tmp_repo / "obd_logs" / "drives.db"))
@@ -69,7 +66,7 @@ def app(qapp, tmp_repo):
            "GPS_MIN_LAP_TIME": 10.0, "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0}
     (tmp_repo / "tracks").mkdir()
     menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry,
-                        controls=controls, state_store=store, car_id="corolla_hev", car_name=car.name,
+                        state_store=store, car_id="corolla_hev", car_name=car.name,
                         channel_sources={"rpm": "toyota_poll", "gps_sats": "racebox"},
                         root=str(tmp_repo), cfg=cfg, recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),

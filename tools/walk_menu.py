@@ -102,7 +102,6 @@ def main(argv=None):
     from backend.cars.profile import load_profile
     from backend.cars.selection import JsonCarSelection
     from backend.channels.registry import ChannelRegistry
-    from backend.controls.controls import build_control_center
     from backend.dash.driver_manager import DriverManager
     from backend.dash.overlay_manager import OverlayManager
     from backend.data_bus.state_store import StateStore
@@ -136,8 +135,6 @@ def main(argv=None):
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning)
-    controls = build_control_center(bus, overlay.push_flag)
-    dash.set_controls(controls)
     gps = GpsViewModel(bus)
     race_info = RaceInfoViewModel(RaceTimer(bus), StintTimer(bus), bus, state_dir=str(work),
                                   fuel=lambda: dash.fuelMain,
@@ -174,8 +171,7 @@ def main(argv=None):
     drives = DriveStore(bus, str(db), car="corolla_hev", channels=registry.catalog(), trigger_topic=None,
                         flush_secs=0.05)
     drives.start()
-    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry, controls=controls,
-                        state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
+    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry, state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
                         root=str(work), cfg={"TRACK_PROFILES_DB": "tracks/track_profiles.db",
                                              "DRIVE_DB_PATH": "obd_logs/drives.db", "GPS_MIN_LAP_TIME": 10.0,
                                              "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},

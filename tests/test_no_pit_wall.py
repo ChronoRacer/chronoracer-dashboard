@@ -68,3 +68,23 @@ def test_qml_modules_report_nothing():
     for qml in (ROOT / "frontend" / "dash").rglob("*.qml"):
         text = qml.read_text()
         assert "report_ui" not in text and "layout_changed" not in text, qml.name
+
+
+# ── ControlCenter ────────────────────────────────────────────────────────────
+def test_controls_package_does_not_exist():
+    assert not (ROOT / "backend" / "controls").exists()
+    assert not (ROOT / "config" / "controls_policy.json").exists()
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("backend.controls.controls")
+
+
+def test_dash_listens_to_no_remote_setting():
+    from backend.viewmodels.dash import DashViewModel
+    for name in ("set_controls", "applyLimit", "_on_set_limit", "_on_set_layout", "_on_night",
+                 "_on_set_profile", "_on_save_layout", "_guard_layout"):
+        assert not hasattr(DashViewModel, name), name
+
+
+def test_limits_port_needs_only_the_registry():
+    from backend.app.dashboard_ports import RegistryLimitsPort
+    assert list(inspect.signature(RegistryLimitsPort.__init__).parameters) == ["self", "registry"]

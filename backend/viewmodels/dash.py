@@ -11,7 +11,7 @@ import os
 import time
 
 from PySide6.QtCore import (QObject, Property, Signal, Slot,
-                            QTimer, QMetaObject, Qt, Q_ARG)
+                            QTimer, QMetaObject, Qt)
 
 from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
                                   registry_for_qml)
@@ -81,7 +81,6 @@ class DashViewModel(QObject):
     fuelChanged = Signal()
     sensorProfilesChanged = Signal()
     gaugeChannelsChanged = Signal()
-    _limitRequested = Signal(dict)
     selectionChanged = Signal()
     gaugeMenuActiveChanged = Signal()
     gaugeAdjustingChanged = Signal()
@@ -160,7 +159,7 @@ class DashViewModel(QObject):
         self._gauge_menu_first_level = MENU_LEVEL_POSITION
         self._gauge_menu_has_positions = False
 
-        # ── Night mode (pit-wall-driven, see backend/controls/controls.py) ──
+        # ── Night mode (Ustawienia › Tryb nocny) ──
         self._ui_settings_path = ui_settings_path
         self._nightMode = bool(load_ui_settings(ui_settings_path).get("night", False))
 
@@ -168,7 +167,6 @@ class DashViewModel(QObject):
         self.timer.timeout.connect(self.update_data)
         self.timer.start(42)
 
-        self._limitRequested.connect(self._apply_limit)
         self._registry.on_change(self._on_limits_changed)
 
 
@@ -180,14 +178,6 @@ class DashViewModel(QObject):
         bus.subscribe("sensor/fuel_level", self._on_fuel_main)
         bus.subscribe("sensor/fuel_aux",   self._on_fuel_aux)
 
-        # Night mode (see backend/controls/controls.py).
-        bus.subscribe("event/night",              self._on_night)
-        # Layout (active driver-profile config) — from the car's own inputs or
-        # the pit wall, both via backend/controls/controls.py ("layout").
-        bus.subscribe("event/set_layout",         self._on_set_layout)
-        # A channel's thresholds ("limit" control: settings screen or pit wall).
-        bus.subscribe("event/set_limit",          self._on_set_limit)
-        self._controls = None   # ControlCenter, injected from main()
 
     # ---------- PROPERTIES ----------
     @Property("QVariantMap", notify=valuesChanged)
@@ -282,24 +272,6 @@ class DashViewModel(QObject):
         that stored sensors as indices. "" when unknown."""
         return _LEGACY_INDEX_KEYS[index] if 0 <= index < len(_LEGACY_INDEX_KEYS) else ""
 
-    @Slot(str, float, float)
-    def applyLimit(self, key: str, warning: float, alarm: float):
-        """Settings screen: a channel's new thresholds, through the "limit"
-        control like the pit wall's (policy, guard, applied report)."""
-        if self._controls is not None:
-            self._controls.apply("limit", {"key": key, "warning": warning, "alarm": alarm}, source="local")
-
-    def _on_set_limit(self, topic, data):
-        if isinstance(data, dict):
-            self._limitRequested.emit(dict(data))   # → GUI thread (AutoConnection)
-
-    @Slot(dict)
-    def _apply_limit(self, data):
-        try:
-            self._registry.set_limit(data["key"], {f: data[f] for f in ("warning", "alarm") if f in data})
-        except OSError as e:
-            log.warning(f"[channels] limit for {data.get('key')} not saved: {e}")
-
     @Slot(result="QVariantList")
     def limitChannels(self):
         """Settings screen: this car's channels with their real limits (null =
@@ -356,19 +328,13 @@ class DashViewModel(QObject):
 
         On the plain dash the arrow keys ↑/↓ step through the layouts too
         (previous/next), except ↓ while an acknowledged warning is waiting to be
-        shown again — that keeps its old meaning. Pit-wall button presses go
-        straight to handle_button and are unaffected."""
+        shown again — that keeps its old meaning."""
         if self._dashboardLevel == LEVEL_NORMAL and action in ("Up", "Down"):
             warning_recall = action == "Down" and self._recall_warning_pending()
             if not warning_recall:
                 action = "config:-1" if action == "Up" else "config:+1"
         if action.startswith("config:"):
-            if self._dashboardLevel != LEVEL_NORMAL:
-                return
-            if self._controls is not None:
-                self._controls.apply("layout", action, source="local")
-            else:
-                self.apply_layout_action(action, "local")
+            self.apply_layout_action(action)
             return
         self.handle_button(action)
 
@@ -393,72 +359,23 @@ class DashViewModel(QObject):
         save_ui_settings({"night": night}, self._ui_settings_path)
         self.nightChanged.emit()
 
-    def _on_night(self, topic, data):
-        """Bus callback (pit-wall link thread) for the pit wall's night command (see
-        backend/controls/controls.py: route_extra_command("night", ...)). Marshalled to
-        the GUI thread. data: {night: bool}."""
-        night = data.get("night") if isinstance(data, dict) else data
-        QMetaObject.invokeMethod(self, "set_night", Qt.QueuedConnection, Q_ARG(bool, bool(night)))
-
-    def _on_set_layout(self, topic, data):
-        """Bus callback for the "layout" control: {index: n} or {step: ±1},
-        plus source. AutoConnection: runs at once when the car's own input
-        applied it on the GUI thread (so it keeps its place before the next
-        key), queued when it came from the pit-wall link thread."""
-        if not isinstance(data, dict):
-            return
-        if data.get("step") in (1, -1) and not isinstance(data.get("step"), bool):
-            action = "config:%+d" % data["step"]
-        elif isinstance(data.get("index"), int) and not isinstance(data.get("index"), bool):
-            action = "config:%d" % data["index"]
-        else:
-            return
-        origin = "remote" if data.get("source") == "pitwall" else "local"
-        QMetaObject.invokeMethod(self, "apply_layout_action", Qt.AutoConnection,
-                                 Q_ARG(str, action), Q_ARG(str, origin))
-
-    @Slot(str, str)
-    def apply_layout_action(self, action: str, origin: str = "local"):
-        """Switch the active driver profile's config, then report the layout
-        that is actually shown. Only on the plain dash: swapping the layout
-        under an open menu or overlay would leave that menu pointing at
-        modules that are no longer there."""
+    @Slot(str)
+    def apply_layout_action(self, action: str):
+        """Switch the active driver profile's config ("config:+1", "config:-1",
+        "config:3"). Only on the plain dash: swapping the layout under an open
+        menu or overlay would leave that menu pointing at modules that are no
+        longer there."""
         from backend.inputs import config_index
         if self._dashboardLevel != LEVEL_NORMAL:
-            log.warning(f"[controls] layout change {action} ignored — a menu is open")
+            log.warning(f"[dash] layout change {action} ignored — a menu is open")
             return
         configs = self.driverConfigs
         idx = config_index(action, self.activeConfigIndex, len(configs))
         if idx is None:
-            log.warning(f"[controls] layout change {action} ignored — no such layout")
+            log.warning(f"[dash] layout change {action} ignored — no such layout")
             return
         if idx != self.activeConfigIndex:
             self.loadConfig(idx)
-        if self._controls is not None:
-            name = configs[idx].get("name", "") if idx < len(configs) else ""
-            self._controls.report("layout", {"index": self.activeConfigIndex, "name": name},
-                                  "remote" if origin == "remote" else "local")
-
-    def _guard_layout(self, payload, source):
-        """Refuse a layout change the screen can't take right now (runs on the
-        caller's thread — reads only)."""
-        if self._dashboardLevel != LEVEL_NORMAL:
-            return "busy"
-        count = len(self._driver_manager.get_configs())
-        if count == 0 or ("index" in payload and payload["index"] >= count):
-            return "invalid"
-        return None
-
-    def _guard_profile(self, payload, source):
-        return None if payload.get("profile") in self._driver_manager.get_profiles() else "invalid"
-
-    def set_controls(self, controls) -> None:
-        """Injected from main(): the shared ControlCenter (backend/controls/controls.py)."""
-        self._controls = controls
-        controls.register_guard("layout", self._guard_layout)
-        controls.register_guard("driver_profile", self._guard_profile)
-        controls.register_guard("limit", lambda payload, source:
-                                None if self._registry.entry(payload["key"]) else "invalid")
 
     @Slot(str)
     def create_profile(self, name):
