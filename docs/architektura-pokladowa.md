@@ -391,18 +391,23 @@ wyścigu i stintu (`backend/stint/`), werdykt z historią wykresów.
 
 ## Uruchamianie w aucie
 
-- Autostart: `~/.config/labwc/autostart` → `~/dashboard_app_corolla/start-dashboard.sh`.
+- Autostart: `~/.config/labwc/autostart` → `~/dashboard_app/start-dashboard.sh` (bez flag).
   Skrypt wczytuje gitignorowany `.env` obok siebie (`CAR_SA_KEY` albo `OKTA_CLIENT_SECRET`,
   opcjonalnie `KAFKA_ENABLED=1`);
   `--kafka` / `--no-kafka` nadpisuje.
-- Skrypt pilnuje jednej kopii aplikacji i restartuje ją po awarii. Restart = zabić proces aplikacji
-  (`python -u main.py`), a skrypt uruchomi go ponownie po ~2 s.
+- Skrypt pilnuje jednej kopii aplikacji i po awarii uruchamia ją ponownie po ~2 s.
 - Log aplikacji: `app.log` w katalogu aplikacji; każda linia z datą, czasem i literą poziomu
   (`backend/app/logsetup.py`, moduły logują przez `logging`). Przy każdym starcie log większy niż 5 MB przechodzi do
   `app.log.1` (poprzedni do `app.log.2`). Powtarzające się problemy (brak adaptera, brak GPS) są
   zapisywane raz, przy zmianie stanu.
-- Restart aplikacji: zabić proces `python -u main.py`, a skrypt startowy uruchomi ją ponownie.
-  Nie uruchamiać drugiego skryptu, dopóki stara aplikacja się nie zamknęła.
+- Restart: `./restart-dashboard.sh` (opcjonalnie `--kafka` / `--no-kafka`). Zatrzymuje skrypt
+  startowy i aplikację, potem uruchamia skrypt od nowa, więc działa nowy kod, nowy `.env` i podane
+  flagi. Działa też przez SSH, czeka, aż aplikacja wstanie, i wypisuje początek nowego logu.
+  Samo zabicie procesu `python -u main.py` też uruchamia aplikację od nowa, ale ze starymi
+  ustawieniami skryptu: zmiany w `.env` i flaga `--kafka` nie wejdą. Nie uruchamiać ręcznie
+  drugiego `start-dashboard.sh` obok działającego.
+- Wysyłka do Chronoracera w aucie krok po kroku, z typowymi błędami:
+  [`wysylka-do-chronoracera.md`](wysylka-do-chronoracera.md).
 
 ## Profil auta i kanały
 
