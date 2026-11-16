@@ -5,7 +5,7 @@ the app (backend/kafka/gcp_secret.py), with every request and response
 printed. Secrets are masked unless --show is given.
 
     ./venv/bin/python tools/check_secret.py /path/to/car-sa.json
-    ./venv/bin/python tools/check_secret.py            # CAR_SA_KEY from the environment / .env
+    ./venv/bin/python tools/check_secret.py            # CAR_SA_KEY from the environment, else from .env
     ./venv/bin/python tools/check_secret.py --show     # the secret itself, in full
 
 Exit code 0 = the car would get its secret; anything else = it would not,
@@ -19,10 +19,28 @@ import pathlib
 import sys
 import time
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+REPO = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
 
 import config  # noqa: E402
 from backend.kafka.gcp_secret import _urllib_http, fetch_secret  # noqa: E402
+
+
+def load_env(path: pathlib.Path) -> None:
+    """The NAME=value lines of the gitignored .env that start-dashboard.sh
+    sources, so the tool finds CAR_SA_KEY the way the car does. A variable
+    already set in the environment wins; a missing file is no error."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.removeprefix("export ").strip()
+        os.environ.setdefault(name, value.strip().strip("'\""))
 
 
 def mask(s: str, keep: int, show: bool) -> str:
@@ -34,13 +52,15 @@ def b64url_decode(s: str) -> str:
 
 
 def main() -> int:
+    load_env(REPO / ".env")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("key", nargs="?", default=os.environ.get("CAR_SA_KEY", ""),
-                    help="service account key JSON (default: $CAR_SA_KEY)")
+                    help="service account key JSON (default: $CAR_SA_KEY, else CAR_SA_KEY in .env)")
     ap.add_argument("--show", action="store_true", help="print tokens and the secret in full")
     args = ap.parse_args()
     if not args.key:
-        print("brak klucza: podaj ścieżkę albo ustaw CAR_SA_KEY", file=sys.stderr)
+        print(f"brak klucza: podaj ścieżkę albo ustaw CAR_SA_KEY (w środowisku lub w {REPO / '.env'})",
+              file=sys.stderr)
         return 2
 
     try:

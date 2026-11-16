@@ -4,7 +4,7 @@ producer records produce() calls."""
 import pytest
 
 from backend.data_bus.telemetry_bus import TelemetryBus
-from backend.kafka import avro_codec
+from backend.kafka import avro_codec, kafka_service
 from backend.kafka.kafka_service import KafkaTelemetryService, build_producer_config
 
 
@@ -120,6 +120,24 @@ def test_producer_config_for_the_public_listener():
     assert cfg["sasl.oauthbearer.token.endpoint.url"] == "https://chronoracer.eu.auth0.com/oauth/token"
     assert cfg["sasl.oauthbearer.extensions"] == "audience=https://api.chronoracer.com"
     assert cfg["compression.type"] == "lz4" and cfg["client.id"] == "car-95"
+
+
+_OAUTH = {"client_id": "cid", "client_secret": "sec", "token_url": "https://t", "audience": "https://a"}
+
+
+def test_token_request_trusts_the_system_ca_bundle(tmp_path, monkeypatch):
+    # The Auth0 call must not fall back to the RHEL-only path of librdkafka's curl.
+    debian = tmp_path / "ca-certificates.crt"
+    debian.write_text("certs")
+    monkeypatch.setattr(kafka_service, "_CA_BUNDLES", (str(tmp_path / "missing.crt"), str(debian)))
+    cfg = build_producer_config("x:9094", security="sasl_ssl", client_id="c", oauth=_OAUTH)
+    assert cfg["https.ca.location"] == str(debian)
+
+
+def test_no_ca_bundle_found_leaves_librdkafka_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(kafka_service, "_CA_BUNDLES", (str(tmp_path / "missing.crt"),))
+    cfg = build_producer_config("x:9094", security="sasl_ssl", client_id="c", oauth=_OAUTH)
+    assert "https.ca.location" not in cfg
 
 
 def test_producer_config_plaintext_for_local_kafka_needs_no_oauth():

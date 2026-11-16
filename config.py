@@ -79,12 +79,16 @@ STATE_DIR              = os.environ.get("STATE_DIR", "state")
 # ── Inputs, UI, local recording ───────────────────────────────────────────────
 # Driver controls to run (backend/inputs SOURCES), comma-separated.
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
+# Local recording is OFF by default (2026-10-28); each one is turned on with
+# NAME=1 in the environment or in .env (start-dashboard.sh sources it).
 # Trend log: one CSV row of every live channel every CSV_LOG_PERIOD seconds
 # (backend/recording/local_csv_logger.py → obd_logs/obd_full_log.csv).
+CSV_LOG_ENABLED        = os.environ.get("CSV_LOG_ENABLED", "0") == "1"
 CSV_LOG_PERIOD         = 5.0
 # Full-rate local record of every value + raw car reply, one row set per drive
-# (backend/recording/drive_store.py). Export with tools/drive_export.py.
-DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "1") == "1"
+# (backend/recording/drive_store.py). Export with tools/drive_export.py. Off:
+# drives and races are not saved, the Sesje screen lists only what is there.
+DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "0") == "1"
 DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
 # The car's name towards the outside (Kafka client id).
 CAR_KEY                = "car-95"
