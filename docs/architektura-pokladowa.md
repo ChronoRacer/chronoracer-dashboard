@@ -13,7 +13,7 @@ auto (moduły ABS / silnik / hybryda)
 ② TelemetryBus        ogłasza "sensor/<klucz>" = wartość (i "obd/raw" = surowe bajty)
 ③ StateStore          ostatnia wartość + czas jej przyjścia, w RAM
   ├─ ④ ekran (QML)    czyta co 42-50 ms
-  ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s)
+  ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s) — domyślnie wyłączony
   └─ ⑥ Kafka          każdy odczyt, batch co 0,5 s → Chronoracer (KAFKA_ENABLED=1)
 ```
 
@@ -304,6 +304,11 @@ nie ma kanału serwer → auto (patrz ⑥).
 
 ## ⑤ Zapis lokalny
 
+Od 2026-10-28 wszystkie trzy zapisy są **domyślnie wyłączone**. Włącza je `NAME=1` w środowisku
+albo w `.env` obok `start-dashboard.sh`: `DRIVE_STORE_ENABLED` (baza jazd; bez niej jazdy i wyścigi
+nie są zapisywane, ekran Sesje pokazuje tylko to, co już jest w bazie), `CSV_LOG_ENABLED` (log CSV
+co 5 s) i `RAW_SAMPLE_LOG` (każda próbka do CSV).
+
 **Baza jazd** (`backend/recording/drive_store.py` → `obd_logs/drives.db`, SQLite): każda wartość
 z busa (`sensor/...`) i każda surowa odpowiedź auta (`obd/raw`), z czasem. Od 2026-10-07 wiersz w
 `drives` to **sesja**: otwiera ją wejście w tryb Jazda/Wyścig, zamyka wyjście z trybu albo zamknięcie
@@ -332,7 +337,7 @@ ostatnia sekunda, a plik zostaje cały. Eksport:
 ./venv/bin/python tools/drive_export.py 7 --raw         # surowe odpowiedzi auta
 ```
 
-**Log CSV** (`backend/recording/local_csv_logger.py`): nadal co 5 s jeden wiersz do
+**Log CSV** (`backend/recording/local_csv_logger.py`, `CSV_LOG_ENABLED=1`): co 5 s jeden wiersz do
 `obd_logs/obd_full_log.csv`. Zostaje jako prosty podgląd trendów.
 
 ## ⑥ Interfejs na zewnątrz: Kafka do Chronoracera (`backend/kafka/kafka_service.py`)
@@ -386,18 +391,23 @@ wyścigu i stintu (`backend/stint/`), werdykt z historią wykresów.
 
 ## Uruchamianie w aucie
 
-- Autostart: `~/.config/labwc/autostart` → `~/dashboard_app_corolla/start-dashboard.sh`.
+- Autostart: `~/.config/labwc/autostart` → `~/dashboard_app/start-dashboard.sh` (bez flag).
   Skrypt wczytuje gitignorowany `.env` obok siebie (`CAR_SA_KEY` albo `OKTA_CLIENT_SECRET`,
   opcjonalnie `KAFKA_ENABLED=1`);
   `--kafka` / `--no-kafka` nadpisuje.
-- Skrypt pilnuje jednej kopii aplikacji i restartuje ją po awarii. Restart = zabić proces aplikacji
-  (`python -u main.py`), a skrypt uruchomi go ponownie po ~2 s.
+- Skrypt pilnuje jednej kopii aplikacji i po awarii uruchamia ją ponownie po ~2 s.
 - Log aplikacji: `app.log` w katalogu aplikacji; każda linia z datą, czasem i literą poziomu
   (`backend/app/logsetup.py`, moduły logują przez `logging`). Przy każdym starcie log większy niż 5 MB przechodzi do
   `app.log.1` (poprzedni do `app.log.2`). Powtarzające się problemy (brak adaptera, brak GPS) są
   zapisywane raz, przy zmianie stanu.
-- Restart aplikacji: zabić proces `python -u main.py`, a skrypt startowy uruchomi ją ponownie.
-  Nie uruchamiać drugiego skryptu, dopóki stara aplikacja się nie zamknęła.
+- Restart: `./restart-dashboard.sh` (opcjonalnie `--kafka` / `--no-kafka`). Zatrzymuje skrypt
+  startowy i aplikację, potem uruchamia skrypt od nowa, więc działa nowy kod, nowy `.env` i podane
+  flagi. Działa też przez SSH, czeka, aż aplikacja wstanie, i wypisuje początek nowego logu.
+  Samo zabicie procesu `python -u main.py` też uruchamia aplikację od nowa, ale ze starymi
+  ustawieniami skryptu: zmiany w `.env` i flaga `--kafka` nie wejdą. Nie uruchamiać ręcznie
+  drugiego `start-dashboard.sh` obok działającego.
+- Wysyłka do Chronoracera w aucie krok po kroku, z typowymi błędami:
+  [`wysylka-do-chronoracera.md`](wysylka-do-chronoracera.md).
 
 ## Profil auta i kanały
 

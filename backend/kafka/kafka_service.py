@@ -19,6 +19,7 @@ This sends every reading, not a periodic snapshot of the last values: Core
 needs real sample times, and a repeated stale value would be a false reading
 in the race database.
 """
+import os
 import threading
 import time
 from typing import Callable
@@ -33,6 +34,22 @@ log = logging.getLogger(__name__)
 
 _LOG_EVERY_S = 10.0
 _UNHEALTHY_AFTER_ERROR_S = 30.0   # link shown bad this long after a failure
+
+# librdkafka finds the system CA bundle for the broker's TLS by itself, but not
+# for the HTTPS call that buys the Auth0 token (OIDC): its bundled curl looks
+# only at the RHEL path, which Raspberry Pi OS does not have, so every token
+# request failed with "error adding trust anchors from file:
+# /etc/pki/tls/certs/ca-bundle.crt" (seen on the car 2026-10-28).
+_CA_BUNDLES = (
+    "/etc/ssl/certs/ca-certificates.crt",   # Debian, Raspberry Pi OS, Ubuntu
+    "/etc/pki/tls/certs/ca-bundle.crt",     # RHEL, Fedora
+    "/etc/ssl/cert.pem",                    # macOS, Alpine
+)
+
+
+def system_ca_bundle() -> str | None:
+    """The first CA bundle present on this machine, for https.ca.location."""
+    return next((p for p in _CA_BUNDLES if os.path.isfile(p)), None)
 
 
 def build_producer_config(bootstrap: str, *, security: str, client_id: str, oauth: dict | None,
@@ -69,6 +86,9 @@ def build_producer_config(bootstrap: str, *, security: str, client_id: str, oaut
         "sasl.oauthbearer.token.endpoint.url": oauth["token_url"],
         "sasl.oauthbearer.extensions": f"audience={oauth['audience']}",
     })
+    ca = system_ca_bundle()
+    if ca:
+        cfg["https.ca.location"] = ca
     return cfg
 
 

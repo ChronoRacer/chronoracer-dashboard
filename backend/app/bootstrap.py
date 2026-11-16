@@ -122,13 +122,15 @@ def run(argv):
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
     # works alongside the dashboard. See obd_logs/obd_full_log.csv.
-    from backend.recording.local_csv_logger import LocalCsvLoggerService
-    csv_logger = LocalCsvLoggerService(
-        state_store,
-        os.path.join(ROOT, "obd_logs", "obd_full_log.csv"),
-        period=config.CSV_LOG_PERIOD,
-    )
-    csv_logger.start()
+    csv_logger = None
+    if config.CSV_LOG_ENABLED:
+        from backend.recording.local_csv_logger import LocalCsvLoggerService
+        csv_logger = LocalCsvLoggerService(
+            state_store,
+            os.path.join(ROOT, "obd_logs", "obd_full_log.csv"),
+            period=config.CSV_LOG_PERIOD,
+        )
+        csv_logger.start()
 
     # Session records — written only between entering a drive/race and leaving
     # it (the modes start and end them through the SessionManager):
