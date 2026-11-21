@@ -1,3 +1,4 @@
 module dash
 DashView 1.0 DashView.qml
 GaugeSlot 1.0 GaugeSlot.qml
+OperatorStrip 1.0 OperatorStrip.qml

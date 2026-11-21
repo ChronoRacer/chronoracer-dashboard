@@ -146,3 +146,13 @@ KAFKA_SECRET_RETRY_S   = 30.0
 # Seconds between flushes: every tick sends one SensorBatch per sensor that
 # had readings. The Avro window caps a batch at 2 s regardless.
 KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
+
+# ── Operator flags and messages (Kafka `event`) ───────────────────────────────
+# The way back: with the uplink on, the car also reads the operator's flags
+# and messages for the driver (backend/kafka/event_consumer.py; contract:
+# chronoracer/docs/proposals/driver-flags-and-messages.md). KAFKA_EVENTS_ENABLED=0
+# keeps the uplink and turns only these off.
+KAFKA_EVENTS_ENABLED   = os.environ.get("KAFKA_EVENTS_ENABLED", "1") == "1"
+KAFKA_EVENT_TOPIC      = "event"                # platform.json kafka_event_topic
+# A timed message that reaches the car later than this is not shown.
+OPERATOR_MESSAGE_MAX_LATE_S = float(os.environ.get("OPERATOR_MESSAGE_MAX_LATE_S", "10"))

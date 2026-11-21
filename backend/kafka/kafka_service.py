@@ -52,19 +52,14 @@ def system_ca_bundle() -> str | None:
     return next((p for p in _CA_BUNDLES if os.path.isfile(p)), None)
 
 
-def build_producer_config(bootstrap: str, *, security: str, client_id: str, oauth: dict | None,
-                          queue_max_messages: int = 100_000, message_timeout_ms: int = 1_800_000) -> dict:
-    """librdkafka settings. `security` is "sasl_ssl" (race Kafka: TLS + Auth0
-    client credentials, the OIDC flow run by librdkafka) or "plaintext"
-    (chronoracer/core/dev-only/dev-docker/kafka on localhost:9092)."""
+def build_connection_config(bootstrap: str, *, security: str, client_id: str, oauth: dict | None) -> dict:
+    """The librdkafka settings every client of the race Kafka shares: where
+    the broker is and how to log in. `security` is "sasl_ssl" (race Kafka:
+    TLS + Auth0 client credentials, the OIDC flow run by librdkafka) or
+    "plaintext" (chronoracer/core/dev-only/dev-docker/kafka on localhost:9092)."""
     cfg = {
         "bootstrap.servers": bootstrap,
         "client.id": client_id,
-        "compression.type": "lz4",            # one of the two codecs Core is built with
-        "linger.ms": 50,
-        "queue.buffering.max.messages": int(queue_max_messages),
-        "message.timeout.ms": int(message_timeout_ms),
-        "enable.idempotence": False,          # at-least-once is the contract; Influx writes are idempotent
     }
     sec = (security or "").lower()
     if sec == "plaintext":
@@ -89,6 +84,20 @@ def build_producer_config(bootstrap: str, *, security: str, client_id: str, oaut
     ca = system_ca_bundle()
     if ca:
         cfg["https.ca.location"] = ca
+    return cfg
+
+
+def build_producer_config(bootstrap: str, *, security: str, client_id: str, oauth: dict | None,
+                          queue_max_messages: int = 100_000, message_timeout_ms: int = 1_800_000) -> dict:
+    """The connection settings plus what the `data` producer needs."""
+    cfg = build_connection_config(bootstrap, security=security, client_id=client_id, oauth=oauth)
+    cfg.update({
+        "compression.type": "lz4",            # one of the two codecs Core is built with
+        "linger.ms": 50,
+        "queue.buffering.max.messages": int(queue_max_messages),
+        "message.timeout.ms": int(message_timeout_ms),
+        "enable.idempotence": False,          # at-least-once is the contract; Influx writes are idempotent
+    })
     return cfg
 
 
