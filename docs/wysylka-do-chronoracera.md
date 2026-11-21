@@ -123,8 +123,8 @@ Z włączoną wysyłką dash czyta też temat `event` i pokazuje kierowcy flagi 
 I [kafka] operator messages: reading topic event from ingest.chronoracer.live:9094
 ```
 
-Panel operatora jeszcze tych rekordów nie wysyła, więc do sprawdzenia służy narzędzie, które wysyła
-jeden rekord ręcznie, z tymi samymi ustawieniami co dash (`config.py` i `.env`). Dash musi być w
+Rekordy wysyła panel operatora w Telemetrii (szuflada DRIVER RADIO). Bez panelu do sprawdzenia służy
+narzędzie, które wysyła jeden rekord ręcznie, z tymi samymi ustawieniami co dash (`config.py` i `.env`). Dash musi być w
 trybie Jazda albo Wyścig, bo tylko tam komunikaty są widoczne.
 
 ```sh

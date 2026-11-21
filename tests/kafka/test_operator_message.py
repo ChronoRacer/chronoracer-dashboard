@@ -1,6 +1,6 @@
 """
 One record of the `event` topic → what the operator asked for. Contract:
-chronoracer/docs/proposals/driver-flags-and-messages.md. The topic is shared
+chronoracer/docs/component-kafka.md#driver-display-records. The topic is shared
 with the analysis and with Relay, and the old driver radio wrote plain text,
 so everything that is not exactly an operator record must be skipped.
 """

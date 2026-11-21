@@ -1,7 +1,7 @@
 """
 One record of the Kafka `event` topic → the operator's request, or None.
 
-Contract: chronoracer/docs/proposals/driver-flags-and-messages.md. The key is
+Contract: chronoracer/docs/component-kafka.md#driver-display-records. The key is
 the message type in uppercase (or ALL), the value a JSON object:
 
     key "YELLOW"   value {"action": "show", "text": "Wypadek w zakręcie 3", "duration_s": -1}

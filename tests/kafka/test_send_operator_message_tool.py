@@ -1,6 +1,6 @@
 """
 tools/send_operator_message.py: one operator record onto the `event` topic by
-hand, so the car side can be checked before the operator panel exists. The
+hand, so the car side can be checked without the operator panel. The
 tool must build exactly what the contract says, and refuse to send what the
 car would skip.
 """

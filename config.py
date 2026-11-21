@@ -150,7 +150,7 @@ KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
 # ── Operator flags and messages (Kafka `event`) ───────────────────────────────
 # The way back: with the uplink on, the car also reads the operator's flags
 # and messages for the driver (backend/kafka/event_consumer.py; contract:
-# chronoracer/docs/proposals/driver-flags-and-messages.md). KAFKA_EVENTS_ENABLED=0
+# chronoracer/docs/component-kafka.md#driver-display-records). KAFKA_EVENTS_ENABLED=0
 # keeps the uplink and turns only these off.
 KAFKA_EVENTS_ENABLED   = os.environ.get("KAFKA_EVENTS_ENABLED", "1") == "1"
 KAFKA_EVENT_TOPIC      = "event"                # platform.json kafka_event_topic

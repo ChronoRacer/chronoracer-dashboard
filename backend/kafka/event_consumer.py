@@ -2,7 +2,7 @@
 OperatorEventConsumer — the car's reader of the race Kafka's `event` topic.
 
 The operator's flags and messages for the driver arrive there (contract:
-chronoracer/docs/proposals/driver-flags-and-messages.md). A thread polls the
+chronoracer/docs/component-kafka.md#driver-display-records). A thread polls the
 topic through the public listener, with the same login as the `data`
 producer, and publishes every operator request on the bus as
 `event/operator_command` (a Show, Clear or ClearAll from

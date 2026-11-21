@@ -1,7 +1,7 @@
 # Flagi i komunikaty operatora na ekranie kierowcy: specyfikacja funkcjonalna
 
 Data: 2026-11-16. Status: część pokładowa wdrożona (gałąź `feat/operator-messages`); panel operatora
-do zrobienia przez autora telemetrii.
+zrobiony w Telemetrii (repo `chronoracer`, PR #37).
 
 Decyzje podjęte przez autora dokumentu bez konsultacji są oznaczone "Mój wybór" i zebrane na końcu.
 
@@ -16,8 +16,8 @@ naraz. Kierowca może komunikat schować, jeśli mu przeszkadza.
 
 - **W tym zadaniu:** aplikacja pokładowa (`electra-racing-dashboard`): odbiór z Kafki, logika
   komunikatów, ekran kierowcy.
-- **Poza zadaniem:** panel operatora i wysyłka do Kafki. Dorabia je autor telemetrii według
-  kontraktu `chronoracer/docs/proposals/driver-flags-and-messages.md`. Reguły R1–R8 i widok panelu
+- **Poza zadaniem:** panel operatora i wysyłka do Kafki. Zrobił je autor telemetrii według
+  kontraktu `chronoracer/docs/component-kafka.md#driver-display-records`. Reguły R1–R8 i widok panelu
   w tym dokumencie opisują, czego auto od panelu oczekuje.
 - Auto musi dać się sprawdzić bez panelu: rekordami wysłanymi ręcznie na temat `event`.
 
@@ -217,7 +217,7 @@ Trzy komunikaty (najnowszy na ekranie, dwa starsze w pasku, najstarszy po lewej)
 
 ## Wiadomość między panelem a autem
 
-Właścicielem kontraktu jest `chronoracer/docs/proposals/driver-flags-and-messages.md` (po
+Właścicielem kontraktu jest `chronoracer/docs/component-kafka.md#driver-display-records` (po
 angielsku, w repo, w którym pracuje autor panelu). Poniżej skrót; przy rozbieżności obowiązuje
 tamten plik. Na tym samym temacie piszą też analiza (alerty i predykcje jako JSON, klucz =
 identyfikator alertu) i Relay (dowolne bajty), więc auto rozpoznaje rekord operatora po kluczu.
@@ -274,8 +274,8 @@ Opis działania z diagramem: `docs/architektura-pokladowa.md`, sekcja ⑦.
 
 | miejsce | zmiana | stan |
 |---------|--------|------|
-| kontrakt tematu `event` | nowy format rekordu operatora: typ, akcja, tekst, czas | propozycja w PR #38 repo `chronoracer`; wdraża autor panelu |
-| panel telemetrii (`chronoracer/telemetry`) | flagi z zatrzaskiem, wybór czasu, lista aktywnych, "zdejmij" i "zdejmij wszystkie" | poza zadaniem |
+| kontrakt tematu `event` | nowy format rekordu operatora: typ, akcja, tekst, czas | zrobione: `chronoracer/docs/component-kafka.md#driver-display-records` |
+| panel telemetrii (`chronoracer/telemetry`) | flagi z zatrzaskiem, wybór czasu, lista aktywnych, "zdejmij" i "zdejmij wszystkie" | poza zadaniem; zrobione w PR #37 repo `chronoracer` |
 | auto: odbiór (`backend/kafka/event_consumer.py`, `operator_message.py`) | czytnik tematu `event` i dekoder rekordu; start razem z wysyłką (`uplink.py`) | zrobione |
 | auto: logika (`backend/dash/operator_messages.py`, `backend/viewmodels/operator_messages.py`) | stos komunikatów, czas z wiadomości, jedna tabela "zdarzenie → strategia", schowanie do paska przyciskiem OK/ESC | zrobione |
 | auto: ekran (`frontend/dash/OperatorMessage.qml`, `OperatorStrip.qml`, `frontend/DashWindow.qml`) | pole na cały ekran zegarów i dzielony pasek nad zegarami, bez napisu z nazwą flagi | zrobione |
