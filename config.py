@@ -38,6 +38,10 @@ TPMS_ID_MAP: dict[str, str] = {}
 # index is only a fallback.
 DASH_SCREEN_NAME  = "HDMI-A-1"   # car-dash panel (WSH Waveshare-079, 1280x400)
 DASH_SCREEN_INDEX = 0
+# On a desk (a laptop, no panel): DASH_WINDOWED=1 shows the dash as an ordinary
+# 1280x400 window with a title bar instead of filling a screen, so it can stand
+# next to a browser. Goes with INPUTS=window below.
+DASH_WINDOWED     = os.environ.get("DASH_WINDOWED", "0") == "1"
 
 # ── Lap timing from GPS (RaceBox) ─────────────────────────────────────────────
 GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossing triggers
@@ -77,7 +81,9 @@ CONFIG_DIR             = "config"
 STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
 # ── Inputs, UI, local recording ───────────────────────────────────────────────
-# Driver controls to run (backend/inputs SOURCES), comma-separated.
+# Driver controls to run (backend/inputs SOURCES), comma-separated: `keyboard`
+# is the car's USB keyboards (/dev/input, Linux only); `window` takes the keys
+# pressed in the app's own window, for a desk (INPUTS=window).
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # Local recording is OFF by default (2026-10-28); each one is turned on with
 # NAME=1 in the environment or in .env (start-dashboard.sh sources it).

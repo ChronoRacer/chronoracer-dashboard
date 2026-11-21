@@ -271,7 +271,7 @@ tylko domyślne dla testów, które pracują w pustym katalogu tymczasowym.
 Bazy SQLite leżą osobno: `obd_logs/drives.db` (sesje, okrążenia, próbki) i
 `tracks/track_profiles.db` (tory); oba poza git.
 
-## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py`)
+## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py` + `window.py`)
 
 Każde źródło sterowania (dziś klawiatura USB, w przyszłości np. przyciski Zigbee albo na kierownicy)
 implementuje ten sam kontrakt `InputSource`: `start()`, `stop()` i wysyła akcje z jednego słownika:
@@ -297,6 +297,20 @@ Klawiatura czyta klawisze bezpośrednio z `/dev/input`, ze **wszystkich** podł�
 | litery, Shift, CapsLock, spacja, `- _ . , ( )` … | w polu tekstowym znak; poza nim nic |
 | prawy Alt + a c e l n o s x z | ą ć ę ł ń ó ś ź ż |
 | Backspace | w polu tekstowym usuwa znak; poza nim Cancel |
+
+**Na biurku bez Pi (laptop, od 2026-11-21).** `/dev/input` istnieje tylko na Linuksie, więc na
+laptopie źródło `keyboard` nie odczyta niczego i dash zostałby w menu głównym. Służą do tego dwa
+przełączniki, oba domyślnie wyłączone:
+
+- `INPUTS=window` (`backend/inputs/window.py`): klawisze naciśnięte w oknie aplikacji stają się tymi
+  samymi akcjami według tabeli wyżej. Znak w polu tekstowym jest taki, jaki wpisał układ klawiatury
+  systemu. W aucie zostaje `keyboard`: oba źródła naraz na Pi liczyłyby każde naciśnięcie dwa razy.
+- `DASH_WINDOWED=1`: dash jest zwykłym oknem 1280×400 z paskiem tytułu, a nie pełnym ekranem bez
+  ramki, więc może stać obok przeglądarki (`show_dash_window` w `backend/app/bootstrap.py`).
+
+```sh
+CAR_PROFILE=symulator INPUTS=window DASH_WINDOWED=1 ./venv/bin/python main.py
+```
 
 ## Ustawienia z menu
 
@@ -492,7 +506,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | Katalog | Co tam jest |
 |---|---|
 | `config.py` (korzeń repo) | ustawienia startowe: adresy sprzętu, włączniki (`RACEBOX_ENABLED`, `KAFKA_ENABLED`, …), dane Kafki. Czyta go tylko `main.py` |
-| `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py`) |
+| `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py` w aucie, `window.py` na biurku) |
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, symulator |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
 | `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, diagnostyki i zapisu |
