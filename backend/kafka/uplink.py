@@ -12,11 +12,17 @@ raises (bad settings) is final: nothing a retry would change.
 
 Looks like the service to its users (link_state, stop), so the connectivity
 dot and the shutdown path need not know whether the producer exists yet.
+
+The same secret also opens the way back: `make_consumer` builds the reader of
+the operator's flags and messages (backend/kafka/event_consumer.py) right
+after the producer. If it cannot be built the car still sends its data; the
+link dot shows the producer only.
 """
 import logging
 import threading
 from typing import Callable, Optional
 
+from backend.kafka.event_consumer import OperatorEventConsumer
 from backend.kafka.gcp_secret import fetch_secret
 from backend.kafka.kafka_service import KafkaTelemetryService
 
@@ -27,17 +33,23 @@ OFF = {"running": False, "healthy": False}
 
 class KafkaUplink:
     def __init__(self, make_service: Callable[[str], object], get_secret: Callable[[], str],
-                 *, retry_s: float = 30.0):
+                 *, retry_s: float = 30.0, make_consumer: Optional[Callable[[str], object]] = None):
         self._make = make_service
+        self._make_consumer = make_consumer
         self._get_secret = get_secret
         self._retry_s = float(retry_s)
         self._service = None
+        self._consumer = None
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
     @property
     def service(self):
         return self._service
+
+    @property
+    def consumer(self):
+        return self._consumer
 
     @property
     def running(self) -> bool:
@@ -59,6 +71,11 @@ class KafkaUplink:
         except Exception as e:
             log.warning("[kafka] not started: %s", e)
             return None
+        if self._make_consumer is not None:
+            try:
+                self._consumer = self._make_consumer(secret)
+            except Exception as e:
+                log.warning("[kafka] operator messages not started: %s", e)
         return True
 
     def start(self) -> None:
@@ -79,6 +96,8 @@ class KafkaUplink:
         if self._thread is not None:
             self._thread.join(timeout=5.0)
             self._thread = None
+        if self._consumer is not None:
+            self._consumer.stop()
         if self._service is not None:
             self._service.stop(timeout)
 
@@ -92,6 +111,12 @@ class KafkaUplink:
 def from_config(bus, cfg) -> Optional[KafkaUplink]:
     """The uplink as config.py describes it, not yet started. None when the
     race Kafka would need a secret and there is no way to get one."""
+    def oauth(secret: str) -> dict:
+        return {"client_id": cfg.KAFKA_OAUTH_CLIENT_ID,
+                "client_secret": secret,
+                "token_url": cfg.KAFKA_OAUTH_TOKEN_URL,
+                "audience": cfg.KAFKA_OAUTH_AUDIENCE}
+
     def make(secret: str):
         svc = KafkaTelemetryService(
             bus,
@@ -99,14 +124,24 @@ def from_config(bus, cfg) -> Optional[KafkaUplink]:
             topic=cfg.KAFKA_DATA_TOPIC,
             security=cfg.KAFKA_SECURITY,
             client_id=cfg.KAFKA_CLIENT_ID,
-            oauth={"client_id": cfg.KAFKA_OAUTH_CLIENT_ID,
-                   "client_secret": secret,
-                   "token_url": cfg.KAFKA_OAUTH_TOKEN_URL,
-                   "audience": cfg.KAFKA_OAUTH_AUDIENCE},
+            oauth=oauth(secret),
             flush_interval=cfg.KAFKA_FLUSH_INTERVAL,
         )
         svc.start()
         return svc
+
+    def make_consumer(secret: str):
+        consumer = OperatorEventConsumer(
+            bus,
+            bootstrap=cfg.KAFKA_BOOTSTRAP,
+            topic=cfg.KAFKA_EVENT_TOPIC,
+            security=cfg.KAFKA_SECURITY,
+            client_id=cfg.KAFKA_CLIENT_ID,
+            oauth=oauth(secret),
+            max_late_s=cfg.OPERATOR_MESSAGE_MAX_LATE_S,
+        )
+        consumer.start()
+        return consumer
 
     if cfg.KAFKA_SECURITY != "sasl_ssl":
         get_secret = lambda: "-"           # the dev docker Kafka: no auth, oauth ignored  # noqa: E731
@@ -118,4 +153,5 @@ def from_config(bus, cfg) -> Optional[KafkaUplink]:
         log.warning("[kafka] not started: no OKTA_CLIENT_SECRET and no CAR_SA_KEY "
                     "(the car service account key) to read it from Secret Manager")
         return None
-    return KafkaUplink(make, get_secret, retry_s=cfg.KAFKA_SECRET_RETRY_S)
+    return KafkaUplink(make, get_secret, retry_s=cfg.KAFKA_SECRET_RETRY_S,
+                       make_consumer=make_consumer if cfg.KAFKA_EVENTS_ENABLED else None)

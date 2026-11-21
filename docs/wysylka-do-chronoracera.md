@@ -114,7 +114,38 @@ górnym rogu dasha nie wystarcza. Gdy serwer nie odpowiada, wiadomości czekają
 albo do 100 tys. wiadomości, czyli ok. 15 min jazdy). Dopiero potem pojawia się błąd, a do tego
 czasu kropka może świecić na zielono.
 
-### 7. Wyłączenie
+### 7. Flagi i komunikaty operatora (droga powrotna)
+
+Z włączoną wysyłką dash czyta też temat `event` i pokazuje kierowcy flagi i komunikaty operatora
+(opis: `docs/architektura-pokladowa.md`, sekcja ⑦). W logu z kroku 5 powinna być druga linia:
+
+```
+I [kafka] operator messages: reading topic event from ingest.chronoracer.live:9094
+```
+
+Panel operatora jeszcze tych rekordów nie wysyła, więc do sprawdzenia służy narzędzie, które wysyła
+jeden rekord ręcznie, z tymi samymi ustawieniami co dash (`config.py` i `.env`). Dash musi być w
+trybie Jazda albo Wyścig, bo tylko tam komunikaty są widoczne.
+
+```sh
+./venv/bin/python tools/send_operator_message.py show yellow --text "Wypadek w zakręcie 3" --duration -1
+./venv/bin/python tools/send_operator_message.py show box --text "BOX BOX"        # zniknie po 5 s
+./venv/bin/python tools/send_operator_message.py clear all
+```
+
+Oczekiwany wynik: żółte pole z tekstem na całym ekranie zegarów; po drugim poleceniu brązowe pole,
+a żółta flaga w pasku u góry; po trzecim same zegary. OK albo ESC na klawiaturze dasha chowa
+komunikaty do paska.
+
+Stan na 2026-11-16: to narzędzie i odbiór w dashu są sprawdzone testami automatycznymi i na
+renderowanych ekranach (`tools/walk_menu.py`), ale jeszcze nie na prawdziwej Kafce. Nie wiadomo
+też, czy konto auta ma na publicznym listenerze prawo zapisu do tematu `event`; jeśli nie,
+narzędzie wypisze błąd dostarczenia, a rekord trzeba wysłać z sieci prywatnej albo z lokalnego
+brokera (`KAFKA_SECURITY=plaintext KAFKA_BOOTSTRAP=localhost:9092`).
+
+`KAFKA_EVENTS_ENABLED=0` w `.env` wyłącza same komunikaty i zostawia wysyłkę.
+
+### 8. Wyłączenie
 
 ```sh
 ./restart-dashboard.sh                    # bez flagi: wysyłka wyłączona

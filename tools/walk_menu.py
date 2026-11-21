@@ -91,8 +91,10 @@ def main(argv=None):
     for d in ("obd_logs", "tracks", "usb/PENDRIVE/tracks"):
         (work / d).mkdir(parents=True)
 
-    from backend.app.bootstrap import context_properties
+    from backend.app.bootstrap import button_takers, context_properties
+    from backend.dash.operator_messages import COMMAND_TOPIC, UNTIL_CLEARED, Clear, ClearAll, Show
     from backend.viewmodels.alerts import AlertsViewModel
+    from backend.viewmodels.operator_messages import OperatorMessagesViewModel
     from backend.viewmodels.dash import DashViewModel
     from backend.viewmodels.gps import GpsViewModel
     from backend.app.timing_bridge import TimingBridge
@@ -129,8 +131,9 @@ def main(argv=None):
     alerts = AlertsViewModel(bus, store, overlay, registry,
                              dashboard_level=lambda: dash.dashboardLevel,
                              active_profile=lambda: dash.activeProfileName)
+    operator_messages = OperatorMessagesViewModel(bus)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
-                         consume_button=alerts.consume_button,
+                         consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning)
     gps = GpsViewModel(bus)
@@ -172,7 +175,7 @@ def main(argv=None):
                                              "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},
                         recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(work / "car_selection.json")), restarter=NoRestart(),
-                        media=FakeMounts([work / "usb" / "PENDRIVE"]))
+                        media=FakeMounts([work / "usb" / "PENDRIVE"]), operator_messages=operator_messages)
     for track in TRACKS:
         menu.tracks.save(track)
 
@@ -186,7 +189,8 @@ def main(argv=None):
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing).items():
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing,
+                                        operator_messages=operator_messages).items():
         ctx.setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     win = engine.rootObjects()[0]
@@ -226,6 +230,13 @@ def main(argv=None):
                       "overlay": snap["overlay"]["kind"] if snap["overlay"] else None,
                       "toast": snap["toast"]["text"] if snap["toast"] else None})
         print(f"[walk] {path.name}: {steps[-1]['title']}  {note}")
+
+    def operator(*commands):
+        """The operator's flags and messages, as the Kafka reader puts them on the bus."""
+        for command in commands:
+            bus.publish(COMMAND_TOPIC, command)
+        operator_messages.tick()
+        pump(15)
 
     def let_toast_go():
         pump(2700)                                   # toasts last 2.5 s; don't carry one into the next shot
@@ -304,6 +315,20 @@ def main(argv=None):
         drive_gps(fast, 31.25)
         drive_gps(pts[:int(len(pts) * 0.45)], 30.0)
         shot("wyscig_okrazenia", "po 2 okrążeniach: okrążenie 3, ostatnie/najlepsze, delta, sektory")
+        operator(Show("yellow", "Wypadek w zakręcie 3", UNTIL_CLEARED))
+        shot("operator_flaga", "operator zapala żółtą flagę: kolor i jego tekst na całym ekranie zegarów")
+        operator(Show("pace", "Oszczędzaj paliwo", UNTIL_CLEARED),
+                 Show("box", "BOX BOX — zjedź w tym okrążeniu", 60))
+        shot("operator_trzy", "trzy komunikaty: najnowszy na ekranie, starsze w pasku, najstarszy po lewej")
+        operator(Clear("box"))
+        shot("operator_stos", "operator gasi BOX: na ekran wraca najnowszy z paska")
+        press("OK")
+        shot("operator_schowane", "OK: kierowca chowa wszystko do paska i widzi zegary; niczego nie usuwa")
+        operator(Show("red", "", UNTIL_CLEARED))
+        shot("operator_bez_tekstu", "czerwona flaga bez tekstu: samo pole koloru; schowane zostają w pasku")
+        operator(Show("safety", "", UNTIL_CLEARED), Show("checkered", "Koniec wyścigu", UNTIL_CLEARED))
+        shot("operator_meta", "flaga z szachownicą z tekstem; w pasku m.in. safety car")
+        operator(ClearAll())
         press("text:4")
         shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” pod paskiem")
         press("Menu")
