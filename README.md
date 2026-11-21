@@ -15,7 +15,12 @@ python3 -m venv venv && venv/bin/pip install -r requirements.txt
 ./venv/bin/python main.py                                  # auto z state/car_selection.json (domyślnie Corolla)
 CAR_PROFILE=symulator ./venv/bin/python main.py            # bez auta: symulator na biurku
 CAR_PROFILE=symulator KAFKA_ENABLED=1 KAFKA_SECURITY=plaintext KAFKA_BOOTSTRAP=localhost:9092 ./venv/bin/python main.py
+CAR_PROFILE=symulator INPUTS=window DASH_WINDOWED=1 ./venv/bin/python main.py   # na laptopie: okno i klawisze z okna
 ```
+
+Na laptopie nie ma panelu ani klawiatur z `/dev/input`, więc `DASH_WINDOWED=1` otwiera dash jako zwykłe
+okno 1280×400 zamiast pełnego ekranu, a `INPUTS=window` bierze klawisze z tego okna (te same co w aucie:
+strzałki, Enter = OK, Esc = Cancel, Tab = Menu). W aucie oba są wyłączone.
 
 Ustawienia sprzętu i włączniki: `config.py` (nadpisywane zmiennymi środowiska). W aucie
 aplikację uruchamia `start-dashboard.sh` z autostartu labwc; log w `app.log`. Wysyłka do Chronoracera:

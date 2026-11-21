@@ -55,6 +55,19 @@ def context_properties(*, dash, alerts, gps, menu, timing, connectivity=None, op
     return out
 
 
+def show_dash_window(win, screen, *, windowed: bool) -> None:
+    """Put the dash window on screen. In the car it fills `screen` (the
+    panel) and has no frame; without a screen it stays hidden. On a desk
+    (`windowed`, config.DASH_WINDOWED) it is an ordinary window of its own
+    size, with a title bar to move it next to a browser."""
+    if windowed:
+        win.setFlags(Qt.Window)
+        win.show()
+    elif screen is not None:
+        win.setScreen(screen)
+        win.showFullScreen()
+
+
 def button_takers(*takers):
     """One consume_button out of several: a press goes to the first that takes
     it. The order is the priority on screen, the car's own alarm before the
@@ -240,13 +253,12 @@ def run(argv):
     if dash_screen is None and n_screens:
         dash_screen = screens[min(config.DASH_SCREEN_INDEX, n_screens - 1)]
 
-    if dash_screen is not None:
-        dash_win.setScreen(dash_screen)
-        dash_win.showFullScreen()
+    show_dash_window(dash_win, dash_screen, windowed=config.DASH_WINDOWED)
 
     log.info("[main] screens=%d | dash=%s" % (
         n_screens,
-        ("hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
+        ("in a window" if config.DASH_WINDOWED
+         else "hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
     ))
 
     # Driver controls (backend/inputs/): each configured input emits
