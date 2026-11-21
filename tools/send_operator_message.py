@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 send_operator_message.py — put one operator record on the race Kafka's `event`
-topic by hand, to check the car side before the operator panel sends them
-(contract: chronoracer/docs/proposals/driver-flags-and-messages.md).
+topic by hand, to check the car side without the operator panel
+(contract: chronoracer/docs/component-kafka.md#driver-display-records).
 
     ./venv/bin/python tools/send_operator_message.py show yellow --text "Wypadek w zakręcie 3" --duration -1
     ./venv/bin/python tools/send_operator_message.py show box --text "BOX BOX"       # 5 s, the default

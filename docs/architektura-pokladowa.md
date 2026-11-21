@@ -396,8 +396,9 @@ wyścigu i stintu (`backend/stint/`), werdykt z historią wykresów.
 
 Operator wyścigu pokazuje kierowcy flagi i krótkie komunikaty i sam decyduje, jak długo są widoczne.
 Reguły: [`specs/2026-11-16-flagi-i-komunikaty-operatora.md`](specs/2026-11-16-flagi-i-komunikaty-operatora.md).
-Kontrakt rekordu: `chronoracer/docs/proposals/driver-flags-and-messages.md`. Panel operatora, który
-ma te rekordy wysyłać, jeszcze ich nie wysyła; do sprawdzenia auta służy `tools/send_operator_message.py`.
+Kontrakt rekordu: `chronoracer/docs/component-kafka.md#driver-display-records`. Rekordy wysyła panel
+operatora w Telemetrii (szuflada DRIVER RADIO); bez panelu auto sprawdza się narzędziem
+`tools/send_operator_message.py`.
 
 ```
 Kafka `event` ─► OperatorEventConsumer (własny wątek) ─► dekoder ─► szyna: "event/operator_command"
