@@ -14,6 +14,7 @@ from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.connectivity import ConnectivityViewModel
 from backend.viewmodels.dash import DashViewModel
 from backend.viewmodels.gps import GpsViewModel
+from backend.viewmodels.operator_messages import OperatorMessagesViewModel
 from backend.kafka import uplink as kafka_uplink
 import logging
 
@@ -41,14 +42,37 @@ def _clear_qt_location_cache():
 _service_cleanup = None
 
 
-def context_properties(*, dash, alerts, gps, menu, timing, connectivity=None):
+def context_properties(*, dash, alerts, gps, menu, timing, connectivity=None, operator_messages=None):
     """The names QML reads the view models and bridges by. `connectivity`
-    (the Wi-Fi and link dots) is optional: the render tools leave it out and
-    the dash shows the dots off."""
+    (the Wi-Fi and link dots) and `operator_messages` (the operator's flags
+    and messages) are optional: without them the dash shows the dots off and
+    no messages."""
     out = {"dash": dash, "alerts": alerts, "gps": gps, "menu": menu, "timing": timing}
     if connectivity is not None:
         out["connectivity"] = connectivity
+    if operator_messages is not None:
+        out["operatorMessages"] = operator_messages
     return out
+
+
+def show_dash_window(win, screen, *, windowed: bool) -> None:
+    """Put the dash window on screen. In the car it fills `screen` (the
+    panel) and has no frame; without a screen it stays hidden. On a desk
+    (`windowed`, config.DASH_WINDOWED) it is an ordinary window of its own
+    size, with a title bar to move it next to a browser."""
+    if windowed:
+        win.setFlags(Qt.Window)
+        win.show()
+    elif screen is not None:
+        win.setScreen(screen)
+        win.showFullScreen()
+
+
+def button_takers(*takers):
+    """One consume_button out of several: a press goes to the first that takes
+    it. The order is the priority on screen, the car's own alarm before the
+    operator's messages."""
+    return lambda button: any(take(button) for take in takers)
 
 
 def run(argv):
@@ -162,9 +186,12 @@ def run(argv):
                              dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
                              active_profile=lambda: dash.activeProfileName if dash is not None else "",
                              inbox_path=state_path(state_dir, "inbox.json"))
+    # The operator's flags and messages (Kafka `event` → bus → here). OK or
+    # Cancel answers the car's own alarm first, then hides these.
+    operator_messages = OperatorMessagesViewModel(bus)
     dash = DashViewModel(bus, state_store, overlay_manager, driver_manager,
                          registry=registry,
-                         consume_button=alerts.consume_button,
+                         consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning,
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
@@ -185,7 +212,7 @@ def run(argv):
                         state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
-                        restarter=restarter, car_pinned=car_pinned)
+                        restarter=restarter, car_pinned=car_pinned, operator_messages=operator_messages)
     menu_bridge = MenuBridge(menu.navigator)
     timing_bridge = TimingBridge(bus)
     dash.set_editable(False)
@@ -193,7 +220,8 @@ def run(argv):
     # Register context properties before loading any QML
     engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}
     for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing_bridge,
-                                        connectivity=connectivity).items():
+                                        connectivity=connectivity,
+                                        operator_messages=operator_messages).items():
         engine.rootContext().setContextProperty(name, obj)
 
     # Load the (only) window: the car dashboard.
@@ -225,13 +253,12 @@ def run(argv):
     if dash_screen is None and n_screens:
         dash_screen = screens[min(config.DASH_SCREEN_INDEX, n_screens - 1)]
 
-    if dash_screen is not None:
-        dash_win.setScreen(dash_screen)
-        dash_win.showFullScreen()
+    show_dash_window(dash_win, dash_screen, windowed=config.DASH_WINDOWED)
 
     log.info("[main] screens=%d | dash=%s" % (
         n_screens,
-        ("hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
+        ("in a window" if config.DASH_WINDOWED
+         else "hidden" if dash_screen is None else "→ %s" % dash_screen.name()),
     ))
 
     # Driver controls (backend/inputs/): each configured input emits

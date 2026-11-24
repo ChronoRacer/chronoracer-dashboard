@@ -15,6 +15,8 @@ auto (moduły ABS / silnik / hybryda)
   ├─ ④ ekran (QML)    czyta co 42-50 ms
   ├─ ⑤ zapis lokalny  każda wartość → obd_logs/drives.db (+ CSV co 5 s) — domyślnie wyłączony
   └─ ⑥ Kafka          każdy odczyt, batch co 0,5 s → Chronoracer (KAFKA_ENABLED=1)
+
+⑦ Kafka ← Chronoracer  flagi i komunikaty operatora (topic `event`) → szyna → ekran kierowcy
 ```
 
 Każdy etap ma własne tempo. Każdy czytelnik widzi najwyżej tyle, ile przyszło z auta, i najwyżej
@@ -139,6 +141,8 @@ frontend/
   common/                    wspólne dla kilku gałęzi: Theme (kolory, fonty)
   dash/
     DashView.qml             zegary: 3 sekcje + alarmy i flagi — Jazda/Wyścig i edycja układu
+    OperatorMessage.qml      flaga albo komunikat operatora na całym ekranie zegarów (⑦)
+    OperatorStrip.qml        pozostałe komunikaty operatora: dzielony pasek nad zegarami (⑦)
     modules/                 kafelki do slotów: SingleGauge (okrągły zegar), SingleGaugeV2,
                              TwoSlot, FourGauges (4 kafle), SixData, TirePressure, MapSlot
   menu/
@@ -155,7 +159,8 @@ pojawia się na tym poziomie, na którym coś jest wspólne. Moduły QML (`qmldi
 Kontekst QML: `dash` (zegary i sloty), `alerts` (alarmy, flagi, skrzynka), `gps` (pozycja,
 okrążenia), `connectivity` (Wi-Fi i łącze z boksem,
 sonda w osobnym wątku), `menu` (stan menu, `backend/menu/bridge.py`), `timing` (pasek okrążeń,
-`backend/app/timing_bridge.py`).
+`backend/app/timing_bridge.py`), `operatorMessages` (flagi i komunikaty operatora,
+`backend/viewmodels/operator_messages.py`, patrz ⑦).
 
 Slot to `frontend/dash/GaugeSlot.qml` (ramka, `Loader` z modułem, animacja zmiany); `DashView.qml`
 ma ich trzy z `Repeater`. Każdy moduł dziedziczy z `modules/ModuleBase.qml`, które daje mu
@@ -266,7 +271,7 @@ tylko domyślne dla testów, które pracują w pustym katalogu tymczasowym.
 Bazy SQLite leżą osobno: `obd_logs/drives.db` (sesje, okrążenia, próbki) i
 `tracks/track_profiles.db` (tory); oba poza git.
 
-## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py`)
+## Sterowanie: `backend/inputs/` (`base.py` + `keyboard.py` + `window.py`)
 
 Każde źródło sterowania (dziś klawiatura USB, w przyszłości np. przyciski Zigbee albo na kierownicy)
 implementuje ten sam kontrakt `InputSource`: `start()`, `stop()` i wysyła akcje z jednego słownika:
@@ -293,14 +298,28 @@ Klawiatura czyta klawisze bezpośrednio z `/dev/input`, ze **wszystkich** podł�
 | prawy Alt + a c e l n o s x z | ą ć ę ł ń ó ś ź ż |
 | Backspace | w polu tekstowym usuwa znak; poza nim Cancel |
 
+**Na biurku bez Pi (laptop, od 2026-11-21).** `/dev/input` istnieje tylko na Linuksie, więc na
+laptopie źródło `keyboard` nie odczyta niczego i dash zostałby w menu głównym. Służą do tego dwa
+przełączniki, oba domyślnie wyłączone:
+
+- `INPUTS=window` (`backend/inputs/window.py`): klawisze naciśnięte w oknie aplikacji stają się tymi
+  samymi akcjami według tabeli wyżej. Znak w polu tekstowym jest taki, jaki wpisał układ klawiatury
+  systemu. W aucie zostaje `keyboard`: oba źródła naraz na Pi liczyłyby każde naciśnięcie dwa razy.
+- `DASH_WINDOWED=1`: dash jest zwykłym oknem 1280×400 z paskiem tytułu, a nie pełnym ekranem bez
+  ramki, więc może stać obok przeglądarki (`show_dash_window` w `backend/app/bootstrap.py`).
+
+```sh
+CAR_PROFILE=symulator INPUTS=window DASH_WINDOWED=1 ./venv/bin/python main.py
+```
+
 ## Ustawienia z menu
 
 Każde ustawienie kierowcy przechodzi przez port (`backend/app/ports.py`) do swojego właściciela,
 bez pośrednika: progi kanałów → `ChannelRegistry.set_limit` (zapis do `state/car_limits.json`,
 zegary i alarmy odświeżają się przez `registry.on_change`), układ ekranu → `DashViewModel.apply_layout_action`
 (także z klawiszy ↑↓ i cyfr w trybie jazdy; odrzucany przy otwartym menu), tryb nocny → `DashViewModel.set_night`
-(`state/ui_settings.json`), profile i układy → `DriverManager`. Zdalnych ustawień nie ma: Chronoracer
-nie ma kanału serwer → auto (patrz ⑥).
+(`state/ui_settings.json`), profile i układy → `DriverManager`. Zdalnych ustawień nie ma: z Chronoracera
+przychodzą do auta tylko flagi i komunikaty operatora do wyświetlenia (⑦), żadne polecenia.
 
 ## ⑤ Zapis lokalny
 
@@ -381,13 +400,65 @@ Broker musi ogłaszać adres osiągalny z Pi (`KAFKA_ADVERTISED_LISTENERS` z IP 
 Pełny projekt symulatora (wirtualny kierowca po torze, panel w przeglądarce laptopa, awarie):
 `docs/specs/2026-10-22-symulator-design.md`.
 
-Kanału serwer → auto nie ma i kod go nie udaje. Zostały tylko mechanizmy po stronie kierowcy,
-które kiedyś taki kanał mógłby zasilać: flagi i wiadomości na ekranie (`OverlayManager.push_flag`,
-`PRIORITY_FLAG`), ich skrzynka (`backend/dash/inbox.py`), potwierdzenie OK z migotaniem
-(`ack_flash.py`) i ekran „Wiadomość do boksu” (`event/driver_message`, dziś bez odbiorcy).
+Od 2026-11-16 kanał serwer → auto istnieje, ale tylko dla flag i komunikatów operatora (⑦): do
+wyświetlenia, bez poleceń i bez potwierdzeń.
 Usunięte 2026-10-28, bo nie miały ani nadawcy, ani odbiorcy: lustro ekranu `event/display_state`
 z zdalnym przyciskiem, `backend/controls/` z polityką local/remote, moduł „Wyścig” z timerami
 wyścigu i stintu (`backend/stint/`), werdykt z historią wykresów.
+
+## ⑦ Droga powrotna: flagi i komunikaty operatora (2026-11-16)
+
+Operator wyścigu pokazuje kierowcy flagi i krótkie komunikaty i sam decyduje, jak długo są widoczne.
+Reguły: [`specs/2026-11-16-flagi-i-komunikaty-operatora.md`](specs/2026-11-16-flagi-i-komunikaty-operatora.md).
+Kontrakt rekordu: `chronoracer/docs/component-kafka.md#driver-display-records`. Rekordy wysyła panel
+operatora w Telemetrii (szuflada DRIVER RADIO); bez panelu auto sprawdza się narzędziem
+`tools/send_operator_message.py`.
+
+```
+Kafka `event` ─► OperatorEventConsumer (własny wątek) ─► dekoder ─► szyna: "event/operator_command"
+                                                                       ▼  (kolejka, opróżniana w wątku GUI co 42 ms)
+                 OperatorMessagesViewModel (`operatorMessages` w QML) ─► MessageBoard: stos i reguły
+                                                                       ▼
+                 frontend/dash/OperatorMessage.qml (cały ekran zegarów) + OperatorStrip.qml (pasek nad zegarami)
+```
+
+- **Odbiór** (`backend/kafka/event_consumer.py`): auto czyta topic `event` przez publiczny listener,
+  tym samym logowaniem Auth0 co wysyłka, więc działa to tylko z `KAFKA_ENABLED=1`; startuje go
+  `uplink.py` razem z producentem. `KAFKA_EVENTS_ENABLED=0` zostawia wysyłkę i wyłącza komunikaty.
+  Jeśli czytnika nie da się zbudować, auto dalej wysyła dane.
+- **Tylko nowości.** Każdy start aplikacji to osobna grupa konsumentów, która zaczyna od końca
+  topicu i nie zapisuje pozycji, więc po restarcie ekran jest czysty. Komunikat czasowy, który dotarł
+  później niż `OPERATOR_MESSAGE_MAX_LATE_S` (10 s), jest pomijany; komunikat „do odwołania" i zgaszenie
+  są stosowane zawsze. Opóźnienie liczy się względem najszybszego rekordu do tej pory, na zegarze
+  monotonicznym, bo zegar ścienny Pi po starcie bez sieci nie jest miarą.
+- **Dekoder** (`backend/kafka/operator_message.py`): klucz = typ wielkimi literami albo `ALL`,
+  wartość = JSON z `action`, `text`, `duration_s`. Wszystko inne na tym topicu (alerty analizy,
+  zdarzenia Relay, stary tekstowy format) jest pomijane i liczone.
+- **Reguły** (`backend/dash/operator_messages.py`, bez Qt i bez Kafki): `MessageBoard` trzyma aktywne
+  komunikaty w kolejności przyjścia. Na całym ekranie jest najnowszy, którego kierowca nie schował,
+  reszta siedzi w pasku, najstarszy po lewej. Każde zdarzenie to jeden wiersz tabeli `RULES`:
+  których komunikatów dotyczy i jaką strategię (`Remove`, `Hide`) się do nich stosuje. Naraz jest
+  najwyżej jeden komunikat danego typu.
+- **Kierowca** niczego nie potwierdza i niczego nie usuwa. OK albo ESC w Jeździe/Wyścigu chowa
+  wszystkie komunikaty do paska i odsłania zegary; alarm samego auta bierze naciśnięcie pierwszy
+  (`button_takers` w `bootstrap.py`). Bez komunikatu na ekranie ESC pyta o koniec jazdy jak dotąd.
+- **Ekran.** Komunikaty widać tylko w Jeździe i Wyścigu. Pasek ma 44 px i przesuwa zegary w dół
+  (w Wyścigu leży pod paskiem okrążeń). Flaga to sam kolor i tekst operatora, bez nazwy flagi;
+  `box`, `pace`, `msg` mają mały podpis rodzaju. Pasek alarmu auta zostaje nad komunikatem.
+- To kanał tylko do wyświetlania: nic, co przyjdzie z Chronoracera, nie zmienia ustawień auta ani
+  dasha, a auto niczego nie odsyła.
+
+Podgląd ekranów bez Kafki: `tools/walk_menu.py OUT_DIR` (kroki `operator_*`). Rekord wysłany ręcznie:
+
+```sh
+./venv/bin/python tools/send_operator_message.py show yellow --text "Wypadek w zakręcie 3" --duration -1
+./venv/bin/python tools/send_operator_message.py clear all
+```
+
+Starsze mechanizmy po stronie kierowcy zostały nietknięte i nadal nic ich nie zasila: pełnoekranowa
+flaga z potwierdzeniem (`OverlayManager.push_flag`, `PRIORITY_FLAG`), jej skrzynka
+(`backend/dash/inbox.py`), migotanie po OK (`ack_flash.py`) i ekran „Wiadomość do boksu"
+(`event/driver_message`, bez odbiorcy). Nowe komunikaty z nich nie korzystają.
 
 ## Uruchamianie w aucie
 
@@ -435,7 +506,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | Katalog | Co tam jest |
 |---|---|
 | `config.py` (korzeń repo) | ustawienia startowe: adresy sprzętu, włączniki (`RACEBOX_ENABLED`, `KAFKA_ENABLED`, …), dane Kafki. Czyta go tylko `main.py` |
-| `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py`) |
+| `backend/inputs/` | przyciski kierowcy → akcje: kontrakt (`base.py`) i źródła (`keyboard.py` w aucie, `window.py` na biurku) |
 | `backend/data_sources/` | odczyt danych: OBD Corolli, CAN, TPMS, GPS RaceBox, symulator |
 | `backend/data_bus/` | `telemetry_bus` roznosi wiadomości po aplikacji (w procesie, bez sieci); `state_store` pamięta ostatnią wartość każdego czujnika |
 | `backend/channels/` | `definitions.py`: opis każdego kanału raz (nazwa, jednostka, grupa, skala); `registry.py`: lista kanałów tego auta z jego limitami — jedyne źródło dla zegarów, alarmów, diagnostyki i zapisu |
@@ -449,9 +520,9 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/menu/` | szkielet menu bez Qt: ekran, stos ekranów, trasowanie klawiszy, ekrany ogólne; `bridge.py` = most do QML |
 | `backend/screens/` | ekrany aplikacji (menu główne, tryby, tory, auto, sesje, ustawienia) + `factory.py` |
 | `backend/app/` | `bootstrap.py` (start), `wiring.py` (złożenie menu), porty do zegarów, `TimingBridge`, status menu, restart, logowanie, sonda Wi-Fi |
-| `backend/viewmodels/` | obiekty dla QML: `dash` (sloty, układy, profile), `alerts`, `gps`, `connectivity` |
-| `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md` |
-| `backend/dash/` | to, co widzi kierowca: overlaye, inbox, moduły slotów i reguły ich menu (`module_menu.py`), profile kierowców, czcionki, tryb nocny |
+| `backend/viewmodels/` | obiekty dla QML: `dash` (sloty, układy, profile), `alerts`, `gps`, `connectivity`, `operatorMessages` (flagi i komunikaty operatora) |
+| `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md`. W drugą stronę `event_consumer.py`: czytnik topicu `event` (flagi i komunikaty operatora, `operator_message.py` dekoduje rekord) → `event/operator_command` na szynie; włącznik `KAFKA_EVENTS_ENABLED`. Oba startuje `uplink.py` |
+| `backend/dash/` | to, co widzi kierowca: overlaye, inbox, moduły slotów i reguły ich menu (`module_menu.py`), profile kierowców, czcionki, tryb nocny, flagi i komunikaty operatora (`operator_messages.py`: stos i reguły) |
 
 Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.
 Pilnuje tego `tests/test_import_layout.py`.
@@ -466,6 +537,7 @@ Pilnuje tego `tests/test_import_layout.py`.
 | `frontend/menu/MenuView.qml`, `frontend/DashWindow.qml` | strony menu i okno (menu albo zegary) |
 | `config.py` | ustawienia: `CAR_PROFILE`, porty, Kafka |
 | `backend/data_sources/toyota_poll_service.py` | odczyt Corolli |
+| `backend/kafka/event_consumer.py`, `backend/dash/operator_messages.py`, `frontend/dash/OperatorMessage.qml`, `OperatorStrip.qml` | flagi i komunikaty operatora: odbiór z Kafki, reguły, rysowanie |
 | `backend/channels/definitions.py`, `registry.py`, `cars/*.json` | opisy kanałów, lista kanałów auta, profile aut i limity |
 | `backend/dash/modules.py` | numery modułów ekranu → pliki QML |
 | `state/driver_profiles.json` | profile kierowców i układy ekranu |

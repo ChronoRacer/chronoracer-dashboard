@@ -2,7 +2,8 @@
 
 Aplikacja pokładowa zespołu Chrono Racer: zegary dla kierowcy na panelu 1280×400 w aucie
 (Raspberry Pi), zapis każdej wartości z auta do lokalnej bazy, pomiar okrążeń z GPS
-(RaceBox) i wysyłka odczytów do Chronoracera przez Kafkę.
+(RaceBox), wysyłka odczytów do Chronoracera przez Kafkę i wyświetlanie flag oraz komunikatów,
+które operator wyścigu wysyła kierowcy.
 
 Pełny opis: [`docs/architektura-pokladowa.md`](docs/architektura-pokladowa.md). Specyfikacje
 funkcji z datami: [`docs/specs/`](docs/specs/).
@@ -14,7 +15,12 @@ python3 -m venv venv && venv/bin/pip install -r requirements.txt
 ./venv/bin/python main.py                                  # auto z state/car_selection.json (domyślnie Corolla)
 CAR_PROFILE=symulator ./venv/bin/python main.py            # bez auta: symulator na biurku
 CAR_PROFILE=symulator KAFKA_ENABLED=1 KAFKA_SECURITY=plaintext KAFKA_BOOTSTRAP=localhost:9092 ./venv/bin/python main.py
+CAR_PROFILE=symulator INPUTS=window DASH_WINDOWED=1 ./venv/bin/python main.py   # na laptopie: okno i klawisze z okna
 ```
+
+Na laptopie nie ma panelu ani klawiatur z `/dev/input`, więc `DASH_WINDOWED=1` otwiera dash jako zwykłe
+okno 1280×400 zamiast pełnego ekranu, a `INPUTS=window` bierze klawisze z tego okna (te same co w aucie:
+strzałki, Enter = OK, Esc = Cancel, Tab = Menu). W aucie oba są wyłączone.
 
 Ustawienia sprzętu i włączniki: `config.py` (nadpisywane zmiennymi środowiska). W aucie
 aplikację uruchamia `start-dashboard.sh` z autostartu labwc; log w `app.log`. Wysyłka do Chronoracera:
@@ -23,6 +29,9 @@ wyłącza. Sekret Auth0 do Kafki: w `.env` `CAR_SA_KEY=/ścieżka/car-sa.json` (
 `chronoracer-car`, aplikacja sama czyta nim sekret z Secret Managera przy starcie, ponawia gdy nie ma
 sieci) albo wprost `OKTA_CLIENT_SECRET=...` (laptop). Krok po kroku, z typowymi błędami:
 [`docs/wysylka-do-chronoracera.md`](docs/wysylka-do-chronoracera.md).
+Z włączoną wysyłką dash pokazuje też flagi i komunikaty operatora (temat `event`): najnowszy na całym
+ekranie zegarów, starsze w pasku u góry; OK albo ESC chowa je do paska. `KAFKA_EVENTS_ENABLED=0` w `.env`
+wyłącza same komunikaty; rekord wysłany ręcznie: `tools/send_operator_message.py`.
 Restart całości (pętla startowa + aplikacja, z nowym `.env` i kodem): `./restart-dashboard.sh`
 (działa też przez SSH; flagi jak w `start-dashboard.sh`). Zapis lokalny (`drives.db`, `obd_full_log.csv`,
 `sesja_*.csv`) jest domyślnie wyłączony; włącza go w `.env` `DRIVE_STORE_ENABLED=1`, `CSV_LOG_ENABLED=1`,

@@ -38,6 +38,10 @@ TPMS_ID_MAP: dict[str, str] = {}
 # index is only a fallback.
 DASH_SCREEN_NAME  = "HDMI-A-1"   # car-dash panel (WSH Waveshare-079, 1280x400)
 DASH_SCREEN_INDEX = 0
+# On a desk (a laptop, no panel): DASH_WINDOWED=1 shows the dash as an ordinary
+# 1280x400 window with a title bar instead of filling a screen, so it can stand
+# next to a browser. Goes with INPUTS=window below.
+DASH_WINDOWED     = os.environ.get("DASH_WINDOWED", "0") == "1"
 
 # ── Lap timing from GPS (RaceBox) ─────────────────────────────────────────────
 GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossing triggers
@@ -77,7 +81,9 @@ CONFIG_DIR             = "config"
 STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
 # ── Inputs, UI, local recording ───────────────────────────────────────────────
-# Driver controls to run (backend/inputs SOURCES), comma-separated.
+# Driver controls to run (backend/inputs SOURCES), comma-separated: `keyboard`
+# is the car's USB keyboards (/dev/input, Linux only); `window` takes the keys
+# pressed in the app's own window, for a desk (INPUTS=window).
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # Local recording is OFF by default (2026-10-28); each one is turned on with
 # NAME=1 in the environment or in .env (start-dashboard.sh sources it).
@@ -146,3 +152,13 @@ KAFKA_SECRET_RETRY_S   = 30.0
 # Seconds between flushes: every tick sends one SensorBatch per sensor that
 # had readings. The Avro window caps a batch at 2 s regardless.
 KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
+
+# ── Operator flags and messages (Kafka `event`) ───────────────────────────────
+# The way back: with the uplink on, the car also reads the operator's flags
+# and messages for the driver (backend/kafka/event_consumer.py; contract:
+# chronoracer/docs/component-kafka.md#driver-display-records). KAFKA_EVENTS_ENABLED=0
+# keeps the uplink and turns only these off.
+KAFKA_EVENTS_ENABLED   = os.environ.get("KAFKA_EVENTS_ENABLED", "1") == "1"
+KAFKA_EVENT_TOPIC      = "event"                # platform.json kafka_event_topic
+# A timed message that reaches the car later than this is not shown.
+OPERATOR_MESSAGE_MAX_LATE_S = float(os.environ.get("OPERATOR_MESSAGE_MAX_LATE_S", "10"))

@@ -20,17 +20,19 @@ MESSAGE_PRESETS = ("Fuel low box soon", "Box full", "Driver change", "Box for fu
 
 class DashboardDashPort:
     """DashPort over DashViewModel; whether an alarm is waiting for its OK
-    is AlertsViewModel's."""
+    is AlertsViewModel's, whether an operator's message covers the gauges is
+    OperatorMessagesViewModel's (optional: the render tools run without it)."""
 
-    def __init__(self, dash, alerts):
+    def __init__(self, dash, alerts, operator_messages=None):
         self._d = dash
         self._a = alerts
+        self._m = operator_messages
 
     def send(self, action: str) -> None:
         self._d.input_action(action)
 
     def ack_pending(self) -> bool:
-        return self._a.ack_pending()
+        return self._a.ack_pending() or (self._m is not None and self._m.hide_pending())
 
     def set_editable(self, editable: bool) -> None:
         self._d.set_editable(editable)

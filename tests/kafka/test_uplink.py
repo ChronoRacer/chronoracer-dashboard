@@ -115,7 +115,8 @@ def _cfg(**over):
                 KAFKA_OAUTH_CLIENT_ID="cid", KAFKA_OAUTH_TOKEN_URL="https://t/oauth/token",
                 KAFKA_OAUTH_AUDIENCE="https://api", KAFKA_OAUTH_CLIENT_SECRET="",
                 KAFKA_FLUSH_INTERVAL=0.5, CAR_SA_KEY="", GCP_PROJECT="chronoracer",
-                OKTA_SECRET_NAME="chronoracer-okta-oauth", KAFKA_SECRET_RETRY_S=30.0)
+                OKTA_SECRET_NAME="chronoracer-okta-oauth", KAFKA_SECRET_RETRY_S=30.0,
+                KAFKA_EVENTS_ENABLED=False, KAFKA_EVENT_TOPIC="event", OPERATOR_MESSAGE_MAX_LATE_S=10.0)
     base.update(over)
     return types.SimpleNamespace(**base)
 
@@ -165,3 +166,61 @@ def test_the_service_is_started_when_made(monkeypatch):
     up = from_config("bus", _cfg(KAFKA_OAUTH_CLIENT_SECRET="x"))
     up.attempt()
     assert started == [up.service]
+
+
+# ── The operator message consumer rides on the same secret ───────────────────
+
+class Events:
+    def __init__(self, secret=None, **kw):
+        self.secret, self.kw, self.started, self.stopped = secret, kw, False, False
+
+    def start(self):
+        self.started = True
+
+    def stop(self, timeout=5.0):
+        self.stopped = True
+
+
+def test_the_operator_message_consumer_is_built_with_the_same_secret():
+    up = KafkaUplink(Service, lambda: "s3cret", make_consumer=Events)
+    assert up.consumer is None
+    assert up.attempt() is True
+    assert up.consumer.secret == "s3cret"
+
+
+def test_a_consumer_that_cannot_be_built_leaves_the_producer_running(capsys):
+    def make_consumer(secret):
+        raise RuntimeError("no such topic")
+    up = KafkaUplink(Service, lambda: "s3cret", make_consumer=make_consumer)
+    assert up.attempt() is True
+    assert up.service is not None and up.consumer is None
+    assert "no such topic" in capsys.readouterr().out
+
+
+def test_stop_stops_the_consumer_and_the_producer():
+    up = KafkaUplink(Service, lambda: "s3cret", make_consumer=Events)
+    up.attempt()
+    up.stop()
+    assert up.consumer.stopped is True and up.service.stopped is True
+
+
+def test_from_config_starts_the_consumer_on_the_event_topic(monkeypatch):
+    monkeypatch.setattr(uplink_mod, "KafkaTelemetryService", lambda bus, **kw: Service(kw["oauth"]["client_secret"]))
+    monkeypatch.setattr(uplink_mod, "OperatorEventConsumer", lambda bus, **kw: Events(**kw))
+    up = from_config("bus", _cfg(KAFKA_OAUTH_CLIENT_SECRET="from-env", KAFKA_EVENTS_ENABLED=True,
+                                 OPERATOR_MESSAGE_MAX_LATE_S=7.0))
+    assert up.attempt() is True
+    assert up.consumer.started is True
+    assert up.consumer.kw == {
+        "bootstrap": "ingest.chronoracer.live:9094", "topic": "event", "security": "sasl_ssl",
+        "client_id": "electra-corolla", "max_late_s": 7.0,
+        "oauth": {"client_id": "cid", "client_secret": "from-env",
+                  "token_url": "https://t/oauth/token", "audience": "https://api"}}
+
+
+def test_from_config_builds_no_consumer_when_operator_messages_are_off(monkeypatch):
+    monkeypatch.setattr(uplink_mod, "KafkaTelemetryService", lambda bus, **kw: Service(kw["oauth"]["client_secret"]))
+    monkeypatch.setattr(uplink_mod, "OperatorEventConsumer", lambda bus, **kw: pytest.fail("must not be built"))
+    up = from_config("bus", _cfg(KAFKA_OAUTH_CLIENT_SECRET="from-env", KAFKA_EVENTS_ENABLED=False))
+    assert up.attempt() is True
+    assert up.consumer is None

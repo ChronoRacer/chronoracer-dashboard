@@ -647,6 +647,20 @@ Item {
     }
 
     //----------------------------------------
+    // The operator's flag or message over the gauges (OperatorMessage.qml).
+    // Only in a drive or a race: DashWindow says when. The car's own alarm
+    // bar (z 300) stays above it.
+    //----------------------------------------
+    property bool showOperatorMessages: false
+    readonly property var operatorMsgs: (typeof operatorMessages !== "undefined") ? operatorMessages : null
+
+    OperatorMessage {
+        anchors.fill: parent
+        z: 299
+        message: (root.showOperatorMessages && root.operatorMsgs) ? root.operatorMsgs.fullscreen : ({})
+    }
+
+    //----------------------------------------
     // Alarm cooldown handler
     //----------------------------------------
     Connections {

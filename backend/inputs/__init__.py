@@ -25,9 +25,15 @@ def _keyboard(emit: Emit):
     return KeyboardInput(emit)
 
 
+def _window(emit: Emit):
+    from backend.inputs.window import WindowKeyInput
+    return WindowKeyInput(emit)
+
+
 # name in config.INPUTS → factory(emit) -> InputSource
 SOURCES: dict[str, Callable[[Emit], InputSource]] = {
-    "keyboard": _keyboard,
+    "keyboard": _keyboard,       # the car: USB keyboards read from /dev/input
+    "window": _window,           # a desk: keys pressed in the app's window
 }
 
 
