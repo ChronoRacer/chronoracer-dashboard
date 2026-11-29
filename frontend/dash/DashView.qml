@@ -35,7 +35,6 @@ Item {
     //----------------------------------------
     property color _alarmEdgeColor: alerts.hasAlarms ? "#E74C3C" : "transparent"
 
-    // Left edge glow
     Rectangle {
         id: edgeGlowLeft
         anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
@@ -48,7 +47,6 @@ Item {
         }
     }
 
-    // Right edge glow
     Rectangle {
         id: edgeGlowRight
         anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
@@ -61,7 +59,6 @@ Item {
         }
     }
 
-    // Top edge glow
     Rectangle {
         id: edgeGlowTop
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -73,7 +70,6 @@ Item {
         }
     }
 
-    // Bottom edge glow
     Rectangle {
         id: edgeGlowBottom
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
@@ -365,7 +361,4 @@ Item {
         repeat: true
         onTriggered: root._updateNotifSuppression()
     }
-
-    // The startup splash moved to DashWindow.qml: the app now starts on the
-    // main menu, with this dash hidden until a drive or race begins.
 }

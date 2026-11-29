@@ -17,7 +17,7 @@ class DashPort(Protocol):
         button) — exactly as a press on the plain dash."""
 
     def ack_pending(self) -> bool:
-        """An alarm, flag or pit message is waiting for OK/Cancel, or an
+        """An alarm is waiting for OK/Cancel, or an
         operator's message covers the gauges and OK/Cancel would hide it."""
 
     def set_editable(self, editable: bool) -> None:

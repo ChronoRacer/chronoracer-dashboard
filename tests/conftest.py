@@ -54,6 +54,6 @@ def qapp():
 
 @pytest.fixture
 def tmp_repo(tmp_path, monkeypatch):
-    """CWD z pustym katalogiem — moduły zapisują pliki JSON względem CWD."""
+    """CWD in an empty directory: the modules write their JSON files relative to the CWD."""
     monkeypatch.chdir(tmp_path)
     return tmp_path

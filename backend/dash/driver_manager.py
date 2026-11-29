@@ -1,5 +1,5 @@
 """
-DriverManager — driver profiles with multiple named layout configs (max 5 each).
+DriverManager — driver profiles with multiple named layout configs (at most MAX_CONFIGS each).
 
 Data format (driver_profiles.json):
 {
@@ -29,7 +29,7 @@ import logging
 
 log = logging.getLogger(__name__)
 
-# Default file, relative to the CWD; main() passes the one in the state
+# Default file, relative to the CWD; bootstrap.run() passes the one in the state
 # directory (backend/app/state_dir.py). Pre-migration backups sit next to it.
 DRIVER_PROFILES_FILE = "driver_profiles.json"
 _BACKUP_SUFFIX_V2 = ".pre-v2"

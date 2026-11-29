@@ -1,8 +1,8 @@
 """
 Track files: the "electra-track" JSON format, version 1.
 
-One format for every way a track travels — a pendrive today, the pit wall or
-the server later — and the same bytes are what the in-car repository stores,
+One format for every way a track travels (a pendrive), and the same bytes are
+what the in-car repository stores,
 so there is exactly one (de)serialisation of a Track to get right
 (docs/architecture.md, "Tracks").
 

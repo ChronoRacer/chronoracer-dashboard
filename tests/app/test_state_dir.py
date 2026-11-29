@@ -1,6 +1,6 @@
 """
-state/ — one directory for every file the app writes while it runs (driver
-profiles, limits, the car choice...). Before 2026-10-20 they lay
+state/ — one directory for the app's state files (driver profiles, limits,
+the car choice...). Before 2026-10-20 they lay
 loose in the repo root; the first start after the change moves them.
 """
 import json

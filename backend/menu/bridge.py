@@ -6,7 +6,7 @@ MenuBridge — the menu's only Qt piece: exposes the Navigator to QML as the
   menu.input("OK")   an action from QML (development, tests)
 
 Actions from the car's inputs arrive through input_action() on the GUI
-thread (main() queues them there). A 4 Hz timer ticks the screen on top, so
+thread (bootstrap.run() queues them there). A 4 Hz timer ticks the screen on top, so
 live pages (track recording) refresh without the screen owning a timer.
 """
 

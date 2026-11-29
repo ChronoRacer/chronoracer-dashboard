@@ -53,7 +53,7 @@ def drives(con):
 
 
 def test_values_without_the_car_link_open_nothing(store):
-    """Today's bug: a GPS logger reporting 'no fix' 25×/s with the car off
+    """A GPS logger reporting 'no fix' 25×/s with the car off
     opened endless drives."""
     s, con, clock, _ = store
     for i in range(100):
@@ -221,7 +221,7 @@ RACE = SessionInfo(kind="race", car="corolla_hev", track_id="poznan", track_name
 
 @pytest.fixture
 def sessions(tmp_path):
-    """A store recording explicit sessions only (trigger_topic=None, as main() runs it)."""
+    """A store recording explicit sessions only (trigger_topic=None, as bootstrap.run() runs it)."""
     clock = Clock()
     free = {"bytes": 5 * GB}
     s = DriveStore(bus=None, path=str(tmp_path / "drives.db"), car="corolla_hev",

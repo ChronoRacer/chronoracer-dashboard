@@ -100,14 +100,14 @@ class DashViewModel(QObject):
             from backend.cars.profile import CarProfile
             from backend.channels.registry import ChannelRegistry
             registry = ChannelRegistry(CarProfile("none", {}, os.devnull), set())
-        # The channels this car has, their scales and limits — menus, alarms,
-        # diagnostics (backend/channels/registry.py).
+        # The channels this car has, their scales and limits — menus, alarms
+        # (backend/channels/registry.py).
         self._registry = registry
         self._state_store = state_store
         self._sensor_alarms = sensor_alarms
         self._driver_manager = driver_manager
         # Alarms live in AlertsViewModel (backend/viewmodels/alerts.py);
-        # main() hands in what the dash needs of them.
+        # bootstrap.run() hands in what the dash needs of them.
         self._consume_button = consume_button
         self._recall_warning_pending = recall_warning_pending
         self._recall_warning = recall_warning
@@ -285,7 +285,7 @@ class DashViewModel(QObject):
             self.activeProfileChanged.emit()
             self.configsChanged.emit()
 
-    # ---------- KONSOLA VIEW / NIGHT MODE ----------
+    # ---------- NIGHT MODE ----------
     @Property(bool, notify=nightChanged)
     def nightMode(self):
         return self._nightMode
@@ -303,7 +303,7 @@ class DashViewModel(QObject):
     def apply_layout_action(self, action: str):
         """Switch the active driver profile's config ("config:+1", "config:-1",
         "config:3"). Only on the plain dash: swapping the layout under an open
-        menu or overlay would leave that menu pointing at modules that are no
+        menu would leave that menu pointing at modules that are no
         longer there."""
         from backend.inputs import config_index
         if self._dashboardLevel != LEVEL_NORMAL:
@@ -389,12 +389,9 @@ class DashViewModel(QObject):
         if self._consume_button(button):
             return
 
-        # Not consumed by an overlay ACK → let the QML modules see it too.
-        # Snapshot the level BEFORE the emit: QML overlays handle the press
-        # synchronously and may already have changed the level (e.g. Cancel in
-        # the driver-profile menu → back to Settings). Dispatching on the
-        # post-emit level would then handle the same press a second time at the
-        # new level (Cancel → Settings → closed to live dash).
+        # Not consumed above → the QML modules see it too. The level is read
+        # before the emit, so the press is handled against what was on screen
+        # when it was made.
         level = self._dashboardLevel
         self.buttonPressed.emit(button)
 
@@ -408,8 +405,7 @@ class DashViewModel(QObject):
                 self._recall_warning()
                 return
             if button in ("Left", "Right"):
-                # Views exist only in the archived console UI; a hidden view
-                # change here would only stop OK from opening the slot menu.
+                # ← → do nothing on the live dash: it has no views to switch.
                 return
             if button == "OK" and self._editable:
                 self.selectedSection = 1
@@ -427,8 +423,7 @@ class DashViewModel(QObject):
                 # A module with no channels to choose (Opony, Mapa) has nothing
                 # to configure: opening a card over it would cost the driver
                 # the live reading for a screen that only says so (ruling
-                # 2026-09-12). The rail already tells them why nothing
-                # happens — see selectedModuleHasMenu.
+                # 2026-09-12).
                 if not self.selectedModuleHasMenu:
                     return
                 self._gaugeMenuActive[self._selectedSection] = True

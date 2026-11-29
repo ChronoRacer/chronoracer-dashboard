@@ -2,7 +2,7 @@
 Samochód, Sesje and Ustawienia, driven through the Navigator from the main
 menu with small fakes for the ports: a car change asks first, saves the
 choice and restarts (never without the save); sessions are only read; the
-settings edit profiles, layouts, thresholds and send a pit message through
+settings edit profiles, layouts and thresholds through
 their ports, and the layout editor keeps the layout keys away from the dash.
 """
 import json
@@ -710,7 +710,7 @@ def test_the_only_layout_cannot_be_deleted(app):
 
 
 def _profile_switched_meanwhile(app):
-    """The pit wall switches the driver: the same positions hold other layouts."""
+    """The active driver profile changes meanwhile: the same positions hold other layouts."""
     app.layouts.items = [LayoutInfo("Deszcz", ("Prędkość",)), LayoutInfo("Noc", ("Obroty",)),
                          LayoutInfo("Kwalifikacje", ("Okrążenia",))]
 

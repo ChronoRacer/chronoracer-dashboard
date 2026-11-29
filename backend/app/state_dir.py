@@ -1,10 +1,9 @@
 """
-state/ — the one directory for every file the app writes while it runs:
+state/ — the one directory for the app's state files:
 driver profiles, the driver's car choice and threshold edits. Device state, not in git (.gitignore: state/).
 config.STATE_DIR names it (relative to the repo root, or absolute).
 
-Shipped configuration edited by people lives elsewhere: config/ (who may
-change what) and cars/ (car profiles).
+Shipped configuration edited by people lives elsewhere: cars/ (car profiles).
 
 Until 2026-10-20 these files lay loose in the repo root. prepare_state_dir()
 moves what it finds there on the first start after the change, so a device

@@ -55,7 +55,7 @@ def test_mode_dash_only_switches_layouts(app):
     assert d.activeConfigIndex == 1
     port.send("config:0")
     assert d.activeConfigIndex == 0
-    port.send("Menu")                                # the old settings overlay never opens
+    port.send("Menu")                                # the dash opens nothing on Menu
     assert d.dashboardLevel == LEVEL_NORMAL
 
 

@@ -9,7 +9,6 @@ ModuleBase {
     property string selectedSensorKey: ""
     currentConfig: selectedSensorKey !== "" ? ({ "sensorKey": selectedSensorKey }) : ({})
 
-    // Build sensor list dynamically from central registry
     property var sensorProfiles: []
     property int selectedProfileIndex: 0
 
@@ -292,7 +291,6 @@ ModuleBase {
         }
     }
 
-    // Center numeric readout
     Text {
         id: sensorValueText
         anchors.horizontalCenter: parent.horizontalCenter
@@ -310,7 +308,6 @@ ModuleBase {
         }
     }
 
-    // Sensor name display
     Text {
         anchors.top: sensorValueText.bottom
         anchors.horizontalCenter: sensorValueText.horizontalCenter
@@ -326,7 +323,6 @@ ModuleBase {
         }
     }
 
-    // Unit display below name
     Text {
         anchors.top: sensorValueText.bottom
         anchors.horizontalCenter: sensorValueText.horizontalCenter

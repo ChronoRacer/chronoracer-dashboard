@@ -58,7 +58,7 @@ def test_new_file_is_created_at_current_version(tmp_repo):
     assert [s["module"] for s in _DEFAULT_SLOTS] == [1, 2, 4]
 
 
-# M2: if the pre-v2 backup copy can't be written, the destructive on-disk
+# If the pre-v2 backup copy can't be written, the destructive on-disk
 # migration must not run either — the live driver_profiles.json is the
 # only copy of the current layout until the backup exists.
 

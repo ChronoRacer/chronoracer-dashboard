@@ -11,7 +11,6 @@ ModuleBase {
     currentConfig: ({ "sensors": selectedSensors.slice(0, 6) })
     Component.onCompleted: buildList()
 
-    // Menu state
     property int menuSlotIndex: 0  // Which of the 6 slots is selected in menu
 
 
@@ -97,7 +96,6 @@ ModuleBase {
                     property real alarmVal: prof ? prof.alarm : 90
                     property string dirVal: prof ? prof.alarmDirection : "high"
 
-                    // Sensor name (left)
                     Text {
                         id: nameText
                         text: displayName
@@ -110,7 +108,6 @@ ModuleBase {
                         anchors.topMargin: 2
                     }
 
-                    // Value + unit (right)
                     Text {
                         id: valueText
                         text: root.valueTextFor(sKey)
@@ -123,7 +120,6 @@ ModuleBase {
                         anchors.topMargin: 2
                     }
 
-                    // Bar background
                     Rectangle {
                         id: barBg
                         anchors.left: parent.left
@@ -136,7 +132,6 @@ ModuleBase {
                         radius: 3
                         color: "#222222"
 
-                        // Colored bar
                         Rectangle {
                             width: Math.max(2, parent.width * (sAvail ? barFraction(sValue, minVal, maxVal) : 0))
                             height: parent.height
@@ -158,7 +153,6 @@ ModuleBase {
                             opacity: 0.5
                         }
 
-                        // Alarm marker
                         Rectangle {
                             visible: alarmVal >= minVal && alarmVal <= maxVal
                             x: parent.width * barFraction(alarmVal, minVal, maxVal) - 1
@@ -169,7 +163,6 @@ ModuleBase {
                         }
                     }
 
-                    // Separator line
                     Rectangle {
                         anchors.bottom: parent.bottom
                         anchors.left: parent.left

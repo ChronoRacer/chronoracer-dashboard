@@ -1,6 +1,6 @@
 """
 BusTimingSink — the lap timer's results on the TelemetryBus, for everything
-that listens there: the dash's lap display, the uplink (lap number), the
+that listens there: the dash's lap display, the
 session record (backend/recording/drive_store.py stores each lap) and the
 timing bridge of the race strip.
 

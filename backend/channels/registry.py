@@ -1,8 +1,7 @@
 """
 registry.py — the one list every consumer uses: channel descriptions
 (definitions.py) + this car's limits (CarProfile) + what the running sources
-publish. Dash menus, alarms, diagnostics, the drive
-store and the uplink all read from here.
+publish. Dash menus, alarms and the drive store all read from here.
 """
 import json
 import os
@@ -70,7 +69,7 @@ class ChannelRegistry:
                  "owner": self._owner.get(c["key"], "")} for c in CHANNELS]
 
     def set_limit(self, key: str, values: dict) -> bool:
-        """Only the fields given change (a pit wall sending just "warning" keeps
+        """Only the fields given change (giving just "warning" keeps
         the alarm)."""
         if key not in BY_KEY:
             return False

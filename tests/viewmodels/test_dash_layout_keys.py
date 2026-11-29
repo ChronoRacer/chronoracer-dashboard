@@ -21,7 +21,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def wired(qapp, tmp_repo):
-    """The dash and its alerts, wired to each other the way main() does it."""
+    """The dash and its alerts, wired to each other the way bootstrap.run() does it."""
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO),
                        limits_path=str(tmp_repo / "car_limits.json"))
@@ -113,8 +113,7 @@ def test_arrow_keys_in_a_menu_are_menu_keys(dash):
 
 
 def test_left_right_do_nothing_on_the_plain_dash_and_there_is_no_view(dash):
-    # The console's views are retired (git f5b3be8:archive/console/): ← → do nothing,
-    # the dash has no view state.
+    # ← → do nothing on the live dash: it has no view state.
     d, _, _, _, _ = dash
     d.input_action("Left")
     d.input_action("Right")

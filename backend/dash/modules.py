@@ -1,5 +1,5 @@
-"""Rejestr modułów slotów: jedna tablica zamiast czterech zduplikowanych list.
-`file` to plik QML modułu względem frontend/dash/ (ładowany przez DashView.qml)."""
+"""Registry of the slot modules: one table instead of four duplicated lists.
+`file` is the module's QML file relative to frontend/dash/ (loaded by DashView.qml)."""
 
 MODULES = [
     {"id": 1, "name": "nadzor", "label": "Nadzór",        "file": "modules/SingleGauge.qml", "configKind": "single"},

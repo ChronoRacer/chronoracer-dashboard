@@ -15,7 +15,7 @@ from backend.relay.server_race import ServerRace, from_config
 from tests.relay.fakes import (FAILED, NO_HEARTBEAT, NO_RACE, READY, STARTED, STARTING, Http, make,
                                token_answer)
 
-NOW = time.mktime((2026, 11, 24, 14, 5, 0, 0, 0, -1))       # 24 November, 14:05 local time
+NOW = time.mktime((2026, 11, 24, 14, 5, 0, 0, 0, -1))
 
 
 def now_run(job):

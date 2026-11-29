@@ -207,7 +207,6 @@ ModuleBase {
         anchors.verticalCenterOffset: -root._r * 0.04
         spacing: 1
 
-        // Sensor name — small, dim
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text:  root._prof ? root._prof.name.toUpperCase() : ""
@@ -217,7 +216,6 @@ ModuleBase {
             font.letterSpacing: 1.5
         }
 
-        // Value — large
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: {
@@ -233,7 +231,6 @@ ModuleBase {
             Behavior on color { ColorAnimation { duration: 400 } }
         }
 
-        // Unit — small, dim
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text:  root._prof ? root._prof.unit : ""

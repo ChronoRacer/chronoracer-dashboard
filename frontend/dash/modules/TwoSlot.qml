@@ -74,7 +74,6 @@ ModuleBase {
             }
         }
 
-        // Divider
         Rectangle {
             width: parent.width; height: 1
             color: "#1e2535"
@@ -182,7 +181,6 @@ ModuleBase {
         property color _valColor: _isAlarm ? "#E74C3C" : _isWarn ? "#F39C12" : "#e8edf2"
         property real  _frac: _prof ? Math.max(0, Math.min(1, (_animVal - _prof.min) / Math.max(1, _prof.max - _prof.min))) : 0
 
-        // Sensor name — top-left
         Text {
             anchors.top: parent.top; anchors.topMargin: 8
             anchors.left: parent.left; anchors.leftMargin: 12

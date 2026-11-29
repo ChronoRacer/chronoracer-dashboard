@@ -40,8 +40,8 @@ def test_registry_for_qml_is_plain_dicts():
 
 
 def test_registry_labels_are_polish_display_names():
-    # ModuleMenu's title ("kanał dla modułu <label>", fix round 1) reads
-    # this — a fresh QML module list, not the bare `name` identifier.
+    # What the driver reads for a module (dashboard_ports.py puts it in the
+    # layout list), not the bare `name` identifier.
     assert [m["label"] for m in M.MODULES] == [
         "Nadzór", "Jeden kanał", "Dwa kanały", "Cztery kanały",
         "Sześć kanałów", "Opony", "Mapa",
@@ -49,7 +49,7 @@ def test_registry_labels_are_polish_display_names():
 
 
 def test_registry_file_is_the_dash_module_loaded_for_each_slot():
-    # main.py._apply_profile sets `file` on the DashView.qml loaders.
+    # DashView.qml loads each slot's module from the registry's `file`.
     assert [m["file"] for m in M.MODULES] == [
         "modules/SingleGauge.qml", "modules/SingleGaugeV2.qml", "modules/TwoSlot.qml",
         "modules/FourGauges.qml", "modules/SixData.qml", "modules/TirePressure.qml",

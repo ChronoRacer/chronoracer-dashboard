@@ -1,6 +1,6 @@
 """
 AppScreens — builds every screen of the app with exactly the dependencies
-it needs. It is the menu's composition root: main() fills AppDeps once,
+it needs. It is the menu's composition root: bootstrap.run() fills AppDeps once,
 and screens ask the factory for the next screen instead of knowing every
 service themselves.
 """
@@ -49,7 +49,7 @@ class AppDeps:
     timer: LapTimer
     gps: SampleFeed
     timing_sink: TimingSink
-    track_sources: Sequence[TrackSource] = ()          # the pendrive today, the pit wall later
+    track_sources: Sequence[TrackSource] = ()          # the pendrive
     recorder: Optional[TraceRecorder] = None           # fed by the GPS feed; records only when started
     session_repo: Optional[SessionRepository] = None
     cars: Optional[CarDirectory] = None
@@ -159,7 +159,7 @@ class AppScreens:
             return None
         return finish
 
-    # ── configuration (Task 17) ──────────────────────────────────────────────
+    # ── configuration ────────────────────────────────────────────────────────
     def cars(self) -> Screen:
         d = self.d
         limits = d.limits

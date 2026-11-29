@@ -5,7 +5,8 @@ import "operator_palette.js" as Palette
 // The operator's flag or message that covers the gauges (`message` is
 // operatorMessages.fullscreen: {type, group, label, text}, or {} for none).
 // A flag is its colour: there is no flag name on screen, only the operator's
-// text, and a flag sent without text is a plain field. The three message
+// text, and a flag sent without text is a plain field (the safety car flag
+// then says SAFETY CAR). The three message
 // kinds carry a small caption over the text. How long it stays is the
 // operator's business and is not shown.
 Rectangle {

@@ -10,7 +10,7 @@ import logging
 
 log = logging.getLogger(__name__)
 
-# Default file, relative to the CWD; main() passes the one in the state directory.
+# Default file, relative to the CWD; bootstrap.run() passes the one in the state directory.
 UI_SETTINGS_FILE = "ui_settings.json"
 
 _DEFAULTS = {"night": False}

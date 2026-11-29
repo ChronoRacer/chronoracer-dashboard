@@ -6,8 +6,8 @@ channel's range, and GPS frames at SIM_GPS_HZ through the RaceBox's own
 bus_updates(), so the dash, the recorders and the Chronoracer uplink see
 exactly the topics and payloads a real car gives them.
 
-Rate is only how often the same state is sampled: raising SIM_SENSOR_HZ is
-the load test, it does not change what the gauges show.
+Rate is how often the channels are sampled: raising SIM_SENSOR_HZ is the load
+test. Every sample is one step of the walk, so the values also wander faster.
 
 The generator runs on its own thread like the other sources; tick() is the
 one step it repeats, with the clock injected so tests drive it without a

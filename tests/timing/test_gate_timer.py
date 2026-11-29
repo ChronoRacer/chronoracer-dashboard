@@ -404,7 +404,7 @@ def test_gate_geometry_matches_the_test_track():
     assert xy_at(S1_S) == (400.0, 100.0) and xy_at(S2_S) == (200.0, 200.0)
 
 
-# ── a start/finish crossing that may have been missed (review 2026-10-07) ────
+# ── a start/finish crossing that may have been missed ────────────────────────
 
 @pytest.mark.parametrize("hole", ["nofix", "missing"])
 def test_dropout_over_the_line_makes_an_uncertain_lap_that_is_never_best(hole):
@@ -448,7 +448,7 @@ def test_lap_longer_than_one_and_a_half_track_lengths_is_uncertain():
     assert real.valid is True and real.best_lap_time == pytest.approx(LAP_S, abs=0.01) and real.certain
 
 
-# ── bad fixes (review 2026-10-07) ────────────────────────────────────────────
+# ── bad fixes ────────────────────────────────────────────────────────────────
 
 def _with_bad_fix(samples, t, s_bad):
     """The samples with the one nearest time t moved to arc length s_bad."""

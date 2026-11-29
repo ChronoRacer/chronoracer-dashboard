@@ -1,4 +1,4 @@
-"""Rejestracja fontów aplikacji (Saira + Aspire) w QFontDatabase."""
+"""Registers the app's fonts (Saira + Aspire) in QFontDatabase."""
 import glob
 import os
 from PySide6.QtGui import QFontDatabase

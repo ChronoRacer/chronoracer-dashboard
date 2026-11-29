@@ -1,4 +1,3 @@
-# tests/channels/test_channel_registry.py
 import pathlib
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry, migrate_sensor_profiles

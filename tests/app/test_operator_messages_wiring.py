@@ -1,5 +1,5 @@
 """
-The operator's messages wired into the dash as main() does it: the driver's
+The operator's messages wired into the dash as bootstrap.run() does it: the driver's
 OK or Cancel in a drive first answers the car's own alarm, then hides the
 operator's messages, and only with neither on screen means what it meant
 before. Real view models, offscreen, no window.

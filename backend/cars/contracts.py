@@ -13,8 +13,7 @@ from backend.cars.catalog import CarInfo
 
 class CarDirectory(Protocol):
     def list(self, include_hidden: bool = False) -> list[CarInfo]:
-        """The cars to choose from, by name (hidden ones — the desk simulator —
-        only when asked)."""
+        """The cars to choose from, by name (hidden ones only when asked)."""
 
     def get(self, car_id: str) -> Optional[CarInfo]: ...
 

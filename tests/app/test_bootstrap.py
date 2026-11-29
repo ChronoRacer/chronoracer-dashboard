@@ -1,5 +1,5 @@
 """
-The app as main() composes it (backend/app/wiring.py build_menu), with the
+The app as bootstrap.run() composes it (backend/app/wiring.py build_menu), with the
 real gauge dash, real SQLite stores in a temp dir and no window or hardware:
 it starts on the main menu with nothing recording and the lap timer
 disarmed; a drive opens a session and leaving it — or shutting the app down
@@ -137,7 +137,7 @@ def test_root_is_the_app_directory():
 
 def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
     """frontend/DashWindow.qml with the import path and the context
-    properties main() gives it (review 2026-10-07: without the import path
+    properties bootstrap.run() gives it (review 2026-10-07: without the import path
     the window doesn't load at all) — no QML warning, menu on screen."""
     from PySide6.QtCore import QObject
     from PySide6.QtQml import QQmlApplicationEngine, QQmlExpression

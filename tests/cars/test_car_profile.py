@@ -1,4 +1,3 @@
-# tests/cars/test_car_profile.py
 import json
 import pathlib
 import pytest

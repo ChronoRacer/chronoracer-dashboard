@@ -1,7 +1,7 @@
 """
 route() — which action the screen on top gets for one input action.
 
-Inputs (keyboard, pit wall) don't know what is on screen, so a letter key
+Inputs (backend/inputs/) don't know what is on screen, so a letter key
 always arrives as text:<char>. Only a screen with an active text field takes
 text; anywhere else letters do nothing (they must never switch anything while
 driving), Backspace keeps its old meaning (Cancel) and the digits 1–8 pick

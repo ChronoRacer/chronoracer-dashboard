@@ -1,6 +1,7 @@
 """
 Dashboard app configuration.
-Hardware-specific settings live here; override via environment or CLI flags.
+Hardware-specific settings live here; most can be overridden through
+environment variables.
 """
 
 import os
@@ -9,11 +10,12 @@ import os
 # Adapter path. Empty = use any vLinker found under /dev/serial/by-id (stable
 # names, unaffected by the SIM7600 modem also claiming ttyUSB ports).
 OBD_PORT = os.environ.get("OBD_PORT", "")
-# Which car the dash is in — picks the data source. Only "corolla_hev" (2023
-# Toyota Corolla 2.0 hybrid, the team's car) today: its gateway blocks broadcast
-# CAN, so ToyotaPollService polls the ABS/EPS/hybrid/engine modules.
-CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")   # cars/<name>.json
-# Driver / pit-wall threshold changes on top of the car profile's limits
+# Which car the dash is in — picks the data sources (cars/<name>.json). The
+# default, "corolla_hev", is the team's 2023 Toyota Corolla 2.0 hybrid: its
+# gateway blocks broadcast CAN, so ToyotaPollService polls the ABS/EPS/hybrid/
+# engine modules.
+CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")
+# Driver threshold changes on top of the car profile's limits
 # (device state, in STATE_DIR).
 CAR_LIMITS_PATH = os.environ.get("CAR_LIMITS_PATH", "car_limits.json")
 # Test drives: write EVERY sensor sample to obd_logs/sesja_<date_time>.csv (~35 MB/h).

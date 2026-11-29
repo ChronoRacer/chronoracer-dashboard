@@ -167,7 +167,7 @@ def test_off_the_line_the_whole_line_is_searched_once_a_second(monkeypatch):
     assert 2 <= len(calls) <= 3
 
 
-# ── a bad fix or a snap to another stretch (review 2026-10-07) ────────────────
+# ── a bad fix or a snap to another stretch ───────────────────────────────────
 
 @pytest.mark.parametrize("off", [-160.0, -90.0, 160.0, 600.0])
 def test_one_position_a_car_cannot_reach_moves_nothing(off):

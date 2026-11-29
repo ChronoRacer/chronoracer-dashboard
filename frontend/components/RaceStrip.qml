@@ -4,7 +4,7 @@ import common 1.0
 // The race strip above the gauges in Wyścig (`timing`,
 // backend/app/timing_bridge.py): lap, the running lap clock, last and best
 // lap, delta, and the sectors. Read while driving, so it stays calm — no
-// colour except a short green on a new best lap (the console's colour rule).
+// colour except a short green on a new best lap.
 Rectangle {
     id: root
     height: 52

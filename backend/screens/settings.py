@@ -161,8 +161,7 @@ class LayoutsScreen(ListScreen):
     """The active driver's layouts. Every action on a layout ends back on this
     list (re-read), never on the layout's menu, whose title may be stale.
     Layouts are addressed by position, so each action first checks the
-    position still holds the layout the menu was opened for — the pit wall
-    may switch the driver profile in the meantime."""
+    position still holds the layout the menu was opened for."""
 
     def __init__(self, layouts: LayoutsPort, make_editor: Callable[[int, str], Screen]):
         super().__init__("Układy zegarów")
@@ -256,8 +255,7 @@ class LayoutEditorScreen(Screen):
       - at rest ESC or + saves and leaves (ESC acknowledges an alarm first);
       - nothing here switches to another layout: ↑↓ at rest (the dash would
         page through layouts) and the layout keys (config:*) are dropped;
-      - + on a slot or module menu is dropped (the dash would open its old
-        settings overlay)."""
+      - + on a slot or module menu is dropped."""
     kind = "layout_editor"
 
     def __init__(self, dash: DashPort, index: int, name: str):

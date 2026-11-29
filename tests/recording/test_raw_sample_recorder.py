@@ -14,7 +14,7 @@ from backend.sessions.model import SessionInfo
 
 DRIVE = SessionInfo(kind="drive", car="corolla_hev")
 RACE = SessionInfo(kind="race", car="corolla_hev", track_id="poznan", track_name="Tor Poznań")
-T0 = time.mktime((2026, 10, 7, 14, 5, 9, 0, 0, -1))       # 2026-10-07 14:05:09 local time
+T0 = time.mktime((2026, 10, 7, 14, 5, 9, 0, 0, -1))
 
 
 class Clock:

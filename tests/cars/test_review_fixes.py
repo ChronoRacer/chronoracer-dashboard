@@ -1,4 +1,5 @@
-"""Fixes from the final review of the car-channels branch (2026-10-06)."""
+"""Car limits and sources at their edges: a partial limit, a broken
+car_limits.json, a skipped or duplicate source."""
 import json
 import pathlib
 
@@ -18,7 +19,6 @@ def _car(tmp_path, limits=None):
     return load_profile("corolla_hev", root=str(REPO), limits_path=str(lp))
 
 
-# Important 2 — a partial limit keeps the other side
 def test_limit_with_one_field_keeps_the_other(tmp_path):
     reg = ChannelRegistry(_car(tmp_path), poll_channels())
     reg.set_limit("coolant_temp", {"warning": 100.0})
@@ -26,7 +26,7 @@ def test_limit_with_one_field_keeps_the_other(tmp_path):
     assert (thr["warning"], thr["alarm"]) == (100.0, 113)
 
 
-# Important 3 — a malformed car_limits.json never stops the dash
+# A malformed car_limits.json never stops the dash.
 def test_bad_car_section_or_values_are_ignored(tmp_path):
     for bad in ({"corolla_hev": "x"}, {"corolla_hev": [1, 2]},
                 {"corolla_hev": {"coolant_temp": 5, "oil_temp": {"warning": "105", "alarm": 131}}}):
@@ -50,7 +50,7 @@ def test_set_limit_over_a_bad_entry_and_corrupt_file_keeps_other_cars(tmp_path):
     assert (tmp_path / "l.json").read_text() == "{not json"     # never overwrite what we couldn't read
 
 
-# Important 4 — a skipped / second source does not publish the channel
+# A skipped or second source does not publish the channel.
 class _Pub:
     def __init__(self, bus, keys):
         self.bus, self.keys = bus, set(keys)

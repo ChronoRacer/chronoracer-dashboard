@@ -44,7 +44,7 @@ class DashboardDashPort:
 
 
 class DriverProfilesPort:
-    """ProfilesPort: driver profiles through the DashViewModel slots the old menu used."""
+    """ProfilesPort: driver profiles through the DashViewModel's slots."""
 
     def __init__(self, dash, driver_manager):
         self._d = dash

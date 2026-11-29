@@ -1,7 +1,7 @@
 """
 setup_logging() — the app's one log format: date, time, level letter,
 message. Everything goes to stderr; the launcher (start-dashboard.sh)
-redirects it into app.log and rotates the file at each start, and Qt's own
+redirects it into app.log and, at a start, rotates a file over 5 MB; Qt's own
 warnings land in the same stream. Modules log through
 `logging.getLogger(__name__)` and keep the `[tag]` prefix their messages
 always had, so a log line still reads the same, just dated.

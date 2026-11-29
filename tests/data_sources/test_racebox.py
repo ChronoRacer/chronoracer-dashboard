@@ -233,7 +233,7 @@ def test_bus_updates_2d_fix_has_position_and_quality_one():
     assert updates["event/gps_fix"]["quality"] == 1
 
 def test_bus_updates_publishes_fix_quality_as_a_sensor():
-    """The pit wall only ever sees telemetry `extra`, so the 2D/3D distinction
+    """Chronoracer only ever gets sensor channels, so the 2D/3D distinction
     has to travel as a sensor channel — event/gps_fix stays car-side."""
     topics = dict(bus_updates(_msg(fix=3, sats=11)))
     assert topics["sensor/gps_fix_quality"] == 3.0

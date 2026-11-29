@@ -1,5 +1,5 @@
 """
-The server race as main() builds it: the car's config and the real driver
+The server race as bootstrap.run() builds it: the car's config and the real driver
 profiles. The driver id of a start is the profile active at that moment —
 the driver may switch profiles in Ustawienia after the app has started.
 """

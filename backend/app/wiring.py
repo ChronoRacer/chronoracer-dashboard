@@ -1,10 +1,10 @@
 """
 build_menu() — puts the app menu together (main menu, modes, tracks,
-sessions, settings) from the services main() has already started: the bus,
+sessions, settings) from the services bootstrap.run() has already started: the bus,
 the gauge dash and its alerts, the driver profiles, the channel registry.
 
-Kept out of main() so the whole composition can be tested without a window
-or hardware (tests/app/test_bootstrap.py), and so main() reads as a list of
+Kept out of bootstrap.run() so the whole composition can be tested without a window
+or hardware (tests/app/test_bootstrap.py), and so bootstrap.run() reads as a list of
 what runs. Nothing here starts a mode or a session: the app starts on the
 main menu with the lap timer disarmed (driver ruling 2026-10-07).
 

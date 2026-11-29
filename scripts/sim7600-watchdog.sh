@@ -5,7 +5,6 @@ IFACE=wwan0
 TEST_HOST=8.8.8.8
 log() { echo "[sim7600-watchdog] $*"; }
 
-# Check interface exists and is up
 if ! ip link show $IFACE up &>/dev/null; then
     log "Interface $IFACE is down — restarting sim7600.service"
     systemctl restart sim7600.service

@@ -1,4 +1,3 @@
-# tests/data_sources/test_source_channels.py
 import shutil
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import ToyotaPollService, poll_channels

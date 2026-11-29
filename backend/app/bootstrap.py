@@ -77,9 +77,9 @@ def button_takers(*takers):
 
 def run(argv):
     # ── CLI flags ─────────────────────────────────────────────────────────────
-    # Simulation has been removed entirely: the app always runs on real hardware
-    # (TPMS, GNSS and OBD). No fake/simulated data is ever produced. The legacy
-    # --sim / --real-gps flags are accepted but ignored.
+    # There are none: real hardware or the desk simulator is a matter of the car
+    # profile (CAR_PROFILE, the car screen). The legacy --sim / --real-gps flags
+    # are accepted but ignored.
 
     from backend.app.logsetup import setup_logging
     setup_logging()
@@ -97,7 +97,7 @@ def run(argv):
     # Alarm thresholds arrive once the car's sources are known (registry below).
     sensor_alarms = SensorAlarms(bus, {})
 
-    # Everything the app writes while it runs goes to one directory
+    # The app's state files (profiles, car choice, limits) go to one directory
     # (backend/app/state_dir.py); files still loose in the root are moved there.
     from backend.app.state_dir import prepare_state_dir, state_path
     state_dir = prepare_state_dir(ROOT, config.STATE_DIR)
@@ -294,10 +294,12 @@ def run(argv):
     _service_cleanup = _cleanup_services
     app.aboutToQuit.connect(_cleanup_services)
 
-    # SIGTERM (the launcher, `kill`, systemd) quits the event loop cleanly, so
-    # services stop in order: the drive store flushes and closes its drive, the
-    # Kafka producer flushes its queue. Python runs the handler at the next Python call,
-    # and the dash's own timers call into Python many times a second.
+    # SIGTERM (the launcher, `kill`, systemd) and SIGINT (Ctrl+C in the terminal
+    # on a desk, where a full-screen dash has no window button to close it by)
+    # quit the event loop cleanly, so services stop in order: the drive store
+    # flushes and closes its drive, the Kafka producer flushes its queue. Python
+    # runs the handler at the next Python call, and the dash's own timers call
+    # into Python many times a second.
     import signal
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda signum, frame: app.quit())

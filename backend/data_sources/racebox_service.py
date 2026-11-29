@@ -3,8 +3,7 @@ RaceBoxService — 25 Hz GPS/IMU source from a RaceBox Mini over BLE.
 
 The car's GPS: a RaceBox Mini's own u-blox GNSS module, streamed over
 Bluetooth LE Nordic UART Service (NUS) notifications. Publishes the gps_* bus
-topics everything downstream reads (StateStore → uplink →
-pit-wall GPS tab) and, per frame, event/gps_sample for lap timing and track
+topics everything downstream reads (StateStore → uplink) and, per frame, event/gps_sample for lap timing and track
 recording (backend/gps/feed.py).
 
 Protocol: RaceBox streams UBX-framed messages on the NUS TX characteristic:
@@ -36,7 +35,7 @@ Bus topics published
   sensor/gps_pdop       float  RaceBox does not report HDOP; this carries
                                 **PDOP** instead (lower = better, same as
                                 HDOP semantics). Published even with no
-                                fix, so diagnostics can see dilution improve.
+                                fix, so the dilution can be watched improving.
   sensor/gps_sats       float  number of GNSS satellites used — always published
   event/gps_fix         dict   {fix: bool, quality: int, sats: int, hdop: float}
                                quality: 0=no fix, 1=2D, 2=3D (RaceBox fix 0/2/3
@@ -175,7 +174,7 @@ def bus_updates(msg: dict) -> list[tuple[str, object]]:
     """Pure function: decoded RaceBox message -> list of (topic, data) bus
     publishes (R1, R2). Position/speed/heading/altitude are gated on
     fix >= 2 (RaceBox: 2=2D, 3=3D); sats/hdop(=PDOP)/event stay live so
-    diagnostics can see the device even without a fix."""
+    the device can be seen even without a fix."""
     fix = msg.get("fix", 0)
     has_fix = fix >= 2
     sats = msg.get("sats", 0)
@@ -192,8 +191,8 @@ def bus_updates(msg: dict) -> list[tuple[str, object]]:
     updates.append(("sensor/gps_sats", float(sats)))
     updates.append(("sensor/gps_pdop", pdop))
     # Fix quality as a *sensor* too (0 = none, 2 = 2D, 3 = 3D): event/gps_fix
-    # never leaves the car, so this is what the pit wall sees in telemetry
-    # `extra` when it wants to tell a 2D fix from a 3D one.
+    # never leaves the car, so this channel is how Chronoracer tells a 2D fix
+    # from a 3D one.
     updates.append(("sensor/gps_fix_quality", float(fix if has_fix else 0)))
     updates.append(("event/gps_fix", {
         "fix": has_fix,

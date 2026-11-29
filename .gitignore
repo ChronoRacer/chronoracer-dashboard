@@ -16,8 +16,8 @@ venv/
 *.egg-info/
 
 # ── Runtime state (device-local) ──────────────────────────────────────────
-# Everything the app writes while it runs — driver profiles, limits, car
-# choice, inbox and their backups (backend/app/state_dir.py).
+# The app's state files — driver profiles, limits, car choice and their
+# backups (backend/app/state_dir.py).
 state/
 *.db
 *.db-shm
