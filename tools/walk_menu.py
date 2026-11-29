@@ -122,7 +122,7 @@ def main(argv=None):
     owner = {k: "toyota_poll" for k in poll_channels()} | {k: "racebox" for k in RaceBoxService.channels(None)}
     registry = ChannelRegistry(car, set(owner), owner)
     overlay = SensorAlarms(bus, registry.thresholds())
-    dm = DriverManager(bus)
+    dm = DriverManager()
     for name, slots in LAYOUTS:
         dm.add_config(None, name, slots)
     dm.delete_config(None, 0)                      # the generic "Default" layout

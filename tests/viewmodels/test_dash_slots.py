@@ -26,7 +26,7 @@ def dash(qapp, tmp_repo):
     registry = ChannelRegistry(car, poll_channels())
     clock = [1000.0]
     store = StateStore(bus, clock=lambda: clock[0])
-    dm = DriverManager(bus)
+    dm = DriverManager()
     d = DashViewModel(bus, store, SensorAlarms(bus, registry.thresholds()), dm,
                       registry=registry)
     return d, dm, bus, clock
@@ -111,7 +111,7 @@ def test_values_changed_is_emitted_only_when_a_value_changes(dash, monkeypatch):
 
 def test_saved_slots_the_registry_cannot_name_fall_back_to_module_one(qapp, tmp_repo):
     bus = TelemetryBus()
-    dm = DriverManager(bus)
+    dm = DriverManager()
     dm.add_config(None, "Stare", [{"module": 99, "config": {}}, {"module": "x"}, {}])
     d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, {}), dm)
     assert d.sectionModuleIds == [1, 1, 1]

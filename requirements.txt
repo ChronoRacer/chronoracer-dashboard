@@ -5,7 +5,7 @@ pyserial==3.5
 bleak==3.0.2
 # Chronoracer ingest: Kafka producer (SASL_SSL + OAUTHBEARER oidc, lz4) and the
 # Avro writer for chronoracer/core/avro/sensor_data.avsc. Same pins as
-# chronoracer/core/dev-only/dev-load-test/requirements.txt.
+# chronoracer/curls/load_test/requirements.txt.
 confluent-kafka==2.15.0
 fastavro==1.12.2
 # Signs the JWT that buys a Google token for the car service account, so the

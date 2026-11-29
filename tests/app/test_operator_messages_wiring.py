@@ -35,7 +35,7 @@ def app(qapp, tmp_repo):
     alerts = AlertsViewModel(overlay)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()
-    dash = DashViewModel(bus, store, overlay, DriverManager(bus), registry=registry,
+    dash = DashViewModel(bus, store, overlay, DriverManager(), registry=registry,
                          consume_button=button_takers(alerts.consume_button, messages.consume_button),
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning)

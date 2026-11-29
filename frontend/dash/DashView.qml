@@ -301,9 +301,5 @@ Item {
         target: dash
 
         function onSelectionChanged() { root.applySelection() }
-
-        function onActiveProfileChanged() {
-            console.log("Profile changed to: " + dash.activeProfileName)
-        }
     }
 }

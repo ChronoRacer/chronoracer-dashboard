@@ -16,13 +16,6 @@ every channel it records. Which car really provides what is decided at
 runtime by the running sources (backend/cars/sources.py).
 """
 
-# Kinds of source a channel usually comes from (the `source` field) — the
-# server's labels for them.
-SOURCE_LABELS = {
-    "obd": "OBD / Engine CAN", "rear": "Rear Module",
-    "main": "Main Computer", "tpms": "TPMS", "analog": "Analog Senders",
-}
-
 GROUPS = ["Kierowca", "Prędkość i dynamika", "Temperatury", "Silnik", "Hybryda i paliwo",
           "Opony", "GPS"]
 

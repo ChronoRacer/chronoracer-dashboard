@@ -48,7 +48,7 @@ def _build(tmp_repo, **more):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay = SensorAlarms(bus, registry.thresholds())
-    dm = DriverManager(bus)
+    dm = DriverManager()
     store = StateStore(bus)
     alerts = AlertsViewModel(overlay)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,

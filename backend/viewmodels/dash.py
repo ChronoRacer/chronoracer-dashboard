@@ -76,7 +76,6 @@ class DashViewModel(QObject):
     gaugeMenuActiveChanged = Signal()
     levelChanged = Signal()
     buttonPressed = Signal(str)
-    activeProfileChanged = Signal()
     slotConfigsChanged = Signal()
     configsChanged = Signal()
     nightChanged = Signal()
@@ -243,10 +242,6 @@ class DashViewModel(QObject):
             log.error("Error updating sensors: %s", e)
 
     # ---------- DRIVER PROFILES ----------
-    @Property(str, notify=activeProfileChanged)
-    def activeProfileName(self):
-        return self._driver_manager.active_driver
-
     @Property("QVariantList", notify=slotConfigsChanged)
     def slotConfigs(self):
         return self._slotConfigs
@@ -282,7 +277,6 @@ class DashViewModel(QObject):
     def switch_profile(self, name):
         if self._driver_manager.switch_profile_immediate(name):
             self._take_slots_from_profile()
-            self.activeProfileChanged.emit()
             self.configsChanged.emit()
 
     # ---------- NIGHT MODE ----------
@@ -325,7 +319,6 @@ class DashViewModel(QObject):
     def delete_profile(self, name):
         if self._driver_manager.delete_driver(name):
             self._take_slots_from_profile()
-            self.activeProfileChanged.emit()
 
     # ---------- SLOT STATE ----------
     @Slot(int, int, "QVariant")

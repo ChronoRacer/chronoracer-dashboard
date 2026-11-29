@@ -32,7 +32,7 @@ def app(qapp, tmp_repo):
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay = SensorAlarms(bus, registry.thresholds())
-    dm = DriverManager(bus)
+    dm = DriverManager()
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
     store = StateStore(bus)

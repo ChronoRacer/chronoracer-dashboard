@@ -102,7 +102,7 @@ def run(argv):
     from backend.app.state_dir import prepare_state_dir, state_path
     state_dir = prepare_state_dir(ROOT, config.STATE_DIR)
 
-    driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
+    driver_manager = DriverManager(path=state_path(state_dir, "driver_profiles.json"))
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
     # The producer needs the Auth0 client secret: from the environment, or

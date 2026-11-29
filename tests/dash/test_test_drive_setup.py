@@ -34,7 +34,7 @@ def test_map_is_a_slot_module():
 def test_a_profile_holds_eight_layouts(tmp_repo):
     from backend.dash.driver_manager import DriverManager, MAX_CONFIGS
     assert MAX_CONFIGS == 8
-    dm = DriverManager(TelemetryBus())
+    dm = DriverManager()
     slots = dm.get_slot_configs()
     assert all(dm.add_config(None, f"L{i}", slots) for i in range(8 - len(dm.get_configs())))
     assert not dm.add_config(None, "one too many", slots)

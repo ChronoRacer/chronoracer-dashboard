@@ -48,7 +48,7 @@ def win(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay, store, dm = SensorAlarms(bus, registry.thresholds()), StateStore(bus), DriverManager(bus)
+    overlay, store, dm = SensorAlarms(bus, registry.thresholds()), StateStore(bus), DriverManager()
     alerts = AlertsViewModel(overlay)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()

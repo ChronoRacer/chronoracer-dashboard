@@ -27,7 +27,7 @@ def wired(qapp, tmp_repo):
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay = SensorAlarms(bus, registry.thresholds())
-    dm = DriverManager(bus)
+    dm = DriverManager()
     slots = dm.get_slot_configs()
     dm.add_config(None, "Silnik", slots)
     dm.add_config(None, "Dynamika", slots)
@@ -49,13 +49,6 @@ def dash(wired):
 @pytest.fixture
 def alerts(wired):
     return wired[5]
-
-
-@pytest.fixture
-def dash_alerts(wired):
-    """(DashViewModel, AlertsViewModel, bus, qapp) for the end-to-end seam test."""
-    d, _, _, _, qapp, alerts, bus = wired
-    return d, alerts, bus, qapp
 
 
 def test_keyboard_layout_key_applies_at_once(dash):

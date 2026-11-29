@@ -75,7 +75,7 @@ def _render_window(args, state, width, height):
     store = StateStore(bus)
     car = load_profile("corolla_hev", root=str(REPO), limits_path="car_limits.json")
     registry = ChannelRegistry(car, poll_channels())
-    overlay, dm = SensorAlarms(bus, registry.thresholds()), DriverManager(bus)
+    overlay, dm = SensorAlarms(bus, registry.thresholds()), DriverManager()
     alerts = AlertsViewModel(overlay)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,

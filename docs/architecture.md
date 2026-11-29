@@ -44,7 +44,7 @@ The bus is the only place through which the data sources talk to the rest of the
 | topic | data | published by |
 |---|---|---|
 | `sensor/<key>` | `float`, channel value (keys in `backend/channels/definitions.py`) | data sources; `BusTimingSink` (`sensor/gps_lap_distance`, `gps_track_progress`, `gps_delta_best`) |
-| `event/<type>` | `dict` | data sources (`event/obd_status`, `event/gps_fix`, `event/gps_sample`), lap timing (`event/timing_reset`, `lap_started`, `sector_crossed`, `lap_completed`), `DriverManager` (`event/driver_change`), the Kafka consumer (`event/operator_command`) |
+| `event/<type>` | `dict` | data sources (`event/obd_status`, `event/gps_fix`, `event/gps_sample`), lap timing (`event/timing_reset`, `lap_started`, `sector_crossed`, `lap_completed`), the Kafka consumer (`event/operator_command`) |
 | `obd/raw` | `dict` `{module, request, hex}` | `ToyotaPollService`: the raw reply of the car; read by `DriveStore` |
 
 ### The bus
@@ -56,7 +56,7 @@ The bus is the only place through which the data sources talk to the rest of the
 
 ### StateStore
 
-`StateStore` (`backend/data_bus/state_store.py`) subscribes to `sensor/` and `event/`. It keeps the last value of each key (`get_sensor_values()`), the moment it was received on the `time.monotonic()` clock (`get_sensor_timestamps()`) and a session dictionary (`get_session()`; the `event/driver_change` event sets `driver` in it). It may be read from any thread: everything is under an `RLock` and copies are returned. The timestamps are monotonic because the Raspberry Pi has no RTC clock, and wall-clock time jumps after NTP or GPS.
+`StateStore` (`backend/data_bus/state_store.py`) subscribes to `sensor/`. It keeps the last value of each key (`get_sensor_values()`) and the moment it was received on the `time.monotonic()` clock (`get_sensor_timestamps()`). It may be read from any thread: everything is under an `RLock` and copies are returned. The timestamps are monotonic because the Raspberry Pi has no RTC clock, and wall-clock time jumps after NTP or GPS.
 
 ### Who reads, and on which thread
 
@@ -497,7 +497,6 @@ Tools in `tools/` (each has a description in its docstring; the measurement tool
 | `make_menu_scenarios.py` | sample menu page states for building and testing QML (used by `tests/menu/test_menu_qml.py` and `render_menu.py`) |
 | `obd_probe.py` | a read-only survey of a new car through the vLinker FS |
 | `racebox_probe.py` | connects to the RaceBox over BLE and prints the 25 Hz stream |
-| `rename_channels.py` | one-off replacement of old channel keys with new ones in code, QML, tests and documents |
 | `render_menu.py` | renders a menu state to PNG off-screen (without hardware and without `bootstrap.py`) |
 | `send_operator_message.py` | puts an operator record by hand on the Kafka `event` topic |
 | `toyota_poll_probe.py` | runs `ToyotaPollService` on its own and prints what it publishes, and the actual cycle rate |

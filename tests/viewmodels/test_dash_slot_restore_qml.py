@@ -72,7 +72,7 @@ CASES = {
 
 def _load(qapp, tmp_repo, module, configs):
     bus = TelemetryBus()
-    dm = DriverManager(bus)
+    dm = DriverManager()
     mid = module_id_for_file(module)
     dm.add_config(None, "Test", [{"module": mid, "config": c} for c in configs])
     car = load_profile("corolla_hev", root=str(FRONTEND.parent), limits_path=str(tmp_repo / "car_limits.json"))

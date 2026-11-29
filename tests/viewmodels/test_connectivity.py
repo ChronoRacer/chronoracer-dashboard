@@ -73,7 +73,7 @@ def test_the_dash_no_longer_owns_network_or_link_state(qapp, tmp_repo):
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.viewmodels.dash import DashViewModel
     bus = TelemetryBus()
-    d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, {}), DriverManager(bus))
+    d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, {}), DriverManager())
     for name in ("signalStrength", "serverConnected", "networkName", "update_network_status",
                  "set_kafka_service", "_refresh_link", "linkTimer", "networkTimer"):
         assert not hasattr(d, name), name

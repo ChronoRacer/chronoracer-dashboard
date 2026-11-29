@@ -24,7 +24,6 @@ import shutil
 import threading
 from typing import Any, Optional
 
-from backend.data_bus.telemetry_bus import TelemetryBus
 import logging
 
 log = logging.getLogger(__name__)
@@ -109,8 +108,7 @@ def _migrate(data: dict) -> dict:
 
 
 class DriverManager:
-    def __init__(self, bus: Optional[TelemetryBus] = None, path: str = DRIVER_PROFILES_FILE):
-        self._bus = bus
+    def __init__(self, path: str = DRIVER_PROFILES_FILE):
         self._path = path
         self._lock = threading.RLock()
         self._migrated_in_memory = False
@@ -318,6 +316,4 @@ class DriverManager:
                 return False
             self._data["activeProfile"] = name
             self._save(self._data)
-        if self._bus:
-            self._bus.publish("event/driver_change", {"driver": name})
         return True
