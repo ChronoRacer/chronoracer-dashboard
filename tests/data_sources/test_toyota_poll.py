@@ -46,7 +46,7 @@ def test_parse_echo_must_sit_on_byte_boundary():
     assert parse_reply("6121061060\r", "2106") is None
 
 
-# ── decoders (real bytes from obd_logs/corolla_2026-10-03) ─────────────────────
+# ── decoders (real bytes recorded from the Corolla on 2026-10-03) ─────────────
 
 @pytest.mark.parametrize("raw, deg", [
     ("8080802D", 4.5),      # wheel straight

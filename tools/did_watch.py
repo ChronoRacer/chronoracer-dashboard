@@ -5,7 +5,7 @@ over, and log each value change. Read-only (same guard as full_scan.py).
 Survives the car being switched off: no reply → wait and retry, adapter gone →
 reopen. Built to watch the fuel level appear while refuelling.
 
-    ./venv/bin/python tools/did_watch.py --scan obd_logs/corolla_2026-10-06_fullscan.txt \
+    ./venv/bin/python tools/did_watch.py --scan obd_logs/SCAN.txt \
         --modules 7C0,700,7D2 --out obd_logs/fuel_watch_$(date +%F_%H%M).csv
 """
 import argparse
