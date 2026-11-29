@@ -197,6 +197,94 @@ def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
     timing.stop()
 
 
+def _gauges_on_screen(app, qapp):
+    """The whole window with the real view models, in Jazda: (engine, window,
+    menu bridge, timing bridge, pump). The caller stops both bridges."""
+    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickWindow  # noqa: F401
+    from backend.app.timing_bridge import TimingBridge
+    from backend.menu.bridge import MenuBridge
+    menu, drives, con, dash, alerts = app
+    bus = dash._bus
+    bridge, timing = MenuBridge(menu.navigator), TimingBridge(bus)
+    engine = QQmlApplicationEngine()
+    engine.addImportPath(str(REPO / "frontend"))
+    for name, obj in context_properties(dash=dash, alerts=alerts, gps=GpsViewModel(bus), menu=bridge, timing=timing).items():
+        engine.rootContext().setContextProperty(name, obj)
+    engine.load(str(REPO / "frontend" / "DashWindow.qml"))
+    window = engine.rootObjects()[0]
+
+    def pump():
+        alerts.check_warnings()
+        for _ in range(5):
+            qapp.processEvents()
+
+    bridge.input("OK")                                                 # Jazda
+    pump()
+    assert menu.navigator.snapshot()["base"]["kind"] == "mode"
+    return engine, window, bridge, timing, pump
+
+
+def test_the_alarm_bar_is_never_empty_while_an_alarm_is_active(app, qapp, tmp_repo):
+    """Two alarms, the bar showing the second; the second clears. The bar must
+    go on with the one that is left, not stand empty with only its dot."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQml import QQmlExpression
+    engine, window, bridge, timing, pump = _gauges_on_screen(app, qapp)
+    dash, alerts = app[3], app[4]
+    bus = dash._bus
+    bar = window.findChild(QObject, "notificationBar")
+
+    def shown():
+        pump()
+        return QQmlExpression(engine.contextForObject(bar), bar, "w ? w.name : \"\"").evaluate()[0]
+
+    bus.publish("sensor/coolant_temp", 120.0)                          # alarm at 113
+    bus.publish("sensor/oil_temp", 140.0)                              # alarm at 130
+    assert shown() == "Coolant" and len(alerts.activeWarnings) == 2
+    bar.setProperty("alarmIndex", 1)                                   # the bar's own 2.5 s step
+    assert shown() == "Oil"
+    bus.publish("sensor/oil_temp", 100.0)                              # the second alarm clears
+    assert shown() == "Coolant" and len(alerts.activeWarnings) == 1
+    bridge.stop()
+    timing.stop()
+
+
+def test_an_alarm_is_on_the_bar_until_ok_and_on_the_badges_at_the_bottom_after_it(app, qapp, tmp_repo):
+    """Each alarm is in one place: the bar names a new one; the driver's OK
+    moves it to the badges at the bottom, where it stays while it lasts, also
+    when a later alarm comes up on the bar; ↓ brings them back to the bar."""
+    from PySide6.QtCore import QObject
+    from PySide6.QtQml import QQmlExpression
+    engine, window, bridge, timing, pump = _gauges_on_screen(app, qapp)
+    dash, alerts = app[3], app[4]
+    bus = dash._bus
+    bar, badges = window.findChild(QObject, "notificationBar"), window.findChild(QObject, "alarmBadgeStrip")
+
+    def js(obj, expression):
+        return QQmlExpression(engine.contextForObject(obj), obj, expression).evaluate()[0]
+
+    def on_screen():
+        """(the alarm on the bar, the alarms on the badges)."""
+        pump()
+        return (js(bar, 'w ? w.name : ""') if alerts.isWarningActive else "",
+                js(badges, 'shown.map(function (w) { return w.name }).join(",")') if badges.property("visible") else "")
+
+    assert on_screen() == ("", "")                                     # no alarm: nothing
+    bus.publish("sensor/coolant_temp", 120.0)                          # alarm at 113
+    assert on_screen() == ("Coolant", "")
+    bridge.input("OK")                                                 # the driver's OK
+    assert on_screen() == ("", "Coolant")                              # at once, before the car's next reading
+    bus.publish("sensor/oil_temp", 140.0)                              # a later alarm (at 130)
+    assert on_screen() == ("Oil", "Coolant")                           # the badge of the first one stays
+    bridge.input("OK")
+    assert on_screen() == ("", "Coolant,Oil")                          # the second one joined it
+    bridge.input("Down")                                               # the driver recalls them
+    assert on_screen() == ("Coolant", "") and len(alerts.pendingWarnings) == 2
+    bridge.stop()
+    timing.stop()
+
+
 def test_dash_writes_ui_settings_to_the_given_path(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))

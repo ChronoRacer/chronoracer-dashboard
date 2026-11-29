@@ -15,9 +15,12 @@ Item {
     property var  _alarmCooldowns:    ({})   // sensorName → expiry ms
     property var  _prevWarningNames:  ({})   // set of names currently active
     property bool _notifSuppressed:   false
+    // The bar names an alarm until the driver's OK; after it the alarm is a badge at the bottom,
+    // and stays there while a later alarm is on the bar.
+    readonly property bool _barShown: alerts.isWarningActive && !root._notifSuppressed
 
     function _updateNotifSuppression() {
-        var warnings = alerts.activeWarnings
+        var warnings = alerts.pendingWarnings
         if (!warnings || warnings.length === 0) { root._notifSuppressed = false; return }
         var now = Date.now()
         for (var i = 0; i < warnings.length; i++) {
@@ -30,9 +33,7 @@ Item {
     //----------------------------------------
     // Edge alarm glows (Tesla-style ambient)
     //----------------------------------------
-    property color _alarmEdgeColor: alerts.hasAlarms ? "#E74C3C"
-                                  : alerts.isWarningActive ? "#F39C12"
-                                  : "transparent"
+    property color _alarmEdgeColor: alerts.hasAlarms ? "#E74C3C" : "transparent"
 
     // Left edge glow
     Rectangle {
@@ -87,7 +88,7 @@ Item {
     // Pulse animation for all edge glows
     SequentialAnimation {
         id: edgePulse
-        running: alerts.hasAlarms || alerts.isWarningActive
+        running: alerts.hasAlarms
         loops: Animation.Infinite
         NumberAnimation {
             targets: [edgeGlowLeft, edgeGlowRight, edgeGlowTop, edgeGlowBottom]
@@ -101,35 +102,7 @@ Item {
     NumberAnimation {
         targets: [edgeGlowLeft, edgeGlowRight, edgeGlowTop, edgeGlowBottom]
         property: "opacity"; to: 0; duration: 500
-        running: !alerts.hasAlarms && !alerts.isWarningActive
-    }
-
-    // ── Left alarm badge strip (warning icons like Tesla left column) ─────────
-    Column {
-        id: alarmBadgeLeft
-        anchors.left: parent.left; anchors.leftMargin: 5
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
-        z: 201
-
-        Repeater {
-            model: alerts.activeWarnings
-            delegate: Rectangle {
-                required property var modelData
-                width: 52; height: 18; radius: 9
-                color: "#2a1800"
-                border.color: "#F39C12"
-                border.width: 1
-
-                Text {
-                    anchors.centerIn: parent
-                    text: modelData.name.length > 6
-                          ? modelData.name.substring(0, 6) : modelData.name
-                    color: "#F39C12"
-                    font.pixelSize: 7; font.bold: true; font.letterSpacing: 0.5
-                }
-            }
-        }
+        running: !alerts.hasAlarms
     }
 
     //----------------------------------------
@@ -225,17 +198,16 @@ Item {
     //----------------------------------------
     Rectangle {
         id: notificationBar
+        objectName: "notificationBar"
         anchors.left: parent.left; anchors.right: parent.right
         anchors.leftMargin: 80; anchors.rightMargin: 80
         height: 44; radius: 22
-        y: (alerts.isWarningActive && !root._notifSuppressed) ? 6 : -50
+        y: root._barShown ? 6 : -50
         z: 300
         clip: false
 
-        color: "#1a0d00"
-
-        // Subtle glow border
-        border.color: "#F39C12"
+        color: "#1a0505"
+        border.color: "#E74C3C"
         border.width: 1
 
         Behavior on y {
@@ -245,10 +217,10 @@ Item {
         property int alarmIndex: 0
 
         Timer {
-            running: alerts.isWarningActive && alerts.activeWarnings.length > 1
+            running: alerts.pendingWarnings.length > 1
             interval: 2500; repeat: true
             onTriggered: notificationBar.alarmIndex =
-                (notificationBar.alarmIndex + 1) % alerts.activeWarnings.length
+                (notificationBar.alarmIndex + 1) % alerts.pendingWarnings.length
         }
 
         Connections {
@@ -258,8 +230,10 @@ Item {
             }
         }
 
-        property var w: (alerts.activeWarnings.length > notificationBar.alarmIndex)
-                        ? alerts.activeWarnings[notificationBar.alarmIndex] : null
+        // The index can point past the end right after an alarm clears: wrapped,
+        // so the bar never stands empty while another alarm is still waiting.
+        property var w: alerts.pendingWarnings.length > 0
+                        ? alerts.pendingWarnings[notificationBar.alarmIndex % alerts.pendingWarnings.length] : null
 
         Row {
             anchors.centerIn: parent
@@ -268,7 +242,7 @@ Item {
             // Icon dot
             Rectangle {
                 width: 8; height: 8; radius: 4
-                color: "#F39C12"
+                color: "#E74C3C"
                 anchors.verticalCenter: parent.verticalCenter
                 SequentialAnimation on opacity {
                     running: alerts.isWarningActive; loops: Animation.Infinite
@@ -289,7 +263,7 @@ Item {
                     if (!notificationBar.w) return ""
                     return notificationBar.w.value.toFixed(1)
                 }
-                color: "#F39C12"
+                color: "#E74C3C"
                 font.pixelSize: 22; font.bold: true
                 font.family: "AspireSCBlackOblique-Regular"
                 anchors.verticalCenter: parent.verticalCenter
@@ -298,32 +272,36 @@ Item {
     }
 
     //----------------------------------------
-    // Acknowledged-alarm badge strip — bottom, pill-style
+    // The acknowledged alarms by name, at the bottom, for as long as they last:
+    // they stay when a new alarm comes up on the bar, and that one joins them
+    // after the driver's OK. While the cooldown holds the bar back, the alarms
+    // it would show are here too: they have to be named somewhere.
     //----------------------------------------
     Row {
         id: alarmBadgeStrip
+        objectName: "alarmBadgeStrip"
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-        spacing: 6
-        y: alerts.hasAcknowledgedAlarms ? 0 : parent.height
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 8
+        spacing: 10
+        readonly property var shown: root._barShown ? alerts.acknowledgedWarnings : alerts.activeWarnings
+        visible: shown.length > 0
         z: 298
 
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-
         Repeater {
-            model: alerts.activeWarnings
+            model: alarmBadgeStrip.shown
             delegate: Rectangle {
                 required property var modelData
-                height: 16; width: badgeTxt.implicitWidth + 16; radius: 8
+                // Read at a glance while driving: the size of a gauge tile's label.
+                height: 36; width: badgeTxt.implicitWidth + 32; radius: 18
                 color: "#1a0505"
-                border.color: "#E74C3C"; border.width: 1
+                border.color: "#E74C3C"; border.width: 2
                 anchors.verticalCenter: parent.verticalCenter
 
                 Text {
                     id: badgeTxt
                     anchors.centerIn: parent
                     text: "⚠ " + modelData.name
-                    color: "#E74C3C"; font.pixelSize: 7; font.bold: true
+                    color: "#E74C3C"; font.pixelSize: 20; font.bold: true
                 }
             }
         }

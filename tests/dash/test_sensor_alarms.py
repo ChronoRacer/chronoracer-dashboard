@@ -14,6 +14,24 @@ def _alarms_for(**profiles):
     return bus, SensorAlarms(bus, profiles)
 
 
+class Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+@pytest.fixture
+def timed():
+    """The two channels of `car`, with the clock in the test's hands."""
+    bus, clock = TelemetryBus(), Clock()
+    alarms = SensorAlarms(bus, {
+        "coolant_temp": {"alarm": 113, "alarmDirection": "high", "displayName": "Coolant"},
+        "oil_pressure": {"alarm": 0.8, "alarmDirection": "low", "displayName": "Oil prs"}}, clock=clock)
+    return bus, alarms, clock
+
+
 @pytest.fixture
 def car():
     """Two channels with an alarm threshold and no warning threshold."""
@@ -145,13 +163,158 @@ def test_a_warning_threshold_changes_nothing_about_the_alarm():
 
 
 # ── the driver's OK, new limits ──────────────────────────────────────────────
-def test_ok_takes_the_alarms_down_and_a_still_bad_reading_raises_them_again(car):
+def test_ok_leaves_the_alarms_up_and_marks_them_acknowledged(car):
     bus, alarms = car
     bus.publish("sensor/coolant_temp", 114.0)
     bus.publish("sensor/oil_pressure", 0.5)
-    alarms.acknowledge_all()
+    assert [o["acknowledged"] for o in alarms.active()] == [False, False]
+    alarms.acknowledge([COOLANT, OIL])
+    assert set(_active(alarms)) == {COOLANT, OIL}                # no gap until the next reading
+    assert [o["acknowledged"] for o in alarms.active()] == [True, True]
+    bus.publish("sensor/coolant_temp", 115.0)                      # still bad: still acknowledged
+    assert _active(alarms)[COOLANT]["acknowledged"] is True and _active(alarms)[COOLANT]["value"] == 115.0
+
+
+def test_ok_covers_only_the_channels_it_names(car):
+    """The screen names the alarms it had on its bar: one raised since it
+    last looked has not been shown, and stays new."""
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/oil_pressure", 0.5)
+    alarms.acknowledge([COOLANT])
+    assert {k: o["acknowledged"] for k, o in _active(alarms).items()} == {COOLANT: True, OIL: False}
+    alarms.acknowledge(["intake_temp"])                            # no alarm on it: nothing happens
+    assert {k: o["acknowledged"] for k, o in _active(alarms).items()} == {COOLANT: True, OIL: False}
+
+
+def test_an_alarm_that_comes_after_the_ok_is_a_new_one(car):
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 114.0)
+    alarms.acknowledge([COOLANT, OIL])
+    bus.publish("sensor/oil_pressure", 0.5)
+    assert {k: o["acknowledged"] for k, o in _active(alarms).items()} == {COOLANT: True, OIL: False}
+
+
+def test_an_acknowledged_alarm_that_went_and_came_back_is_a_new_one(car):
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 114.0)
+    alarms.acknowledge([COOLANT, OIL])
+    bus.publish("sensor/coolant_temp", 100.0)                      # recovered
     assert _active(alarms) == {}
     bus.publish("sensor/coolant_temp", 114.0)
+    assert _active(alarms)[COOLANT]["acknowledged"] is False
+
+
+def test_recall_makes_every_acknowledged_alarm_new_again(car):
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/oil_pressure", 0.5)
+    alarms.acknowledge([COOLANT, OIL])
+    alarms.recall_all()
+    assert [o["acknowledged"] for o in alarms.active()] == [False, False]
+
+
+# ── a channel that stops reporting ───────────────────────────────────────────
+def test_an_acknowledged_alarm_ends_when_its_channel_goes_silent(timed):
+    """30 s without a reading and the gauge shows "—": nothing would ever
+    clear the alarm, so it goes with the reading."""
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    alarms.acknowledge([COOLANT, OIL])
+    clock.t += 29.0
+    assert set(_active(alarms)) == {COOLANT}
+    clock.t += 2.0
+    assert _active(alarms) == {}
+
+
+def test_a_reading_keeps_an_acknowledged_alarm_up(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    alarms.acknowledge([COOLANT, OIL])
+    for _ in range(4):
+        clock.t += 20.0
+        bus.publish("sensor/coolant_temp", 114.0)
+    assert _active(alarms)[COOLANT]["acknowledged"] is True
+
+
+def test_a_reading_inside_the_hysteresis_band_keeps_it_up_too(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    alarms.acknowledge([COOLANT, OIL])
+    for _ in range(4):
+        clock.t += 20.0
+        bus.publish("sensor/coolant_temp", 112.9)                  # under 113, not yet under the band
+    assert _active(alarms)[COOLANT]["acknowledged"] is True and _active(alarms)[COOLANT]["value"] == 112.9
+
+
+def test_an_alarm_the_driver_has_not_seen_stays_though_its_channel_is_silent(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    clock.t += 3600.0
+    assert _active(alarms)[COOLANT]["acknowledged"] is False
+
+
+def test_ok_ends_an_alarm_whose_channel_is_already_silent(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/oil_pressure", 0.5)
+    clock.t += 40.0
+    bus.publish("sensor/oil_pressure", 0.5)                        # this one still reports
+    alarms.acknowledge([COOLANT, OIL])
+    assert set(_active(alarms)) == {OIL}
+
+
+def test_a_limit_moved_away_from_the_value_ends_the_alarm_at_once(car):
+    """Without waiting for a reading: a tire sensor reports every few minutes."""
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/oil_pressure", 0.5)
+    alarms.acknowledge([COOLANT, OIL])
+    alarms.update_profiles({COOLANT: {"alarm": 115, "alarmDirection": "high"},      # 114 is inside 115's band:
+                            OIL: {"alarm": 0.8, "alarmDirection": "low"}})            # a new limit gets no band
+    assert set(_active(alarms)) == {OIL}
+    bus.publish("sensor/coolant_temp", 114.0)
+    assert set(_active(alarms)) == {OIL}
+
+
+def test_a_limit_taken_off_ends_the_alarm_at_once(car):
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/oil_pressure", 0.5)
+    alarms.update_profiles({COOLANT: {"alarm": None, "warning": 105, "alarmDirection": "high"}})   # oil: no limits left
+    assert _active(alarms) == {}
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/oil_pressure", 0.5)
+    assert _active(alarms) == {}
+
+
+def test_new_limits_keep_the_alarm_they_still_cover(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    alarms.acknowledge([COOLANT])
+    clock.t += 25.0
+    alarms.update_profiles({COOLANT: {"alarm": 110, "alarmDirection": "high"}})
+    alarm = _active(alarms)[COOLANT]
+    assert alarm["acknowledged"] is True and alarm["threshold"] == 110.0 and alarm["value"] == 114.0
+    clock.t += 10.0                                                # 35 s since the reading: new limits are not one
+    assert _active(alarms) == {}
+
+
+def test_other_channels_limits_leave_an_alarm_held_by_its_band(car):
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/coolant_temp", 112.9)                      # held by the band of 113
+    alarms.update_profiles({COOLANT: {"alarm": 113, "alarmDirection": "high"},
+                            OIL: {"alarm": 1.0, "alarmDirection": "low"}})
+    assert set(_active(alarms)) == {COOLANT}
+
+
+def test_new_limits_raise_no_alarm_by_themselves(car):
+    bus, alarms = car
+    bus.publish("sensor/coolant_temp", 110.0)
+    alarms.update_profiles({COOLANT: {"alarm": 105, "alarmDirection": "high"}})
+    assert _active(alarms) == {}                                   # no last value is kept for a channel without an alarm
+    bus.publish("sensor/coolant_temp", 110.0)
     assert set(_active(alarms)) == {COOLANT}
 
 

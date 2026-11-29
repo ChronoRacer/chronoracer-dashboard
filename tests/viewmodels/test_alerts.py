@@ -38,7 +38,8 @@ def test_the_screen_gets_the_alarm_with_its_value_and_limit(alerts):
     assert vm.activeWarnings == [] and not vm.hasAlarms
     bus.publish("sensor/coolant_temp", 118.0)
     vm.tick()
-    assert vm.activeWarnings == [{"name": "Coolant", "sensor_key": "coolant_temp", "value": 118.0}]
+    alarm = {"name": "Coolant", "sensor_key": "coolant_temp", "value": 118.0, "acknowledged": False}
+    assert vm.activeWarnings == [alarm] and vm.pendingWarnings == [alarm] and vm.acknowledgedWarnings == []
     assert vm.hasAlarms and vm.isWarningActive
 
 def test_a_value_in_the_warning_zone_is_not_an_alarm(alerts):
@@ -55,14 +56,17 @@ def test_ok_hides_a_lasting_alarm_and_recall_shows_it_again(alerts):
     vm.tick()
     assert not vm.recall_warning_pending()
     vm.consume_button("OK")
+    vm.tick()                                        # before the car's next reading: no gap
+    assert vm.hasAlarms and not vm.isWarningActive
+    assert [w["name"] for w in vm.acknowledgedWarnings] == ["Coolant"] and vm.pendingWarnings == []
     bus.publish("sensor/coolant_temp", 118.0)        # still too hot
     vm.tick()
     assert vm.hasAlarms and not vm.isWarningActive
-    assert vm.hasAcknowledgedAlarms and vm.recall_warning_pending()
+    assert vm.recall_warning_pending()
     vm.recall_warning()
-    assert vm.isWarningActive and not vm.hasAcknowledgedAlarms
+    assert vm.isWarningActive and not vm.recall_warning_pending()
 
-def test_an_alarm_on_another_channel_brings_the_bar_back(alerts):
+def test_a_new_alarm_is_on_the_bar_while_the_acknowledged_ones_stay(alerts):
     bus, vm, _, _, _ = alerts
     bus.publish("sensor/coolant_temp", 118.0)
     vm.tick()
@@ -71,7 +75,34 @@ def test_an_alarm_on_another_channel_brings_the_bar_back(alerts):
     bus.publish("sensor/oil_temp", 131.0)            # Corolla alarm at 130 °C
     vm.tick()
     assert vm.isWarningActive
-    assert [w["sensor_key"] for w in vm.activeWarnings] == ["coolant_temp", "oil_temp"]
+    assert [w["sensor_key"] for w in vm.pendingWarnings] == ["oil_temp"]
+    assert [w["sensor_key"] for w in vm.acknowledgedWarnings] == ["coolant_temp"]
+    vm.consume_button("OK")                          # the new one joins them
+    assert not vm.isWarningActive
+    assert [w["sensor_key"] for w in vm.acknowledgedWarnings] == ["coolant_temp", "oil_temp"]
+
+def test_ok_covers_only_the_alarms_the_screen_had(alerts):
+    bus, vm, _, _, _ = alerts
+    bus.publish("sensor/coolant_temp", 118.0)
+    vm.tick()
+    bus.publish("sensor/oil_temp", 131.0)            # raised after the last tick: not on the bar yet
+    assert vm.consume_button("OK") is True
+    assert [w["sensor_key"] for w in vm.acknowledgedWarnings] == ["coolant_temp"]
+    assert [w["sensor_key"] for w in vm.pendingWarnings] == ["oil_temp"] and vm.isWarningActive
+
+def test_the_screen_is_told_only_when_something_changed(alerts):
+    bus, vm, _, _, _ = alerts
+    told = []
+    vm.warningStatusChanged.connect(lambda: told.append(1))
+    vm.tick()
+    assert told == []
+    bus.publish("sensor/coolant_temp", 118.0)
+    vm.tick()
+    vm.tick()
+    assert told == [1]
+    bus.publish("sensor/coolant_temp", 119.0)        # the value on the bar
+    vm.tick()
+    assert told == [1, 1]
 
 def test_once_the_alarm_is_gone_the_ok_is_forgotten(alerts):
     bus, vm, _, _, _ = alerts

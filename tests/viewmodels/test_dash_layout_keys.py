@@ -92,13 +92,17 @@ def test_arrow_keys_step_layouts_on_the_plain_dash(dash):
     assert d.activeConfigIndex == 2
 
 
-def test_down_still_recalls_an_acknowledged_warning(dash, alerts):
-    d, _, _, _, _ = dash
-    alerts._warningAcknowledged = True
-    alerts._activeWarnings = [{"key": "coolant_temp"}]
+def test_down_still_recalls_an_acknowledged_warning(wired):
+    d, _, _, _, _, alerts, bus = wired
+    bus.publish("sensor/coolant_temp", 118.0)        # Corolla alarm at 113 °C
+    alerts.tick()
+    d.input_action("OK")                             # the driver's OK
+    assert alerts.hasAlarms and not alerts.isWarningActive
     d.input_action("Down")
     assert d.activeConfigIndex == 0                  # layout untouched
-    assert alerts._warningAcknowledged is False      # warning shown again
+    assert alerts.isWarningActive                    # the alarm is on the bar again
+    d.input_action("Down")                           # nothing left to recall: the next layout
+    assert d.activeConfigIndex == 1
 
 
 def test_arrow_keys_in_a_menu_are_menu_keys(dash):
