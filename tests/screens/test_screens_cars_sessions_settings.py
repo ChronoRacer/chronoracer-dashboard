@@ -783,7 +783,7 @@ def test_editing_keys_go_to_the_dash_and_esc_at_rest_saves_and_leaves(app):
         nav.handle(action)
     assert dash.sent == ["OK", "Right", "Up", "Down", "Left", "OK"]   # + and layout keys never reach it
     assert _base(nav)["level"] == "module"
-    assert _base(nav)["hint"] == "←→ styl · ↑↓ pozycja/kanał · OK dalej · ESC wstecz"
+    assert _base(nav)["hint"] == "↑↓ ←→ kanał · OK/ESC zamknij"
     nav.handle("Cancel")                                     # module menu → slot
     nav.handle("Cancel")                                     # slot → rest (the real dash saves by itself)
     assert _base(nav)["kind"] == "layout_editor" and dash.layout_saves == 0

@@ -246,7 +246,7 @@ class LayoutsScreen(ListScreen):
 EDITOR_HINTS = {
     "rest": "OK wybierz slot · ESC zapisz i wyjdź",
     "section": "←→ slot · ↑↓ moduł · OK menu modułu · ESC zapisz",
-    "module": "←→ styl · ↑↓ pozycja/kanał · OK dalej · ESC wstecz",
+    "module": "↑↓ ←→ kanał · OK/ESC zamknij",
 }
 
 

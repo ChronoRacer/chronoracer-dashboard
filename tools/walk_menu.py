@@ -418,6 +418,8 @@ def main(argv=None):
         shot("edycja_ukladu", "edycja zegarów — tylko tutaj, nie w trakcie jazdy")
         press("OK")
         shot("edycja_ukladu_slot", "OK: wybór slotu, ↑↓ zmienia moduł")
+        press("OK")
+        shot("edycja_ukladu_kanaly", "OK na slocie: lista kanałów modułu, OK/ESC zamyka")
         while menu.navigator.snapshot()["base"]["kind"] == "layout_editor":
             press("Cancel")
         while menu.navigator.snapshot()["base"]["title"] != "Ustawienia":
