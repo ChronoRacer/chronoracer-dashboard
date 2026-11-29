@@ -9,7 +9,7 @@ from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.dash.driver_manager import DriverManager
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.viewmodels.alerts import AlertsViewModel
@@ -26,14 +26,14 @@ def wired(qapp, tmp_repo):
     car = load_profile("corolla_hev", root=str(REPO),
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = OverlayManager(bus, registry.thresholds())
+    overlay = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager(bus)
     slots = dm.get_slot_configs()
     dm.add_config(None, "Silnik", slots)
     dm.add_config(None, "Dynamika", slots)
     dm.set_active_config(None, 0)                # add_config makes the new one active
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry)
+    alerts = AlertsViewModel(overlay)
     d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
@@ -123,8 +123,7 @@ def test_left_right_do_nothing_on_the_plain_dash_and_there_is_no_view(dash):
 def test_corolla_coolant_over_its_limit_raises_an_alarm(dash):
     d, _, overlay, _, _ = dash
     d._bus.publish("sensor/coolant_temp", 114.0)
-    assert any(o["type"] == "CRITICAL_ALARM" and o.get("sensor_key") == "coolant_temp"
-               for o in overlay.get_active_overlays())
+    assert any(o.get("sensor_key") == "coolant_temp" for o in overlay.active())
 
 
 def test_menu_list_is_the_cars(dash):
@@ -153,7 +152,7 @@ def test_settings_list_has_no_sentinel(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "l.json"))
     reg = ChannelRegistry(car, poll_channels())
-    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, reg.thresholds()), DriverManager(bus),
+    d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, reg.thresholds()), DriverManager(bus),
                       registry=reg)
     rpm = next(c for c in d.limitChannels() if c["key"] == "rpm")
     assert rpm["warning"] is None and rpm["alarm"] is None

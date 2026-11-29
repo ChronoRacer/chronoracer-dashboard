@@ -1,7 +1,7 @@
 """Sensor alarms: which are active, the driver's OK, and bringing an
 acknowledged one back.
 
-Exposed to QML as the `alerts` context property. Fed by OverlayManager (sensor
+Exposed to QML as the `alerts` context property. Fed by SensorAlarms (sensor
 alarms, read every 42 ms by tick()). It knows nothing of the dash itself: the
 dash reaches it through consume_button, recall_warning, ...
 """
@@ -15,13 +15,9 @@ log = logging.getLogger(__name__)
 class AlertsViewModel(QObject):
     warningStatusChanged = Signal()
 
-    def __init__(self, bus, state_store, overlay_manager, registry):
+    def __init__(self, sensor_alarms):
         super().__init__()
-        self._bus = bus
-        self._state_store = state_store
-        self._overlay_manager = overlay_manager
-        # The channels this car has, their scales and limits.
-        self._registry = registry
+        self._sensor_alarms = sensor_alarms
 
         self._activeWarnings = []
         self._warningAcknowledged = False
@@ -62,20 +58,11 @@ class AlertsViewModel(QObject):
         return len(self._activeWarnings) > 0
 
     def check_warnings(self):
-        overlays = self._overlay_manager.get_active_overlays()
-        # Only CRITICAL_ALARM (sensor >= alarm threshold) triggers the alarm display.
-        # WARNING (sensor >= warning threshold only) is intentionally excluded.
+        # Every active alarm is a channel at or past its alarm threshold; the
+        # warning threshold raises none (it only colours the gauges).
         self._activeWarnings = [
-            {
-                "name":       o["display_name"],
-                "sensor_key": o.get("sensor_key", ""),
-                "value":      o["value"],
-                "alarm":      o["threshold"],
-                "over":       round(o["value"] - o["threshold"], 2),
-                "offline":    False,
-            }
-            for o in overlays
-            if o["type"] == "CRITICAL_ALARM" and o["value"] is not None
+            {"name": a["display_name"], "sensor_key": a["sensor_key"], "value": a["value"]}
+            for a in self._sensor_alarms.active()
         ]
         if not self._activeWarnings:
             self._warningAcknowledged = False
@@ -83,7 +70,7 @@ class AlertsViewModel(QObject):
         elif self._warningAcknowledged:
             # If any sensor key is active that wasn't part of the ACK set,
             # drop suppression so the bar slides back in for the new alarm.
-            current_keys = {w["sensor_key"] for w in self._activeWarnings if w["sensor_key"]}
+            current_keys = {w["sensor_key"] for w in self._activeWarnings}
             if current_keys - self._acknowledged_sensor_keys:
                 self._warningAcknowledged = False
                 self._acknowledged_sensor_keys.clear()
@@ -93,11 +80,10 @@ class AlertsViewModel(QObject):
     def acknowledge_warning(self):
         # Record exactly which sensor keys we're suppressing so new ones still alert
         self._acknowledged_sensor_keys = {
-            o.get("sensor_key", "") for o in self._overlay_manager.get_active_overlays()
-            if o.get("sensor_key")
+            a["sensor_key"] for a in self._sensor_alarms.active()
         }
         self._warningAcknowledged = True
-        self._overlay_manager.acknowledge_all_sensor_overlays()
+        self._sensor_alarms.acknowledge_all()
         self.warningStatusChanged.emit()
 
     def cycle_warnings(self):

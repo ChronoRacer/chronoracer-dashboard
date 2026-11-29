@@ -15,7 +15,7 @@ from backend.app.status import AppStatus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.dash.driver_manager import MAX_CONFIGS, DriverManager
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
@@ -31,12 +31,12 @@ def app(qapp, tmp_repo):
     car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[2]),
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = OverlayManager(bus, registry.thresholds())
+    overlay = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager(bus)
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry)
+    alerts = AlertsViewModel(overlay)
     d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,

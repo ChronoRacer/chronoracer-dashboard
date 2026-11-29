@@ -9,7 +9,7 @@ from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.dash.driver_manager import DriverManager
 from backend.dash.modules import CYCLE_ORDER
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
@@ -27,7 +27,7 @@ def dash(qapp, tmp_repo):
     clock = [1000.0]
     store = StateStore(bus, clock=lambda: clock[0])
     dm = DriverManager(bus)
-    d = DashViewModel(bus, store, OverlayManager(bus, registry.thresholds()), dm,
+    d = DashViewModel(bus, store, SensorAlarms(bus, registry.thresholds()), dm,
                       registry=registry)
     return d, dm, bus, clock
 
@@ -113,7 +113,7 @@ def test_saved_slots_the_registry_cannot_name_fall_back_to_module_one(qapp, tmp_
     bus = TelemetryBus()
     dm = DriverManager(bus)
     dm.add_config(None, "Stare", [{"module": 99, "config": {}}, {"module": "x"}, {}])
-    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, {}), dm)
+    d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, {}), dm)
     assert d.sectionModuleIds == [1, 1, 1]
     assert all(s["config"] == {} for s in d.slotConfigs)
 

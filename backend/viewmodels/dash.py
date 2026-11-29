@@ -24,7 +24,7 @@ from backend.channels.stale import sensor_stale_after
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.dash.driver_manager import DriverManager
 from backend.viewmodels.levels import LEVEL_NORMAL, LEVEL_SECTION, LEVEL_GAUGE_MENU
 import logging
@@ -95,7 +95,7 @@ class DashViewModel(QObject):
         self,
         bus: TelemetryBus,
         state_store: StateStore,
-        overlay_manager: OverlayManager,
+        sensor_alarms: SensorAlarms,
         driver_manager: DriverManager,
         registry=None,
         *,
@@ -114,7 +114,7 @@ class DashViewModel(QObject):
         # diagnostics (backend/channels/registry.py).
         self._registry = registry
         self._state_store = state_store
-        self._overlay_manager = overlay_manager
+        self._sensor_alarms = sensor_alarms
         self._driver_manager = driver_manager
         # Alarms live in AlertsViewModel (backend/viewmodels/alerts.py);
         # main() hands in what the dash needs of them.
@@ -242,7 +242,7 @@ class DashViewModel(QObject):
 
     # ---------- SENSOR PROFILES ----------
     def _on_limits_changed(self) -> None:
-        self._overlay_manager.update_profiles(self._registry.thresholds())
+        self._sensor_alarms.update_profiles(self._registry.thresholds())
         self.gaugeChannelsChanged.emit()
 
     @Slot("QVariantList", result="QVariantList")

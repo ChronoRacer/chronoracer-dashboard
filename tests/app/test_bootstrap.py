@@ -17,7 +17,7 @@ from backend.cars.profile import load_profile
 from backend.cars.selection import JsonCarSelection
 from backend.channels.registry import ChannelRegistry
 from backend.dash.driver_manager import DriverManager
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
@@ -48,10 +48,10 @@ def app(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = OverlayManager(bus, registry.thresholds())
+    overlay = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager(bus)
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry)
+    alerts = AlertsViewModel(overlay)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
@@ -186,7 +186,7 @@ def test_dash_writes_ui_settings_to_the_given_path(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = OverlayManager(bus, registry.thresholds())
+    overlay = SensorAlarms(bus, registry.thresholds())
     p = tmp_repo / "state" / "ui_settings.json"
     p.parent.mkdir()
     dash = DashViewModel(bus, StateStore(bus), overlay, DriverManager(path=str(tmp_repo / "state" / "driver_profiles.json")),

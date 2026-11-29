@@ -117,15 +117,15 @@ Item {
             delegate: Rectangle {
                 required property var modelData
                 width: 52; height: 18; radius: 9
-                color: modelData.type === "CRITICAL_ALARM" ? "#2a0505" : "#2a1800"
-                border.color: modelData.type === "CRITICAL_ALARM" ? "#E74C3C" : "#F39C12"
+                color: "#2a1800"
+                border.color: "#F39C12"
                 border.width: 1
 
                 Text {
                     anchors.centerIn: parent
                     text: modelData.name.length > 6
                           ? modelData.name.substring(0, 6) : modelData.name
-                    color: modelData.type === "CRITICAL_ALARM" ? "#E74C3C" : "#F39C12"
+                    color: "#F39C12"
                     font.pixelSize: 7; font.bold: true; font.letterSpacing: 0.5
                 }
             }
@@ -232,14 +232,10 @@ Item {
         z: 300
         clip: false
 
-        property bool _isAlarmBar: {
-            var w = notificationBar.w
-            return w && w.type === "CRITICAL_ALARM"
-        }
-        color: _isAlarmBar ? "#1a0505" : "#1a0d00"
+        color: "#1a0d00"
 
         // Subtle glow border
-        border.color: _isAlarmBar ? "#E74C3C" : "#F39C12"
+        border.color: "#F39C12"
         border.width: 1
 
         Behavior on y {
@@ -272,7 +268,7 @@ Item {
             // Icon dot
             Rectangle {
                 width: 8; height: 8; radius: 4
-                color: notificationBar._isAlarmBar ? "#E74C3C" : "#F39C12"
+                color: "#F39C12"
                 anchors.verticalCenter: parent.verticalCenter
                 SequentialAnimation on opacity {
                     running: alerts.isWarningActive; loops: Animation.Infinite
@@ -291,10 +287,9 @@ Item {
             Text {
                 text: {
                     if (!notificationBar.w) return ""
-                    if (notificationBar.w.offline) return "OFFLINE"
                     return notificationBar.w.value.toFixed(1)
                 }
-                color: notificationBar._isAlarmBar ? "#E74C3C" : "#F39C12"
+                color: "#F39C12"
                 font.pixelSize: 22; font.bold: true
                 font.family: "AspireSCBlackOblique-Regular"
                 anchors.verticalCenter: parent.verticalCenter

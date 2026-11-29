@@ -54,7 +54,7 @@ class ChannelRegistry:
     @staticmethod
     def _threshold(e: dict) -> dict:
         # One shape for every reader: the ETA code (label, direction)
-        # and OverlayManager (displayName, alarmDirection).
+        # and SensorAlarms (displayName, alarmDirection).
         return {"label": e["name"], "displayName": e["name"], "unit": e["unit"],
                 "min": e["min"], "max": e["max"], "direction": e["alarmDirection"],
                 "alarmDirection": e["alarmDirection"], **{f: e[f] for f in _FIELDS}}

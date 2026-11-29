@@ -104,7 +104,7 @@ def main(argv=None):
     from backend.cars.selection import JsonCarSelection
     from backend.channels.registry import ChannelRegistry
     from backend.dash.driver_manager import DriverManager
-    from backend.dash.overlay_manager import OverlayManager
+    from backend.dash.sensor_alarms import SensorAlarms
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.racebox_service import RaceBoxService
@@ -121,14 +121,14 @@ def main(argv=None):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(work / "car_limits.json"))
     owner = {k: "toyota_poll" for k in poll_channels()} | {k: "racebox" for k in RaceBoxService.channels(None)}
     registry = ChannelRegistry(car, set(owner), owner)
-    overlay = OverlayManager(bus, registry.thresholds())
+    overlay = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager(bus)
     for name, slots in LAYOUTS:
         dm.add_config(None, name, slots)
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    alerts = AlertsViewModel(bus, store, overlay, registry)
+    alerts = AlertsViewModel(overlay)
     operator_messages = OperatorMessagesViewModel(bus)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),

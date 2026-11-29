@@ -8,7 +8,7 @@ import config
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.dash.driver_manager import DriverManager
 from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.connectivity import ConnectivityViewModel
@@ -95,7 +95,7 @@ def run(argv):
     state_store = StateStore(bus)
 
     # Alarm thresholds arrive once the car's sources are known (registry below).
-    overlay_manager = OverlayManager(bus, {})
+    sensor_alarms = SensorAlarms(bus, {})
 
     # Everything the app writes while it runs goes to one directory
     # (backend/app/state_dir.py); files still loose in the root are moved there.
@@ -141,7 +141,7 @@ def run(argv):
     from backend.channels.registry import ChannelRegistry, migrate_sensor_profiles
     migrate_sensor_profiles(state_path(state_dir, "sensor_profiles.json"), car)   # once: driver edits → car_limits.json
     registry = ChannelRegistry(car, sources.available, sources.owner)
-    overlay_manager.update_profiles(registry.thresholds())
+    sensor_alarms.update_profiles(registry.thresholds())
 
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
@@ -178,11 +178,11 @@ def run(argv):
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
     # The car's own alarms.
-    alerts = AlertsViewModel(bus, state_store, overlay_manager, registry)
+    alerts = AlertsViewModel(sensor_alarms)
     # The operator's flags and messages (Kafka `event` → bus → here). OK or
     # Cancel answers the car's own alarm first, then hides these.
     operator_messages = OperatorMessagesViewModel(bus)
-    dash = DashViewModel(bus, state_store, overlay_manager, driver_manager,
+    dash = DashViewModel(bus, state_store, sensor_alarms, driver_manager,
                          registry=registry,
                          consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
                          recall_warning_pending=alerts.recall_warning_pending,

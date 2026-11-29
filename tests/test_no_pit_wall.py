@@ -132,11 +132,11 @@ def test_alerts_hold_sensor_alarms_only():
         assert name not in params, name
 
 
-def test_overlay_manager_raises_no_flags():
-    from backend.dash.overlay_manager import OverlayManager
+def test_sensor_alarms_raise_no_flags():
+    from backend.dash.sensor_alarms import SensorAlarms
     for name in ("push_flag", "cancel_flag", "cancel_top_flag", "acknowledge_flag", "get_top_flag",
                  "get_flag_event_log", "tick"):
-        assert not hasattr(OverlayManager, name), name
+        assert not hasattr(SensorAlarms, name), name
 
 
 def test_levels_have_no_takeover_rule():
