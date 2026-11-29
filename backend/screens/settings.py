@@ -9,6 +9,7 @@ lap or records a session):
                        gauges are edited (driver ruling 2026-10-07)
   ChannelLimitsScreen  warning/alarm thresholds per channel
   Tryb nocny           a switch on the Ustawienia menu itself (no sub-screen)
+  Serwer wyścigu       its own file: backend/screens/server_race.py
 
 Every change goes through a port (backend/app/ports.py), so the dash sees it
 exactly as before.

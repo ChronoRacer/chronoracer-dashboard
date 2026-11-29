@@ -20,8 +20,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from backend.app.ports import ServerRaceState  # noqa: E402
 from backend.screens import maps  # noqa: E402
 from backend.screens.factory import AppDeps, AppScreens  # noqa: E402
+from backend.screens.server_race import ServerRaceScreen  # noqa: E402
 from backend.menu.navigator import Navigator  # noqa: E402
 from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem,  # noqa: E402
                                    MenuScreen, Row, TextEntryScreen, ValueEditScreen, ValueField)
@@ -111,6 +113,21 @@ class _Sink:
     def progress(self, n, d, f, de): ...
 
 
+class _ServerRace:
+    """ServerRacePort with a fixed state; a start is refused when `refuse` says why."""
+
+    def __init__(self, state, refuse=""):
+        self.s, self.refuse = state, refuse
+
+    def state(self): return self.s
+    def refresh(self): ...
+    def plan(self): return ("r1124-1405", "szymon")
+
+    def start(self, race_id, driver_id):
+        self.s = ServerRaceState(known=True, race_id="deptest8", phase="applied", ready=True,
+                                 start_error=self.refuse)
+
+
 def _app(status=None, tracks=True):
     deps = AppDeps("corolla_hev", "Toyota Corolla 2.0 Hybrid 2023", _Dash(), status or _Status(),
                    _Sessions(), _Tracks() if tracks else type("E", (), {"list": lambda s: [], "get": lambda s, i: None})(),
@@ -182,6 +199,23 @@ def scenarios() -> dict:
         MenuItem("Układy zegarów", lambda: None, "7 układów"),
         MenuItem("Progi alarmów", lambda: None, "27 kanałów")]))
     out["menu_settings"] = snap(nav)
+
+    nav = Navigator(app.home())
+    nav.push(ServerRaceScreen(_ServerRace(ServerRaceState(known=True))))
+    out["server_race_none"] = snap(nav)
+    nav.handle("OK")
+    out["server_race_confirm"] = snap(nav)
+    nav = Navigator(app.home())
+    nav.push(ServerRaceScreen(_ServerRace(ServerRaceState(known=True, race_id="r1124-1405", phase="starting"))))
+    nav.handle("Down")
+    out["server_race_starting"] = snap(nav)
+    nav = Navigator(app.home())
+    nav.push(ServerRaceScreen(_ServerRace(ServerRaceState(known=True), refuse="Na serwerze trwa inny wyścig")))
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")
+    nav.tick(0.0)
+    out["server_race_refused"] = snap(nav)
 
     nav = Navigator(app.home())
     nav.push(_Table("Tory",

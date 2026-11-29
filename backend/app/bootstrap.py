@@ -198,14 +198,15 @@ def run(argv):
     # or records until the driver enters a mode.
     from backend.app.restart import ExecRestarter
     from backend.app.timing_bridge import TimingBridge
-    from backend.app.wiring import build_menu
+    from backend.app.wiring import build_menu, build_server_race
     from backend.menu.bridge import MenuBridge
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
     menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=driver_manager, registry=registry,
                         state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
-                        restarter=restarter, car_pinned=car_pinned, operator_messages=operator_messages)
+                        restarter=restarter, car_pinned=car_pinned, operator_messages=operator_messages,
+                        server_race=build_server_race(config, driver_manager))
     menu_bridge = MenuBridge(menu.navigator)
     timing_bridge = TimingBridge(bus)
     dash.set_editable(False)

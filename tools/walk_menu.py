@@ -403,7 +403,7 @@ def main(argv=None):
 
     def settings():
         home_tile(5)
-        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny")
+        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny, serwer wyścigu")
         select("Profil")
         press("OK")
         shot("profile", "profile kierowców")

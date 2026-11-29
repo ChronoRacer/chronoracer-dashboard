@@ -85,3 +85,29 @@ class StatusProvider(Protocol):
         """{"car": str, "gpsFix": bool, "gpsSats": int, "obd": bool, "alarm": str,
         "sources": {source type: delivering now}} — "obd": any of the car's own
         sources delivering; the GPS fields only while the GPS source delivers."""
+
+
+@dataclass(frozen=True)
+class ServerRaceState:
+    """The race on Chronoracer as the car last heard of it from Relay."""
+    busy: str = ""                     # "" | "status" | "start": a request is on its way
+    known: bool = False                # Relay has answered at least once
+    race_id: str = ""                  # the active race; "" = none
+    phase: str = ""                    # Relay's phase of it: starting, failed, applied, stopping, exporting, destroying
+    ready: bool = False                # applied and Core answers: the car's data has somewhere to go
+    error: str = ""                    # why the last status request failed, for the driver; "" = it did not
+    start_error: str = ""              # why the last start was not accepted; "" = it was, or none was asked
+    detail: str = ""                   # Relay's last error for the race
+
+
+class ServerRacePort(Protocol):
+    """Starting the race on Chronoracer from the car. Requests run in the
+    background; state() is how a screen learns what came of them."""
+
+    def state(self) -> ServerRaceState: ...
+    def refresh(self) -> None:
+        """Ask Relay for the status (nothing happens while a request is on its way)."""
+    def plan(self) -> tuple[str, str]:
+        """(race id, driver id) a start would send now."""
+    def start(self, race_id: str, driver_id: str) -> None:
+        """Ask Relay to start that race (nothing happens while a request is on its way)."""

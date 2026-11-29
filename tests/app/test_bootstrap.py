@@ -43,8 +43,7 @@ class NoRestart:
         self.calls += 1
 
 
-@pytest.fixture
-def app(qapp, tmp_repo):
+def _build(tmp_repo, **more):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
@@ -67,10 +66,16 @@ def app(qapp, tmp_repo):
                         channel_sources={"rpm": "toyota_poll", "gps_sats": "racebox"},
                         root=str(tmp_repo), cfg=cfg, recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),
-                        restarter=NoRestart(), media=NoMedia())
-    yield menu, drives, con, dash, alerts
-    menu.stop()
-    con.close()
+                        restarter=NoRestart(), media=NoMedia(), **more)
+    return menu, drives, con, dash, alerts
+
+
+@pytest.fixture
+def app(qapp, tmp_repo):
+    built = _build(tmp_repo)
+    yield built
+    built[0].stop()
+    built[2].close()
 
 
 def _drives(con):
@@ -194,3 +199,34 @@ def test_dash_writes_ui_settings_to_the_given_path(qapp, tmp_repo):
     dash.set_night(True)
     assert p.is_file() and not (tmp_repo / "ui_settings.json").exists()
     assert (tmp_repo / "state" / "driver_profiles.json").is_file()
+
+
+def _settings_line(nav, label):
+    for _ in range(5):
+        nav.handle("Right")
+    nav.handle("OK")                                  # Ustawienia
+    [item] = [i for i in nav.snapshot()["base"]["items"] if i["label"] == label]
+    return item
+
+
+def test_the_server_race_given_to_the_menu_is_the_one_ustawienia_opens(qapp, tmp_repo):
+    from backend.app.ports import ServerRaceState
+
+    class Race:
+        def state(self): return ServerRaceState(known=True, race_id="r1124-1405", phase="applied", ready=True)
+        def refresh(self): pass
+        def plan(self): return ("r1124-1406", "szymon")
+        def start(self, race_id, driver_id): pass
+
+    menu, _, con, _, _ = _build(tmp_repo, server_race=Race())
+    try:
+        assert _settings_line(menu.navigator, "Serwer wyścigu") == {
+            "label": "Serwer wyścigu", "detail": "r1124-1405 · gotowy, auto może wysyłać dane", "enabled": True}
+    finally:
+        menu.stop()
+        con.close()
+
+
+def test_a_menu_built_without_it_has_the_line_greyed_out(app):
+    menu = app[0]
+    assert _settings_line(menu.navigator, "Serwer wyścigu")["enabled"] is False

@@ -54,7 +54,31 @@ getent hosts google.com          # czy w ogóle jest internet
 ### 3. Serwer Chronoracera
 
 Adres `ingest.chronoracer.live` istnieje tylko wtedy, gdy infrastruktura Chronoracera jest postawiona.
-Postawienie trzeba uzgodnić z jej opiekunem. Przy każdym postawieniu adres IP jest inny.
+Przy każdym postawieniu adres IP jest inny. Postawić ją może operator z konsoli albo kierowca z auta.
+
+**Start z auta: Ustawienia › Serwer wyścigu.** Strona ma dwie linie:
+
+- **Uruchom wyścig**: pokazuje ID wyścigu (z daty i godziny, np. `r1124-1405`) i ID kierowcy (z nazwy
+  aktywnego profilu, np. `Miłosz` → `milosz`), pyta o potwierdzenie i wysyła start do Relay. Linia jest
+  wyszarzona, gdy na serwerze jest już wyścig albo gdy serwer jeszcze nie odpowiedział.
+- **Stan na serwerze**: `brak aktywnego wyścigu`, `startuje (kilka minut)`, `gotowy, auto może wysyłać
+  dane` albo powód błędu. OK na tej linii pyta serwer jeszcze raz; w trakcie startu strona pyta sama co
+  10 s.
+
+Start stawia w chmurze Kafkę, Core i Telemetrię i trwa kilka minut. Żeby zadziałał:
+
+- Pi ma internet (krok 2),
+- auto ma sekret Auth0: z `CAR_SA_KEY` (część jednorazowa) albo z `OKTA_CLIENT_SECRET` w `.env`; bez
+  niego linia w Ustawieniach jest wyszarzona z napisem „niedostępne”,
+- na serwerze nie ma innego wyścigu; jest tylko jeden naraz i strona pokaże, który trwa,
+- stała część Chronoracera jest wdrożona (Relay pod `relay.chronoracer.live`, obrazy maszyn); to
+  robi jej opiekun, raz.
+
+Z auta nie da się wyścigu zatrzymać. Zatrzymanie, czyli eksport danych i zwolnienie maszyn, robi operator
+(`chronoracer/curls/relay/cli.py`, pozycja „Graceful stop”); bez tego serwer zostaje włączony. Inny adres
+Relay: `RELAY_URL` w `.env`.
+
+Niezależnie od tego, kto postawił serwer, sprawdzenie z Pi:
 
 ```sh
 getent hosts ingest.chronoracer.live                            # pusto = Pi nie zna adresu

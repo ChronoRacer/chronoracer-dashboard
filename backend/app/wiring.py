@@ -7,6 +7,9 @@ Kept out of main() so the whole composition can be tested without a window
 or hardware (tests/test_main_wiring.py), and so main() reads as a list of
 what runs. Nothing here starts a mode or a session: the app starts on the
 main menu with the lap timer disarmed (driver ruling 2026-10-07).
+
+build_server_race() makes the one part of the menu that reaches outside the
+car: the start of the race on Chronoracer. Building it asks nobody.
 """
 import os
 from dataclasses import dataclass
@@ -22,6 +25,8 @@ from backend.sessions.manager import SessionManager
 from backend.sessions.contracts import SessionRecorder
 from backend.sessions.repository import SqliteSessionRepository
 from backend.menu.navigator import Navigator
+from backend.relay import server_race as relay_server_race
+from backend.relay.server_race import ServerRace
 from backend.timing.bus_sink import BusTimingSink
 from backend.gps.feed import GpsFeed
 from backend.timing.gate_timer import GateLapTimer
@@ -29,6 +34,13 @@ from backend.tracks.recorder import TrackRecorder
 from backend.tracks.repository import SqliteTrackRepository
 from backend.tracks.contracts import MediaMounts
 from backend.tracks.sources import RemovableMedia, UsbTrackSource
+
+def build_server_race(cfg, driver_manager) -> Optional[ServerRace]:
+    """Ustawienia › Serwer wyścigu as config.py describes it (backend/relay);
+    None when the car has no way to log in to Relay. The driver id of a
+    start is the profile active at that moment, not at app start."""
+    return relay_server_race.from_config(cfg, active_profile=lambda: driver_manager.active_driver)
+
 
 @dataclass
 class Menu:
@@ -52,7 +64,7 @@ def build_menu(*, bus, dash, alerts, driver_manager, registry, state_store,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
                 media: Optional[MediaMounts] = None, car_pinned: bool = False,
-                operator_messages=None) -> Menu:
+                operator_messages=None, server_race=None) -> Menu:
     gps = GpsFeed(bus)
     gps.start()
     timer = GateLapTimer(min_lap_s=float(cfg.get("GPS_MIN_LAP_TIME", 10.0)),
@@ -73,6 +85,7 @@ def build_menu(*, bus, dash, alerts, driver_manager, registry, state_store,
         layouts=DriverLayoutsPort(dash, driver_manager),
         limits=RegistryLimitsPort(registry),
         night=DashboardNightPort(dash),
+        server_race=server_race,
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),
     )
     screens = AppScreens(deps)

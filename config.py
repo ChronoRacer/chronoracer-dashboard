@@ -149,6 +149,13 @@ KAFKA_SECRET_RETRY_S   = 30.0
 # had readings. The Avro window caps a batch at 2 s regardless.
 KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
 
+# ── Starting the race from the car (Relay) ────────────────────────────────────
+# Ustawienia › Serwer wyścigu asks Relay to start the race on Chronoracer and
+# shows how far the server has got (backend/relay/; chronoracer/docs/component-relay.md).
+# The car logs in with the Auth0 application and secret it uses for Kafka,
+# whether or not the uplink is on.
+RELAY_URL              = os.environ.get("RELAY_URL", "https://relay.chronoracer.live")
+
 # ── Operator flags and messages (Kafka `event`) ───────────────────────────────
 # The way back: with the uplink on, the car also reads the operator's flags
 # and messages for the driver (backend/kafka/event_consumer.py; contract:

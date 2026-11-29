@@ -475,7 +475,8 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     assert page["kind"] == "menu" and page["title"] == "Ustawienia"
     assert [(i["label"], i["detail"], i["enabled"]) for i in page["items"]] == [
         ("Profil kierowcy", "Szymon", True), ("Układy zegarów", "3 układy", True),
-        ("Progi alarmów", "5 kanałów", True), ("Tryb nocny", "wyłączony", True)]
+        ("Progi alarmów", "5 kanałów", True), ("Tryb nocny", "wyłączony", True),
+        ("Serwer wyścigu", "niedostępne", False)]
     nav.handle("OK")                                         # Profil kierowcy
     nav.handle("Down")                                       # Ania
     nav.handle("OK")
@@ -492,7 +493,7 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     nav.handle("Cancel")
     page = _base(nav)
     assert page["index"] == 1
-    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", "wyłączony"]
+    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", "wyłączony", "niedostępne"]
 
 
 def test_night_mode_toggles_from_settings(app):
@@ -516,7 +517,7 @@ def test_settings_entries_without_a_port_are_off(app):
                    profiles=app.profiles, layouts=app.layouts)
     nav = Navigator(AppScreens(deps).home())
     open_tile(nav, "settings")
-    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False]
+    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False, False]
     nav.handle("Up")
     nav.handle("OK")
     assert _base(nav)["title"] == "Ustawienia" and _toast(nav) is None
