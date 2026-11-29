@@ -2,13 +2,12 @@
 Ustawienia — configuration done with the car stopped (nothing here times a
 lap or records a session):
 
-  SettingsScreen       the four entries, with what each holds now
+  SettingsScreen       the entries, with what each holds now
   ProfilesScreen       driver profiles: activate, delete, + new
   LayoutsScreen        the active driver's gauge layouts: edit, rename, delete, + new
   LayoutEditorScreen   one layout on the dash with editing on — the only place
                        gauges are edited (driver ruling 2026-10-07)
   ChannelLimitsScreen  warning/alarm thresholds per channel
-  MessagesScreen       a ready-made message to the pit wall
   Tryb nocny           a switch on the Ustawienia menu itself (no sub-screen)
 
 Every change goes through a port (backend/app/ports.py), so the dash sees it
@@ -18,8 +17,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Callable, Optional, Sequence
 
-from backend.app.ports import (ChannelLimit, DashPort, LayoutsPort, LimitsPort, MessagesPort, NightPort,
-                               ProfilesPort)
+from backend.app.ports import ChannelLimit, DashPort, LayoutsPort, LimitsPort, NightPort, ProfilesPort
 from backend.menu import formatting
 from backend.menu.screen import Screen
 from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem, MenuScreen, Row,
@@ -86,11 +84,6 @@ def layouts_entry(layouts: Optional[LayoutsPort], make_editor: Callable[[int, st
 def limits_entry(limits: Optional[LimitsPort]) -> SettingsEntry:
     return SettingsEntry("Progi alarmów", lambda: formatting.plural(len(limits.channels()), CHANNELS),
                          (lambda: ChannelLimitsScreen(limits)) if limits is not None else None)
-
-
-def messages_entry(messages: Optional[MessagesPort]) -> SettingsEntry:
-    return SettingsEntry("Wiadomość do boksu", lambda: "",
-                         (lambda: MessagesScreen(messages)) if messages is not None else None)
 
 
 def night_entry(night: Optional[NightPort]) -> SettingsEntry:
@@ -368,20 +361,3 @@ class ChannelLimitsScreen(ListScreen):
         if c is not None:
             self.nav.push(ValueEditScreen(c.label, threshold_fields(c),
                                           lambda values: self._limits.apply(c.key, values[0], values[1])))
-
-
-# ── pit-wall message ─────────────────────────────────────────────────────────
-class MessagesScreen(MenuScreen):
-    def __init__(self, messages: MessagesPort):
-        self._messages = messages
-        super().__init__("Wiadomość do boksu", [MenuItem(text, partial(self._send, text))
-                                                for text in messages.presets()])
-
-    def hint(self) -> str:
-        return "↑↓ wybierz · OK wyślij · ESC wróć"
-
-    def _send(self, text: str) -> None:
-        self._messages.send(text)
-        nav = self.nav
-        nav.pop()
-        nav.toast(f"Wysłano: {text}", "ok")

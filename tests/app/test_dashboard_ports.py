@@ -9,8 +9,8 @@ import pathlib
 
 import pytest
 
-from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPort, DriverLayoutsPort,
-                                        DriverProfilesPort, RegistryLimitsPort)
+from backend.app.dashboard_ports import (DashboardDashPort, DriverLayoutsPort, DriverProfilesPort,
+                                        RegistryLimitsPort)
 from backend.app.status import AppStatus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
@@ -36,9 +36,7 @@ def app(qapp, tmp_repo):
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: d.dashboardLevel,
-                             active_profile=lambda: d.activeProfileName)
+    alerts = AlertsViewModel(bus, store, overlay, registry)
     d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
@@ -118,15 +116,6 @@ def test_limits_port_writes_the_registry(app):
     assert (thr["warning"], thr["alarm"]) == (100.0, None)
     assert app["d"].thresholdFor("coolant_temp")["warning"] == 100.0
     assert port.apply("nope", 1.0, 2.0) == "Nieznany kanał"
-
-
-def test_messages_port_posts_without_touching_levels(app):
-    d, bus = app["d"], app["bus"]
-    sent = []
-    bus.subscribe("event/driver_message", lambda t, data: sent.append(data["message"]))
-    port = DashboardMessagesPort(app["alerts"])
-    port.send(port.presets()[0])
-    assert sent == ["Fuel low box soon"] and d.dashboardLevel == LEVEL_NORMAL
 
 
 def test_app_status():

@@ -128,9 +128,7 @@ def main(argv=None):
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    alerts = AlertsViewModel(bus, store, overlay, registry)
     operator_messages = OperatorMessagesViewModel(bus)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
@@ -405,7 +403,7 @@ def main(argv=None):
 
     def settings():
         home_tile(5)
-        shot("ustawienia", "Ustawienia: profil, układy, progi, wiadomość")
+        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny")
         select("Profil")
         press("OK")
         shot("profile", "profile kierowców")
@@ -431,11 +429,7 @@ def main(argv=None):
         select("Coolant")                         # channel labels come from the car profile (English)
         press("OK")
         shot("prog_edycja", "edycja progu: ←→ zmienia, OK zapisuje")
-        press("Cancel", "Cancel")
-        select("Wiadomość")
-        press("OK")
-        shot("wiadomosc", "wiadomość do boksu")
-        press("Cancel", "Cancel")
+        press("Cancel", "Cancel", "Cancel")
 
     publish_values()
     pump(300)

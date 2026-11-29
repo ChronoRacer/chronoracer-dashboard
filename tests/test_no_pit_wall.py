@@ -1,9 +1,11 @@
 """The pit-wall side of the dash is gone (rulings 2026-10-28): the one-sentence
 verdict and its chart history, the display_state mirror with the remote
 button, the ControlCenter, and the RaceInfo module with its race/stint
-timers. Chronoracer has no server→car channel; what stays is local, plus the
-flags/takeover/inbox the driver may still get one day. Nothing may bring
-the rest back quietly."""
+timers. What the driver gets from the operator comes over Kafka `event`
+(backend/kafka/event_consumer.py), so the older full-screen flag with its
+inbox and takeover went too, with the message to the pit wall that nobody
+received (ruling 2026-11-24). Nothing may bring any of it back quietly."""
+import dataclasses
 import importlib
 import inspect
 import pathlib
@@ -112,3 +114,54 @@ def test_no_race_info_context_property():
 def test_state_dir_lists_no_timer_files():
     from backend.app.state_dir import STATE_FILES
     assert "race_config.json" not in STATE_FILES and "timer_state.json" not in STATE_FILES
+
+
+# ── the old flag, its inbox and takeover; the message to the pit wall ────────
+@pytest.mark.parametrize("name", ["backend.dash.inbox", "backend.dash.ack_flash"])
+def test_inbox_and_ack_flash_do_not_exist(name):
+    _gone(name)
+
+
+def test_alerts_hold_sensor_alarms_only():
+    from backend.viewmodels.alerts import AlertsViewModel
+    for name in ("post_driver_message", "inbox", "inbox_mark_done", "clear_inbox", "takeoverState",
+                 "takeoverAckFlash", "activeFlagOverlay", "hasFlagOverlay", "acknowledge_flag"):
+        assert not hasattr(AlertsViewModel, name), name
+    params = inspect.signature(AlertsViewModel.__init__).parameters
+    for name in ("inbox_path", "active_profile", "dashboard_level"):
+        assert name not in params, name
+
+
+def test_overlay_manager_raises_no_flags():
+    from backend.dash.overlay_manager import OverlayManager
+    for name in ("push_flag", "cancel_flag", "cancel_top_flag", "acknowledge_flag", "get_top_flag",
+                 "get_flag_event_log", "tick"):
+        assert not hasattr(OverlayManager, name), name
+
+
+def test_levels_have_no_takeover_rule():
+    import backend.viewmodels.levels as levels
+    assert not hasattr(levels, "takeover_ok_consumes")
+
+
+def test_menu_has_no_message_to_the_pit_wall():
+    import backend.app.dashboard_ports as adapters
+    import backend.app.ports as ports
+    import backend.screens.settings as settings
+    from backend.screens.factory import AppDeps
+    assert not hasattr(ports, "MessagesPort")
+    assert not hasattr(adapters, "DashboardMessagesPort") and not hasattr(adapters, "MESSAGE_PRESETS")
+    assert not hasattr(settings, "MessagesScreen") and not hasattr(settings, "messages_entry")
+    assert "messages" not in {f.name for f in dataclasses.fields(AppDeps)}
+
+
+def test_dash_qml_has_no_old_flag_overlay():
+    text = (ROOT / "frontend" / "dash" / "DashView.qml").read_text()
+    for name in ("flagOverlay", "infoBar", "acknowledge_flag", "hasFlagOverlay"):
+        assert name not in text, name
+    assert "takeover" not in (ROOT / "frontend" / "common" / "Theme.qml").read_text().lower()
+
+
+def test_state_dir_lists_no_inbox():
+    from backend.app.state_dir import STATE_FILES
+    assert "inbox.json" not in STATE_FILES

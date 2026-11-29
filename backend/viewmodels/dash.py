@@ -2,10 +2,9 @@
 and layouts, channel limits, sensor values, fuel and night mode. The Wi-Fi
 and the Chronoracer link dots are ConnectivityViewModel's (connectivity.py).
 
-Exposed to QML as the `dash` context property. Alarms, flags, the takeover,
-and the inbox are AlertsViewModel's (backend/viewmodels/alerts.py);
-what the dash needs of them is handed in as callables, so view models never
-import each other.
+Exposed to QML as the `dash` context property. Alarms are AlertsViewModel's
+(backend/viewmodels/alerts.py); what the dash needs of them is handed in as
+callables, so view models never import each other.
 """
 import os
 import time
@@ -117,9 +116,8 @@ class DashViewModel(QObject):
         self._state_store = state_store
         self._overlay_manager = overlay_manager
         self._driver_manager = driver_manager
-        # Alarms, flags, the takeover and the inbox live in
-        # AlertsViewModel (backend/viewmodels/alerts.py); main() hands in what
-        # the dash needs of them.
+        # Alarms live in AlertsViewModel (backend/viewmodels/alerts.py);
+        # main() hands in what the dash needs of them.
         self._consume_button = consume_button
         self._recall_warning_pending = recall_warning_pending
         self._recall_warning = recall_warning
@@ -472,9 +470,9 @@ class DashViewModel(QObject):
     # ---------- BUTTON HANDLING ----------
     @Slot(str)
     def handle_button(self, button):
-        # Priority: an active alarm/flag/takeover consumes OK/Cancel and the
-        # press must NOT leak to the modules — so this runs before buttonPressed
-        # (AlertsViewModel.consume_button).
+        # Priority: an active alarm (and then an operator's message) consumes
+        # OK/Cancel and the press must NOT leak to the modules — so this runs
+        # before buttonPressed (bootstrap's button_takers).
         if self._consume_button(button):
             return
 

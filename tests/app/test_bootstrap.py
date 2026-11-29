@@ -51,9 +51,7 @@ def app(qapp, tmp_repo):
     overlay = OverlayManager(bus, registry.thresholds())
     dm = DriverManager(bus)
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    alerts = AlertsViewModel(bus, store, overlay, registry)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,

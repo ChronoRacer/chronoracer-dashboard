@@ -1,6 +1,6 @@
 """
 state/ — one directory for every file the app writes while it runs (driver
-profiles, limits, race config, timers, inbox...). Before 2026-10-20 they lay
+profiles, limits, the car choice...). Before 2026-10-20 they lay
 loose in the repo root; the first start after the change moves them.
 """
 import json
@@ -37,10 +37,10 @@ def test_never_overwrites_a_file_already_in_state(tmp_path):
 
 
 def test_is_idempotent(tmp_path):
-    (tmp_path / "inbox.json").write_text("[]")
+    (tmp_path / "ui_settings.json").write_text("{}")
     prepare_state_dir(str(tmp_path), "state")
     prepare_state_dir(str(tmp_path), "state")
-    assert (tmp_path / "state" / "inbox.json").read_text() == "[]"
+    assert (tmp_path / "state" / "ui_settings.json").read_text() == "{}"
 
 
 def test_absolute_state_dir_is_used_as_is(tmp_path):
@@ -51,4 +51,4 @@ def test_absolute_state_dir_is_used_as_is(tmp_path):
 
 def test_every_runtime_json_the_app_writes_is_listed():
     assert {"driver_profiles.json", "car_limits.json", "car_selection.json",
-            "ui_settings.json", "inbox.json", "sensor_profiles.json"} <= set(STATE_FILES)
+            "ui_settings.json", "sensor_profiles.json"} <= set(STATE_FILES)

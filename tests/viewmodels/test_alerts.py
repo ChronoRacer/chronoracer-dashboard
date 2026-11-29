@@ -31,22 +31,3 @@ def test_ack_pending_with_an_alarm(alerts):
 def test_a_plain_button_is_not_consumed(alerts):
     _, vm, _, _, _ = alerts
     assert vm.consume_button("OK") is False and vm.consume_button("Left") is False
-
-def test_expired_overlay_takeover_is_still_dismissed_by_ok(alerts):
-    _, vm, _, _, _ = alerts
-    vm._inbox.add_incoming("t1", "pit", "Box")       # inbox entry, no overlay (expired)
-    assert vm.hasFlagOverlay is False and vm.takeoverState["state"] == "pending"
-    assert vm.consume_button("OK") is True
-    assert vm.takeoverState["state"] == "acked"
-
-def test_inbox_file_path_can_be_given(qapp, tmp_repo):
-    bus = TelemetryBus()
-    car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
-    registry = ChannelRegistry(car, poll_channels())
-    p = tmp_repo / "state" / "inbox.json"
-    p.parent.mkdir()
-    vm = AlertsViewModel(bus, StateStore(bus), OverlayManager(bus, registry.thresholds()),
-                         registry, inbox_path=str(p))
-    vm._inbox.add_incoming("f1", "pit", "Box", ts=1.0)
-    assert p.is_file()
-    assert not (tmp_repo / "inbox.json").exists()

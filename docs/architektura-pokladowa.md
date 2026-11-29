@@ -156,7 +156,7 @@ frontend/
 Drzewo = zależności: komponent leży obok podfolderu z tym, z czego się składa; `common/`
 pojawia się na tym poziomie, na którym coś jest wspólne. Moduły QML (`qmldir`): `common`,
 `dash`, `menu`; części importowane katalogiem (`import "components"`).
-Kontekst QML: `dash` (zegary i sloty), `alerts` (alarmy, flagi, skrzynka), `gps` (pozycja,
+Kontekst QML: `dash` (zegary i sloty), `alerts` (alarmy czujników), `gps` (pozycja,
 okrążenia), `connectivity` (Wi-Fi i łącze z boksem,
 sonda w osobnym wątku), `menu` (stan menu, `backend/menu/bridge.py`), `timing` (pasek okrążeń,
 `backend/app/timing_bridge.py`), `operatorMessages` (flagi i komunikaty operatora,
@@ -259,7 +259,6 @@ Zawartość `state/` (`backend/app/state_dir.py`, `STATE_FILES`):
 | `car_limits.json` | progi ostrzeżeń i alarmów zmienione z ekranu (Ustawienia › Progi), nakładane na `cars/<auto>.json` | `backend/cars/profile.py` |
 | `car_selection.json` | auto wybrane w menu | `backend/cars/selection.py` |
 | `ui_settings.json` | ustawienia ekranu auta: tryb nocny (Ustawienia › Tryb nocny przyciemnia cały ekran) | `backend/dash/ui_settings.py` |
-| `inbox.json` | skrzynka flag i wiadomości dla kierowcy (dziś bez nadawcy, patrz ⑥) | `backend/dash/inbox.py` |
 | `sensor_profiles.json` | wycofany 2026-10-06; przy starcie migrowany raz do `car_limits.json` i przemianowany na `.migrated` | `backend/channels/registry.py` |
 
 Katalog wskazuje `STATE_DIR` w `config.py` (domyślnie `state/`, względem korzenia repo; może być
@@ -455,10 +454,11 @@ Podgląd ekranów bez Kafki: `tools/walk_menu.py OUT_DIR` (kroki `operator_*`). 
 ./venv/bin/python tools/send_operator_message.py clear all
 ```
 
-Starsze mechanizmy po stronie kierowcy zostały nietknięte i nadal nic ich nie zasila: pełnoekranowa
-flaga z potwierdzeniem (`OverlayManager.push_flag`, `PRIORITY_FLAG`), jej skrzynka
-(`backend/dash/inbox.py`), migotanie po OK (`ack_flash.py`) i ekran „Wiadomość do boksu"
-(`event/driver_message`, bez odbiorcy). Nowe komunikaty z nich nie korzystają.
+Starsze mechanizmy po stronie kierowcy usunięto 2026-11-24, bo nic ich nie zasilało ani nie odbierało:
+pełnoekranowa flaga z potwierdzeniem (`OverlayManager.push_flag`), jej skrzynka (`inbox.py`, plik
+`state/inbox.json` zostaje na urządzeniu nieczytany), migotanie po OK (`ack_flash.py`) i ekran
+„Wiadomość do boksu" (`event/driver_message`). Auto niczego do boksu nie wysyła poza pomiarami;
+pilnuje tego `tests/test_no_pit_wall.py`.
 
 ## Uruchamianie w aucie
 
@@ -522,7 +522,7 @@ Dane płyną: `data_sources/` → `data_bus/` → odbiorcy (`recording/`, `kafka
 | `backend/app/` | `bootstrap.py` (start), `wiring.py` (złożenie menu), porty do zegarów, `TimingBridge`, status menu, restart, logowanie, sonda Wi-Fi |
 | `backend/viewmodels/` | obiekty dla QML: `dash` (sloty, układy, profile), `alerts`, `gps`, `connectivity`, `operatorMessages` (flagi i komunikaty operatora) |
 | `backend/kafka/` | producent do Chronoracera: każdy odczyt z `sensor/*` ze znacznikiem czasu, batch per czujnik (okno ≤ 2 s) jako Avro `SensorBatch` na topic `data` publicznej Kafki (TLS + token Auth0, oba robi librdkafka). Klucz wiadomości = `kafka_id` kanału z `channels/definitions.py`. Włącznik `KAFKA_ENABLED`, kontrakt: `chronoracer/docs/component-kafka.md`. W drugą stronę `event_consumer.py`: czytnik topicu `event` (flagi i komunikaty operatora, `operator_message.py` dekoduje rekord) → `event/operator_command` na szynie; włącznik `KAFKA_EVENTS_ENABLED`. Oba startuje `uplink.py` |
-| `backend/dash/` | to, co widzi kierowca: overlaye, inbox, moduły slotów i reguły ich menu (`module_menu.py`), profile kierowców, czcionki, tryb nocny, flagi i komunikaty operatora (`operator_messages.py`: stos i reguły) |
+| `backend/dash/` | to, co widzi kierowca: overlaye alarmów (`overlay_manager.py`), moduły slotów i reguły ich menu (`module_menu.py`), profile kierowców, czcionki, tryb nocny, flagi i komunikaty operatora (`operator_messages.py`: stos i reguły) |
 
 Importy zawsze z prefiksem: `from backend.data_bus.telemetry_bus import TelemetryBus`.
 Pilnuje tego `tests/test_import_layout.py`.

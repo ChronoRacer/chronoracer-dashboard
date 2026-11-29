@@ -1,7 +1,7 @@
 """
 Ports: the narrow contracts through which the menu screens reach the parts
 of the app that predate them (the gauge dash and its driver profiles/layouts,
-the channel limits, the pit-wall messages). Screens depend on these
+the channel limits). Screens depend on these
 Protocols only; backend/app/dashboard_ports.py adapts the existing
 DashViewModel to them, and tests use small fakes.
 """
@@ -72,11 +72,6 @@ class ChannelLimit:
 class LimitsPort(Protocol):
     def channels(self) -> list[ChannelLimit]: ...
     def apply(self, key: str, warning: Optional[float], alarm: Optional[float]) -> Optional[str]: ...
-
-
-class MessagesPort(Protocol):
-    def presets(self) -> list[str]: ...
-    def send(self, text: str) -> None: ...
 
 
 class NightPort(Protocol):

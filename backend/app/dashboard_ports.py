@@ -1,8 +1,7 @@
 """
 Adapters from the menu's ports (backend/app/ports.py) to the parts of the
 app that predate the menu: DashViewModel (the gauge dash, its driver
-profiles and layouts), AlertsViewModel (alarms, the driver's messages) and the
-channel registry.
+profiles and layouts), AlertsViewModel (alarms) and the channel registry.
 
 They are thin on purpose: every change still goes through the same code the
 old screens used (DashViewModel slots, ChannelRegistry.set_limit), so the QML
@@ -13,9 +12,6 @@ from typing import Optional
 from backend.app.ports import ChannelLimit, LayoutInfo
 from backend.dash.driver_manager import MAX_CONFIGS
 from backend.dash.modules import module_by_id
-
-# The pit-wall messages the driver can send.
-MESSAGE_PRESETS = ("Fuel low box soon", "Box full", "Driver change", "Box for fuel", "Problem", "Update")
 
 
 class DashboardDashPort:
@@ -175,17 +171,3 @@ class DashboardNightPort:
 
     def set(self, on: bool) -> None:
         self._d.set_night(bool(on))
-
-
-class DashboardMessagesPort:
-    """MessagesPort: driver → pit-wall messages."""
-
-    def __init__(self, alerts, presets=MESSAGE_PRESETS):
-        self._a = alerts
-        self._presets = list(presets)
-
-    def presets(self) -> list[str]:
-        return list(self._presets)
-
-    def send(self, text: str) -> None:
-        self._a.post_driver_message(text)

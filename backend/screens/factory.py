@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, MessagesPort, NightPort, ProfilesPort,
+from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, NightPort, ProfilesPort,
                                StatusProvider)
 from backend.modes.base import Sessions
 from backend.modes.drive import DriveMode
@@ -20,7 +20,7 @@ from backend.screens.home import HomeScreen
 from backend.screens.modes import ModeScreen, RaceTrackPickScreen
 from backend.screens.sessions import SessionDetailScreen, SessionListScreen
 from backend.screens.settings import (LayoutEditorScreen, SettingsScreen, layouts_entry, limits_entry,
-                                      messages_entry, night_entry, profiles_entry)
+                                      night_entry, profiles_entry)
 from backend.screens.track_record import Finish, GateEditorScreen, TrackRecordScreen
 from backend.screens.tracks import TrackDetailScreen, TrackImportScreen, TrackListScreen
 from backend.menu.screen import Nav, Screen
@@ -58,7 +58,6 @@ class AppDeps:
     profiles: Optional[ProfilesPort] = None
     layouts: Optional[LayoutsPort] = None
     limits: Optional[LimitsPort] = None
-    messages: Optional[MessagesPort] = None
     night: Optional[NightPort] = None
     gate_length_m: float = 30.0                        # gates of a recorded track (config TRACK_GATE_LENGTH_M)
     clock: Callable[[], float] = field(default=time.time)
@@ -174,7 +173,7 @@ class AppScreens:
     def settings(self) -> Screen:
         d = self.d
         return SettingsScreen([profiles_entry(d.profiles), layouts_entry(d.layouts, self._layout_editor),
-                               limits_entry(d.limits), messages_entry(d.messages), night_entry(d.night)])
+                               limits_entry(d.limits), night_entry(d.night)])
 
     def _layout_editor(self, index: int, name: str) -> Screen:
         return LayoutEditorScreen(self.d.dash, index, name)

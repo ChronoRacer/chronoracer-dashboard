@@ -74,7 +74,7 @@ CAR_SELECTION_PATH     = "car_selection.json"
 
 # ── Where files live ──────────────────────────────────────────────────────────
 # Shipped configuration people edit (in git): config/ and cars/. Everything
-# the app writes while running (driver profiles, limits, inbox —
+# the app writes while running (driver profiles, limits —
 # backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
 # in git. Relative paths are taken from the repo root.
 CONFIG_DIR             = "config"

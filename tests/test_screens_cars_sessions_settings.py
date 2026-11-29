@@ -201,17 +201,6 @@ class Limits:
         return None
 
 
-class Messages:
-    def __init__(self):
-        self.sent = []
-
-    def presets(self):
-        return ["Fuel low box soon", "Box full", "Problem"]
-
-    def send(self, text):
-        self.sent.append(text)
-
-
 # ── data ─────────────────────────────────────────────────────────────────────
 COOLANT = ChannelLimit("coolant_temp", "Temp. płynu", "°C", 105.0, 113.0, 40.0, 130.0, "high")
 OIL = ChannelLimit("oil_pressure", "Ciśnienie oleju", "bar", 1.5, 1.0, 0.0, 8.0, "low")
@@ -258,12 +247,12 @@ def app(tmp_path):
         layouts=Layouts([LayoutInfo("Wyścig", ("Prędkość", "Obroty", "Okrążenia")),
                          LayoutInfo("Silnik", ("Temp. płynu", "Olej", "Napięcie")),
                          LayoutInfo("Opony", ("Opony", "Mapa", "Paliwo"))], active=1),
-        limits=Limits([COOLANT, OIL, FUEL, VOLTAGE, INTAKE]), messages=Messages(), cars=_catalog(tmp_path),
+        limits=Limits([COOLANT, OIL, FUEL, VOLTAGE, INTAKE]), cars=_catalog(tmp_path),
         night=Night())
     deps = AppDeps("corolla_hev", COROLLA, a.dash, a.status, None, None, None, None, None,
                    session_repo=a.sessions, cars=a.cars, car_selection=a.selection,
                    restarter=a.restarter, profiles=a.profiles, layouts=a.layouts, limits=a.limits,
-                   messages=a.messages, night=a.night)
+                   night=a.night)
     a.nav = Navigator(AppScreens(deps).home())
     return a
 
@@ -287,7 +276,7 @@ def open_tile(nav, tile):
 
 
 def open_setting(nav, entry):
-    """Ustawienia › entry (0 profiles, 1 layouts, 2 thresholds, 3 message)."""
+    """Ustawienia › entry (0 profiles, 1 layouts, 2 thresholds)."""
     open_tile(nav, "settings")
     for _ in range(entry):
         nav.handle("Down")
@@ -486,7 +475,7 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     assert page["kind"] == "menu" and page["title"] == "Ustawienia"
     assert [(i["label"], i["detail"], i["enabled"]) for i in page["items"]] == [
         ("Profil kierowcy", "Szymon", True), ("Układy zegarów", "3 układy", True),
-        ("Progi alarmów", "5 kanałów", True), ("Wiadomość do boksu", "", True), ("Tryb nocny", "wyłączony", True)]
+        ("Progi alarmów", "5 kanałów", True), ("Tryb nocny", "wyłączony", True)]
     nav.handle("OK")                                         # Profil kierowcy
     nav.handle("Down")                                       # Ania
     nav.handle("OK")
@@ -503,22 +492,22 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     nav.handle("Cancel")
     page = _base(nav)
     assert page["index"] == 1
-    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", "", "wyłączony"]
+    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", "wyłączony"]
 
 
 def test_night_mode_toggles_from_settings(app):
     nav = app.nav
     open_tile(nav, "settings")
-    for _ in range(4):
+    for _ in range(3):
         nav.handle("Down")                                   # Tryb nocny
-    assert _base(nav)["items"][4] == {"label": "Tryb nocny", "detail": "wyłączony", "enabled": True}
+    assert _base(nav)["items"][3] == {"label": "Tryb nocny", "detail": "wyłączony", "enabled": True}
     nav.handle("OK")
     assert app.night.on is True
     page = _base(nav)
-    assert page["title"] == "Ustawienia" and page["index"] == 4   # a switch, not a sub-screen
-    assert page["items"][4]["detail"] == "włączony"
+    assert page["title"] == "Ustawienia" and page["index"] == 3   # a switch, not a sub-screen
+    assert page["items"][3]["detail"] == "włączony"
     nav.handle("OK")
-    assert app.night.on is False and _base(nav)["items"][4]["detail"] == "wyłączony"
+    assert app.night.on is False and _base(nav)["items"][3]["detail"] == "wyłączony"
 
 
 def test_settings_entries_without_a_port_are_off(app):
@@ -527,7 +516,7 @@ def test_settings_entries_without_a_port_are_off(app):
                    profiles=app.profiles, layouts=app.layouts)
     nav = Navigator(AppScreens(deps).home())
     open_tile(nav, "settings")
-    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False, False]
+    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False]
     nav.handle("Up")
     nav.handle("OK")
     assert _base(nav)["title"] == "Ustawienia" and _toast(nav) is None
@@ -913,19 +902,6 @@ def test_a_stored_threshold_beyond_the_scale_steps_from_where_it_is(app):
     assert _base(app.nav)["fields"][0]["value"] == "2,5"
     app.nav.handle("Left")
     assert _base(app.nav)["fields"][0]["value"] == "2,4"      # one step, not a jump to the scale's end
-
-
-# ── Ustawienia › Wiadomość do boksu ──────────────────────────────────────────
-def test_send_a_pit_message(app):
-    nav = app.nav
-    open_setting(nav, 3)
-    page = _base(nav)
-    assert page["kind"] == "menu" and page["title"] == "Wiadomość do boksu"
-    assert [i["label"] for i in page["items"]] == ["Fuel low box soon", "Box full", "Problem"]
-    nav.handle("Down")
-    nav.handle("OK")
-    assert app.messages.sent == ["Box full"]
-    assert _base(nav)["title"] == "Ustawienia" and _toast(nav) == {"text": "Wysłano: Box full", "level": "ok"}
 
 
 def test_an_uncertain_lap_is_noted_and_never_the_best(app):

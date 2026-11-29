@@ -177,15 +177,8 @@ def run(argv):
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
-    # Alarms, flags, the takeover and the inbox. Built before the
-    # dash it reads from: its lambdas only run from DashViewModel methods or its
-    # own timer, i.e. once `dash` exists and the event loop runs. The None guards
-    # cover a timer tick that lands between the constructors.
-    dash = None
-    alerts = AlertsViewModel(bus, state_store, overlay_manager, registry,
-                             dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
-                             active_profile=lambda: dash.activeProfileName if dash is not None else "",
-                             inbox_path=state_path(state_dir, "inbox.json"))
+    # The car's own alarms.
+    alerts = AlertsViewModel(bus, state_store, overlay_manager, registry)
     # The operator's flags and messages (Kafka `event` → bus → here). OK or
     # Cancel answers the car's own alarm first, then hides these.
     operator_messages = OperatorMessagesViewModel(bus)

@@ -33,9 +33,7 @@ def wired(qapp, tmp_repo):
     dm.add_config(None, "Dynamika", slots)
     dm.set_active_config(None, 0)                # add_config makes the new one active
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: d.dashboardLevel,
-                             active_profile=lambda: d.activeProfileName)
+    alerts = AlertsViewModel(bus, store, overlay, registry)
     d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,

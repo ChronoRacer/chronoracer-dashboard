@@ -49,9 +49,7 @@ def win(qapp, tmp_repo):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
     overlay, store, dm = OverlayManager(bus, registry.thresholds()), StateStore(bus), DriverManager(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    alerts = AlertsViewModel(bus, store, overlay, registry)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,

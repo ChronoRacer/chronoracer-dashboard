@@ -180,8 +180,7 @@ def scenarios() -> dict:
     nav.push(MenuScreen("Ustawienia", [
         MenuItem("Profil kierowcy", lambda: None, "Test"),
         MenuItem("Układy zegarów", lambda: None, "7 układów"),
-        MenuItem("Progi alarmów", lambda: None, "27 kanałów"),
-        MenuItem("Wiadomość do boksu", lambda: None, "")]))
+        MenuItem("Progi alarmów", lambda: None, "27 kanałów")]))
     out["menu_settings"] = snap(nav)
 
     nav = Navigator(app.home())

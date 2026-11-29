@@ -32,9 +32,7 @@ def app(qapp, tmp_repo):
     registry = ChannelRegistry(car, poll_channels())
     overlay = OverlayManager(bus, registry.thresholds())
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    alerts = AlertsViewModel(bus, store, overlay, registry)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()
     dash = DashViewModel(bus, store, overlay, DriverManager(bus), registry=registry,

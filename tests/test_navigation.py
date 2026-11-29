@@ -2,7 +2,6 @@ from backend.dash.module_menu import (gauge_menu_should_close,
                                       menu_action, menu_first_level, MENU_ACTIONS,
                                       module_menu_available,
                                       MENU_LEVEL_STYLE, MENU_LEVEL_POSITION, MENU_LEVEL_CHANNEL)
-from backend.viewmodels.levels import takeover_ok_consumes
 
 
 # ── The three-level module menu (USER RULING 2026-09-08) ────────────────────
@@ -153,51 +152,6 @@ def test_no_other_button_ever_closes_the_menu():
         for level in (STYLE, POSITION, CHANNEL):
             assert gauge_menu_should_close(btn, level, STYLE, True) is False
             assert gauge_menu_should_close(btn, level, POSITION, False) is False
-
-
-# ── takeover_ok_consumes (Task 9 fix round 2) ────────────────────────────────
-# Plain ints standing in for the LEVEL_* constants (backend/viewmodels/levels.py;
-# kept decoupled from the view models — this module must stay importable/testable without Qt). NORMAL=1,
-# SECTION=2, GAUGE_MENU=3; the rest are legacy-overlay levels (Settings=25,
-# sensor list=5, driver profile=26, driver messages=27, GPS map=28) — a
-# driver in ANY of these already has a real, visible thing under their
-# cursor, and the (now-above-Takeover, per fix round 1's z-order fix) legacy
-# overlay ones can't even see the takeover to know why their press vanished.
-_NORMAL, _SECTION, _GAUGE_MENU = 1, 2, 3
-_BLOCKING_LEVELS = (_SECTION, _GAUGE_MENU, 5, 25, 26, 27, 28)
-
-
-def test_takeover_ok_consumes_at_normal_when_pending():
-    assert takeover_ok_consumes(_NORMAL, False, True, _BLOCKING_LEVELS) is True
-
-
-def test_takeover_ok_consumes_false_when_not_pending():
-    assert takeover_ok_consumes(_NORMAL, False, False, _BLOCKING_LEVELS) is False
-
-
-def test_takeover_ok_consumes_false_in_settings_overlay():
-    assert takeover_ok_consumes(25, False, True, _BLOCKING_LEVELS) is False
-
-
-def test_takeover_ok_consumes_false_in_gauge_menu():
-    assert takeover_ok_consumes(_GAUGE_MENU, False, True, _BLOCKING_LEVELS) is False
-
-
-def test_takeover_ok_consumes_false_in_section():
-    assert takeover_ok_consumes(_SECTION, False, True, _BLOCKING_LEVELS) is False
-
-
-def test_takeover_ok_consumes_false_for_every_legacy_overlay_level():
-    for level in (5, 25, 26, 27, 28):
-        assert takeover_ok_consumes(level, False, True, _BLOCKING_LEVELS) is False
-
-
-def test_takeover_ok_consumes_false_when_flag_overlay_already_active():
-    # Belt-and-suspenders: main.handle_button's own hasFlagOverlay branch
-    # already consumes OK/Cancel and returns before reaching this fallback,
-    # but the pure function shouldn't independently claim NORMAL+pending as
-    # consumable while a flag overlay is still up either.
-    assert takeover_ok_consumes(_NORMAL, True, True, _BLOCKING_LEVELS) is False
 
 
 # ── Replaying a real sequence of presses ───────────────────────────────────

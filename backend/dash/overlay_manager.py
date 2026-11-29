@@ -1,20 +1,12 @@
 """
-OverlayManager — unified overlay priority system.
+OverlayManager — the sensor alarms on the driver's screen.
 
 Priority (topmost first):
   PRIORITY_CRITICAL (3) — sensor value >= alarm threshold    → auto-managed
   PRIORITY_WARNING  (2) — sensor value >= warning threshold  → auto-managed
-  PRIORITY_FLAG     (1) — race flag dispatched by admin      → 30 s auto-dismiss
-  PRIORITY_INFO     (0) — informational                      → future use
 
-Rules
-  • Alarms always render above flags (enforced via priority + z-order in QML).
-  • FLAG overlays use a single-flag policy: pushing a new flag cancels any
-    existing flag first (so only one flag is ever active).
-  • Driver ACK or 30 s auto-dismiss removes a flag.
-  • Admin can cancel/replace a flag instantly at any time.
-  • `tick()` must be called periodically (e.g. from the Qt 42 ms timer) to
-    expire timed overlays without blocking callers.
+An overlay appears when a channel crosses its threshold and goes when the
+value has come back past it (with hysteresis) or the driver acknowledges it.
 """
 
 import threading
@@ -27,11 +19,7 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 # ── Priority constants ─────────────────────────────────────────────────────────
 PRIORITY_CRITICAL = 3
 PRIORITY_WARNING  = 2
-PRIORITY_FLAG     = 1
-PRIORITY_INFO     = 0
 
-FLAG_AUTO_DISMISS_SECS   = 30.0
-_EVENT_LOG_MAX           = 100
 # How far below a threshold the value must fall before the alarm/warning clears.
 # Prevents rapid on/off flickering when a sensor sits right at the threshold.
 _ALARM_HYSTERESIS_PCT    = 0.02   # 2 % of the threshold value
@@ -39,8 +27,6 @@ _ALARM_HYSTERESIS_PCT    = 0.02   # 2 % of the threshold value
 _TYPE_NAME = {
     PRIORITY_CRITICAL: "CRITICAL_ALARM",
     PRIORITY_WARNING:  "WARNING",
-    PRIORITY_FLAG:     "FLAG",
-    PRIORITY_INFO:     "INFO",
 }
 
 
@@ -52,7 +38,6 @@ class OverlayManager:
         self._lock        = threading.RLock()
         self._profiles    = sensor_profiles
         self._overlays: dict[str, dict] = {}   # id → overlay dict
-        self._event_log:  list[dict]    = []   # newest-first, capped at _EVENT_LOG_MAX
 
         bus.subscribe_prefix("sensor/", self._on_sensor)
 
@@ -160,129 +145,16 @@ class OverlayManager:
         for oid in ids:
             del self._overlays[oid]
 
-    # ── Flag management (admin-dispatched) ────────────────────────────────────
-
-    def push_flag(
-        self,
-        flag_type: str,
-        message:   str  = "",
-        source:    str  = "admin",
-        metadata:  dict | None = None,
-    ) -> str:
-        """
-        Push a FLAG overlay.  Any existing FLAG is cancelled first
-        (single-flag policy).  Returns the new overlay id.
-        """
-        with self._lock:
-            self._cancel_all_flags(reason="replaced")
-            oid = str(uuid.uuid4())
-            now = time.time()
-            self._overlays[oid] = {
-                "id":           oid,
-                "type":         "FLAG",
-                "priority":     PRIORITY_FLAG,
-                "message":      message,
-                "flag_type":    flag_type,
-                "sensor_key":   None,
-                "display_name": flag_type.upper(),
-                "value":        None,
-                "threshold":    None,
-                "created_ts":   now,
-                "expires_at":   now + FLAG_AUTO_DISMISS_SECS,
-                "ack_required": True,
-                "ack_state":    "pending",
-                "source":       source,
-                "metadata":     metadata or {},
-            }
-            self._log_event("raised", flag_type, message, source, oid)
-            return oid
-
-    def cancel_top_flag(self) -> None:
-        """Cancel the current active FLAG (admin action)."""
-        with self._lock:
-            top = self._find_top_flag()
-            if top:
-                self._log_event(
-                    "cancelled",
-                    top.get("flag_type", ""),
-                    top.get("message", ""),
-                    "admin",
-                    top["id"],
-                )
-                del self._overlays[top["id"]]
-
-    def cancel_flag(self, overlay_id: str) -> None:
-        """Cancel a specific FLAG overlay by id."""
-        with self._lock:
-            o = self._overlays.get(overlay_id)
-            if o and o["type"] == "FLAG":
-                self._log_event(
-                    "cancelled",
-                    o.get("flag_type", ""),
-                    o.get("message", ""),
-                    "admin",
-                    overlay_id,
-                )
-                del self._overlays[overlay_id]
-
-    def acknowledge_flag(self, overlay_id: str) -> None:
-        """Driver ACK of a flag overlay — removes it immediately."""
-        with self._lock:
-            o = self._overlays.get(overlay_id)
-            if o and o["type"] == "FLAG":
-                self._log_event(
-                    "acked",
-                    o.get("flag_type", ""),
-                    o.get("message", ""),
-                    "driver",
-                    overlay_id,
-                )
-                del self._overlays[overlay_id]
+    # ── The driver's OK ───────────────────────────────────────────────────────
 
     def acknowledge_all_sensor_overlays(self) -> None:
-        """Dismiss all CRITICAL/WARNING sensor overlays (not flags)."""
+        """Dismiss all CRITICAL/WARNING sensor overlays."""
         with self._lock:
             ids = [
                 oid for oid, o in self._overlays.items()
                 if o["type"] in ("CRITICAL_ALARM", "WARNING")
             ]
             for oid in ids:
-                del self._overlays[oid]
-
-    def _cancel_all_flags(self, reason: str = "replaced") -> None:
-        ids = [oid for oid, o in self._overlays.items() if o["type"] == "FLAG"]
-        for oid in ids:
-            o = self._overlays[oid]
-            self._log_event(reason, o.get("flag_type", ""), o.get("message", ""), "system", oid)
-            del self._overlays[oid]
-
-    def _find_top_flag(self) -> dict | None:
-        flags = [o for o in self._overlays.values() if o["type"] == "FLAG"]
-        return max(flags, key=lambda o: o["created_ts"]) if flags else None
-
-    # ── Tick / expiry ─────────────────────────────────────────────────────────
-
-    def tick(self) -> None:
-        """
-        Expire timed overlays whose expires_at has passed.
-        Call this from the Qt main-thread timer (e.g. every 42 ms via update_data).
-        Never blocks; side-effect only inside the lock.
-        """
-        now = time.time()
-        with self._lock:
-            expired = [
-                oid for oid, o in self._overlays.items()
-                if o.get("expires_at") is not None and now >= o["expires_at"]
-            ]
-            for oid in expired:
-                o = self._overlays[oid]
-                self._log_event(
-                    "expired",
-                    o.get("flag_type", ""),
-                    o.get("message", ""),
-                    "system",
-                    oid,
-                )
                 del self._overlays[oid]
 
     # ── Queries ───────────────────────────────────────────────────────────────
@@ -303,16 +175,6 @@ class OverlayManager:
                 )
             ]
 
-    def get_top_flag(self) -> dict | None:
-        """The current active FLAG overlay, or None."""
-        with self._lock:
-            return dict(self._find_top_flag()) if self._find_top_flag() else None
-
-    def get_flag_event_log(self) -> list[dict]:
-        """Event log (newest first, max _EVENT_LOG_MAX)."""
-        with self._lock:
-            return list(self._event_log)
-
     def has_sensor_alarms(self) -> bool:
         """True if any CRITICAL/WARNING sensor overlay is active."""
         with self._lock:
@@ -320,28 +182,6 @@ class OverlayManager:
                 o["type"] in ("CRITICAL_ALARM", "WARNING")
                 for o in self._overlays.values()
             )
-
-    # ── Event log ─────────────────────────────────────────────────────────────
-
-    def _log_event(
-        self,
-        event:      str,
-        flag_type:  str,
-        message:    str,
-        source:     str,
-        overlay_id: str,
-    ) -> None:
-        entry = {
-            "event":      event,
-            "flag_type":  flag_type,
-            "message":    message,
-            "source":     source,
-            "overlay_id": overlay_id,
-            "ts":         time.time(),
-        }
-        self._event_log.insert(0, entry)
-        if len(self._event_log) > _EVENT_LOG_MAX:
-            self._event_log = self._event_log[:_EVENT_LOG_MAX]
 
     # ── Backward-compat shims (used by existing Dashboard code) ───────────────
 

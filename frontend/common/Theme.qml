@@ -18,24 +18,6 @@ QtObject {
     readonly property color track:    Qt.rgba(232/255, 237/255, 242/255, 0.13)
     readonly property color fillCalm: Qt.rgba(232/255, 237/255, 242/255, 0.62)
     readonly property color driftCalm: Qt.rgba(232/255, 237/255, 242/255, 0.5)
-    // ── Takeover.qml (R31) — the mockup's plan-mandated colour literals
-    // that aren't already a Theme token (carried item 6): the day flash's
-    // near-white field, the night field/frame/footer, and the five race
-    // flag field colours (red/alarm reuses `redline`, fresh/green-ack
-    // reuses `fresh`). Dim (kicker/foot) variants sit alongside their solid
-    // counterpart so Takeover.qml never inlines an rgba() literal either.
-    readonly property color takeoverFlash: "#FFF3DC"
-    readonly property color takeoverNightField: "#150E02"
-    readonly property color takeoverNightFoot: "#7A5A22"
-    readonly property color takeoverDayDim: Qt.rgba(10/255, 14/255, 20/255, 0.62)
-    readonly property color takeoverAckText: "#04140B"
-    readonly property color takeoverAckDim: Qt.rgba(6/255, 20/255, 12/255, 0.6)
-    readonly property color flagYellow: "#FFD700"
-    readonly property color flagGreen: "#1A6B35"
-    readonly property color flagBlue: "#1A4A80"
-    readonly property color flagCheckered: "#111111"
-    readonly property color flagTextLight: "#FFFFFF"
-    readonly property color flagTextDim: Qt.rgba(1, 1, 1, 0.7)
     readonly property string fontDigits: "Saira Condensed"; readonly property string fontDigitsBold: "Saira Condensed SemiBold"
     readonly property string fontText: "Saira";              readonly property string fontTextMedium: "Saira Medium"
     readonly property int strip: 44; readonly property int rail: 22; readonly property int slotW: 416; readonly property int slotH: 334
