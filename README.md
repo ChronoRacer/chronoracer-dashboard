@@ -46,6 +46,19 @@ Restart całości (pętla startowa + aplikacja, z nowym `.env` i kodem): `./rest
 
 Podgląd ekranów bez auta: `./venv/bin/python tools/walk_menu.py OUT_DIR`.
 
+Testy mutacyjne (czy testy zauważą zmianę w kodzie `backend/`; ustawienia w `setup.cfg`, kopia robocza
+w gitignorowanym `mutants/`):
+
+```sh
+./venv/bin/mutmut run                               # całość trwa około godziny; przerwany przebieg wznawia się
+./venv/bin/mutmut run "backend.timing.gate_timer*"  # jeden moduł
+./venv/bin/mutmut results                           # mutanty, których żaden test nie złapał
+./venv/bin/mutmut show <nazwa mutanta>              # co dokładnie zostało zmienione
+```
+
+Na macOS przed `mutmut run` trzeba ustawić `OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES`, inaczej procesy
+potomne z Qt kończą się błędem.
+
 ## Struktura
 
 | katalog | co |

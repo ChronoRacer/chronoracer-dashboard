@@ -16,3 +16,5 @@ cryptography==46.0.3
 pytest==9.1.1
 # linter (ruff check .)
 ruff==0.17.3
+# mutation testing (mutmut run; settings in setup.cfg)
+mutmut==3.8.1

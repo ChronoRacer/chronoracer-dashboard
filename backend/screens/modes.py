@@ -7,6 +7,7 @@ switch the layout (↑↓, layout keys, digits 1–8), acknowledge an alarm, fla
 or pit message (OK/ESC while one is up), and ask to end the mode (ESC with
 nothing to acknowledge, or +). No gauge editing, no settings, no tracks.
 """
+from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
 from typing import Callable, Optional, Protocol
 
 from backend.app.ports import DashPort

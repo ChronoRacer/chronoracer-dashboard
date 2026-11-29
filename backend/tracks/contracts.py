@@ -9,6 +9,7 @@ pendrive's files, the GPS-fed recorder) so nothing above has to import them.
   MediaMounts      which removable media are mounted (RemovableMedia)
   TraceRecorder    records the line a car drives (TrackRecorder)
 """
+from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
 from typing import Optional, Protocol
 
 from backend.tracks.model import RecordedTrace, Track, TrackInfo

@@ -53,3 +53,6 @@ core.*
 
 # Brainstorm mockups of the superpowers plugin (session scratch)
 .superpowers/
+
+# Mutation testing work directory (mutmut run)
+mutants/
