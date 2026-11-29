@@ -83,6 +83,24 @@ def test_gps_frames_follow_the_racebox_contract():
     assert all(d == 3.0 for t, d in got if t == "sensor/gps_fix_quality")
 
 
+def test_a_late_gps_frame_is_the_next_point_of_the_drive_not_a_jump():
+    """The thread starved for five seconds: the next frame is still 40 ms of
+    driving after the last one, in its time and in its place. Placed by the
+    wall clock instead, the car would jump 16 m in a 40 ms frame and the lap
+    timer would measure laps that never happened that fast."""
+    import math
+    from backend.data_sources.sim.service import CIRCLE_PERIOD_S, CIRCLE_RADIUS_M
+    _, clock, svc, got = make(gps_hz=25)
+    run(clock, svc, 1.0)
+    clock.t += 5.0
+    svc.tick()
+    a, b = [d for t, d in got if t == "event/gps_sample"][-2:]
+    assert b["itow_ms"] - a["itow_ms"] == 40
+    north = (b["lat"] - a["lat"]) * 111_320
+    east = (b["lon"] - a["lon"]) * 111_320 * math.cos(math.radians(a["lat"]))
+    assert math.hypot(north, east) == pytest.approx(2 * math.pi * CIRCLE_RADIUS_M / CIRCLE_PERIOD_S / 25, rel=0.05)
+
+
 def test_start_publishes_obd_status_and_runs_a_thread():
     bus = TelemetryBus()
     got = []

@@ -79,6 +79,7 @@ class SimService:
         self._started = clock()
         self._next_sensor = self._next_gps = self._started
         self._itow_ms = 0
+        self._gps_frames = 0
         self._running = False
         self._thread: Optional[threading.Thread] = None
 
@@ -113,7 +114,7 @@ class SimService:
             self._publish_sensors()
             self._next_sensor = self._advance(self._next_sensor, 1.0 / self.sensor_hz, now)
         if now >= self._next_gps:
-            self._publish_gps(now)
+            self._publish_gps()
             self._next_gps = self._advance(self._next_gps, 1.0 / self.gps_hz, now)
 
     @staticmethod
@@ -125,9 +126,15 @@ class SimService:
         for key, walk in self._walks.items():
             self._bus.publish(f"sensor/{key}", float(walk.next()))
 
-    def _publish_gps(self, now: float) -> None:
+    def _publish_gps(self) -> None:
+        # A frame is the next 1/gps_hz of the drive, as from the RaceBox, and the
+        # car's place on the circle follows that time, not the wall clock. A frame
+        # that comes late (the thread was starved) is then still the next point
+        # of the same drive: the lap timer sees a car that drove, not one that
+        # jumped ahead while its clock stood still.
         self._itow_ms = (self._itow_ms + round(1000.0 / self.gps_hz)) % WEEK_MS
-        angle = 2 * math.pi * ((now - self._started) % CIRCLE_PERIOD_S) / CIRCLE_PERIOD_S
+        self._gps_frames += 1
+        angle = 2 * math.pi * ((self._gps_frames / self.gps_hz) % CIRCLE_PERIOD_S) / CIRCLE_PERIOD_S
         north, east = CIRCLE_RADIUS_M * math.cos(angle), CIRCLE_RADIUS_M * math.sin(angle)
         lat = ORIGIN[0] + north / _M_PER_DEG_LAT
         lon = ORIGIN[1] + east / (_M_PER_DEG_LAT * math.cos(math.radians(ORIGIN[0])))
