@@ -77,7 +77,7 @@ def test_recorder_keeps_only_fixed_samples_and_real_steps():
     rec.on_sample(sample(50.0, 0, 0.20, fix=False))   # fix lost
     assert rec.point_count == 2
     assert rec.distance_m == pytest.approx(1.0, abs=0.01)
-    assert xy_of(rec.last_point) == pytest.approx((1.0, 0.0), abs=0.01)
+    assert xy_of(rec.snapshot()[-1]) == pytest.approx((1.0, 0.0), abs=0.01)
     trace = rec.stop()
     assert trace.times == (0.04, 0.16)
     assert trace.length_m() == pytest.approx(1.0, abs=0.01)
@@ -103,7 +103,7 @@ def test_start_begins_a_new_recording():
     for i in range(5):
         rec.on_sample(sample(i * 2.0, 0, i * 0.04))
     rec.start()
-    assert rec.point_count == 0 and rec.distance_m == 0.0 and rec.last_point is None
+    assert rec.point_count == 0 and rec.distance_m == 0.0 and rec.snapshot() == []
 
 
 def test_recorder_drops_gps_jumps_and_time_going_back():
@@ -147,7 +147,8 @@ def test_snapshot_is_thinned_for_the_live_map():
         rec.on_sample(sample(i * 1.0, 0, i * 0.04))
     snap = rec.snapshot(max_points=400)
     assert len(snap) == 400
-    assert snap[0] == rec.stop().points[0] and snap[-1] == rec.last_point
+    points = rec.stop().points
+    assert snap[0] == points[0] and snap[-1] == points[-1]
     assert len(rec.snapshot(max_points=5000)) == 1000
 
 
@@ -163,7 +164,7 @@ def test_samples_from_another_thread():
     t.start()
     while t.is_alive():                                # the GUI reads while the GPS thread writes
         rec.snapshot()
-        _ = (rec.point_count, rec.distance_m, rec.last_point)
+        _ = (rec.point_count, rec.distance_m)
     t.join()
     assert rec.stop().length_m() == pytest.approx(2999.0, abs=0.5)
 

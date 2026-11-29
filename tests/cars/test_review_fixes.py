@@ -22,7 +22,8 @@ def _car(tmp_path, limits=None):
 def test_limit_with_one_field_keeps_the_other(tmp_path):
     reg = ChannelRegistry(_car(tmp_path), poll_channels())
     reg.set_limit("coolant_temp", {"warning": 100.0})
-    assert (reg.threshold("coolant_temp")["warning"], reg.threshold("coolant_temp")["alarm"]) == (100.0, 113)
+    thr = reg.thresholds()["coolant_temp"]
+    assert (thr["warning"], thr["alarm"]) == (100.0, 113)
 
 
 # Important 3 — a malformed car_limits.json never stops the dash

@@ -14,7 +14,7 @@ from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.levels import LEVEL_SECTION
+from backend.viewmodels.levels import LEVEL_GAUGE_MENU, LEVEL_SECTION
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
@@ -148,11 +148,46 @@ def test_unknown_saved_channel_is_listed_as_missing_not_dropped(dash):
     assert (e["key"], e["name"], e["available"]) == ("obd_map", "obd_map", False)
 
 
-def test_settings_list_has_no_sentinel(qapp, tmp_repo):
-    bus = TelemetryBus()
+def test_settings_list_has_no_sentinel(tmp_repo):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "l.json"))
     reg = ChannelRegistry(car, poll_channels())
-    d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, reg.thresholds()), DriverManager(bus),
-                      registry=reg)
-    rpm = next(c for c in d.limitChannels() if c["key"] == "rpm")
+    rpm = next(c for c in reg.entries() if c["key"] == "rpm")
     assert rpm["warning"] is None and rpm["alarm"] is None
+
+
+# ── a module's menu in the layout editor ────────────────────────────────────
+
+def _select_slot(d, section, module):
+    d._slotConfigs[section] = {"module": module, "config": {}}
+    d._dashboardLevel = LEVEL_SECTION
+    d.selectedSection = section
+
+
+def test_ok_on_a_slot_opens_the_menu_of_a_module_with_channels(dash):
+    d = dash[0]
+    _select_slot(d, 0, 1)                                   # Nadzór
+    d.handle_button("OK")
+    assert d.dashboardLevel == LEVEL_GAUGE_MENU and d.gaugeMenuActive == [True, False, False]
+
+
+@pytest.mark.parametrize("module", [6, 8])                  # Opony, Mapa
+def test_ok_on_a_slot_with_nothing_to_choose_opens_nothing(dash, module):
+    d = dash[0]
+    _select_slot(d, 0, module)
+    d.handle_button("OK")
+    assert d.dashboardLevel == LEVEL_SECTION and d.gaugeMenuActive == [False, False, False]
+
+
+@pytest.mark.parametrize("button, closes", [("OK", True), ("Cancel", True), ("Up", False),
+                                            ("Down", False), ("Left", False), ("Right", False)])
+def test_only_ok_and_cancel_close_a_module_menu(dash, button, closes):
+    d = dash[0]
+    _select_slot(d, 1, 3)                                   # Dwa kanały
+    d.handle_button("OK")
+    seen = []
+    d.buttonPressed.connect(seen.append)
+    d.handle_button(button)
+    assert seen == [button]                                 # the module gets every press
+    assert d.gaugeMenuActive[1] is (not closes)
+    assert d.dashboardLevel == (LEVEL_SECTION if closes else LEVEL_GAUGE_MENU)
+

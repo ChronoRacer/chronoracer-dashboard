@@ -32,11 +32,6 @@ ModuleBase {
     // Gauge radius
     readonly property real _r: Math.min(width, height) * 0.30
 
-    // ── Fuel (animated at root level so Canvas can read it) ────────────────
-    property real  _fuelAnim:  dash.fuelMain
-    Behavior on _fuelAnim { NumberAnimation { duration: 800; easing.type: Easing.OutCubic } }
-    property color _fuelColor: _fuelAnim > 25 ? "#29ABE2" : _fuelAnim > 10 ? "#F39C12" : "#E74C3C"
-
     // ── Init ───────────────────────────────────────────────────────────────
     Component.onCompleted: _buildList()
 
@@ -197,44 +192,12 @@ ModuleBase {
                 ctx.lineTo(cx + (tickBase + tickGap + tLen) * cosA, cy + (tickBase + tickGap + tLen) * sinA)
                 ctx.stroke()
             }
-
-            // ── Fuel arc: fills the 25° gap at the bottom ─────────────────
-            // Gap runs from arcEnd (77.5°) clockwise to arcStart (102.5°)
-            var gapStartRad = ((root._arcStart + root._arcSweep) % 360) * D  // 77.5°
-            var gapEndRad   = root._arcStart * D                               // 102.5°
-            var gapSpanRad  = 25 * D
-
-            // Track
-            ctx.beginPath()
-            ctx.arc(cx, cy, r, gapStartRad, gapEndRad, false)
-            ctx.strokeStyle = "#0d1724"
-            ctx.lineWidth   = r * 0.060
-            ctx.lineCap     = "round"
-            ctx.stroke()
-
-            // Fill
-            var fuelFrac = root._fuelAnim / 100.0
-            if (fuelFrac > 0.02) {
-                var fc  = root._fuelColor
-                var fcR = Math.round(fc.r * 255)
-                var fcG = Math.round(fc.g * 255)
-                var fcB = Math.round(fc.b * 255)
-                var fuelFillEnd = gapStartRad + fuelFrac * gapSpanRad
-                ctx.beginPath()
-                ctx.arc(cx, cy, r, gapStartRad, fuelFillEnd, false)
-                ctx.strokeStyle = "rgba(" + fcR + "," + fcG + "," + fcB + ",0.90)"
-                ctx.lineWidth   = r * 0.042
-                ctx.lineCap     = "round"
-                ctx.stroke()
-            }
         }
 
         Connections {
             target: root
             function on_AnimValChanged()  { gaugeCanvas.requestPaint() }
             function on_ArcColorChanged() { gaugeCanvas.requestPaint() }
-            function on_FuelAnimChanged() { gaugeCanvas.requestPaint() }
-            function on_FuelColorChanged() { gaugeCanvas.requestPaint() }
         }
     }
 
@@ -278,19 +241,6 @@ ModuleBase {
             font.pixelSize:     root._r * 0.105
             font.letterSpacing: 1
         }
-    }
-
-    // Fuel % label — sits just above the gap
-    Text {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter:   parent.verticalCenter
-        anchors.verticalCenterOffset: root._r * 0.72
-        text:  "⛽  " + root._fuelAnim.toFixed(0) + "%"
-        color: root._fuelColor
-        font.pixelSize: root._r * 0.09
-        font.bold: true
-        opacity: 0.80
-        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
     // The sensor picker (ChannelPicker.qml): the list is this car's channels.

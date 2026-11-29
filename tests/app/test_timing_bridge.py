@@ -21,7 +21,7 @@ def test_race_strip_state_through_a_lap(qapp):
     t = TimingBridge(bus, clock=clock)
     bus.publish("event/timing_reset", {"track": "Tor Poznań", "sectors": 3})
     _pump()
-    assert t.armed and t.trackName == "Tor Poznań" and t.sectorCount == 3 and t.lap == 0
+    assert t.armed and t.lap == 0
     assert t.lapTimeText == "—" and [s["state"] for s in t.sectors] == ["pending"] * 3
     bus.publish("event/lap_started", {"lap_num": 1, "t": 0.0})
     _pump()
@@ -59,7 +59,7 @@ def test_events_from_another_thread_arrive_on_the_gui_thread(qapp):
     th.join()
     assert not t.armed                               # not applied on the GPS thread…
     _pump()
-    assert t.armed and t.sectorCount == 2            # …but once the GUI loop runs
+    assert t.armed and len(t.sectors) == 2           # …but once the GUI loop runs
     t.stop()
 
 

@@ -61,11 +61,6 @@ def test_menu_bridge_has_no_mirror():
     assert "mirror" not in inspect.signature(MenuBridge.__init__).parameters
 
 
-def test_module_menu_builds_no_mirror_payload():
-    import backend.dash.module_menu as mm
-    assert not hasattr(mm, "menu_payload")
-
-
 def test_qml_modules_report_nothing():
     for qml in (ROOT / "frontend" / "dash").rglob("*.qml"):
         text = qml.read_text()

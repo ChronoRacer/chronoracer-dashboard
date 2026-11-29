@@ -340,15 +340,15 @@ def _page(nav, page: dict) -> dict:
 
 
 TIMING = {
-    "race": {"armed": True, "trackName": "Tor Poznań", "lap": 5, "sectorCount": 3, "lapTimeText": "1:03.4",
+    "race": {"armed": True, "lap": 5, "lapTimeText": "1:03.4",
              "lastLapText": "1:42.31", "bestLapText": "1:41.88", "deltaText": "−0.42", "newBest": False,
              "sectors": [{"label": "S1", "time": "31.24", "state": "done"},
                          {"label": "S2", "time": "40.00", "state": "current"},
                          {"label": "S3", "time": "31.07", "state": "previous"}]},
-    "race_waiting": {"armed": True, "trackName": "Tor Poznań", "lap": 0, "sectorCount": 3, "lapTimeText": "—",
+    "race_waiting": {"armed": True, "lap": 0, "lapTimeText": "—",
                      "lastLapText": "—", "bestLapText": "—", "deltaText": "—", "newBest": False,
                      "sectors": [{"label": f"S{i}", "time": "—", "state": "pending"} for i in (1, 2, 3)]},
-    "race_new_best": {"armed": True, "trackName": "Tor Poznań", "lap": 6, "sectorCount": 5, "lapTimeText": "0:04.1",
+    "race_new_best": {"armed": True, "lap": 6, "lapTimeText": "0:04.1",
                       "lastLapText": "1:41.02", "bestLapText": "1:41.02", "deltaText": "—", "newBest": True,
                       "sectors": [{"label": "S1", "time": "20.11", "state": "current"}]
                       + [{"label": f"S{i}", "time": "20.00", "state": "previous"} for i in (2, 3, 4, 5)]},

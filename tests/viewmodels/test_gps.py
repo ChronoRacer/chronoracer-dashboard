@@ -16,12 +16,15 @@ def test_position_from_the_bus(qapp):
     assert (vm.currentLat, vm.currentLon) == (52.1, 21.0)
 
 
-def test_lap_completed_updates_the_lap_display(qapp):
+def test_fix_from_the_bus(qapp):
     bus = TelemetryBus()
     vm = GpsViewModel(bus)
-    bus.publish("event/lap_completed", {"lap_num": 1, "lap_time": 61.0, "best_lap_time": 61.0})
+    assert vm.gpsFix is False
+    bus.publish("event/gps_fix", {"fix": True, "quality": 2, "sats": 9, "hdop": 0.9})
     _pump(qapp)
-    assert (vm.lapCount, vm.lastLapTime, vm.bestLapTime) == (1, 61.0, 61.0)
-    assert vm.gpsLapTimes[0]["lap_num"] == 1
+    assert vm.gpsFix is True
+    bus.publish("event/gps_fix", {"fix": False, "quality": 0, "sats": 3, "hdop": 9.9})
+    _pump(qapp)
+    assert vm.gpsFix is False
 
 

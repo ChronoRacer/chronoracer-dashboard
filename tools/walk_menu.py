@@ -40,7 +40,7 @@ LAYOUTS = [
                                                      "battery_voltage", "hv_battery_soc"]}}]),
     ("Wyścig", [{"module": 2, "config": {"sensorKey": "speed"}},
                 {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_l"]}},
-                {"module": 2, "config": {"sensorKey": "coolant_temp", "style": 2}}]),
+                {"module": 2, "config": {"sensorKey": "coolant_temp"}}]),
     # The "Default" layout most profiles in the car have: one gauge, race info, four gauges.
     ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 2, "config": {"sensorKey": "speed"}},
                   {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_l"]}}]),

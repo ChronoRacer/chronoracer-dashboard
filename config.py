@@ -40,10 +40,8 @@ DASH_SCREEN_INDEX = 0
 DASH_WINDOWED     = os.environ.get("DASH_WINDOWED", "0") == "1"
 
 # ── Lap timing from GPS (RaceBox) ─────────────────────────────────────────────
-GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossing triggers
 GPS_MIN_LAP_TIME       = 10.0   # seconds — shorter crossings ignored
 GPS_CROSSING_COOLDOWN  = 15.0   # seconds between re-triggers of same line
-GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 
 # ── RaceBox Mini GPS (BLE) ────────────────────────────────────────────────────
 # The car's GPS: RaceBox Mini's own u-blox GNSS over Bluetooth LE (25 Hz),
@@ -69,11 +67,9 @@ TRACK_GATE_LENGTH_M    = 30.0
 CAR_SELECTION_PATH     = "car_selection.json"
 
 # ── Where files live ──────────────────────────────────────────────────────────
-# Shipped configuration people edit (in git): config/ and cars/. Everything
-# the app writes while running (driver profiles, limits —
-# backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
-# in git. Relative paths are taken from the repo root.
-CONFIG_DIR             = "config"
+# Shipped configuration people edit (in git): cars/. The app's state files
+# (driver profiles, limits — backend/app/state_dir.py STATE_FILES): STATE_DIR,
+# device state, not in git. Relative paths are taken from the repo root.
 STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
 # ── Inputs, UI, local recording ───────────────────────────────────────────────

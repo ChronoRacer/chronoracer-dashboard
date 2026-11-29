@@ -23,8 +23,6 @@ Rectangle {
 
     property bool _animating: false
 
-    function currentSource() { return main.source.toString() }
-
     function load(src, id) {
         moduleId = id
         main.source = src

@@ -107,8 +107,7 @@ def _render_window(args, state, width, height):
         return Property(kind, lambda self: timing_state.get(name), constant=True)
 
     FakeTiming = type("FakeTiming", (QObject,), {
-        "armed": _prop("armed", bool), "trackName": _prop("trackName", str), "lap": _prop("lap", int),
-        "sectorCount": _prop("sectorCount", int), "lapTimeText": _prop("lapTimeText", str),
+        "armed": _prop("armed", bool), "lap": _prop("lap", int), "lapTimeText": _prop("lapTimeText", str),
         "lastLapText": _prop("lastLapText", str), "bestLapText": _prop("bestLapText", str),
         "deltaText": _prop("deltaText", str), "newBest": _prop("newBest", bool),
         "sectors": _prop("sectors", "QVariantList")})

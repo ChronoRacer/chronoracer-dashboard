@@ -112,9 +112,8 @@ def test_limits_port_writes_the_registry(app):
     assert (coolant.warning, coolant.alarm, coolant.direction) == (105, 113, "high")
     assert port.apply("coolant_temp", 110.0, 108.0) == "Ostrzeżenie musi być niżej niż alarm"
     assert port.apply("coolant_temp", 100.0, None) is None
-    thr = app["registry"].threshold("coolant_temp")
+    thr = app["registry"].thresholds()["coolant_temp"]
     assert (thr["warning"], thr["alarm"]) == (100.0, None)
-    assert app["d"].thresholdFor("coolant_temp")["warning"] == 100.0
     assert port.apply("nope", 1.0, 2.0) == "Nieznany kanał"
 
 

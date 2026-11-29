@@ -38,8 +38,8 @@ _BACKUP_SUFFIX_V3 = ".pre-v3"
 PROFILE_VERSION = 3
 
 _DEFAULT_SLOTS = [
-    {"module": 1, "config": {"sensorKey": "coolant_temp", "style": 1}},   # left = coolant gauge (OBD)
-    {"module": 2, "config": {"sensorKey": "speed", "style": 1}},        # centre = speed
+    {"module": 1, "config": {"sensorKey": "coolant_temp"}},       # left = coolant gauge (OBD)
+    {"module": 2, "config": {"sensorKey": "speed"}},              # centre = speed
     {"module": 4, "config": {"sensors": [                         # right = 4 OBD dials
         "rpm", "throttle", "coolant_temp", "intake_temp"]}},
 ]
@@ -67,17 +67,15 @@ _LEGACY_INDEX_KEYS = ["oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl
 
 
 def _migrate_v1_to_v2(data: dict) -> dict:
-    """Remap legacy module indices (0-8) to the new module ids, carrying
-    a per-slot `style` and turning numeric sensor indices into sensor keys."""
+    """Remap legacy module indices (0-8) to the new module ids and turn
+    numeric sensor indices into sensor keys."""
     from backend.dash.modules import migrate_legacy_slot
     idx_to_key = dict(enumerate(_LEGACY_INDEX_KEYS))
     for profile in data.get("profiles", {}).values():
         for cfg in profile.get("configs", []):
             for slot in cfg.get("slots", []):
-                new_id, style = migrate_legacy_slot(slot.get("module", 0))
-                slot["module"] = new_id
+                slot["module"] = migrate_legacy_slot(slot.get("module", 0))
                 conf = slot.setdefault("config", {})
-                conf.setdefault("style", style)
                 if isinstance(conf.get("sensors"), list):
                     conf["sensors"] = [idx_to_key[s] if isinstance(s, int) else s
                                         for s in conf["sensors"]
@@ -117,10 +115,6 @@ class DriverManager:
         self._lock = threading.RLock()
         self._migrated_in_memory = False
         self._data = self._load()
-
-    def load_version(self) -> int:
-        with self._lock:
-            return self._data.get("version", 1)
 
     # ── persistence ───────────────────────────────────────────────────────────
 
@@ -304,7 +298,7 @@ class DriverManager:
 
     def save_slot_configs(self, driver: Optional[str], slots: list) -> None:
         """Overwrite slots in the active config. Slots are stored as given (no
-        key filtering), so any per-slot `style` value passes straight through."""
+        key filtering)."""
         with self._lock:
             slots = copy.deepcopy(slots)
             name = driver or self._data.get("activeProfile", "Default")

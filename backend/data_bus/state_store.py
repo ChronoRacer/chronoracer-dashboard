@@ -54,10 +54,6 @@ class StateStore:
         with self._lock:
             return dict(self._sensor_values)
 
-    def get_sensor_value(self, key: str, default: float = 0.0) -> float:
-        with self._lock:
-            return self._sensor_values.get(key, default)
-
     def get_sensor_timestamps(self) -> dict[str, float]:
         """key -> monotonic time of its last reading (see the module docstring)."""
         with self._lock:
@@ -67,6 +63,3 @@ class StateStore:
         with self._lock:
             return dict(self._session)
 
-    def set_session_field(self, key: str, value: Any) -> None:
-        with self._lock:
-            self._session[key] = value

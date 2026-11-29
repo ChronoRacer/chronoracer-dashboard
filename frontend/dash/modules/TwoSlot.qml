@@ -50,12 +50,6 @@ ModuleBase {
         if (_keyB === "" && sensorProfiles.length > 1) _keyB = sensorProfiles[1].key
     }
 
-    function _profFor(key) {
-        for (var i = 0; i < sensorProfiles.length; i++)
-            if (sensorProfiles[i].key === key) return sensorProfiles[i]
-        return sensorProfiles.length > 0 ? sensorProfiles[0] : null
-    }
-
     // ── Layout ────────────────────────────────────────────────────────────────
     Column {
         anchors.fill: parent

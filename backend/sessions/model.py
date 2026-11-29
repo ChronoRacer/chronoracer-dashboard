@@ -2,8 +2,6 @@
 from dataclasses import dataclass
 from typing import Iterable, Optional
 
-KINDS = ("drive", "race")
-
 
 @dataclass(frozen=True)
 class SessionInfo:

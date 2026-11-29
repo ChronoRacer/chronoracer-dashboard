@@ -1,5 +1,5 @@
 """The driver dash: navigation, slots and their module menus, driver profiles
-and layouts, channel limits, sensor values, fuel and night mode. The Wi-Fi
+and layouts, channel limits, sensor values and night mode. The Wi-Fi
 and the Chronoracer link dots are ConnectivityViewModel's (connectivity.py).
 
 Exposed to QML as the `dash` context property. Alarms are AlertsViewModel's
@@ -9,16 +9,10 @@ callables, so view models never import each other.
 import os
 import time
 
-from PySide6.QtCore import (QObject, Property, Signal, Slot,
-                            QTimer, QMetaObject, Qt)
+from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer
 
-from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_position_count,
+from backend.dash.modules import (MODULES, CYCLE_ORDER, module_by_id, module_has_menu,
                                   registry_for_qml)
-from backend.dash.module_menu import (gauge_menu_should_close,
-                                      module_menu_available, MENU_LEVEL_POSITION)
-# Aliased: the DashViewModel slot below is also called menu_action (QML calls
-# it by that name), and the alias keeps the two visibly distinct.
-from backend.dash.module_menu import menu_action as menu_action_rule
 from backend.dash.ui_settings import UI_SETTINGS_FILE, load_ui_settings, save_ui_settings
 from backend.channels.stale import sensor_stale_after
 
@@ -77,16 +71,12 @@ class DashViewModel(QObject):
       GAUGE_MENU => module main menu open
     """
     valuesChanged = Signal()
-    fuelChanged = Signal()
-    sensorProfilesChanged = Signal()
     gaugeChannelsChanged = Signal()
     selectionChanged = Signal()
     gaugeMenuActiveChanged = Signal()
-    gaugeAdjustingChanged = Signal()
     levelChanged = Signal()
     buttonPressed = Signal(str)
     activeProfileChanged = Signal()
-    driverProfilesChanged = Signal()
     slotConfigsChanged = Signal()
     configsChanged = Signal()
     nightChanged = Signal()
@@ -127,7 +117,7 @@ class DashViewModel(QObject):
         self._dashboardLevel = 1
         self._selectedSection = -1
         # The three slots: module id and the module's own configuration
-        # (channels, style). The one copy; modules report theirs with
+        # (its channels). The one copy; modules report theirs with
         # set_slot_config() and read it back from slotConfigs.
         self._slotConfigs: list = _normalize_slots(driver_manager.get_slot_configs())
         # Per slot, the last configuration each module reported there: an
@@ -140,22 +130,6 @@ class DashViewModel(QObject):
         self._editable = True
 
         self._gaugeMenuActive = [False, False, False]
-        self._gaugeAdjusting = [False, False, False]
-        # Where the open module menu currently is (backend.dash.module_menu'
-        # MENU_LEVEL_*): 1 style, 2 position, 3 channel. The level lives in
-        # QML (the module owns its own cursor/lists) and is mirrored here by
-        # set_gauge_menu_level() on every level change, because Python still
-        # owns the one decision that ends the flow — see
-        # gauge_menu_should_close() and handle_button's LEVEL_GAUGE_MENU
-        # branch. None of it reaches QML: the slot only ever feeds that
-        # decision. `_gauge_menu_first_level`/`_gauge_menu_has_positions` come
-        # from the same call: they are the module's own shape (styleCount,
-        # how many positions it has), which Python has no other way to know.
-        # The defaults are the safe fallback for a module that never reports
-        # (then OK/Cancel simply closes, as it did before this menu existed).
-        self._gaugeMenuLevel = MENU_LEVEL_POSITION
-        self._gauge_menu_first_level = MENU_LEVEL_POSITION
-        self._gauge_menu_has_positions = False
 
         # ── Night mode (Ustawienia › Tryb nocny) ──
         self._ui_settings_path = ui_settings_path
@@ -166,16 +140,6 @@ class DashViewModel(QObject):
         self.timer.start(42)
 
         self._registry.on_change(self._on_limits_changed)
-
-
-        # ── Fuel state ────────────────────────────────────────────────────────
-        self._fuelMain = 0.0
-        self._fuelAux  = 0.0
-
-        # ── Fuel bus subscriptions ────────────────────────────────────────────
-        bus.subscribe("sensor/fuel_level", self._on_fuel_main)
-        bus.subscribe("sensor/fuel_aux",   self._on_fuel_aux)
-
 
     # ---------- PROPERTIES ----------
     @Property("QVariantMap", notify=valuesChanged)
@@ -215,20 +179,13 @@ class DashViewModel(QObject):
     @Property(bool, notify=selectionChanged)
     def selectedModuleHasMenu(self):
         """Whether OK on the currently selected slot opens a module menu at
-        all — False for a single-style module with no positions
-        (Opony). The rail says so instead of the press doing nothing
-        unexplained."""
+        all — False for a module with no channels to choose (Opony, Mapa)."""
         if not 0 <= self._selectedSection < _N_SECTIONS:
             return True
         try:
-            mod = module_by_id(self._slotConfigs[self._selectedSection]["module"])
+            return module_has_menu(self._slotConfigs[self._selectedSection]["module"])
         except KeyError:
             return True
-        return module_menu_available(mod["styles"], module_position_count(mod["id"]) > 0)
-
-    @Property("QVariantList", notify=gaugeAdjustingChanged)
-    def gaugeAdjusting(self):
-        return self._gaugeAdjusting
 
     @Property(int, notify=levelChanged)
     def dashboardLevel(self):
@@ -270,18 +227,7 @@ class DashViewModel(QObject):
         that stored sensors as indices. "" when unknown."""
         return _LEGACY_INDEX_KEYS[index] if 0 <= index < len(_LEGACY_INDEX_KEYS) else ""
 
-    @Slot(result="QVariantList")
-    def limitChannels(self):
-        """Settings screen: this car's channels with their real limits (null =
-        none) — not the gauge list, whose missing limits are a ±1e9 stand-in."""
-        return self._registry.entries()
-
     # ---------- SENSOR DATA ----------
-    @Slot(str, result="QVariantMap")
-    def thresholdFor(self, key: str):
-        """Scale and limits of `key` for this car. Empty dict when unknown."""
-        return self._registry.threshold(key) or {}
-
     @Slot()
     def update_data(self):
         try:
@@ -297,10 +243,6 @@ class DashViewModel(QObject):
             log.error("Error updating sensors: %s", e)
 
     # ---------- DRIVER PROFILES ----------
-    @Property("QVariantList", notify=driverProfilesChanged)
-    def driverProfiles(self):
-        return self._driver_manager.get_profiles()
-
     @Property(str, notify=activeProfileChanged)
     def activeProfileName(self):
         return self._driver_manager.active_driver
@@ -377,20 +319,18 @@ class DashViewModel(QObject):
 
     @Slot(str)
     def create_profile(self, name):
-        if self._driver_manager.create_driver(name):
-            self.driverProfilesChanged.emit()
+        self._driver_manager.create_driver(name)
 
     @Slot(str)
     def delete_profile(self, name):
         if self._driver_manager.delete_driver(name):
             self._take_slots_from_profile()
             self.activeProfileChanged.emit()
-            self.driverProfilesChanged.emit()
 
     # ---------- SLOT STATE ----------
     @Slot(int, int, "QVariant")
     def set_slot_config(self, index: int, module_id: int, config) -> None:
-        """A module reporting the configuration it shows (its channels, style)
+        """A module reporting the configuration it shows (its channels)
         — the whole dict, on every change. Saved by saveCurrentConfig().
         Not announced back through
         slotConfigsChanged: the module already shows it.
@@ -424,33 +364,6 @@ class DashViewModel(QObject):
         self.slotConfigsChanged.emit()
         self.selectionChanged.emit()
 
-    @Slot(int, int, bool)
-    def set_gauge_menu_level(self, level: int, first_level: int, has_positions: bool) -> None:
-        """The open module's menu telling Python which of the three levels
-        it is now showing, plus its own shape (`first_level` — level 1 is
-        skipped for a single-style module; `has_positions` — False for
-        Opony, which have no channels). Called on every level change
-        and on every fresh open, from the module's own render step, so
-        handle_button's LEVEL_GAUGE_MENU branch can decide whether a press
-        ends the flow (gauge_menu_should_close) without duplicating the
-        module's list-building in Python."""
-        self._gaugeMenuLevel = int(level)
-        self._gauge_menu_first_level = int(first_level)
-        self._gauge_menu_has_positions = bool(has_positions)
-        # Nothing here is exposed to QML: the three values exist purely so
-        # gauge_menu_should_close() can judge a press.
-
-    @Slot(int, str, int, int, bool, result=str)
-    def menu_action(self, level: int, button: str, style_count: int,
-                    position_count: int, cursor_cycles: bool) -> str:
-        """What one button press means inside the module menu — the pure
-        state machine in backend.dash.module_menu.menu_action(), exposed to QML so
-        the seven modules share one copy of the rules and every transition
-        stays unit testable without Qt (tests/dash/test_navigation.py). The
-        module passes its own counts and executes the returned action; it
-        never decides a transition itself."""
-        return menu_action_rule(int(level), button, int(style_count),
-                                int(position_count), bool(cursor_cycles))
 
     @Slot()
     def saveCurrentConfig(self):
@@ -483,14 +396,6 @@ class DashViewModel(QObject):
         # post-emit level would then handle the same press a second time at the
         # new level (Cancel → Settings → closed to live dash).
         level = self._dashboardLevel
-        # Same reason, one layer down: the module handles the press inside
-        # this emit and will have already moved its menu to the *next*
-        # level by the time we get back here, so the close decision below
-        # has to be made against the level that was on screen when the
-        # button was actually pressed (see set_gauge_menu_level()).
-        menu_level = self._gaugeMenuLevel
-        menu_first = self._gauge_menu_first_level
-        menu_has_positions = self._gauge_menu_has_positions
         self.buttonPressed.emit(button)
 
         if button == "Menu":
@@ -519,22 +424,13 @@ class DashViewModel(QObject):
             elif button in ("Up", "Down"):
                 self._cycle_module(self._selectedSection, -1 if button == "Up" else 1)
             elif button == "OK":
-                # A module with a single style and no positions has nothing
+                # A module with no channels to choose (Opony, Mapa) has nothing
                 # to configure: opening a card over it would cost the driver
                 # the live reading for a screen that only says so (ruling
                 # 2026-09-12). The rail already tells them why nothing
                 # happens — see selectedModuleHasMenu.
                 if not self.selectedModuleHasMenu:
                     return
-                # Fresh open: reset to the safe fallback shape before the
-                # module reports its own (it does so synchronously, from
-                # the menuActive binding this emit triggers). Without the
-                # reset a module that never reports would inherit the last
-                # module's level/shape.
-                self._gaugeMenuLevel = MENU_LEVEL_POSITION
-                self._gauge_menu_first_level = MENU_LEVEL_POSITION
-                self._gauge_menu_has_positions = False
-                self._gauge_menu_hint = ""
                 self._gaugeMenuActive[self._selectedSection] = True
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_GAUGE_MENU
@@ -544,15 +440,9 @@ class DashViewModel(QObject):
                 self.dashboardLevel = LEVEL_NORMAL
 
         elif level == LEVEL_GAUGE_MENU:
-            # Every navigation step inside the three-level module menu
-            # (style → pozycja → kanał) is handled by the module itself,
-            # which asks menu_action() what the press means. Python owns
-            # exactly one decision — whether this press ends the whole flow
-            # — and makes it from the level that was on screen when the
-            # button went down (snapshotted above, before the emit): Cancel
-            # on the first shown level, or OK on a module with nothing
-            # deeper than that level (Opony have no channels).
-            if gauge_menu_should_close(button, menu_level, menu_first, menu_has_positions):
+            # The module moved its own cursor on this press (buttonPressed,
+            # above); OK and Cancel close its menu.
+            if button in ("OK", "Cancel"):
                 self._gaugeMenuActive[self._selectedSection] = False
                 self.gaugeMenuActiveChanged.emit()
                 self.dashboardLevel = LEVEL_SECTION
@@ -578,9 +468,7 @@ class DashViewModel(QObject):
         if not self._editable and self._dashboardLevel in (LEVEL_SECTION, LEVEL_GAUGE_MENU):
             for i in range(_N_SECTIONS):
                 self._gaugeMenuActive[i] = False
-                self._gaugeAdjusting[i] = False
             self.gaugeMenuActiveChanged.emit()
-            self.gaugeAdjustingChanged.emit()
             self.selectedSection = -1
             self.dashboardLevel = LEVEL_NORMAL
 
@@ -593,24 +481,3 @@ class DashViewModel(QObject):
         module's menu open)."""
         return {LEVEL_NORMAL: "rest", LEVEL_SECTION: "section",
                 LEVEL_GAUGE_MENU: "module"}[self._dashboardLevel]
-
-    # ---------- FUEL PROPERTIES ----------
-    @Property(float, notify=fuelChanged)
-    def fuelMain(self):
-        return self._fuelMain
-
-    @Property(float, notify=fuelChanged)
-    def fuelAux(self):
-        return self._fuelAux
-
-    def _on_fuel_main(self, topic: str, data) -> None:
-        self._fuelMain = float(data)
-        QMetaObject.invokeMethod(self, "_emit_fuel_changed", Qt.QueuedConnection)
-
-    def _on_fuel_aux(self, topic: str, data) -> None:
-        self._fuelAux = float(data)
-        QMetaObject.invokeMethod(self, "_emit_fuel_changed", Qt.QueuedConnection)
-
-    @Slot()
-    def _emit_fuel_changed(self):
-        self.fuelChanged.emit()

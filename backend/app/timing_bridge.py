@@ -30,7 +30,6 @@ class TimingBridge(QObject):
         super().__init__(parent)
         self._clock = clock
         self._armed = False
-        self._track = ""
         self._count = 1
         self._lap = 0
         self._lap_start: Optional[float] = None
@@ -54,17 +53,9 @@ class TimingBridge(QObject):
     def armed(self):
         return self._armed
 
-    @Property(str, notify=changed)
-    def trackName(self):
-        return self._track
-
     @Property(int, notify=changed)
     def lap(self):
         return self._lap
-
-    @Property(int, notify=changed)
-    def sectorCount(self):
-        return self._count
 
     @Property(str, notify=changed)
     def lapTimeText(self):
@@ -113,7 +104,6 @@ class TimingBridge(QObject):
         data = data if isinstance(data, dict) else {"value": data}
         if topic == "event/timing_reset":
             self._armed = data.get("track") is not None
-            self._track = data.get("track") or ""
             self._count = max(1, int(data.get("sectors") or 1))
             self._lap, self._lap_start = 0, None
             self._last = self._best = self._delta = None

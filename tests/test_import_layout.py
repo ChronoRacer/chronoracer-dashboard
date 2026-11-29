@@ -112,8 +112,4 @@ def test_services_package_is_gone():
 
 
 def test_commands_module_is_split_by_its_readers():
-    # Module-menu rules next to the modules.
-    import importlib
     assert not (BACKEND / "controls").exists()
-    menu = importlib.import_module("backend.dash.module_menu")
-    assert callable(menu.menu_action) and callable(menu.gauge_menu_should_close)

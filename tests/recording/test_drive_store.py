@@ -234,7 +234,7 @@ INSERT_LAP = "INSERT INTO laps(drive_id, lap_num, lap_time, sectors, valid, ende
 def lap_event(s, num, lap_time, sectors, valid=True, **extra):
     s._on_lap("event/lap_completed", {
         "lap_num": num, "lap_time": lap_time, "sectors": sectors,
-        "s1": sectors[0] if sectors else None, "valid": valid, "best_lap_time": lap_time, **extra})
+        "valid": valid, "best_lap_time": lap_time, **extra})
 
 
 def session_rows(con):
@@ -453,10 +453,10 @@ def test_sessions_on_the_bus_end_to_end(tmp_path):
     s.begin(RACE)
     bus.publish("sensor/rpm", 900.0)
     bus.publish("event/lap_completed", {"lap_num": 1, "lap_time": 101.5, "sectors": [30.1, None, 71.4],
-                                        "s1": 30.1, "s2": None, "s3": 71.4, "valid": False,
+                                        "valid": False,
                                         "best_lap_time": 101.5})
     bus.publish("event/lap_completed", {"lap_num": 2, "lap_time": 99.25, "sectors": [29.0, 40.0, 30.25],
-                                        "s1": 29.0, "s2": 40.0, "s3": 30.25, "valid": True,
+                                        "valid": True,
                                         "best_lap_time": 99.25})
     s.end()
     bus.publish("sensor/rpm", 1000.0)

@@ -9,9 +9,6 @@ def test_registry_has_eight_modules_in_cycle_order():
     assert M.CYCLE_ORDER == [1, 2, 3, 4, 5, 6, 8]
     assert [m["name"] for m in M.MODULES] == ["nadzor", "jeden", "dwa", "cztery", "szesc", "opony", "mapa"]
 
-def test_styles_per_module():
-    assert {m["id"]: m["styles"] for m in M.MODULES} == {1: 2, 2: 3, 3: 2, 4: 1, 5: 2, 6: 1, 8: 1}
-
 def test_config_kind():
     assert M.module_by_id(1)["configKind"] == "single"
     assert M.module_by_id(3)["configKind"] == "pair"
@@ -20,12 +17,17 @@ def test_config_kind():
     assert M.module_by_id(6)["configKind"] == "none"
     assert M.module_by_id(8)["configKind"] == "none"
 
-@pytest.mark.parametrize("old,new", [(0,(1,1)),(4,(1,2)),(7,(2,1)),(8,(3,1)),(6,(4,1)),(3,(5,1)),(2,(5,2)),(1,(6,1)),(5,(1,1))])
+def test_only_modules_with_channels_to_choose_have_a_menu():
+    assert {m["name"]: M.module_has_menu(m["id"]) for m in M.MODULES} == {
+        "nadzor": True, "jeden": True, "dwa": True, "cztery": True, "szesc": True,
+        "opony": False, "mapa": False}
+
+@pytest.mark.parametrize("old,new", [(0, 1), (4, 1), (7, 2), (8, 3), (6, 4), (3, 5), (2, 5), (1, 6), (5, 1)])
 def test_migrate_legacy_slot(old, new):
     assert M.migrate_legacy_slot(old) == new
 
 def test_migrate_unknown_index_falls_back_to_module_1():
-    assert M.migrate_legacy_slot(42) == (1, 1)
+    assert M.migrate_legacy_slot(42) == 1
 
 def test_module_id_for_file_accepts_legacy_names():
     assert M.module_id_for_file("temp_bars.qml") == 5
@@ -34,7 +36,7 @@ def test_module_id_for_file_accepts_legacy_names():
 
 def test_registry_for_qml_is_plain_dicts():
     r = M.registry_for_qml()
-    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "styles": 2, "file": "modules/SingleGauge.qml"}
+    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "file": "modules/SingleGauge.qml"}
 
 
 def test_registry_labels_are_polish_display_names():

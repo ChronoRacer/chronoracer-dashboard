@@ -34,12 +34,10 @@ def test_every_channel_has_a_kafka_id_within_the_kafka_key_limit():
         assert "kafka_id" in c, c["key"]
         assert _KAFKA_ID.match(c["kafka_id"]), (c["key"], c["kafka_id"])
 
-def test_kafka_ids_are_unique_and_indexed():
-    from backend.channels.definitions import BY_KAFKA_ID
+def test_kafka_ids_are_unique():
     ids = [c["kafka_id"] for c in CHANNELS]
     assert len(ids) == len(set(ids))
-    assert set(BY_KAFKA_ID) == set(ids)
-    assert BY_KAFKA_ID["tire_prs_fl"]["key"] == "tire_pressure_fl"
+    assert BY_KEY["tire_pressure_fl"]["kafka_id"] == "tire_prs_fl"
 
 def test_short_keys_keep_their_key_as_kafka_id():
     # A key that already fits the limit is its own kafka_id, so the two names

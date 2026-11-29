@@ -9,7 +9,6 @@ read, refreshed by a QTimer.
 """
 import logging
 import threading
-import time
 from typing import Callable, Optional
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -84,11 +83,6 @@ class ConnectivityViewModel(QObject):
         return self._bars
 
     # ── Chronoracer link ──────────────────────────────────────────────────────
-    def set_kafka_service(self, svc) -> None:
-        """The Kafka producer (None when KAFKA_ENABLED=0: the dot stays off)."""
-        self._kafka = svc
-        self.refresh_link()
-
     @Slot()
     def refresh_link(self) -> None:
         try:
@@ -103,8 +97,3 @@ class ConnectivityViewModel(QObject):
     @Property(bool, notify=serverConnectedChanged)
     def serverConnected(self) -> bool:
         return self._connected
-
-    # ── time, for the diag row (what the pit wall calls "now") ───────────────
-    @staticmethod
-    def now() -> float:
-        return time.time()

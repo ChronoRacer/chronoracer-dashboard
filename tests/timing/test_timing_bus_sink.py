@@ -1,7 +1,7 @@
 """
 Tests for backend/timing/bus_sink.py — BusTimingSink publishes exactly the
-topics and payloads of the spec (§2.5), including s1..s3 for the consumers
-of the old lap timer (dash, uplink), and works end to end behind the timer.
+topics and payloads its docstring lists, and works end to end behind the
+timer.
 """
 import pytest
 
@@ -52,15 +52,14 @@ def test_lap_completed_with_five_sectors_keeps_s1_to_s3():
     (topic, data), = spy.got
     assert topic == "event/lap_completed"
     assert data == {"lap_num": 3, "lap_time": 101.5, "sectors": [20.0, None, 25.5, 30.0, 26.0],
-                    "s1": 20.0, "s2": None, "s3": 25.5, "valid": False, "certain": True,
+                    "valid": False, "certain": True,
                     "best_lap_time": 99.8}
 
 
-def test_lap_completed_with_two_sectors_has_no_s3():
+def test_lap_completed_carries_as_many_sectors_as_the_track_has():
     sink, spy = _sink()
     sink.lap_completed(LapResult(1, 60.0, (20.0, 40.0), True, 60.0, 0.0, 60.0))
     data = spy.got[0][1]
-    assert (data["s1"], data["s2"], data["s3"]) == (20.0, 40.0, None)
     assert data["sectors"] == [20.0, 40.0]
 
 

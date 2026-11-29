@@ -146,7 +146,7 @@ def test_ok_moves_everything_to_the_strip_and_the_gauges_return(win):
 
 def test_in_the_main_menu_nothing_is_shown(win):
     win.send(YELLOW, PACE)
-    assert win.messages.hasFullscreen is True
+    assert win.messages.fullscreen != {}
     assert win.item("operatorMessage").property("visible") is False
     assert win.item("operatorStrip").property("visible") is False
     assert win.warnings == []

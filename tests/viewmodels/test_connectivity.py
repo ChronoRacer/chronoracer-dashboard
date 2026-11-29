@@ -48,8 +48,7 @@ def test_a_failing_probe_means_no_network(qapp):
 def test_server_dot_follows_the_kafka_producer(qapp):
     """The serverConnected dot comes from KafkaTelemetryService.link_state();
     with no producer it is off."""
-    c = ConnectivityViewModel(probe=lambda: ("", 0))
-    c.set_kafka_service(None)
+    c = ConnectivityViewModel(probe=lambda: ("", 0))                # no producer (KAFKA_ENABLED=0)
     c.refresh_link()
     assert c.serverConnected is False
 
@@ -59,7 +58,7 @@ def test_server_dot_follows_the_kafka_producer(qapp):
         def link_state(self): return dict(self.state)
 
     k = Kafka()
-    c.set_kafka_service(k)
+    c = ConnectivityViewModel(probe=lambda: ("", 0), kafka_service=k)
     c.refresh_link()
     assert c.serverConnected is True
     k.state.update(healthy=False, delivery_errors=2)

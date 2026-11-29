@@ -53,7 +53,7 @@ def test_a_message_over_the_gauges_waits_for_the_drivers_ok(app):
     yellow_flag(app)
     assert port.ack_pending() is True
     port.send("OK")
-    assert app["messages"].hasFullscreen is False
+    assert app["messages"].fullscreen == {}
     assert [m["type"] for m in app["messages"].strip] == ["yellow"]
     assert port.ack_pending() is False
 
@@ -65,9 +65,9 @@ def test_the_cars_own_alarm_takes_the_press_before_the_operators_message(app):
     app["alerts"].tick()
     port.send("Cancel")
     assert app["alerts"].isWarningActive is False
-    assert app["messages"].hasFullscreen is True             # still there: the press went to the alarm
+    assert app["messages"].fullscreen != {}             # still there: the press went to the alarm
     port.send("Cancel")
-    assert app["messages"].hasFullscreen is False
+    assert app["messages"].fullscreen == {}
 
 
 def test_the_port_without_operator_messages_is_as_before(app):

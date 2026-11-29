@@ -108,11 +108,6 @@ class TrackRecorder:
             end = self._stopped if self._stopped is not None else self._clock()
             return max(0.0, end - self._started)
 
-    @property
-    def last_point(self) -> Optional[LatLon]:
-        with self._lock:
-            return self._points[-1] if self._points else None
-
     def snapshot(self, max_points: int = 400) -> list[LatLon]:
         """The line so far for the live map: at most `max_points` points,
         evenly picked, first and last always included."""
