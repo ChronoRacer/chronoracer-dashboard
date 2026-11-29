@@ -5,10 +5,6 @@ Hardware-specific settings live here; override via environment or CLI flags.
 
 import os
 
-# ── CAN bus ──────────────────────────────────────────────────────────────────
-CAN_INTERFACE = "can0"
-CAN_BITRATE = 500_000
-
 # ── OBD-II (Vgate vLinker FS) ────────────────────────────────────────────────
 # Adapter path. Empty = use any vLinker found under /dev/serial/by-id (stable
 # names, unaffected by the SIM7600 modem also claiming ttyUSB ports).

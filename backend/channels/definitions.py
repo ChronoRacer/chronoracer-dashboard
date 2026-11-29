@@ -11,7 +11,7 @@ is the only reason it may differ from `key`: a key that fits is its own
 kafka_id. Nothing inside the app uses kafka_id; only the Kafka producer does.
 
 `source`/`category` name the KIND of source that usually provides a channel
-(obd, front/rear Pico, tpms, main = RaceBox, analog add-on); diagnostics
+(obd, rear module, tpms, main = RaceBox, analog add-on); diagnostics
 and the drive store group by them. Which car really provides what is decided
 at runtime by the running sources (backend/cars/profile.py).
 """
@@ -19,12 +19,12 @@ at runtime by the running sources (backend/cars/profile.py).
 # Kinds of source a channel usually comes from (the `source` field) — the
 # server's labels for them.
 SOURCE_LABELS = {
-    "obd": "OBD / Engine CAN", "front": "Front Module", "rear": "Rear Module",
+    "obd": "OBD / Engine CAN", "rear": "Rear Module",
     "main": "Main Computer", "tpms": "TPMS", "analog": "Analog Senders",
 }
 
 GROUPS = ["Kierowca", "Prędkość i dynamika", "Temperatury", "Silnik", "Hybryda i paliwo",
-          "Opony", "GPS", "Pico"]
+          "Opony", "GPS"]
 
 
 def _c(key, label, short, unit, group, lo=None, hi=None, *, direction="high", gauge=True,
@@ -34,7 +34,7 @@ def _c(key, label, short, unit, group, lo=None, hi=None, *, direction="high", ga
             "source": source, "category": category, "kafka_id": kafka_id or key}
 
 
-K, P, T, S, H, O, G, PI = GROUPS
+K, P, T, S, H, O, G = GROUPS
 
 CHANNELS = [
     # Kierowca
@@ -99,16 +99,6 @@ CHANNELS = [
         ("gps_delta_best", "gps_delta", "Delta to Best", "s", "timing"),
         ("gps_predicted_time", "gps_pred_lap", "Predicted Lap", "s", "timing"),
         ("gps_track_progress", "gps_progress", "Track Progress", "%", "timing")]],
-    # Pico boards (private CAN) — keys exactly as CANService publishes them
-    _c("cabin_temperature",   "Cabin Temp",              "Cabin",      "°C",   PI, -20, 60, source="front", category="temperature", kafka_id="cabin_temp"),
-    _c("cabin_humidity",      "Cabin Humidity",          "Cabin RH",   "%",    PI, 0, 100, source="front", category="humidity", kafka_id="cabin_rh"),
-    _c("bay_temperature",     "Engine Bay Temp",         "Bay",        "°C",   PI, 0, 150, source="front", category="temperature", kafka_id="bay_temp"),
-    _c("bay_humidity",        "Engine Bay Humidity",     "Bay RH",     "%",    PI, 0, 100, source="front", category="humidity"),
-    _c("afr",                 "AFR",                     "AFR",        "",     PI, 10, 20, source="front", category="engine"),
-    _c("trunk_temperature",   "Trunk Temp",              "Trunk",      "°C",   PI, -20, 60, source="rear", category="temperature", kafka_id="trunk_temp"),
-    _c("trunk_humidity",      "Trunk Humidity",          "Trunk RH",   "%",    PI, 0, 100, source="rear", category="humidity", kafka_id="trunk_rh"),
-    _c("gearbox_temperature", "Gearbox Temp",            "Gearbox",    "°C",   PI, 0, 150, source="rear", category="temperature", kafka_id="gearbox_temp"),
-    _c("diff_temperature",    "Diff Temp",               "Diff",       "°C",   PI, 0, 150, source="rear", category="temperature", kafka_id="diff_temp"),
 ]
 
 BY_KEY = {c["key"]: c for c in CHANNELS}
@@ -126,9 +116,6 @@ RENAMES = {
     "obd_short_fuel_trim": "fuel_trim_short", "obd_long_fuel_trim": "fuel_trim_long",
     "obd_lambda_o2": "lambda", "obd_lambda_cmd": "lambda_target", "obd_o2_current": "o2_current",
     "obd_baro": "baro_pressure", "obd_module_voltage": "battery_voltage",
-    "cabin_temp": "cabin_temperature", "bay_temp": "bay_temperature",
-    "trunk_temp": "trunk_temperature", "gearbox_temp": "gearbox_temperature",
-    "diff_temp": "diff_temperature",
     # Keys follow the server's channel names (docs/corolla_channels.json);
     # the old gps_hdop was named hdop but always carried PDOP.
     "gps_latitude": "gps_lat", "gps_altitude": "gps_alt", "gps_hdop": "gps_pdop",

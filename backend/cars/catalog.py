@@ -21,7 +21,6 @@ SOURCE_LABELS = {
     "toyota_poll": "OBD (vLinker)",
     "racebox": "GPS RaceBox",
     "tpms_rtl433": "czujniki ciśnienia opon",
-    "pico_can": "moduły CAN (Pico)",
     "mx5_can_sniff": "CAN Mazdy (nasłuch)",
     "analog_addons": "czujniki dodatkowe",
     "sim": "symulacja (biurko)",

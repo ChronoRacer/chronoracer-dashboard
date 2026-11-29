@@ -78,8 +78,8 @@ def button_takers(*takers):
 def run(argv):
     # ── CLI flags ─────────────────────────────────────────────────────────────
     # Simulation has been removed entirely: the app always runs on real hardware
-    # (real CAN → Picos, TPMS, GNSS and OBD). No fake/simulated data is ever
-    # produced. The legacy --sim / --real-gps flags are accepted but ignored.
+    # (TPMS, GNSS and OBD). No fake/simulated data is ever produced. The legacy
+    # --sim / --real-gps flags are accepted but ignored.
 
     from backend.app.logsetup import setup_logging
     setup_logging()

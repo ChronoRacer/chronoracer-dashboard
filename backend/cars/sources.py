@@ -25,16 +25,12 @@ def _tpms(bus, spec, cfg):
     from backend.data_sources.tpms_service import TPMSService
     return TPMSService(bus, cfg.get("RTL433_ARGS", []), cfg.get("TPMS_ID_MAP", {}))
 
-def _pico(bus, spec, cfg):
-    from backend.data_sources.can_service import CANService
-    return CANService(bus, cfg.get("CAN_INTERFACE", "can0"), cfg.get("CAN_BITRATE", 500000))
-
 def _sim(bus, spec, cfg):
     from backend.data_sources.sim.service import SimService
     return SimService(bus, cfg)
 
 FACTORIES = {"toyota_poll": _toyota, "racebox": _racebox, "tpms_rtl433": _tpms,
-             "pico_can": _pico, "sim": _sim}
+             "sim": _sim}
 _SWITCH = {"racebox": "RACEBOX_ENABLED"}
 
 

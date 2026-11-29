@@ -38,7 +38,7 @@ def run(clock, svc, seconds, dt=0.005):
 
 
 def test_channels_are_every_sensor_key_but_timing():
-    assert len(SENSOR_KEYS) == 60 and not (set(SENSOR_KEYS) & TIMING_KEYS)
+    assert len(SENSOR_KEYS) == 51 and not (set(SENSOR_KEYS) & TIMING_KEYS)
     assert set(SENSOR_KEYS) | TIMING_KEYS == {c["key"] for c in CHANNELS}
     _, _, svc, _ = make()
     assert svc.channels() == set(SENSOR_KEYS)

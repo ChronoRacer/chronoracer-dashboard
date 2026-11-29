@@ -42,6 +42,6 @@ def test_switches_still_disable_sources(monkeypatch):
 def test_sim_source_starts_from_profile():
     st = start_sources(_profile([{"type": "sim"}]), TelemetryBus(), {"SIM_SENSOR_HZ": 6, "SIM_GPS_HZ": 25})
     try:
-        assert st.owner["speed"] == "sim" and st.owner["gps_lat"] == "sim" and len(st.available) == 60
+        assert st.owner["speed"] == "sim" and st.owner["gps_lat"] == "sim" and len(st.available) == 51
     finally:
         st.stop()
