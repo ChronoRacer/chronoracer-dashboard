@@ -269,7 +269,7 @@ def test_handle_button_snapshots_the_menu_level_before_dispatching_the_press():
     behavioural test can reach without a full Qt/QML dashboard.
     """
     from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "backend" / "viewmodels" / "dash.py").read_text()
+    src = (Path(__file__).resolve().parents[2] / "backend" / "viewmodels" / "dash.py").read_text()
     snapshot = src.index("menu_level = self._gaugeMenuLevel")
     emit = src.index("self.buttonPressed.emit(button)")
     assert snapshot < emit, "the menu level must be snapshotted before buttonPressed.emit"

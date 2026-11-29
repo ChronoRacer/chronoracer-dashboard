@@ -2,7 +2,7 @@
 """
 make_menu_scenarios.py — sample states of every menu page, for building and
 reviewing the QML (frontend/menu/) without the car: scenarios() and TIMING,
-used by tests/test_menu_qml.py and tools/render_menu.py.
+used by tests/menu/test_menu_qml.py and tools/render_menu.py.
 
 Most states are snapshots of the REAL screens (backend/menu, backend/screens)
 driven with fake data, so the QML is built against exactly what Python sends;

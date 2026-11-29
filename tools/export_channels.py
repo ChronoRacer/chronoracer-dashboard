@@ -5,7 +5,7 @@ the template for data sent on to an analysis server: per sensor a name (the
 channel's kafka_id, the same key the Kafka producer sends it under), unit,
 range and what it is. Built from the code (poll tables, channel definitions)
 plus the notes in META, so the file can't drift from what the app reads or
-sends — tests/test_export_channels.py checks it. META also keeps how
+sends — tests/tools/test_export_channels.py checks it. META also keeps how
 each value is decoded and how sure we are (for the docs, not in the JSON).
 
     ./venv/bin/python tools/export_channels.py            # rewrite the JSON

@@ -18,7 +18,7 @@ from backend.sessions.model import SessionInfo, SessionSummary
 from backend.sessions.repository import SqliteSessionRepository
 
 _spec = importlib.util.spec_from_file_location(
-    "drive_export", pathlib.Path(__file__).resolve().parents[1] / "tools" / "drive_export.py")
+    "drive_export", pathlib.Path(__file__).resolve().parents[2] / "tools" / "drive_export.py")
 export = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(export)
 

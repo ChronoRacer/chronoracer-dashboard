@@ -6,7 +6,7 @@ import re
 
 from backend.app.logsetup import setup_logging
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _app_handlers():

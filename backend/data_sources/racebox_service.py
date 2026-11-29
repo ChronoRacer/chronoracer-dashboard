@@ -15,7 +15,7 @@ PDOP, battery and the onboard IMU (milli-g / centi-deg/s). Verified against
 `tools/racebox_probe.py` at 24.7 Hz on device C4:31:08:6A:C9:B8.
 
 Three pure functions do all the real work and are unit-tested without any
-BLE hardware (tests/test_racebox.py):
+BLE hardware (tests/data_sources/test_racebox.py):
     decode_data_message(payload) -> dict   — 80-byte payload -> human units
     RaceBoxFramer                          — BLE notification chunks -> payloads
     bus_updates(msg) -> [(topic, data)]    — decoded dict -> bus publishes (R1, R2)

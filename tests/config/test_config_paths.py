@@ -2,7 +2,7 @@ import pathlib
 
 import config
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
 def test_state_dir_defaults_to_state_under_the_repo():

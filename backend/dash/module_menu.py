@@ -2,7 +2,7 @@
 The three-level module menu (style → position → channel) as pure rules,
 shared by every slot module: DashViewModel exposes menu_action() to QML and
 decides with gauge_menu_should_close() whether a press ends the flow. Unit
-tested without Qt in tests/test_navigation.py.
+tested without Qt in tests/dash/test_navigation.py.
 """
 
 # ── Module menu: the three-level state machine (style → pozycja → kanał) ──

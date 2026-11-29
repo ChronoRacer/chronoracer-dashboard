@@ -1,4 +1,4 @@
-# tests/test_channel_definitions.py
+# tests/channels/test_channel_definitions.py
 from backend.channels.definitions import BY_KEY, CHANNELS, GROUPS, RENAMES, rename
 
 def test_keys_are_unique_and_grouped():

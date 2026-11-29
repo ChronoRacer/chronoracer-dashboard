@@ -1,6 +1,6 @@
 """
 Tests for backend/timing/gate_timer.py — GateLapTimer on the synthetic
-rectangle of tests/timing_track.py (1200 m, start/finish + two sector gates,
+rectangle of tests/timing/timing_track.py (1200 m, start/finish + two sector gates,
 counter-clockwise), samples every 0.04 s at 20 m/s unless a test says
 otherwise. All timing is sample time, so every expected value is exact.
 """
@@ -10,7 +10,7 @@ import pytest
 
 from backend.timing.gate_timer import GateLapTimer
 from backend.gps.sample import GpsSample
-from tests.timing_track import (LAP_M, PROJ, S1_S, S2_S, SF_S, Drive, RecordingSink,
+from tests.timing.timing_track import (LAP_M, PROJ, S1_S, S2_S, SF_S, Drive, RecordingSink,
                                 gate_at, rect_track, xy_at)
 
 LAP_S = LAP_M / 20.0                          # 60 s at 20 m/s

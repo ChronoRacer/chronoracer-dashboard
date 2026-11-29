@@ -2,7 +2,7 @@ import pathlib
 import pytest
 from backend.dash import modules as M
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 def test_registry_has_eight_modules_in_cycle_order():
     assert [m["id"] for m in M.MODULES] == [1, 2, 3, 4, 5, 6, 8]

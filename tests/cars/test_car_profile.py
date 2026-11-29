@@ -1,10 +1,10 @@
-# tests/test_car_profile.py
+# tests/cars/test_car_profile.py
 import json
 import pathlib
 import pytest
 from backend.cars.profile import load_profile
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 def test_corolla_profile(tmp_path):
     p = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_path / "l.json"))

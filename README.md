@@ -44,6 +44,10 @@ Restart całości (pętla startowa + aplikacja, z nowym `.env` i kodem): `./rest
 ./venv/bin/ruff check .
 ```
 
+Testy leżą tak jak kod: `tests/<pakiet>/` dla `backend/<pakiet>/` (do tego `tests/config/` dla `config.py`
+i `tests/tools/` dla `tools/`). Bezpośrednio w `tests/` są tylko dwa testy pilnujące całego repo:
+`test_import_layout.py` i `test_no_pit_wall.py`.
+
 Podgląd ekranów bez auta: `./venv/bin/python tools/walk_menu.py OUT_DIR`.
 
 Testy mutacyjne (czy testy zauważą zmianę w kodzie `backend/`; ustawienia w `setup.cfg`, kopia robocza

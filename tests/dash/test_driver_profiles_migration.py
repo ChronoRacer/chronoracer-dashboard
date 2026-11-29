@@ -1,7 +1,7 @@
 import json
 import shutil
 import pathlib
-FIX = pathlib.Path(__file__).parent / "fixtures" / "driver_profiles_v1.json"
+FIX = pathlib.Path(__file__).parents[1] / "fixtures" / "driver_profiles_v1.json"
 
 def _mgr(tmp_repo):
     shutil.copy(FIX, tmp_repo / "driver_profiles.json")

@@ -9,7 +9,7 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.timing.base import LapResult
 from backend.timing.bus_sink import BusTimingSink
 from backend.timing.gate_timer import GateLapTimer
-from tests.timing_track import LAP_M, SF_S, Drive, rect_track
+from tests.timing.timing_track import LAP_M, SF_S, Drive, rect_track
 
 
 class Spy:

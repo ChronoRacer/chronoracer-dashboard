@@ -446,7 +446,7 @@ class DashViewModel(QObject):
         """What one button press means inside the module menu — the pure
         state machine in backend.dash.module_menu.menu_action(), exposed to QML so
         the seven modules share one copy of the rules and every transition
-        stays unit testable without Qt (tests/test_navigation.py). The
+        stays unit testable without Qt (tests/dash/test_navigation.py). The
         module passes its own counts and executes the returned action; it
         never decides a transition itself."""
         return menu_action_rule(int(level), button, int(style_count),

@@ -2,13 +2,13 @@
 Tests for backend/timing/delta.py — LapProgress: where the car is in the lap
 (projection onto the centre line, distance from the start/finish, fraction)
 and the delta to the best lap; distance from summed steps on a track without
-a centre line. Synthetic tracks from tests/timing_track.py.
+a centre line. Synthetic tracks from tests/timing/timing_track.py.
 """
 import pytest
 
 from backend.timing.delta import LapProgress
 from backend.tracks.model import Track
-from tests.timing_track import LAP_M, PROJ, SF_S, gate_at, rect_track, xy_at
+from tests.timing.timing_track import LAP_M, PROJ, SF_S, gate_at, rect_track, xy_at
 
 
 def at(progress, s):

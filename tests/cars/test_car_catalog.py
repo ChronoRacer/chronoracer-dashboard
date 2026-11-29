@@ -7,7 +7,7 @@ from backend.app.restart import ExecRestarter
 from backend.cars.catalog import CarCatalog
 from backend.cars.selection import JsonCarSelection, resolve_car
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _cars(tmp_path, **files):

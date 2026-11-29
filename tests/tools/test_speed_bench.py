@@ -7,7 +7,7 @@ import pathlib
 import pytest
 
 _spec = importlib.util.spec_from_file_location(
-    "toyota_speed_bench", pathlib.Path(__file__).resolve().parents[1] / "tools" / "toyota_speed_bench.py")
+    "toyota_speed_bench", pathlib.Path(__file__).resolve().parents[2] / "tools" / "toyota_speed_bench.py")
 bench = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bench)
 

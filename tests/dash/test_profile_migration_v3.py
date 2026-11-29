@@ -1,4 +1,4 @@
-# tests/test_profile_migration_v3.py
+# tests/dash/test_profile_migration_v3.py
 import json
 from backend.dash import driver_manager as dmod
 from backend.data_bus.telemetry_bus import TelemetryBus

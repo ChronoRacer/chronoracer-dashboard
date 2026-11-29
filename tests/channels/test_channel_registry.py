@@ -1,10 +1,10 @@
-# tests/test_channel_registry.py
+# tests/channels/test_channel_registry.py
 import pathlib
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry, migrate_sensor_profiles
 from backend.data_sources.toyota_poll_service import poll_channels
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 def _reg(tmp_path, extra=frozenset()):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_path / "l.json"))
