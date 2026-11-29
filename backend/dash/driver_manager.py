@@ -6,7 +6,6 @@ Data format (driver_profiles.json):
     "activeProfile": "Milosz",
     "profiles": {
         "Milosz": {
-            "role": "driver",
             "activeConfig": 0,
             "configs": [
                 {"name": "Race",       "slots": [...]},
@@ -118,7 +117,6 @@ class DriverManager:
         self._lock = threading.RLock()
         self._migrated_in_memory = False
         self._data = self._load()
-        self._pending_driver: Optional[str] = None
 
     def load_version(self) -> int:
         with self._lock:
@@ -231,12 +229,6 @@ class DriverManager:
             idx = max(0, min(profile.get("activeConfig", 0), len(configs) - 1))
             return list(configs[idx].get("slots", _DEFAULT_SLOTS))
 
-    def get_all_data(self) -> dict:
-        # Deep copy: a shallow dict() would share the nested profiles/configs,
-        # letting a caller mutate internal state outside the lock and bypass _save.
-        with self._lock:
-            return copy.deepcopy(self._data)
-
     def create_driver(self, name: str) -> bool:
         with self._lock:
             if not name or name in self._data.get("profiles", {}):
@@ -325,49 +317,6 @@ class DriverManager:
             else:
                 configs[idx]["slots"] = slots
             self._save(self._data)
-
-    # ── switch workflow ────────────────────────────────────────────────────────
-
-    @property
-    def approval_pending(self) -> bool:
-        with self._lock:
-            return self._pending_driver is not None
-
-    def switch_driver(self, name: str) -> bool:
-        with self._lock:
-            if name not in self._data.get("profiles", {}):
-                return False
-            self._pending_driver = name
-        if self._bus:
-            self._bus.publish("event/driver_change_request", {"driver": name})
-        return True
-
-    def approve_switch(self) -> None:
-        with self._lock:
-            name = self._pending_driver
-            if not name:
-                return
-            self._data["activeProfile"] = name
-            self._save(self._data)
-            self._pending_driver = None
-        if self._bus:
-            self._bus.publish("event/driver_change", {"driver": name})
-
-    def cancel_switch(self) -> None:
-        with self._lock:
-            self._pending_driver = None
-
-    def get_member_role(self, name: str) -> str:
-        with self._lock:
-            profiles = self._data.get("profiles", {})
-            return profiles.get(name, {}).get("role", "driver")
-
-    def set_member_role(self, name: str, role: str) -> None:
-        with self._lock:
-            profiles = self._data.setdefault("profiles", {})
-            if name in profiles:
-                profiles[name]["role"] = role
-                self._save(self._data)
 
     def switch_profile_immediate(self, name: str) -> bool:
         with self._lock:
