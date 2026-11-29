@@ -1,6 +1,6 @@
 """
 Tests for backend/tracks/format.py — the electra-track v1 JSON file: the
-example from docs/koncepcja-menu-glownego.md, round trips, the limits and the
+example in docs/architecture.md ("Tracks"), round trips, the limits and the
 driver-facing errors for files that can't be used.
 """
 import json
@@ -15,7 +15,7 @@ from backend.tracks.model import Gate, Track, TrackError
 
 FMT = ElectraTrackJson()
 
-# The example from the concept document (docs/koncepcja-menu-glownego.md).
+# The example shown in docs/architecture.md ("Tracks").
 CONCEPT_EXAMPLE = """{
   "format": "electra-track", "version": 1,
   "id": "poznan", "name": "Tor Poznań",

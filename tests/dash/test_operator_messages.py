@@ -1,6 +1,6 @@
 """
 The operator's flags and messages on the driver's screen
-(docs/specs/2026-11-16-flagi-i-komunikaty-operatora.md): the newest one that
+(docs/usage.md, "Operator flags and messages"): the newest one that
 the driver has not hidden takes the whole screen, the rest sit in the strip,
 oldest on the left. Only time or the operator ends a message; the driver can
 only move them to the strip.

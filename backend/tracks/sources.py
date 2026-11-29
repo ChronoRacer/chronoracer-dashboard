@@ -9,7 +9,7 @@ is the repository's job (backend/tracks/repository.py).
 A pendrive is foreign, unreliable input: pulled out mid-scan, files from other
 apps, damaged copies. Listing therefore never raises; what went wrong is one
 Polish sentence in status() for the driver
-(docs/specs/2026-10-07-menu-glowne-design.md §1.5).
+(docs/architecture.md, "Tracks").
 """
 import getpass
 import os

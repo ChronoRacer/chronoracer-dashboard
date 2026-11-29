@@ -17,10 +17,7 @@ Action vocabulary (the only strings an input may emit):
 Inputs report what was typed, not what it means: a text field takes the text
 actions as they are, and the screen router decides what they do elsewhere
 (e.g. "text:backspace" = Cancel, "text:3" = layout 3 —
-docs/specs/2026-10-07-menu-glowne-design.md §5.2, §8).
-
-The pit-wall remote reaches the same handler (`button` command) and is
-not an input source here.
+docs/architecture.md, "Inputs").
 """
 
 from typing import Callable, Optional, Protocol

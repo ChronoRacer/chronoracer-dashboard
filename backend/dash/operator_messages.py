@@ -1,6 +1,6 @@
 """
 The operator's flags and messages on the driver's screen: the rules, without
-Qt and without Kafka (docs/specs/2026-11-16-flagi-i-komunikaty-operatora.md).
+Qt and without Kafka (docs/usage.md, "Operator flags and messages").
 
 A MessageBoard holds the active messages in the order they arrived. What the
 driver sees follows from that list alone (layout()): the newest message the

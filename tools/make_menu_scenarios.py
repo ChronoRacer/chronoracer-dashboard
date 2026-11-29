@@ -6,8 +6,9 @@ used by tests/menu/test_menu_qml.py and tools/render_menu.py.
 
 Most states are snapshots of the REAL screens (backend/menu, backend/screens)
 driven with fake data, so the QML is built against exactly what Python sends;
-pages whose screens come later are written by hand to the spec
-(docs/specs/2026-10-07-menu-glowne-design.md §5.5).
+a few pages (track detail, track recording, the gate editor, the layout
+editor) are written by hand
+(docs/architecture.md, "Menu").
 
     ./venv/bin/python tools/make_menu_scenarios.py          # list the scenario names
     ./venv/bin/python tools/make_menu_scenarios.py home     # print one state as JSON
