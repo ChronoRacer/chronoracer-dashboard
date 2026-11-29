@@ -183,6 +183,16 @@ def test_window_loads_the_way_main_loads_it(app, qapp, tmp_repo):
         qapp.processEvents()
     assert dim.property("opacity") > 0 and warnings == []
     dash.set_night(False)
+    # The picture is the car's panel: at the panel's size it is drawn as it
+    # is, in a bigger window (a laptop's screen) scaled evenly and centred.
+    stage = window.findChild(QObject, "stage")
+    assert (stage.property("width"), stage.property("height"), stage.property("scale")) == (1280, 400, 1)
+    window.resize(1920, 1080)
+    for _ in range(5):
+        qapp.processEvents()
+    assert (stage.property("width"), stage.property("height"), stage.property("scale")) == (1280, 400, 1.5)
+    assert (stage.property("x"), stage.property("y")) == (320, 340)      # centred: scaled about its middle
+    assert dim.parentItem() == stage and warnings == []
     bridge.stop()
     timing.stop()
 

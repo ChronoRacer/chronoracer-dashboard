@@ -299,7 +299,8 @@ def run(argv):
     # Kafka producer flushes its queue. Python runs the handler at the next Python call,
     # and the dash's own timers call into Python many times a second.
     import signal
-    signal.signal(signal.SIGTERM, lambda signum, frame: app.quit())
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda signum, frame: app.quit())
 
     ret = app.exec()
     _cleanup_services()
