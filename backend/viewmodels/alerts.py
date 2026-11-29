@@ -1,5 +1,6 @@
-"""Sensor alarms: which are active, which the driver has acknowledged, the
-driver's OK, and bringing the acknowledged ones back.
+"""Sensor alarms: which are active, which of them wait on the bar for the
+driver's OK and which are badges, the OK itself, and bringing the badges back
+to the bar.
 
 Exposed to QML as the `alerts` context property. Fed by SensorAlarms (read
 every 42 ms by tick()). It knows nothing of the dash itself: the dash reaches
@@ -19,7 +20,8 @@ class AlertsViewModel(QObject):
         super().__init__()
         self._sensor_alarms = sensor_alarms
 
-        # Every active alarm, oldest first: {name, sensor_key, value, acknowledged}.
+        # Every active alarm, oldest first: {name, sensor_key, value, waiting}.
+        # `waiting`: on the bar until the driver's OK; the others are badges.
         self._activeWarnings = []
 
         self.timer = QTimer()
@@ -40,18 +42,19 @@ class AlertsViewModel(QObject):
 
     @Property("QVariantList", notify=warningStatusChanged)
     def pendingWarnings(self):
-        """The alarms the driver has not acknowledged: the bar shows these."""
-        return [w for w in self._activeWarnings if not w["acknowledged"]]
+        """The alarms waiting for the driver's OK: the bar shows these."""
+        return [w for w in self._activeWarnings if w["waiting"]]
 
     @Property("QVariantList", notify=warningStatusChanged)
-    def acknowledgedWarnings(self):
-        """The alarms that last after the driver's OK: the badges show these."""
-        return [w for w in self._activeWarnings if w["acknowledged"]]
+    def badgeWarnings(self):
+        """The alarms the driver has acknowledged and the ones held off the
+        bar (SensorAlarms): the badges show these."""
+        return [w for w in self._activeWarnings if not w["waiting"]]
 
     @Property(bool, notify=warningStatusChanged)
     def isWarningActive(self):
-        """An alarm is waiting for the driver's OK."""
-        return any(not w["acknowledged"] for w in self._activeWarnings)
+        """An alarm is on the bar, waiting for the driver's OK."""
+        return any(w["waiting"] for w in self._activeWarnings)
 
     @Property(bool, notify=warningStatusChanged)
     def hasAlarms(self):
@@ -62,7 +65,7 @@ class AlertsViewModel(QObject):
         # warning threshold raises none (it only colours the gauges).
         active = [
             {"name": a["display_name"], "sensor_key": a["sensor_key"], "value": a["value"],
-             "acknowledged": a["acknowledged"]}
+             "waiting": not (a["acknowledged"] or a["held"])}
             for a in self._sensor_alarms.active()
         ]
         if active != self._activeWarnings:          # QML rebuilds the bar and the badges on every change
@@ -71,9 +74,9 @@ class AlertsViewModel(QObject):
 
     @Slot()
     def acknowledge_warning(self):
-        # The OK covers what the screen had. An alarm raised since the last
-        # tick has not been on the bar yet: it stays new.
-        self._sensor_alarms.acknowledge([w["sensor_key"] for w in self._activeWarnings])
+        # The OK covers what the bar had. An alarm raised since the last tick
+        # has not been on it yet, and a held one is not on it: they stay as they are.
+        self._sensor_alarms.acknowledge([w["sensor_key"] for w in self._activeWarnings if w["waiting"]])
         self.check_warnings()
 
     # ---------- THE DASH'S SIDE (injected into DashViewModel) ----------
@@ -86,8 +89,8 @@ class AlertsViewModel(QObject):
         return False
 
     def recall_warning_pending(self) -> bool:
-        """An acknowledged alarm is still active — ↓ on the plain dash shows it again."""
-        return any(w["acknowledged"] for w in self._activeWarnings)
+        """An alarm is a badge — ↓ on the plain dash puts it on the bar."""
+        return any(not w["waiting"] for w in self._activeWarnings)
 
     def recall_warning(self) -> None:
         self._sensor_alarms.recall_all()

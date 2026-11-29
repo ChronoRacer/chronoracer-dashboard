@@ -168,8 +168,8 @@ On the gauges (hint: "↑↓ układ · 1–8 układ o numerze · ESC zakończ") 
 things:
 
 1. switch the gauge layout (↑ previous, ↓ next, KP 7 / KP 9, digits 1–8);
-2. acknowledge an alarm or an operator message (OK or ESC, when one is waiting), and put acknowledged alarms
-   back on the bar (↓, while one is still active: it does this instead of switching the layout);
+2. acknowledge an alarm or an operator message (OK or ESC, when one is waiting), and put the alarm badges
+   back on the bar (↓, while there is a badge: it does this instead of switching the layout);
 3. ask about the end (ESC, when nothing is waiting, or "+").
 
 The gauges are not edited here and no settings are changed. OK, when nothing is waiting, does nothing.
@@ -217,8 +217,8 @@ the indicators (see "Sensor alarms").
 A **layout** is a set of three modules together with the channels chosen in them. Each driver profile has
 its own layouts (at most 8). While driving and racing you switch the layout with keys: ↑ previous, ↓
 next (the last wraps around to the first), KP 7 / KP 9, digits 1–8 select the layout with the given number
-(a non-existent number is ignored). ↓ has an exception: when an acknowledged alarm is still active, it puts the
-acknowledged alarms back on the bar instead of changing the layout.
+(a non-existent number is ignored). ↓ has an exception: while an alarm is a badge at the bottom, it puts the
+badges back on the bar instead of changing the layout.
 
 **Editing layouts** is possible only in Ustawienia › Układy zegarów, never while driving:
 
@@ -249,17 +249,17 @@ is remembered.
 - An alarm appears when a channel reaches the `alarm` threshold: a value too high or, for channels such as
   oil and tire pressure, too low.
 - On the gauges a new alarm is a red bar at the top with the channel name (in capital letters) and the value,
-  and a red glow on the edges of the screen. With several new alarms the bar changes channel every 2.5 s.
+  and a red glow on the edges of the screen. With several alarms waiting the bar changes channel every 2.5 s.
 - **OK or ESC** acknowledges the alarm: it leaves the bar and becomes a red badge "⚠ name" at the bottom of
   the screen, where it stays for as long as the alarm lasts; the glow stays too. This does not end the drive:
-  ESC, when an alarm is waiting, only acknowledges it.
-- **A later alarm** comes up on the bar alone. The badges of the alarms acknowledged before stay at the bottom,
-  and after OK the new alarm joins them.
-- **↓ on plain gauges** puts the acknowledged alarms back on the bar (the ones that are still active).
-- If an alarm has ended and the same channel goes into alarm within 60 s, the bar does not slide out: the glow
-  and a badge at the bottom show it. The bar comes back after those 60 s (this is checked every 5 s) or when an
-  alarm is waiting that did not end in that time. The alarm waits for OK all the same: the first OK or ESC
-  acknowledges it, although no bar is up.
+  ESC, when an alarm is waiting on the bar, only acknowledges it.
+- **A later alarm** comes up on the bar alone. The badges of the other alarms stay at the bottom, and after OK
+  the new alarm joins them.
+- **An alarm back within a minute.** When a value has come back and the same channel goes into alarm again
+  within 60 s, the bar does not slide in again: the alarm is a badge at once. When those 60 s are over and it
+  still lasts, unacknowledged, it moves to the bar. A badge takes no key: OK and ESC do what they do without
+  an alarm.
+- **↓ on plain gauges** puts every badge back on the bar: the acknowledged alarms and the ones kept off the bar.
 - An alarm lasts until the value passes the threshold by 2% of the threshold (at least 0.1), so it does not flicker at the limit.
 - An acknowledged alarm also ends when its channel stops reporting: after 30 s without a reading (10 minutes
   for tire pressure), the moment its gauge shows "—".
@@ -331,8 +331,8 @@ message. How it reaches the car: [`chronoracer.md`](chronoracer.md). Here are th
   anew, and becomes the newest.
 - **OK or ESC** hides all messages to the strip, permanently: they will not return to the full screen by themselves
   until the operator sends a new one (also of the same type). A sensor alarm takes precedence: when one is waiting,
-  OK and ESC acknowledge the alarm first, the next press hides the message. A sensor alarm is always
-  above a message.
+  OK and ESC acknowledge the alarm first, the next press hides the message. The alarm bar is always
+  above a message; the alarm badges at the bottom are covered by it, like the gauges.
 - **The driver does not end a message.** It ends by time running out or by the operator (removing one type or
   all). A hidden message also expires and the operator can also remove it.
 - **Time.** A message has a time in seconds (1 to 3600; 5 s when no time is given) or lasts until the

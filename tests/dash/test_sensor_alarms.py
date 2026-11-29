@@ -214,6 +214,80 @@ def test_recall_makes_every_acknowledged_alarm_new_again(car):
     assert [o["acknowledged"] for o in alarms.active()] == [False, False]
 
 
+# ── an alarm back soon after its value came back ─────────────────────────────
+def _held(alarms) -> dict:
+    return {o["sensor_key"]: o["held"] for o in alarms.active()}
+
+
+def test_an_alarm_back_within_a_minute_is_held_until_the_minute_is_over(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    assert _held(alarms) == {COOLANT: False}                       # the first time: it waits on the bar
+    bus.publish("sensor/coolant_temp", 100.0)                      # the value comes back
+    clock.t += 20.0
+    bus.publish("sensor/coolant_temp", 114.0)
+    assert _held(alarms) == {COOLANT: True} and _active(alarms)[COOLANT]["acknowledged"] is False
+    clock.t += 39.0                                                # 59 s since the value came back
+    assert _held(alarms) == {COOLANT: True}
+    clock.t += 2.0
+    assert _held(alarms) == {COOLANT: False}                       # by the clock alone, without a reading
+
+
+def test_an_alarm_back_after_a_minute_is_not_held(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/coolant_temp", 100.0)
+    clock.t += 61.0
+    bus.publish("sensor/coolant_temp", 114.0)
+    assert _held(alarms) == {COOLANT: False}
+
+
+def test_every_time_the_value_comes_back_the_minute_starts_again(timed):
+    bus, alarms, clock = timed
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/coolant_temp", 100.0)
+    clock.t += 50.0
+    bus.publish("sensor/coolant_temp", 114.0)
+    bus.publish("sensor/coolant_temp", 100.0)                      # back again, 50 s after the first time
+    clock.t += 30.0
+    bus.publish("sensor/coolant_temp", 114.0)
+    assert _held(alarms) == {COOLANT: True}                        # 80 s after the first time, 30 s after the second
+
+
+def test_recall_takes_the_hold_off_and_ok_ends_it(timed):
+    bus, alarms, clock = timed
+    for value in (114.0, 100.0, 114.0):
+        bus.publish("sensor/coolant_temp", value)
+    for value in (0.5, 1.5, 0.5):
+        bus.publish("sensor/oil_pressure", value)
+    assert _held(alarms) == {COOLANT: True, OIL: True}
+    alarms.acknowledge([OIL])
+    assert _held(alarms) == {COOLANT: True, OIL: False} and _active(alarms)[OIL]["acknowledged"] is True
+    alarms.recall_all()
+    assert _held(alarms) == {COOLANT: False, OIL: False}
+    assert [o["acknowledged"] for o in alarms.active()] == [False, False]
+
+
+def test_only_a_value_that_came_back_starts_the_minute(timed):
+    """New limits or a channel gone silent end an alarm too, but the alarm
+    after either is a new matter: it goes on the bar."""
+    bus, alarms, clock = timed
+    limits = {"coolant_temp": {"alarm": 113, "alarmDirection": "high"}, "oil_pressure": {"alarm": 0.8, "alarmDirection": "low"}}
+    bus.publish("sensor/coolant_temp", 114.0)
+    alarms.update_profiles({**limits, "coolant_temp": {"alarm": 120, "alarmDirection": "high"}})
+    alarms.update_profiles(limits)
+    bus.publish("sensor/coolant_temp", 114.0)
+    assert _held(alarms) == {COOLANT: False}
+
+    bus.publish("sensor/oil_pressure", 0.5)
+    alarms.acknowledge([OIL])
+    clock.t += 31.0                                                # oil pressure silent: its alarm ends
+    bus.publish("sensor/coolant_temp", 114.0)
+    assert set(_active(alarms)) == {COOLANT}
+    bus.publish("sensor/oil_pressure", 0.5)
+    assert _held(alarms)[OIL] is False
+
+
 # ── a channel that stops reporting ───────────────────────────────────────────
 def test_an_acknowledged_alarm_ends_when_its_channel_goes_silent(timed):
     """30 s without a reading and the gauge shows "—": nothing would ever

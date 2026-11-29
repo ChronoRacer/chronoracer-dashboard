@@ -267,8 +267,8 @@ class DashViewModel(QObject):
         everything else is a normal dash button.
 
         On the plain dash the arrow keys ↑/↓ step through the layouts too
-        (previous/next), except ↓ while an acknowledged warning is waiting to be
-        shown again — that keeps its old meaning."""
+        (previous/next), except ↓ while an alarm is a badge at the bottom: then it
+        puts the badges back on the bar."""
         if self._dashboardLevel == LEVEL_NORMAL and action in ("Up", "Down"):
             warning_recall = action == "Down" and self._recall_warning_pending()
             if not warning_recall:

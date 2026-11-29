@@ -2,12 +2,21 @@
 SensorAlarms — the sensor alarms on the driver's screen.
 
 An alarm is raised when a channel reaches its alarm threshold and goes when
-the value has come back past it (with hysteresis). The driver's OK does not
-take it away: it marks it acknowledged, and the screen shows a new alarm on
-its bar and an acknowledged one among its badges. The warning threshold
-raises nothing here: it only colours the gauges (frontend/dash/modules).
+the value has come back past it (with hysteresis). The screen shows it in
+one of two places, and this class says which:
+
+    waiting        on the bar at the top, until the driver's OK
+    acknowledged   a badge at the bottom, after the OK, for as long as it lasts
+    held           a badge too: an alarm back within a minute of its value
+                   coming back is kept off the bar for the rest of that
+                   minute, so that a value swinging around its threshold does
+                   not slide the bar in again and again
+
+The warning threshold raises nothing here: it only colours the gauges
+(frontend/dash/modules).
 """
 
+import math
 import threading
 import time
 from typing import Any, Callable, Iterable
@@ -18,6 +27,10 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 # How far back past a threshold the value must come before the alarm clears.
 # Prevents rapid on/off flickering when a sensor sits right at the threshold.
 _ALARM_HYSTERESIS_PCT    = 0.02   # 2 % of the threshold value
+
+# An alarm raised again this soon after its value had come back is held off
+# the bar until this long has passed since then.
+_RETURN_HOLD_SECS        = 60.0
 
 
 class SensorAlarms:
@@ -30,6 +43,7 @@ class SensorAlarms:
         self._lock        = threading.RLock()
         self._profiles    = sensor_profiles
         self._alarms: dict[str, dict] = {}   # sensor key → its active alarm
+        self._came_back: dict[str, float] = {}   # sensor key → when its alarm last ended by the value coming back
 
         bus.subscribe_prefix("sensor/", self._on_sensor)
 
@@ -91,6 +105,8 @@ class SensorAlarms:
         if not in_alarm:
             if existing:
                 del self._alarms[key]
+                if reading:
+                    self._came_back[key] = self._clock()
             return
         if existing is None:
             existing = self._alarms[key] = {
@@ -98,6 +114,7 @@ class SensorAlarms:
                 "display_name": profile.get("displayName", key),
                 "created_ts":   time.time(),
                 "acknowledged": False,
+                "held_until":   self._came_back.pop(key, -math.inf) + _RETURN_HOLD_SECS,
             }
         existing["value"]     = round(value, 2)
         existing["threshold"] = alarm_thr
@@ -118,10 +135,12 @@ class SensorAlarms:
                     alarm["acknowledged"] = True
 
     def recall_all(self) -> None:
-        """Every acknowledged alarm counts as new again: the driver asked to see them."""
+        """Every alarm that is a badge, acknowledged or held, waits on the bar
+        again: the driver asked to see them."""
         with self._lock:
             for o in self._alarms.values():
                 o["acknowledged"] = False
+                o["held_until"] = -math.inf
 
     @staticmethod
     def _silent(alarm: dict, now: float) -> bool:
@@ -131,7 +150,8 @@ class SensorAlarms:
     # ── Queries ───────────────────────────────────────────────────────────────
 
     def active(self) -> list[dict]:
-        """All active alarms, oldest first, each with `acknowledged`.
+        """All active alarms, oldest first, each with `acknowledged` and `held`
+        (see the top of the file); one that is neither waits on the bar.
 
         An acknowledged alarm whose channel has stopped reporting is dropped
         here: its gauge shows "—" by then and nothing would ever clear it. One
@@ -146,6 +166,6 @@ class SensorAlarms:
             for key in [k for k, o in self._alarms.items() if o["acknowledged"] and self._silent(o, now)]:
                 del self._alarms[key]
             return [
-                dict(o)
+                dict(o, held=not o["acknowledged"] and now < o["held_until"])
                 for o in sorted(self._alarms.values(), key=lambda o: o["created_ts"])
             ]

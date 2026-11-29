@@ -250,14 +250,21 @@ def test_the_alarm_bar_is_never_empty_while_an_alarm_is_active(app, qapp, tmp_re
     timing.stop()
 
 
+# The texts of the badges, as drawn: every child of the strip that holds a text.
+_BADGES = ('(function () { var out = []; for (var i = 0; i < children.length; i++) { var c = children[i];'
+           ' if (c.children.length > 0 && c.children[0].text !== undefined) out.push(c.children[0].text) }'
+           ' return out.join(", ") })()')
+
+
 def test_an_alarm_is_on_the_bar_until_ok_and_on_the_badges_at_the_bottom_after_it(app, qapp, tmp_repo):
     """Each alarm is in one place: the bar names a new one; the driver's OK
     moves it to the badges at the bottom, where it stays while it lasts, also
-    when a later alarm comes up on the bar; ↓ brings them back to the bar."""
+    when a later alarm comes up on the bar; ↓ brings the badges back to the
+    bar. An alarm back within a minute is a badge at once and takes no key."""
     from PySide6.QtCore import QObject
     from PySide6.QtQml import QQmlExpression
     engine, window, bridge, timing, pump = _gauges_on_screen(app, qapp)
-    dash, alerts = app[3], app[4]
+    menu, dash, alerts = app[0], app[3], app[4]
     bus = dash._bus
     bar, badges = window.findChild(QObject, "notificationBar"), window.findChild(QObject, "alarmBadgeStrip")
 
@@ -265,22 +272,37 @@ def test_an_alarm_is_on_the_bar_until_ok_and_on_the_badges_at_the_bottom_after_i
         return QQmlExpression(engine.contextForObject(obj), obj, expression).evaluate()[0]
 
     def on_screen():
-        """(the alarm on the bar, the alarms on the badges)."""
+        """(the alarm on the bar, the badges)."""
         pump()
-        return (js(bar, 'w ? w.name : ""') if alerts.isWarningActive else "",
-                js(badges, 'shown.map(function (w) { return w.name }).join(",")') if badges.property("visible") else "")
+        return js(bar, 'w ? w.name : ""'), js(badges, _BADGES) if badges.property("visible") else ""
 
     assert on_screen() == ("", "")                                     # no alarm: nothing
     bus.publish("sensor/coolant_temp", 120.0)                          # alarm at 113
     assert on_screen() == ("Coolant", "")
     bridge.input("OK")                                                 # the driver's OK
-    assert on_screen() == ("", "Coolant")                              # at once, before the car's next reading
+    assert on_screen() == ("", "⚠ Coolant")                            # at once, before the car's next reading
     bus.publish("sensor/oil_temp", 140.0)                              # a later alarm (at 130)
-    assert on_screen() == ("Oil", "Coolant")                           # the badge of the first one stays
+    assert on_screen() == ("Oil", "⚠ Coolant")                         # the badge of the first one stays
     bridge.input("OK")
-    assert on_screen() == ("", "Coolant,Oil")                          # the second one joined it
+    assert on_screen() == ("", "⚠ Coolant, ⚠ Oil")                     # the second one joined it
     bridge.input("Down")                                               # the driver recalls them
     assert on_screen() == ("Coolant", "") and len(alerts.pendingWarnings) == 2
+    bridge.input("OK")
+
+    bus.publish("sensor/oil_temp", 100.0)                              # oil comes back...
+    assert on_screen() == ("", "⚠ Coolant")
+    bus.publish("sensor/oil_temp", 140.0)                              # ...and is over its limit again within the minute
+    assert on_screen() == ("", "⚠ Coolant, ⚠ Oil")                     # a badge: the bar does not slide in again
+    bridge.input("Down")                                               # ↓ shows the badges on the bar, the held one too
+    assert on_screen()[1] == "" and len(alerts.pendingWarnings) == 2
+    bridge.input("OK")
+    for value in (100.0, 140.0):                                       # held once more
+        bus.publish("sensor/oil_temp", value)
+        pump()
+    assert on_screen() == ("", "⚠ Coolant, ⚠ Oil")
+    bridge.input("Cancel")                                             # nothing waits on the bar: ESC is the drive's
+    pump()
+    assert menu.navigator.snapshot()["overlay"]["kind"] == "confirm"   # "Zakończyć jazdę?", at the first press
     bridge.stop()
     timing.stop()
 
