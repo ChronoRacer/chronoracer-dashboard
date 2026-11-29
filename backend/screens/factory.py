@@ -1,6 +1,6 @@
 """
 AppScreens — builds every screen of the app with exactly the dependencies
-it needs. It is the menu's composition root: main() fills AppDeps once,
+it needs. It is the menu's composition root: bootstrap.run() fills AppDeps once,
 and screens ask the factory for the next screen instead of knowing every
 service themselves.
 """
@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, MessagesPort, NightPort, ProfilesPort,
+from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, NightPort, ProfilesPort, ServerRacePort,
                                StatusProvider)
 from backend.modes.base import Sessions
 from backend.modes.drive import DriveMode
@@ -18,9 +18,10 @@ from backend.modes.race import RaceMode, SampleFeed
 from backend.screens.cars import CarListScreen
 from backend.screens.home import HomeScreen
 from backend.screens.modes import ModeScreen, RaceTrackPickScreen
+from backend.screens.server_race import server_race_entry
 from backend.screens.sessions import SessionDetailScreen, SessionListScreen
 from backend.screens.settings import (LayoutEditorScreen, SettingsScreen, layouts_entry, limits_entry,
-                                      messages_entry, night_entry, profiles_entry)
+                                      night_entry, profiles_entry)
 from backend.screens.track_record import Finish, GateEditorScreen, TrackRecordScreen
 from backend.screens.tracks import TrackDetailScreen, TrackImportScreen, TrackListScreen
 from backend.menu.screen import Nav, Screen
@@ -48,7 +49,7 @@ class AppDeps:
     timer: LapTimer
     gps: SampleFeed
     timing_sink: TimingSink
-    track_sources: Sequence[TrackSource] = ()          # the pendrive today, the pit wall later
+    track_sources: Sequence[TrackSource] = ()          # the pendrive
     recorder: Optional[TraceRecorder] = None           # fed by the GPS feed; records only when started
     session_repo: Optional[SessionRepository] = None
     cars: Optional[CarDirectory] = None
@@ -58,8 +59,8 @@ class AppDeps:
     profiles: Optional[ProfilesPort] = None
     layouts: Optional[LayoutsPort] = None
     limits: Optional[LimitsPort] = None
-    messages: Optional[MessagesPort] = None
     night: Optional[NightPort] = None
+    server_race: Optional[ServerRacePort] = None       # None: no way to log in to Relay (backend/relay)
     gate_length_m: float = 30.0                        # gates of a recorded track (config TRACK_GATE_LENGTH_M)
     clock: Callable[[], float] = field(default=time.time)
 
@@ -158,7 +159,7 @@ class AppScreens:
             return None
         return finish
 
-    # ── configuration (Task 17) ──────────────────────────────────────────────
+    # ── configuration ────────────────────────────────────────────────────────
     def cars(self) -> Screen:
         d = self.d
         limits = d.limits
@@ -174,7 +175,7 @@ class AppScreens:
     def settings(self) -> Screen:
         d = self.d
         return SettingsScreen([profiles_entry(d.profiles), layouts_entry(d.layouts, self._layout_editor),
-                               limits_entry(d.limits), messages_entry(d.messages), night_entry(d.night)])
+                               limits_entry(d.limits), night_entry(d.night), server_race_entry(d.server_race)])
 
     def _layout_editor(self, index: int, name: str) -> Screen:
         return LayoutEditorScreen(self.d.dash, index, name)

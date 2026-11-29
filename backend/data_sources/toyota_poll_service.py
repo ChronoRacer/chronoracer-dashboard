@@ -6,7 +6,7 @@ Why polling: the Corolla's central gateway blocks the broadcast CAN on the OBD
 port (ATMA shows a single ID, 0x45A), so the MX-5's passive monitor mode gets
 nothing. Every value is a request to one module and its reply.
 
-What we ask (all verified on the car 2026-10-03, see obd_logs/corolla_2026-10-03/):
+What we ask (all verified on the car 2026-10-03):
   • ABS/VSC 7B0, Toyota service 0x21 (KWP local IDs — this module answers 0x22
     with NRC 0x11):
       2106 bytes 2-3  steering angle, u16, (v - 0x8000) * 0.1 deg, left = +

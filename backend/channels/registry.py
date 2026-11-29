@@ -1,8 +1,7 @@
 """
 registry.py — the one list every consumer uses: channel descriptions
 (definitions.py) + this car's limits (CarProfile) + what the running sources
-publish. Dash menus, alarms, diagnostics, the drive
-store and the uplink all read from here.
+publish. Dash menus, alarms and the drive store all read from here.
 """
 import json
 import os
@@ -53,16 +52,8 @@ class ChannelRegistry:
 
     @staticmethod
     def _threshold(e: dict) -> dict:
-        # One shape for every reader: the ETA code (label, direction)
-        # and OverlayManager (displayName, alarmDirection).
-        return {"label": e["name"], "displayName": e["name"], "unit": e["unit"],
-                "min": e["min"], "max": e["max"], "direction": e["alarmDirection"],
+        return {"displayName": e["name"], "unit": e["unit"], "min": e["min"], "max": e["max"],
                 "alarmDirection": e["alarmDirection"], **{f: e[f] for f in _FIELDS}}
-
-    def threshold(self, key: str):
-        """Scale + limits for any described key (thresholds may be None)."""
-        e = self.entry(key)
-        return self._threshold(e) if e else None
 
     def thresholds(self) -> dict:
         """Channels of this car that have at least one threshold — alarms."""
@@ -70,15 +61,15 @@ class ChannelRegistry:
                 if any(e[f] is not None for f in _FIELDS)}
 
     def catalog(self) -> list:
-        """Every described channel with source/category and live/planned —
-        the shape the drive store (and the archived diagnostics panel) expects."""
+        """Every described channel with its source and live/planned —
+        the shape the drive store expects."""
         return [{"key": c["key"], "label": c["label"], "unit": c["unit"],
-                 "source": c["source"], "category": c["category"], "group": c["group"],
+                 "source": c["source"], "group": c["group"],
                  "status": "live" if c["key"] in self.available else "planned",
                  "owner": self._owner.get(c["key"], "")} for c in CHANNELS]
 
     def set_limit(self, key: str, values: dict) -> bool:
-        """Only the fields given change (a pit wall sending just "warning" keeps
+        """Only the fields given change (giving just "warning" keeps
         the alarm)."""
         if key not in BY_KEY:
             return False

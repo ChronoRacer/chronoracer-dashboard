@@ -1,7 +1,7 @@
 """
 Ports: the narrow contracts through which the menu screens reach the parts
 of the app that predate them (the gauge dash and its driver profiles/layouts,
-the channel limits, the pit-wall messages). Screens depend on these
+the channel limits). Screens depend on these
 Protocols only; backend/app/dashboard_ports.py adapts the existing
 DashViewModel to them, and tests use small fakes.
 """
@@ -17,7 +17,7 @@ class DashPort(Protocol):
         button) — exactly as a press on the plain dash."""
 
     def ack_pending(self) -> bool:
-        """An alarm, flag or pit message is waiting for OK/Cancel, or an
+        """An alarm is waiting for OK/Cancel, or an
         operator's message covers the gauges and OK/Cancel would hide it."""
 
     def set_editable(self, editable: bool) -> None:
@@ -74,11 +74,6 @@ class LimitsPort(Protocol):
     def apply(self, key: str, warning: Optional[float], alarm: Optional[float]) -> Optional[str]: ...
 
 
-class MessagesPort(Protocol):
-    def presets(self) -> list[str]: ...
-    def send(self, text: str) -> None: ...
-
-
 class NightPort(Protocol):
     """Night mode: the whole screen dimmed for driving in the dark."""
     def is_on(self) -> bool: ...
@@ -90,3 +85,29 @@ class StatusProvider(Protocol):
         """{"car": str, "gpsFix": bool, "gpsSats": int, "obd": bool, "alarm": str,
         "sources": {source type: delivering now}} — "obd": any of the car's own
         sources delivering; the GPS fields only while the GPS source delivers."""
+
+
+@dataclass(frozen=True)
+class ServerRaceState:
+    """The race on Chronoracer as the car last heard of it from Relay."""
+    busy: str = ""                     # "" | "status" | "start": a request is on its way
+    known: bool = False                # Relay has answered at least once
+    race_id: str = ""                  # the active race; "" = none
+    phase: str = ""                    # Relay's phase of it: starting, failed, applied, stopping, exporting, destroying
+    ready: bool = False                # applied and Core answers: the car's data has somewhere to go
+    error: str = ""                    # why the last status request failed, for the driver; "" = it did not
+    start_error: str = ""              # why the last start was not accepted; "" = it was, or none was asked
+    detail: str = ""                   # Relay's last error for the race
+
+
+class ServerRacePort(Protocol):
+    """Starting the race on Chronoracer from the car. Requests run in the
+    background; state() is how a screen learns what came of them."""
+
+    def state(self) -> ServerRaceState: ...
+    def refresh(self) -> None:
+        """Ask Relay for the status (nothing happens while a request is on its way)."""
+    def plan(self) -> tuple[str, str]:
+        """(race id, driver id) a start would send now."""
+    def start(self, race_id: str, driver_id: str) -> None:
+        """Ask Relay to start that race (nothing happens while a request is on its way)."""

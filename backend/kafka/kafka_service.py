@@ -155,7 +155,7 @@ class KafkaTelemetryService:
 
     def link_state(self) -> dict:
         """stats() plus `running` and `healthy` (running and no dropped batch or
-        delivery error in the last 30 s) — for the diag row and the dash's
+        delivery error in the last 30 s) — for the dash's
         server dot. librdkafka reconnects on its own; a failure is only
         visible here once a batch is dropped or reported undelivered."""
         with self._lock:

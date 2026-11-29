@@ -19,7 +19,7 @@ from backend.cars.selection import JsonCarSelection
 from backend.channels.registry import ChannelRegistry
 from backend.dash.driver_manager import DriverManager
 from backend.dash.operator_messages import COMMAND_TOPIC, UNTIL_CLEARED, Show
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
@@ -48,10 +48,8 @@ def win(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay, store, dm = OverlayManager(bus, registry.thresholds()), StateStore(bus), DriverManager(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    overlay, store, dm = SensorAlarms(bus, registry.thresholds()), StateStore(bus), DriverManager()
+    alerts = AlertsViewModel(overlay)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
@@ -148,7 +146,7 @@ def test_ok_moves_everything_to_the_strip_and_the_gauges_return(win):
 
 def test_in_the_main_menu_nothing_is_shown(win):
     win.send(YELLOW, PACE)
-    assert win.messages.hasFullscreen is True
+    assert win.messages.fullscreen != {}
     assert win.item("operatorMessage").property("visible") is False
     assert win.item("operatorStrip").property("visible") is False
     assert win.warnings == []

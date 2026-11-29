@@ -110,7 +110,6 @@ ModuleBase {
                         return (low ? v <= p.warning : v >= p.warning) ? 2 : 1
                     }
 
-                    // Sensor name — top-left
                     Text {
                         anchors.top:        parent.top;   anchors.topMargin:  7
                         anchors.left:       parent.left;  anchors.leftMargin: 10
@@ -136,7 +135,6 @@ ModuleBase {
                         font.bold: true
                     }
 
-                    // Unit — below value
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: progressBg.top
@@ -146,7 +144,6 @@ ModuleBase {
                         font.pixelSize: 9
                     }
 
-                    // Progress bar track
                     Rectangle {
                         id: progressBg
                         anchors.bottom: parent.bottom; anchors.bottomMargin: 5
@@ -155,7 +152,6 @@ ModuleBase {
                         height: 3; radius: 1.5
                         color: "#252525"
 
-                        // Progress fill
                         Rectangle {
                             radius: 1.5; height: parent.height
                             color: gaugeCell.thresholdColor

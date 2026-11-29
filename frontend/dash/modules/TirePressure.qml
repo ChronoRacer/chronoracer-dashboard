@@ -1,17 +1,11 @@
 import QtQuick 6.8
-import QtQuick.Controls 6.8
 
 ModuleBase {
     id: root
 
-    property bool adjusting: dashReady && sectionIndex >= 0 && dash.gaugeAdjusting.length > sectionIndex
-                             ? dash.gaugeAdjusting[sectionIndex] : false
-
-    property int selectedOptionIndex: 0
-
-
-    property real minPressure: 2.0
-    property real maxPressure: 3.0
+    // The band that colours a reading: red outside it, amber within 0.15 bar of an edge.
+    readonly property real minPressure: 2.0
+    readonly property real maxPressure: 3.0
 
     // The four pressures by channel key; a corner without a fresh reading shows "—".
     property bool aFL: values["tire_pressure_fl"] !== undefined
@@ -30,24 +24,6 @@ ModuleBase {
         return "#2ECC71"
     }
 
-    // Up/Down pick which threshold is highlighted, Left/Right nudge its value.
-    // OK/Cancel close the menu — those are owned centrally by Python at the
-    // gauge-menu level (see handle_button), so the module must not consume them
-    // (and there was no single-menu-close slot to call anyway).
-    function handleButton(btn) {
-        if (!menuActive) return
-        if (btn === "Up")        selectedOptionIndex = (selectedOptionIndex - 1 + 2) % 2
-        else if (btn === "Down") selectedOptionIndex = (selectedOptionIndex + 1) % 2
-        else if (btn === "Left") {
-            if (selectedOptionIndex === 0) minPressure = Math.max(0, minPressure - 0.05)
-            else                           maxPressure = Math.max(0, maxPressure - 0.05)
-        } else if (btn === "Right") {
-            if (selectedOptionIndex === 0) minPressure += 0.05
-            else                           maxPressure += 0.05
-        }
-    }
-
-    // Inline component for pressure readout
     component PressureBadge: Column {
         id: badge
         property real pressureValue: 0.0
@@ -92,7 +68,6 @@ ModuleBase {
         id: mainContent
         anchors.fill: parent
         anchors.margins: 8
-        visible: !menuActive
 
         // Car layout proportions
         property real carW: width * 0.28
@@ -112,7 +87,6 @@ ModuleBase {
             anchors.top: parent.top
         }
 
-        // Car silhouette
         Canvas {
             id: carCanvas
             anchors.fill: parent
@@ -259,68 +233,6 @@ ModuleBase {
             anchors.left: parent.horizontalCenter
             anchors.leftMargin: mainContent.carW * 0.76 + 8
             y: mainContent.rearCY - height / 2
-        }
-    }
-
-    // The menu (ChannelPicker.qml) has no channel list here: its body is the
-    // two threshold cards, MIN and MAX.
-    ChannelPicker {
-        active: root.menuActive
-        title: root.adjusting ? "ADJUST PRESSURE" : "TIRE PRESSURE"
-        hint: "\u25b2\u25bc  SELECT   \u00b7   \u25c0\u25b6  ADJUST   \u00b7   OK/CANCEL  CLOSE"
-        extra: Component {
-            Item {
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 14
-                    Repeater {
-                        model: [{ "label": "MIN", "value": root.minPressure }, { "label": "MAX", "value": root.maxPressure }]
-                        delegate: Rectangle {
-                            required property int index
-                            required property var modelData
-                            readonly property bool current: root.selectedOptionIndex === index
-                            width: 260; height: 56; radius: 6
-                            color: current ? "#16334a" : "#0f141b"
-                            border.color: current ? "#29ABE2" : "#1e2a38"
-                            border.width: current ? 2 : 1
-                            scale: current ? 1.0 : 0.97
-                            Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-                            Behavior on border.color { ColorAnimation { duration: 130 } }
-                            Rectangle {
-                                visible: parent.current
-                                anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                                width: 4; radius: 2; color: "#29ABE2"
-                                SequentialAnimation on opacity {
-                                    running: parent.visible; loops: Animation.Infinite
-                                    NumberAnimation { to: 1.0; duration: 600 }
-                                    NumberAnimation { to: 0.4; duration: 600 }
-                                }
-                            }
-                            Text {
-                                text: parent.modelData.label; color: "#29ABE2"; font.pixelSize: 13; font.bold: true; font.letterSpacing: 2
-                                anchors.left: parent.left; anchors.leftMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                            }
-                            Text {
-                                text: parent.modelData.value.toFixed(2) + " bar"
-                                color: parent.current ? "#FFFFFF" : "#566776"
-                                font.pixelSize: 24; font.bold: true; font.family: "monospace"
-                                anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Physical/remote buttons reach modules via dash.buttonPressed. This
-    // block was missing, so the pressure MIN/MAX menu never received input.
-    Connections {
-        target: dash
-        function onButtonPressed(btn) {
-            if (dash.selectedSection !== root.sectionIndex) return
-            if (dash.dashboardLevel !== 3 || !menuActive) return
-            handleButton(btn)
         }
     }
 }

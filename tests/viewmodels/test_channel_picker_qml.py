@@ -19,11 +19,6 @@ def _open_menu(d, qapp, section=0):
     d._dashboardLevel = LEVEL_SECTION
     d.selectedSection = section
     d.handle_button("OK")
-    if not d.gaugeMenuActive[section]:
-        # A module with one style and no positions (Opony) gets no menu from
-        # the dash (ruling 2026-09-12); open it directly to see its picker.
-        d._gaugeMenuActive[section] = True
-        d.gaugeMenuActiveChanged.emit()
     qapp.processEvents()
     assert d.gaugeMenuActive[section] is True
 
@@ -38,7 +33,6 @@ def _picker(item):
     ("modules/TwoSlot.qml", {"sensorKeyA": "rpm", "sensorKeyB": "speed"}),
     ("modules/FourGauges.qml", {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp"]}),
     ("modules/SixData.qml", {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp", "intake_temp", "fuel_l"]}),
-    ("modules/TirePressure.qml", {}),
 ])
 def test_every_module_menu_is_the_shared_picker(qapp, tmp_repo, module, cfg):
     gauges, d = _load(qapp, tmp_repo, module, [cfg] * 3)

@@ -5,7 +5,7 @@ import "operator_palette.js" as Palette
 // The operator's messages that are not on the whole screen (`messages` is
 // operatorMessages.strip), above the gauges: one equal part each, the oldest
 // on the left. A part is the message's colour with its text; a flag sent
-// without text is just its colour.
+// without text is just its colour (the safety car flag then says SAFETY CAR).
 Item {
     id: root
     objectName: "operatorStrip"

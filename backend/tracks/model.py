@@ -6,7 +6,7 @@ Value objects only (frozen dataclasses). The file format, the repository, the
 pendrive source and the lap recorder all produce and consume these same
 objects — a track imported from a pendrive and one recorded by driving are
 indistinguishable from here on
-(docs/specs/2026-10-07-menu-glowne-design.md §1.1).
+(docs/architecture.md, "Tracks").
 """
 import re
 import unicodedata

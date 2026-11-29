@@ -6,7 +6,7 @@ import QtQuick 6.8
 //                  sectionIndex) — the dash drops a report from a module that is
 //                  no longer the slot's, e.g. the old one during a layout switch
 //   menuActive     whether this slot's module menu is open (dash.gaugeMenuActive)
-//   values         fresh readings by channel key, pushed by the dash every tick
+//   values         fresh readings by channel key, pushed by the dash when they change
 //                  (dash.values) — a module binds to it and never polls
 //   applyRequested(cfg)  the slot's saved configuration, on load and whenever
 //                  the dash announces new slot configurations (a layout switch)

@@ -1,20 +1,20 @@
-"""Rejestr modułów slotów: jedna tablica zamiast czterech zduplikowanych list.
-`file` to plik QML modułu względem frontend/dash/ (ładowany przez DashView.qml)."""
+"""Registry of the slot modules: one table instead of four duplicated lists.
+`file` is the module's QML file relative to frontend/dash/ (loaded by DashView.qml)."""
 
 MODULES = [
-    {"id": 1, "name": "nadzor", "label": "Nadzór",        "file": "modules/SingleGauge.qml", "styles": 2, "configKind": "single"},
-    {"id": 2, "name": "jeden",  "label": "Jeden kanał",   "file": "modules/SingleGaugeV2.qml", "styles": 3, "configKind": "single"},
-    {"id": 3, "name": "dwa",    "label": "Dwa kanały",    "file": "modules/TwoSlot.qml", "styles": 2, "configKind": "pair"},
-    {"id": 4, "name": "cztery", "label": "Cztery kanały", "file": "modules/FourGauges.qml", "styles": 1, "configKind": "multi4"},
-    {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "modules/SixData.qml", "styles": 2, "configKind": "multi6"},
-    {"id": 6, "name": "opony",  "label": "Opony",         "file": "modules/TirePressure.qml", "styles": 1, "configKind": "none"},
+    {"id": 1, "name": "nadzor", "label": "Nadzór",        "file": "modules/SingleGauge.qml", "configKind": "single"},
+    {"id": 2, "name": "jeden",  "label": "Jeden kanał",   "file": "modules/SingleGaugeV2.qml", "configKind": "single"},
+    {"id": 3, "name": "dwa",    "label": "Dwa kanały",    "file": "modules/TwoSlot.qml", "configKind": "pair"},
+    {"id": 4, "name": "cztery", "label": "Cztery kanały", "file": "modules/FourGauges.qml", "configKind": "multi4"},
+    {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "modules/SixData.qml", "configKind": "multi6"},
+    {"id": 6, "name": "opony",  "label": "Opony",         "file": "modules/TirePressure.qml", "configKind": "none"},
     # Map with the car's live GPS position.
-    {"id": 8, "name": "mapa",   "label": "Mapa",          "file": "modules/MapSlot.qml", "styles": 1, "configKind": "none"},
+    {"id": 8, "name": "mapa",   "label": "Mapa",          "file": "modules/MapSlot.qml", "configKind": "none"},
 ]
 CYCLE_ORDER = [m["id"] for m in MODULES]
 
 # Old index 5 was the race-info panel, retired 2026-10-28: it falls back to Nadzór.
-_LEGACY = {0: (1, 1), 4: (1, 2), 7: (2, 1), 8: (3, 1), 6: (4, 1), 3: (5, 1), 2: (5, 2), 1: (6, 1), 5: (1, 1)}
+_LEGACY = {0: 1, 4: 1, 7: 2, 8: 3, 6: 4, 3: 5, 2: 5, 1: 6, 5: 1}
 # Every historical filename that has ever named a module slot, keyed to the
 # new id — module_id_for_file() also matches m["file"] directly, so most
 # of these are redundant today, but this table is the one place that stays
@@ -28,13 +28,6 @@ LEGACY_FILE_TO_ID = {
     "TirePressure.qml": 6, "tire_pressure.qml": 6,
     "MapSlot.qml": 8, "map_slot.qml": 8,
 }
-# How many positions a module's menu lists on level 2 (pozycja), by
-# configKind — "none" means the module's channels are fixed and there is
-# nothing to assign. Nadzór adds one more row on top of this in style 2
-# (the "okno" trace-window row), which only the module itself can know;
-# everything Python decides from this table (whether a menu exists at all)
-# depends on zero-vs-nonzero, which the style can never change.
-CONFIG_KIND_POSITIONS = {"single": 1, "pair": 2, "multi4": 4, "multi6": 6, "none": 0}
 
 _BY_ID = {m["id"]: m for m in MODULES}
 
@@ -43,10 +36,11 @@ def module_by_id(mid: int) -> dict:
     return _BY_ID[int(mid)]
 
 
-def module_position_count(mid: int) -> int:
-    """Base number of level-2 positions for a module id (see
-    CONFIG_KIND_POSITIONS)."""
-    return CONFIG_KIND_POSITIONS[module_by_id(mid)["configKind"]]
+def module_has_menu(mid: int) -> bool:
+    """Whether the module has channels for the driver to choose. Opony and Mapa
+    show fixed things: a menu over them would only hide the live reading
+    (ruling 2026-09-12), so OK on their slot opens nothing."""
+    return module_by_id(mid)["configKind"] != "none"
 
 
 def module_id_for_file(basename: str) -> int:
@@ -57,9 +51,9 @@ def module_id_for_file(basename: str) -> int:
     return LEGACY_FILE_TO_ID.get(name, 0)
 
 
-def migrate_legacy_slot(old_module: int) -> tuple[int, int]:
-    return _LEGACY.get(int(old_module), (1, 1))
+def migrate_legacy_slot(old_module: int) -> int:
+    return _LEGACY.get(int(old_module), 1)
 
 
 def registry_for_qml() -> list[dict]:
-    return [{"id": m["id"], "name": m["name"], "label": m["label"], "styles": m["styles"], "file": m["file"]} for m in MODULES]
+    return [{"id": m["id"], "name": m["name"], "label": m["label"], "file": m["file"]} for m in MODULES]

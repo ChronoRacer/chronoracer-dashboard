@@ -1,5 +1,5 @@
 """
-The operator's messages wired into the dash as main() does it: the driver's
+The operator's messages wired into the dash as bootstrap.run() does it: the driver's
 OK or Cancel in a drive first answers the car's own alarm, then hides the
 operator's messages, and only with neither on screen means what it meant
 before. Real view models, offscreen, no window.
@@ -14,7 +14,7 @@ from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.dash.driver_manager import DriverManager
 from backend.dash.operator_messages import COMMAND_TOPIC, UNTIL_CLEARED, Show
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
@@ -30,14 +30,12 @@ def app(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = OverlayManager(bus, registry.thresholds())
+    overlay = SensorAlarms(bus, registry.thresholds())
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    alerts = AlertsViewModel(overlay)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()
-    dash = DashViewModel(bus, store, overlay, DriverManager(bus), registry=registry,
+    dash = DashViewModel(bus, store, overlay, DriverManager(), registry=registry,
                          consume_button=button_takers(alerts.consume_button, messages.consume_button),
                          recall_warning_pending=alerts.recall_warning_pending,
                          recall_warning=alerts.recall_warning)
@@ -55,7 +53,7 @@ def test_a_message_over_the_gauges_waits_for_the_drivers_ok(app):
     yellow_flag(app)
     assert port.ack_pending() is True
     port.send("OK")
-    assert app["messages"].hasFullscreen is False
+    assert app["messages"].fullscreen == {}
     assert [m["type"] for m in app["messages"].strip] == ["yellow"]
     assert port.ack_pending() is False
 
@@ -67,9 +65,9 @@ def test_the_cars_own_alarm_takes_the_press_before_the_operators_message(app):
     app["alerts"].tick()
     port.send("Cancel")
     assert app["alerts"].isWarningActive is False
-    assert app["messages"].hasFullscreen is True             # still there: the press went to the alarm
+    assert app["messages"].fullscreen != {}             # still there: the press went to the alarm
     port.send("Cancel")
-    assert app["messages"].hasFullscreen is False
+    assert app["messages"].fullscreen == {}
 
 
 def test_the_port_without_operator_messages_is_as_before(app):

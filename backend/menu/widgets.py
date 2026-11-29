@@ -112,7 +112,7 @@ class ListScreen(Screen):
         return None
 
     def preview(self, row: Row) -> Optional[dict]:
-        """A map (spec §5.5 "Map") for the side panel."""
+        """A map for the side panel."""
         return None
 
     def empty_text(self) -> str:

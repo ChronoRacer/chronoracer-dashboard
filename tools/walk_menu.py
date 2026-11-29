@@ -40,7 +40,7 @@ LAYOUTS = [
                                                      "battery_voltage", "hv_battery_soc"]}}]),
     ("Wyścig", [{"module": 2, "config": {"sensorKey": "speed"}},
                 {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_l"]}},
-                {"module": 2, "config": {"sensorKey": "coolant_temp", "style": 2}}]),
+                {"module": 2, "config": {"sensorKey": "coolant_temp"}}]),
     # The "Default" layout most profiles in the car have: one gauge, race info, four gauges.
     ("Domyślny", [{"module": 1, "config": {"sensorKey": "coolant_temp"}}, {"module": 2, "config": {"sensorKey": "speed"}},
                   {"module": 4, "config": {"sensors": ["rpm", "coolant_temp", "oil_temp", "fuel_l"]}}]),
@@ -104,7 +104,7 @@ def main(argv=None):
     from backend.cars.selection import JsonCarSelection
     from backend.channels.registry import ChannelRegistry
     from backend.dash.driver_manager import DriverManager
-    from backend.dash.overlay_manager import OverlayManager
+    from backend.dash.sensor_alarms import SensorAlarms
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.racebox_service import RaceBoxService
@@ -121,16 +121,14 @@ def main(argv=None):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(work / "car_limits.json"))
     owner = {k: "toyota_poll" for k in poll_channels()} | {k: "racebox" for k in RaceBoxService.channels(None)}
     registry = ChannelRegistry(car, set(owner), owner)
-    overlay = OverlayManager(bus, registry.thresholds())
-    dm = DriverManager(bus)
+    overlay = SensorAlarms(bus, registry.thresholds())
+    dm = DriverManager()
     for name, slots in LAYOUTS:
         dm.add_config(None, name, slots)
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    alerts = AlertsViewModel(overlay)
     operator_messages = OperatorMessagesViewModel(bus)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
@@ -405,7 +403,7 @@ def main(argv=None):
 
     def settings():
         home_tile(5)
-        shot("ustawienia", "Ustawienia: profil, układy, progi, wiadomość")
+        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny, serwer wyścigu")
         select("Profil")
         press("OK")
         shot("profile", "profile kierowców")
@@ -420,6 +418,8 @@ def main(argv=None):
         shot("edycja_ukladu", "edycja zegarów — tylko tutaj, nie w trakcie jazdy")
         press("OK")
         shot("edycja_ukladu_slot", "OK: wybór slotu, ↑↓ zmienia moduł")
+        press("OK")
+        shot("edycja_ukladu_kanaly", "OK na slocie: lista kanałów modułu, OK/ESC zamyka")
         while menu.navigator.snapshot()["base"]["kind"] == "layout_editor":
             press("Cancel")
         while menu.navigator.snapshot()["base"]["title"] != "Ustawienia":
@@ -431,11 +431,7 @@ def main(argv=None):
         select("Coolant")                         # channel labels come from the car profile (English)
         press("OK")
         shot("prog_edycja", "edycja progu: ←→ zmienia, OK zapisuje")
-        press("Cancel", "Cancel")
-        select("Wiadomość")
-        press("OK")
-        shot("wiadomosc", "wiadomość do boksu")
-        press("Cancel", "Cancel")
+        press("Cancel", "Cancel", "Cancel")
 
     publish_values()
     pump(300)

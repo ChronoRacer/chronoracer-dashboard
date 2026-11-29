@@ -9,13 +9,13 @@ import pathlib
 
 import pytest
 
-from backend.app.dashboard_ports import (DashboardDashPort, DashboardMessagesPort, DriverLayoutsPort,
-                                        DriverProfilesPort, RegistryLimitsPort)
+from backend.app.dashboard_ports import (DashboardDashPort, DriverLayoutsPort, DriverProfilesPort,
+                                        RegistryLimitsPort)
 from backend.app.status import AppStatus
 from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.dash.driver_manager import MAX_CONFIGS, DriverManager
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
@@ -31,14 +31,12 @@ def app(qapp, tmp_repo):
     car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[2]),
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = OverlayManager(bus, registry.thresholds())
-    dm = DriverManager(bus)
+    overlay = SensorAlarms(bus, registry.thresholds())
+    dm = DriverManager()
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
     store = StateStore(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: d.dashboardLevel,
-                             active_profile=lambda: d.activeProfileName)
+    alerts = AlertsViewModel(overlay)
     d = DashViewModel(bus, store, overlay, dm, registry=registry,
                       consume_button=alerts.consume_button,
                       recall_warning_pending=alerts.recall_warning_pending,
@@ -57,7 +55,7 @@ def test_mode_dash_only_switches_layouts(app):
     assert d.activeConfigIndex == 1
     port.send("config:0")
     assert d.activeConfigIndex == 0
-    port.send("Menu")                                # the old settings overlay never opens
+    port.send("Menu")                                # the dash opens nothing on Menu
     assert d.dashboardLevel == LEVEL_NORMAL
 
 
@@ -114,19 +112,9 @@ def test_limits_port_writes_the_registry(app):
     assert (coolant.warning, coolant.alarm, coolant.direction) == (105, 113, "high")
     assert port.apply("coolant_temp", 110.0, 108.0) == "Ostrzeżenie musi być niżej niż alarm"
     assert port.apply("coolant_temp", 100.0, None) is None
-    thr = app["registry"].threshold("coolant_temp")
+    thr = app["registry"].thresholds()["coolant_temp"]
     assert (thr["warning"], thr["alarm"]) == (100.0, None)
-    assert app["d"].thresholdFor("coolant_temp")["warning"] == 100.0
     assert port.apply("nope", 1.0, 2.0) == "Nieznany kanał"
-
-
-def test_messages_port_posts_without_touching_levels(app):
-    d, bus = app["d"], app["bus"]
-    sent = []
-    bus.subscribe("event/driver_message", lambda t, data: sent.append(data["message"]))
-    port = DashboardMessagesPort(app["alerts"])
-    port.send(port.presets()[0])
-    assert sent == ["Fuel low box soon"] and d.dashboardLevel == LEVEL_NORMAL
 
 
 def test_app_status():

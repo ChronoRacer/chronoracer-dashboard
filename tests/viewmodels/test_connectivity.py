@@ -48,8 +48,7 @@ def test_a_failing_probe_means_no_network(qapp):
 def test_server_dot_follows_the_kafka_producer(qapp):
     """The serverConnected dot comes from KafkaTelemetryService.link_state();
     with no producer it is off."""
-    c = ConnectivityViewModel(probe=lambda: ("", 0))
-    c.set_kafka_service(None)
+    c = ConnectivityViewModel(probe=lambda: ("", 0))                # no producer (KAFKA_ENABLED=0)
     c.refresh_link()
     assert c.serverConnected is False
 
@@ -59,7 +58,7 @@ def test_server_dot_follows_the_kafka_producer(qapp):
         def link_state(self): return dict(self.state)
 
     k = Kafka()
-    c.set_kafka_service(k)
+    c = ConnectivityViewModel(probe=lambda: ("", 0), kafka_service=k)
     c.refresh_link()
     assert c.serverConnected is True
     k.state.update(healthy=False, delivery_errors=2)
@@ -69,12 +68,12 @@ def test_server_dot_follows_the_kafka_producer(qapp):
 
 def test_the_dash_no_longer_owns_network_or_link_state(qapp, tmp_repo):
     from backend.dash.driver_manager import DriverManager
-    from backend.dash.overlay_manager import OverlayManager
+    from backend.dash.sensor_alarms import SensorAlarms
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.viewmodels.dash import DashViewModel
     bus = TelemetryBus()
-    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, {}), DriverManager(bus))
+    d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, {}), DriverManager())
     for name in ("signalStrength", "serverConnected", "networkName", "update_network_status",
                  "set_kafka_service", "_refresh_link", "linkTimer", "networkTimer"):
         assert not hasattr(d, name), name

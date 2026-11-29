@@ -90,7 +90,7 @@ class SessionListScreen(ListScreen):
 class SessionDetailScreen(ListScreen):
     """One session's laps. As many sector columns as the session's laps have
     sectors (≤ 5); the best lap — the shortest one whose line crossings are
-    beyond doubt, a missed sector gate or not (spec §2.3) — is marked, and an
+    beyond doubt, a missed sector gate or not — is marked, and an
     invalid lap is dimmed."""
 
     def __init__(self, repo: SessionRepository, session: SessionSummary):

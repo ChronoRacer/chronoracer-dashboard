@@ -131,7 +131,7 @@ def open_device(path: str) -> int:
 
 class KeyboardInput:
     """Reads every keyboard find_keyboards() lists, one thread each.
-    `on_action` is called from those threads — main() hands each action to
+    `on_action` is called from those threads — bootstrap.run() hands each action to
     the GUI thread. Discovery and opening are injectable, so tests feed pipes
     instead of /dev/input."""
 

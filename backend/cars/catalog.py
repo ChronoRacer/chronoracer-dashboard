@@ -1,9 +1,10 @@
 """
 CarCatalog — the cars the app knows: one cars/<id>.json profile each (see
 backend/cars/profile.py for what a profile holds). The car screen lists
-them; a profile marked "hidden" (the desk simulator) is left off that list
+them; a profile marked "hidden" is left off that list
 but can still be chosen with CAR_PROFILE.
 """
+from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
 import glob
 import json
 import os
@@ -20,7 +21,6 @@ SOURCE_LABELS = {
     "toyota_poll": "OBD (vLinker)",
     "racebox": "GPS RaceBox",
     "tpms_rtl433": "czujniki ciśnienia opon",
-    "pico_can": "moduły CAN (Pico)",
     "mx5_can_sniff": "CAN Mazdy (nasłuch)",
     "analog_addons": "czujniki dodatkowe",
     "sim": "symulacja (biurko)",

@@ -39,9 +39,9 @@ def send(bus, vm, *commands):
 def test_a_command_from_the_bus_is_on_the_screen_after_the_next_tick(setup):
     bus, vm, _, changes = setup
     bus.publish(COMMAND_TOPIC, Show("yellow", "Wypadek w zakręcie 3", UNTIL_CLEARED))
-    assert vm.hasFullscreen is False and changes == []
+    assert vm.fullscreen == {} and changes == []
     vm.tick()
-    assert vm.hasFullscreen is True
+    assert vm.fullscreen != {}
     assert vm.fullscreen == {"type": "yellow", "group": "flag", "label": "", "text": "Wypadek w zakręcie 3"}
     assert vm.strip == []
     assert changes == [1]
@@ -56,7 +56,7 @@ def test_older_messages_are_in_the_strip_oldest_first_with_their_labels(setup):
         {"type": "yellow", "group": "flag", "label": "", "text": "Wypadek"},
         {"type": "pace", "group": "message", "label": "TEMPO", "text": "Oszczędzaj paliwo"},
     ]
-    assert vm.hasStrip is True
+    assert vm.strip != []
 
 
 def test_a_timed_message_ends_on_the_clock(setup):
@@ -64,10 +64,10 @@ def test_a_timed_message_ends_on_the_clock(setup):
     send(bus, vm, Show("box", "BOX BOX", 5))
     clock.now = 4.0
     vm.tick()
-    assert vm.hasFullscreen is True and changes == [1]
+    assert vm.fullscreen != {} and changes == [1]
     clock.now = 5.0
     vm.tick()
-    assert vm.hasFullscreen is False and vm.fullscreen == {}
+    assert vm.fullscreen == {}
     assert changes == [1, 1]
 
 
@@ -75,7 +75,7 @@ def test_the_operator_clear_takes_the_message_off(setup):
     bus, vm, _, _ = setup
     send(bus, vm, Show("red", "", UNTIL_CLEARED))
     send(bus, vm, Clear("red"))
-    assert vm.hasFullscreen is False and vm.hasStrip is False
+    assert vm.fullscreen == {} and vm.strip == []
 
 
 @pytest.mark.parametrize("button", ["OK", "Cancel"])
@@ -84,7 +84,7 @@ def test_ok_or_cancel_hides_every_message_to_the_strip(setup, button):
     send(bus, vm, Show("yellow", "Wypadek", UNTIL_CLEARED), Show("box", "BOX BOX", 60))
     assert vm.hide_pending() is True
     assert vm.consume_button(button) is True
-    assert vm.hasFullscreen is False and vm.hide_pending() is False
+    assert vm.fullscreen == {} and vm.hide_pending() is False
     assert [m["type"] for m in vm.strip] == ["yellow", "box"]
     assert changes == [1, 1]
 
@@ -93,7 +93,7 @@ def test_a_button_is_not_taken_when_nothing_is_on_the_whole_screen(setup):
     bus, vm, _, _ = setup
     assert vm.consume_button("OK") is False
     send(bus, vm, Show("yellow", "", UNTIL_CLEARED))
-    assert vm.consume_button("Left") is False and vm.hasFullscreen is True
+    assert vm.consume_button("Left") is False and vm.fullscreen != {}
     vm.consume_button("OK")
     assert vm.consume_button("OK") is False          # hidden already: OK goes on to the dash
 
@@ -116,6 +116,6 @@ def test_commands_published_on_another_thread_are_applied_by_the_tick(setup):
     t = threading.Thread(target=lambda: bus.publish(COMMAND_TOPIC, Show("green", "", 5)))
     t.start()
     t.join()
-    assert vm.hasFullscreen is False        # nothing touched the board off the GUI thread
+    assert vm.fullscreen == {}        # nothing touched the board off the GUI thread
     vm.tick()
     assert vm.fullscreen["type"] == "green"

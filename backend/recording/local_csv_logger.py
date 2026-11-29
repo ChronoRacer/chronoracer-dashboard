@@ -3,7 +3,7 @@ LocalCsvLoggerService — periodic local CSV dump of every live sensor value.
 
 Runs INSIDE the app alongside the dashboard, so it shares the one OBD stream
 (no serial-port contention): it just reads StateStore, which already holds every
-channel the app receives (OBD monitor channels, CAN sensors, GPS, analog...).
+channel the app receives (OBD, TPMS, GPS...).
 One row every `period` seconds. Stable, complete header from the sensor catalog
 so columns never shift. Values are blank when a channel hasn't reported yet.
 """

@@ -16,8 +16,8 @@ venv/
 *.egg-info/
 
 # ── Runtime state (device-local) ──────────────────────────────────────────
-# Everything the app writes while it runs — driver profiles, limits, car
-# choice, inbox and their backups (backend/app/state_dir.py).
+# The app's state files — driver profiles, limits, car choice and their
+# backups (backend/app/state_dir.py).
 state/
 *.db
 *.db-shm
@@ -25,11 +25,12 @@ state/
 
 # ── Logs ──────────────────────────────────────────────────────────────────
 *.log
+app.log.*
 edid-capture.log
 
-# ── OBD data logs (keep curated obd_logs/diagnostics/) ────────────────────
-obd_logs/*.csv
-obd_logs/*.log
+# ── Recordings and tool output (the folder stays: the tools write into it) ─
+obd_logs/*
+!obd_logs/.gitkeep
 
 # ── Backups / scratch ─────────────────────────────────────────────────────
 *.bak
@@ -53,3 +54,6 @@ core.*
 
 # Brainstorm mockups of the superpowers plugin (session scratch)
 .superpowers/
+
+# Mutation testing work directory (mutmut run)
+mutants/

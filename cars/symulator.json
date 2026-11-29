@@ -1,6 +1,6 @@
 {
     "name": "Symulator (biurko)",
-    "_note": "Desk simulator: no car, no RaceBox. One source generates every channel so the dash, recording and the Chronoracer uplink can be tested without the car (docs/specs/2026-10-22-symulator-design.md).",
+    "_note": "Desk simulator: no car, no RaceBox. One source generates every channel so the dash, recording and the Chronoracer uplink can be tested without the car.",
     "sources": [
         {"type": "sim"}
     ],

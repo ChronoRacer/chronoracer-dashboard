@@ -66,7 +66,7 @@ def _render_window(args, state, width, height):
     from backend.cars.profile import load_profile
     from backend.channels.registry import ChannelRegistry
     from backend.dash.driver_manager import DriverManager
-    from backend.dash.overlay_manager import OverlayManager
+    from backend.dash.sensor_alarms import SensorAlarms
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
     from backend.data_sources.toyota_poll_service import poll_channels
@@ -75,10 +75,8 @@ def _render_window(args, state, width, height):
     store = StateStore(bus)
     car = load_profile("corolla_hev", root=str(REPO), limits_path="car_limits.json")
     registry = ChannelRegistry(car, poll_channels())
-    overlay, dm = OverlayManager(bus, registry.thresholds()), DriverManager(bus)
-    alerts = AlertsViewModel(bus, store, overlay, registry,
-                             dashboard_level=lambda: dash.dashboardLevel,
-                             active_profile=lambda: dash.activeProfileName)
+    overlay, dm = SensorAlarms(bus, registry.thresholds()), DriverManager()
+    alerts = AlertsViewModel(overlay)
     dash = DashViewModel(bus, store, overlay, dm, registry=registry,
                          consume_button=alerts.consume_button,
                          recall_warning_pending=alerts.recall_warning_pending,
@@ -109,8 +107,7 @@ def _render_window(args, state, width, height):
         return Property(kind, lambda self: timing_state.get(name), constant=True)
 
     FakeTiming = type("FakeTiming", (QObject,), {
-        "armed": _prop("armed", bool), "trackName": _prop("trackName", str), "lap": _prop("lap", int),
-        "sectorCount": _prop("sectorCount", int), "lapTimeText": _prop("lapTimeText", str),
+        "armed": _prop("armed", bool), "lap": _prop("lap", int), "lapTimeText": _prop("lapTimeText", str),
         "lastLapText": _prop("lastLapText", str), "bestLapText": _prop("bestLapText", str),
         "deltaText": _prop("deltaText", str), "newBest": _prop("newBest", bool),
         "sectors": _prop("sectors", "QVariantList")})

@@ -1,23 +1,21 @@
 """
 Dashboard app configuration.
-Hardware-specific settings live here; override via environment or CLI flags.
+Hardware-specific settings live here; most can be overridden through
+environment variables.
 """
 
 import os
-
-# ── CAN bus ──────────────────────────────────────────────────────────────────
-CAN_INTERFACE = "can0"
-CAN_BITRATE = 500_000
 
 # ── OBD-II (Vgate vLinker FS) ────────────────────────────────────────────────
 # Adapter path. Empty = use any vLinker found under /dev/serial/by-id (stable
 # names, unaffected by the SIM7600 modem also claiming ttyUSB ports).
 OBD_PORT = os.environ.get("OBD_PORT", "")
-# Which car the dash is in — picks the data source. Only "corolla_hev" (2023
-# Toyota Corolla 2.0 hybrid, the team's car) today: its gateway blocks broadcast
-# CAN, so ToyotaPollService polls the ABS/EPS/hybrid/engine modules.
-CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")   # cars/<name>.json
-# Driver / pit-wall threshold changes on top of the car profile's limits
+# Which car the dash is in — picks the data sources (cars/<name>.json). The
+# default, "corolla_hev", is the team's 2023 Toyota Corolla 2.0 hybrid: its
+# gateway blocks broadcast CAN, so ToyotaPollService polls the ABS/EPS/hybrid/
+# engine modules.
+CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")
+# Driver threshold changes on top of the car profile's limits
 # (device state, in STATE_DIR).
 CAR_LIMITS_PATH = os.environ.get("CAR_LIMITS_PATH", "car_limits.json")
 # Test drives: write EVERY sensor sample to obd_logs/sesja_<date_time>.csv (~35 MB/h).
@@ -44,10 +42,8 @@ DASH_SCREEN_INDEX = 0
 DASH_WINDOWED     = os.environ.get("DASH_WINDOWED", "0") == "1"
 
 # ── Lap timing from GPS (RaceBox) ─────────────────────────────────────────────
-GPS_QUALITY_THRESHOLD  = 1      # min fix quality (0=none,1=2D,2=3D) for crossing triggers
 GPS_MIN_LAP_TIME       = 10.0   # seconds — shorter crossings ignored
 GPS_CROSSING_COOLDOWN  = 15.0   # seconds between re-triggers of same line
-GPS_HDOP_THRESHOLD     = 3.0    # ignore crossing triggers if HDOP > this
 
 # ── RaceBox Mini GPS (BLE) ────────────────────────────────────────────────────
 # The car's GPS: RaceBox Mini's own u-blox GNSS over Bluetooth LE (25 Hz),
@@ -73,11 +69,9 @@ TRACK_GATE_LENGTH_M    = 30.0
 CAR_SELECTION_PATH     = "car_selection.json"
 
 # ── Where files live ──────────────────────────────────────────────────────────
-# Shipped configuration people edit (in git): config/ and cars/. Everything
-# the app writes while running (driver profiles, limits, inbox —
-# backend/app/state_dir.py STATE_FILES): STATE_DIR, device state, not
-# in git. Relative paths are taken from the repo root.
-CONFIG_DIR             = "config"
+# Shipped configuration people edit (in git): cars/. The app's state files
+# (driver profiles, limits — backend/app/state_dir.py STATE_FILES): STATE_DIR,
+# device state, not in git. Relative paths are taken from the repo root.
 STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
 # ── Inputs, UI, local recording ───────────────────────────────────────────────
@@ -152,6 +146,13 @@ KAFKA_SECRET_RETRY_S   = 30.0
 # Seconds between flushes: every tick sends one SensorBatch per sensor that
 # had readings. The Avro window caps a batch at 2 s regardless.
 KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
+
+# ── Starting the race from the car (Relay) ────────────────────────────────────
+# Ustawienia › Serwer wyścigu asks Relay to start the race on Chronoracer and
+# shows how far the server has got (backend/relay/; chronoracer/docs/component-relay.md).
+# The car logs in with the Auth0 application and secret it uses for Kafka,
+# whether or not the uplink is on.
+RELAY_URL              = os.environ.get("RELAY_URL", "https://relay.chronoracer.live")
 
 # ── Operator flags and messages (Kafka `event`) ───────────────────────────────
 # The way back: with the uplink on, the car also reads the operator's flags

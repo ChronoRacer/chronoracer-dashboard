@@ -1,0 +1,75 @@
+"""Car limits and sources at their edges: a partial limit, a broken
+car_limits.json, a skipped or duplicate source."""
+import json
+import pathlib
+
+from backend.cars.profile import CarProfile, load_profile
+from backend.cars.sources import start_sources
+from backend.channels.registry import ChannelRegistry
+from backend.data_bus.telemetry_bus import TelemetryBus
+from backend.data_sources.toyota_poll_service import poll_channels
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+
+
+def _car(tmp_path, limits=None):
+    lp = tmp_path / "l.json"
+    if limits is not None:
+        lp.write_text(limits if isinstance(limits, str) else json.dumps(limits))
+    return load_profile("corolla_hev", root=str(REPO), limits_path=str(lp))
+
+
+def test_limit_with_one_field_keeps_the_other(tmp_path):
+    reg = ChannelRegistry(_car(tmp_path), poll_channels())
+    reg.set_limit("coolant_temp", {"warning": 100.0})
+    thr = reg.thresholds()["coolant_temp"]
+    assert (thr["warning"], thr["alarm"]) == (100.0, 113)
+
+
+# A malformed car_limits.json never stops the dash.
+def test_bad_car_section_or_values_are_ignored(tmp_path):
+    for bad in ({"corolla_hev": "x"}, {"corolla_hev": [1, 2]},
+                {"corolla_hev": {"coolant_temp": 5, "oil_temp": {"warning": "105", "alarm": 131}}}):
+        reg = ChannelRegistry(_car(tmp_path, bad), poll_channels())
+        t = reg.thresholds()
+        assert t["coolant_temp"]["alarm"] == 113
+        assert (t["oil_temp"]["warning"], t["oil_temp"]["alarm"]) == (120, 131 if "oil_temp" in str(bad) else 130)
+
+
+def test_set_limit_over_a_bad_entry_and_corrupt_file_keeps_other_cars(tmp_path):
+    car = _car(tmp_path, {"corolla_hev": {"coolant_temp": 5}, "mx5_nc": {"rpm": {"alarm": 7200}}})
+    car.set_limit("coolant_temp", {"warning": 100})
+    assert car.limits()["coolant_temp"]["warning"] == 100
+    data = json.loads((tmp_path / "l.json").read_text())
+    assert data["mx5_nc"] == {"rpm": {"alarm": 7200}}
+    corrupt = _car(tmp_path, "{not json")
+    try:
+        corrupt.set_limit("coolant_temp", {"warning": 99})
+    except OSError:
+        pass
+    assert (tmp_path / "l.json").read_text() == "{not json"     # never overwrite what we couldn't read
+
+
+# A skipped or second source does not publish the channel.
+class _Pub:
+    def __init__(self, bus, keys):
+        self.bus, self.keys = bus, set(keys)
+    def channels(self): return self.keys
+    def start(self):
+        for k in self.keys:
+            self.bus.publish(f"sensor/{k}", 1.0)
+    def stop(self): pass
+
+
+def test_skipped_and_duplicate_channels_are_not_published(monkeypatch):
+    from backend.cars import sources as S
+    monkeypatch.setitem(S.FACTORIES, "a", lambda bus, spec, cfg: _Pub(bus, {"coolant_temp", "rpm"}))
+    monkeypatch.setitem(S.FACTORIES, "b", lambda bus, spec, cfg: _Pub(bus, {"coolant_temp", "oil_temp"}))
+    bus = TelemetryBus(); seen = []
+    bus.subscribe("sensor/coolant_temp", lambda t, d: seen.append("x"))
+    start_sources(CarProfile("t", {"sources": [{"type": "a", "skip": ["coolant_temp"]}, {"type": "b"}]},
+                             "/nonexistent"), bus, {})
+    assert seen == ["x"]                                   # only source b
+    seen.clear()
+    start_sources(CarProfile("t", {"sources": [{"type": "a"}, {"type": "b"}]}, "/nonexistent"), bus, {})
+    assert seen == ["x"]                                   # only the first owner

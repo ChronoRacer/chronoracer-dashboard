@@ -2,11 +2,10 @@
 #   venv/bin/pip install -r requirements.txt
 PySide6==6.11.2
 pyserial==3.5
-python-can==4.6.1
 bleak==3.0.2
 # Chronoracer ingest: Kafka producer (SASL_SSL + OAUTHBEARER oidc, lz4) and the
 # Avro writer for chronoracer/core/avro/sensor_data.avsc. Same pins as
-# chronoracer/core/dev-only/dev-load-test/requirements.txt.
+# chronoracer/curls/load_test/requirements.txt.
 confluent-kafka==2.15.0
 fastavro==1.12.2
 # Signs the JWT that buys a Google token for the car service account, so the
@@ -16,3 +15,5 @@ cryptography==46.0.3
 pytest==9.1.1
 # linter (ruff check .)
 ruff==0.17.3
+# mutation testing (mutmut run; settings in setup.cfg)
+mutmut==3.8.1

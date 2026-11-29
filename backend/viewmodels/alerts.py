@@ -1,18 +1,13 @@
-"""Alarms, pit-wall flags, the takeover and the driver's message inbox.
+"""Sensor alarms: which are active, which of them wait on the bar for the
+driver's OK and which are badges, the OK itself, and bringing the badges back
+to the bar.
 
-Exposed to QML as the `alerts` context property. Fed by OverlayManager (sensor
-alarms and pit-wall flags, polled every 42 ms by tick()) and the StateStore. It knows nothing of the dash itself: the dash's level and the
-active driver come in as callables, and the dash reaches it the same way
-(consume_button, recall_warning, ...).
+Exposed to QML as the `alerts` context property. Fed by SensorAlarms (read
+every 42 ms by tick()). It knows nothing of the dash itself: the dash reaches
+it through consume_button, recall_warning, ...
 """
-import time
-from typing import Callable
-
 from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer
 
-from backend.dash.ack_flash import AckFlash
-from backend.dash.inbox import Inbox
-from backend.viewmodels.levels import _TAKEOVER_BLOCKING_LEVELS, takeover_ok_consumes
 import logging
 
 log = logging.getLogger(__name__)
@@ -20,287 +15,87 @@ log = logging.getLogger(__name__)
 
 class AlertsViewModel(QObject):
     warningStatusChanged = Signal()
-    flagOverlayChanged = Signal()
-    inboxChanged = Signal()
-    takeoverAckFlashChanged = Signal()
 
-    def __init__(
-        self,
-        bus,
-        state_store,
-        overlay_manager,
-        registry,
-        *,
-        dashboard_level: Callable[[], int] = lambda: 1,
-        active_profile: Callable[[], str] = lambda: "",
-        inbox_path: str = "inbox.json",
-    ):
+    def __init__(self, sensor_alarms):
         super().__init__()
-        self._bus = bus
-        self._state_store = state_store
-        self._overlay_manager = overlay_manager
-        # The channels this car has, their scales and limits.
-        self._registry = registry
-        self._dashboard_level = dashboard_level
-        self._active_profile = active_profile
+        self._sensor_alarms = sensor_alarms
 
+        # Every active alarm, oldest first: {name, sensor_key, value, waiting}.
+        # `waiting`: on the bar until the driver's OK; the others are badges.
         self._activeWarnings = []
-        self._warningAcknowledged = False
-        self._acknowledged_sensor_keys: set = set()  # keys suppressed by last ACK
-        self._activeFlagOverlay: dict = {}
-        self._inbox = Inbox(inbox_path)
-        self._last_ack_ts: float = 0.0
-        # 1.2 s "POTWIERDZONE" takeover flash after acknowledge_flag (R31) —
-        # the boolean transitions are polled from tick()'s existing timer
-        # (see there), not a new one.
-        self._ack_flash = AckFlash()
-        self._ack_flash_active = False
 
-        # Alarm/flag polling (split out of the old Dashboard.update_data tick).
         self.timer = QTimer()
         self.timer.timeout.connect(self.tick)
         self.timer.start(42)
 
-        self.warningTimer = QTimer()
-        self.warningTimer.timeout.connect(self.cycle_warnings)
-        self.warningTimer.start(2000)
-
     @Slot()
     def tick(self):
         try:
-            self._overlay_manager.tick()
             self.check_warnings()
-            if self._ack_flash_active and not self._ack_flash.active(time.time()):
-                self._ack_flash_active = False
-                self.takeoverAckFlashChanged.emit()
         except Exception as e:
             log.error("Error updating alerts: %s", e)
 
-    # ---------- WARNING SYSTEM ----------
+    # ---------- WHAT QML READS ----------
     @Property("QVariantList", notify=warningStatusChanged)
     def activeWarnings(self):
         return self._activeWarnings
 
-    @Property(bool, notify=warningStatusChanged)
-    def isWarningActive(self):
-        return len(self._activeWarnings) > 0 and not self._warningAcknowledged
+    @Property("QVariantList", notify=warningStatusChanged)
+    def pendingWarnings(self):
+        """The alarms waiting for the driver's OK: the bar shows these."""
+        return [w for w in self._activeWarnings if w["waiting"]]
+
+    @Property("QVariantList", notify=warningStatusChanged)
+    def badgeWarnings(self):
+        """The alarms the driver has acknowledged and the ones held off the
+        bar (SensorAlarms): the badges show these."""
+        return [w for w in self._activeWarnings if not w["waiting"]]
 
     @Property(bool, notify=warningStatusChanged)
-    def hasAcknowledgedAlarms(self):
-        """True when alarms are active but suppressed by ACK — badge strip shows."""
-        return len(self._activeWarnings) > 0 and self._warningAcknowledged
+    def isWarningActive(self):
+        """An alarm is on the bar, waiting for the driver's OK."""
+        return any(w["waiting"] for w in self._activeWarnings)
 
     @Property(bool, notify=warningStatusChanged)
     def hasAlarms(self):
         return len(self._activeWarnings) > 0
 
-    # ---------- FLAG OVERLAY ----------
-    @Property("QVariantMap", notify=flagOverlayChanged)
-    def activeFlagOverlay(self):
-        return self._activeFlagOverlay
-
-    @Property(bool, notify=flagOverlayChanged)
-    def hasFlagOverlay(self):
-        return bool(self._activeFlagOverlay)
-
-    @staticmethod
-    def _flag_kind_and_text(flag: dict) -> tuple[str, str]:
-        """Shared by check_warnings (inbox logging) and takeoverState (QML
-        summary) so both agree on how a raw OverlayManager flag dict maps to
-        an inbox kind/headline."""
-        flag_type = flag.get("flag_type", "")
-        kind = "pit" if flag_type == "pit" else "info" if flag_type == "info" else "flag"
-        text = flag.get("message") or f"{flag_type.upper()} FLAG"
-        return kind, text
-
-    @Property("QVariantMap", notify=inboxChanged)
-    def takeoverState(self):
-        """{id, kind, text, state} for the pit-wall takeover, derived solely
-        from the inbox (`Inbox.takeover_state()`) — not the flag overlay,
-        which is transient (auto-expires after 30 s) and cannot represent
-        the "acked" state (`OverlayManager.acknowledge_flag` removes the
-        overlay). The inbox is the single source of truth for takeover, so
-        this notifies on `inboxChanged` (every mutation path already emits
-        it: check_warnings, acknowledge_flag, inbox_mark_done, clear_inbox)."""
-        return self._inbox.takeover_state()
-
-    @Slot(str)
-    def acknowledge_flag(self, overlay_id: str):
-        self._overlay_manager.acknowledge_flag(overlay_id)
-        self._inbox.ack(overlay_id)
-        self._trigger_ack_flash()
-        flag = self._overlay_manager.get_top_flag()
-        self._activeFlagOverlay = flag if flag else {}
-        self.flagOverlayChanged.emit()
-        self.inboxChanged.emit()
-
-    def _trigger_ack_flash(self) -> None:
-        """Common tail of acknowledge_flag() / _ack_expired_takeover(): starts
-        the 1.2 s "POTWIERDZONE" AckFlash window and tells QML to re-read
-        takeoverAckFlash right away (see there for the expiry side)."""
-        self._last_ack_ts = time.time()
-        self._ack_flash.trigger(self._last_ack_ts)
-        self._ack_flash_active = True
-        self.takeoverAckFlashChanged.emit()
-
-    def _ack_expired_takeover(self, entry_id: str) -> None:
-        """OK/Cancel dismissing a still-pending pit/info takeover whose
-        OverlayManager entry already auto-expired (30 s) — fix round 1
-        (Task 9 review): without this, `hasFlagOverlay` goes False on
-        expiry but `takeoverState.state` (Inbox-derived, no timeout of its
-        own — see Inbox.takeover_state()) stays "pending" forever, and
-        handle_button's OK/Cancel only ever reached acknowledge_flag via
-        `hasFlagOverlay` — an un-dismissable takeover. Same inbox-ack +
-        AckFlash tail as acknowledge_flag, minus the OverlayManager /
-        activeFlagOverlay bookkeeping (there's no overlay entry left to
-        acknowledge)."""
-        self._inbox.ack(entry_id)
-        self._trigger_ack_flash()
-        self.inboxChanged.emit()
-
-    @Property(bool, notify=takeoverAckFlashChanged)
-    def takeoverAckFlash(self):
-        """True for 1.2 s after acknowledge_flag (backend/dash/ack_flash.py) — the
-        Takeover.qml "POTWIERDZONE" green screen. The property's own value
-        transitions on its own timer-less clock (AckFlash.active(now)); the
-        `takeoverAckFlashChanged` emit that tells QML to re-read it happens
-        here on trigger, and from tick() when the window lapses."""
-        return self._ack_flash.active(time.time())
-
-    # ---------- INBOX (pit-wall message log) ----------
-    @Property("QVariantList", notify=inboxChanged)
-    def inbox(self):
-        return self._inbox.items()
-
-    @Slot(str)
-    def inbox_mark_done(self, id: str):
-        if self._inbox.mark_done(id):
-            self.inboxChanged.emit()
-
-    @Slot()
-    def clear_inbox(self):
-        self._inbox.clear()
-        self.inboxChanged.emit()
-
     def check_warnings(self):
-        overlays = self._overlay_manager.get_active_overlays()
-        # Only CRITICAL_ALARM (sensor >= alarm threshold) triggers the alarm display.
-        # WARNING (sensor >= warning threshold only) is intentionally excluded.
-        self._activeWarnings = [
-            {
-                "name":       o["display_name"],
-                "sensor_key": o.get("sensor_key", ""),
-                "value":      o["value"],
-                "alarm":      o["threshold"],
-                "over":       round(o["value"] - o["threshold"], 2),
-                "offline":    False,
-            }
-            for o in overlays
-            if o["type"] == "CRITICAL_ALARM" and o["value"] is not None
+        # Every active alarm is a channel at or past its alarm threshold; the
+        # warning threshold raises none (it only colours the gauges).
+        active = [
+            {"name": a["display_name"], "sensor_key": a["sensor_key"], "value": a["value"],
+             "waiting": not (a["acknowledged"] or a["held"])}
+            for a in self._sensor_alarms.active()
         ]
-        if not self._activeWarnings:
-            self._warningAcknowledged = False
-            self._acknowledged_sensor_keys.clear()
-        elif self._warningAcknowledged:
-            # If any sensor key is active that wasn't part of the ACK set,
-            # drop suppression so the bar slides back in for the new alarm.
-            current_keys = {w["sensor_key"] for w in self._activeWarnings if w["sensor_key"]}
-            if current_keys - self._acknowledged_sensor_keys:
-                self._warningAcknowledged = False
-                self._acknowledged_sensor_keys.clear()
-        self.warningStatusChanged.emit()
-
-        # Flag overlay (separate signal so QML can bind cleanly)
-        flag = self._overlay_manager.get_top_flag()
-        new_flag = flag if flag else {}
-        if new_flag != self._activeFlagOverlay:
-            prev_id = self._activeFlagOverlay.get("id")
-            if new_flag and new_flag.get("id") != prev_id:
-                kind, text = self._flag_kind_and_text(new_flag)
-                self._inbox.add_incoming(new_flag["id"], kind, text)
-                self.inboxChanged.emit()
-            self._activeFlagOverlay = new_flag
-            self.flagOverlayChanged.emit()
+        if active != self._activeWarnings:          # QML rebuilds the bar and the badges on every change
+            self._activeWarnings = active
+            self.warningStatusChanged.emit()
 
     @Slot()
     def acknowledge_warning(self):
-        # Record exactly which sensor keys we're suppressing so new ones still alert
-        self._acknowledged_sensor_keys = {
-            o.get("sensor_key", "") for o in self._overlay_manager.get_active_overlays()
-            if o.get("sensor_key")
-        }
-        self._warningAcknowledged = True
-        self._overlay_manager.acknowledge_all_sensor_overlays()
-        self.warningStatusChanged.emit()
-
-    def cycle_warnings(self):
-        if self.isWarningActive:
-            self.warningStatusChanged.emit()
-
-    def _takeover_summary(self):
-        p = self._inbox.pending()
-        if p is None:
-            return None
-        return {
-            "text": p["text"],
-            "state": "acked" if p["acked"] else "pending",
-            "acked_ago_secs": (time.time() - p["ackedTs"]) if p["ackedTs"] else None,
-        }
+        # The OK covers what the bar had. An alarm raised since the last tick
+        # has not been on it yet, and a held one is not on it: they stay as they are.
+        self._sensor_alarms.acknowledge([w["sensor_key"] for w in self._activeWarnings if w["waiting"]])
+        self.check_warnings()
 
     # ---------- THE DASH'S SIDE (injected into DashViewModel) ----------
     def consume_button(self, button: str) -> bool:
-        """Whether an active alarm/flag/takeover takes this press: then it
-        must NOT leak to the modules, so the dash asks before buttonPressed."""
+        """Whether an alarm waiting for the OK takes this press: then it must
+        NOT leak to the modules, so the dash asks before buttonPressed."""
         if self.isWarningActive and button in ("OK", "Cancel"):
             self.acknowledge_warning()
-            return True
-
-        if self.hasFlagOverlay and button in ("OK", "Cancel"):
-            flag_id = self._activeFlagOverlay.get("id", "")
-            if flag_id:
-                self.acknowledge_flag(flag_id)
-            return True
-
-        # Fix round 1 (Task 9 review): the OverlayManager flag/message entry
-        # auto-expires after 30 s (hasFlagOverlay -> False) but the Inbox
-        # entry backing takeoverState doesn't expire on its own — so a
-        # still-pending pit/info takeover must stay dismissable by OK/Cancel
-        # even after the overlay's gone, or it becomes stuck on screen.
-        # Fix round 2 (Task 9 re-review): only when the takeover is actually
-        # the visible top layer — legacy overlay Loaders now paint above it
-        # (fix round 1's z-order fix), and a driver navigating LEVEL_SECTION/
-        # LEVEL_GAUGE_MENU has a real, visible thing under their cursor too.
-        # Pure decision in backend.viewmodels.levels.takeover_ok_consumes (unit
-        # tested without Qt, tests/test_navigation.py).
-        takeover_state = self.takeoverState
-        if button in ("OK", "Cancel") and takeover_ok_consumes(
-            self._dashboard_level(), self.hasFlagOverlay,
-            takeover_state.get("state") == "pending", _TAKEOVER_BLOCKING_LEVELS,
-        ):
-            self._ack_expired_takeover(takeover_state["id"])
             return True
         return False
 
     def recall_warning_pending(self) -> bool:
-        """An acknowledged alarm is still active — ↓ on the plain dash shows it again."""
-        return self._warningAcknowledged and bool(self._activeWarnings)
+        """An alarm is a badge — ↓ on the plain dash puts it on the bar."""
+        return any(not w["waiting"] for w in self._activeWarnings)
 
     def recall_warning(self) -> None:
-        self._warningAcknowledged = False
-        self.warningStatusChanged.emit()
+        self._sensor_alarms.recall_all()
+        self.check_warnings()
 
     def ack_pending(self) -> bool:
-        """An alarm, flag or pit message is on screen waiting for OK/Cancel."""
-        return bool(self.isWarningActive or self.hasFlagOverlay
-                    or self.takeoverState.get("state") == "pending")
-
-    # ---------- DRIVER MESSAGES ----------
-    def post_driver_message(self, message: str) -> None:
-        """A driver → pit-wall message: into the inbox and onto the bus."""
-        self._inbox.add_outgoing(message)
-        self.inboxChanged.emit()
-        self._bus.publish("event/driver_message", {
-            "message": message,
-            "driver":  self._active_profile(),
-            "ts":      time.time(),
-        })
+        """An alarm is on screen waiting for OK/Cancel."""
+        return bool(self.isWarningActive)

@@ -1,8 +1,7 @@
 """
 Restarting the app — how a new car choice takes effect.
 
-AppRestarter is the contract (a future "reload the data sources in place"
-would be another implementation). ExecRestarter stops every service first —
+AppRestarter is the contract. ExecRestarter stops every service first —
 above all the RaceBox Bluetooth link, which a new process could not reopen
 while the old one holds it — then replaces this process with a fresh copy
 of itself. Same pid, so the launcher (start-dashboard.sh) keeps waiting on

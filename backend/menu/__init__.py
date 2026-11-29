@@ -9,5 +9,5 @@ handling), drawn by QML from each screen's view() dict (frontend/menu/).
   formatting.py Polish formatting of times, distances, dates
   bridge.py     MenuBridge — the only Qt file: exposes the navigator to QML
 
-See docs/specs/2026-10-07-menu-glowne-design.md §5.
+See docs/architecture.md ("Menu").
 """

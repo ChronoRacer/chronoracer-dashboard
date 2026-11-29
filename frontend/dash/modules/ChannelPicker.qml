@@ -2,7 +2,7 @@ import QtQuick 6.8
 
 // The module menu, drawn once for every slot module: the header with the red
 // brand bar and the animated underline, an optional strip of the module's
-// own controls (cell pills, TOP/BOTTOM, the MIN/MAX cards), the list of rows
+// own controls (cell pills, TOP/BOTTOM), the list of rows
 // with the cursor and the live reading of each, and the key hint. The module
 // owns the state (which row is current, what a key does) and binds it here;
 // a click on a row comes back as picked(index).
@@ -22,8 +22,7 @@ Rectangle {
     property string hint: "▲▼  SELECT      OK/CANCEL  CLOSE"
     property bool numbered: false       // "01" before each row (SixData's six positions)
     property bool arrows: false         // ◀ value ▶ on the current row instead of a chevron
-    property Component extra: null      // the module's own controls between the header and the list;
-                                        // with no rows it fills the whole body (TirePressure's cards)
+    property Component extra: null      // the module's own controls between the header and the list
     signal picked(int index)
 
     // "12 °C", "—" without a fresh reading.
@@ -91,17 +90,14 @@ Rectangle {
         id: extraHost
         anchors.top: header.bottom; anchors.topMargin: 6
         anchors.left: parent.left; anchors.right: parent.right
-        // With no rows the controls are the whole menu and get the whole body;
-        // otherwise they take their own size, centred, above the list.
-        readonly property bool whole: picker.items.length === 0
-        height: whole ? hintBar.y - y : extraLoader.height
+        height: extraLoader.height
         Loader {
             id: extraLoader
             sourceComponent: picker.extra
             active: picker.extra !== null
             anchors.horizontalCenter: parent.horizontalCenter
-            width:  extraHost.whole ? parent.width  : (item ? item.implicitWidth  : 0)
-            height: extraHost.whole ? parent.height : (item ? item.implicitHeight : 0)
+            width:  item ? item.implicitWidth  : 0
+            height: item ? item.implicitHeight : 0
         }
     }
 
@@ -112,7 +108,6 @@ Rectangle {
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: hintBar.top
         anchors.leftMargin: 8; anchors.rightMargin: 8
-        visible: picker.items.length > 0
         spacing: 2
         clip: true
         model: picker.items

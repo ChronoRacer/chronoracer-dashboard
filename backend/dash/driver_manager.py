@@ -1,12 +1,11 @@
 """
-DriverManager — driver profiles with multiple named layout configs (max 5 each).
+DriverManager — driver profiles with multiple named layout configs (at most MAX_CONFIGS each).
 
 Data format (driver_profiles.json):
 {
     "activeProfile": "Milosz",
     "profiles": {
         "Milosz": {
-            "role": "driver",
             "activeConfig": 0,
             "configs": [
                 {"name": "Race",       "slots": [...]},
@@ -25,12 +24,11 @@ import shutil
 import threading
 from typing import Any, Optional
 
-from backend.data_bus.telemetry_bus import TelemetryBus
 import logging
 
 log = logging.getLogger(__name__)
 
-# Default file, relative to the CWD; main() passes the one in the state
+# Default file, relative to the CWD; bootstrap.run() passes the one in the state
 # directory (backend/app/state_dir.py). Pre-migration backups sit next to it.
 DRIVER_PROFILES_FILE = "driver_profiles.json"
 _BACKUP_SUFFIX_V2 = ".pre-v2"
@@ -39,8 +37,8 @@ _BACKUP_SUFFIX_V3 = ".pre-v3"
 PROFILE_VERSION = 3
 
 _DEFAULT_SLOTS = [
-    {"module": 1, "config": {"sensorKey": "coolant_temp", "style": 1}},   # left = coolant gauge (OBD)
-    {"module": 2, "config": {"sensorKey": "speed", "style": 1}},        # centre = speed
+    {"module": 1, "config": {"sensorKey": "coolant_temp"}},       # left = coolant gauge (OBD)
+    {"module": 2, "config": {"sensorKey": "speed"}},              # centre = speed
     {"module": 4, "config": {"sensors": [                         # right = 4 OBD dials
         "rpm", "throttle", "coolant_temp", "intake_temp"]}},
 ]
@@ -68,17 +66,15 @@ _LEGACY_INDEX_KEYS = ["oil_temp", "coolant_temp", "oil_pressure", "brake_temp_fl
 
 
 def _migrate_v1_to_v2(data: dict) -> dict:
-    """Remap legacy module indices (0-8) to the new module ids, carrying
-    a per-slot `style` and turning numeric sensor indices into sensor keys."""
+    """Remap legacy module indices (0-8) to the new module ids and turn
+    numeric sensor indices into sensor keys."""
     from backend.dash.modules import migrate_legacy_slot
     idx_to_key = dict(enumerate(_LEGACY_INDEX_KEYS))
     for profile in data.get("profiles", {}).values():
         for cfg in profile.get("configs", []):
             for slot in cfg.get("slots", []):
-                new_id, style = migrate_legacy_slot(slot.get("module", 0))
-                slot["module"] = new_id
+                slot["module"] = migrate_legacy_slot(slot.get("module", 0))
                 conf = slot.setdefault("config", {})
-                conf.setdefault("style", style)
                 if isinstance(conf.get("sensors"), list):
                     conf["sensors"] = [idx_to_key[s] if isinstance(s, int) else s
                                         for s in conf["sensors"]
@@ -88,7 +84,7 @@ def _migrate_v1_to_v2(data: dict) -> dict:
 
 
 def _migrate_v2_to_v3(data: dict) -> dict:
-    """Channel keys renamed to what they measure (docs/specs/2026-10-06-kanaly-auta-design.md)."""
+    """Channel keys renamed to what they measure (docs/car-data.md, "Channels")."""
     from backend.channels.definitions import rename
     for profile in data.get("profiles", {}).values():
         for cfg in profile.get("configs", []):
@@ -112,17 +108,11 @@ def _migrate(data: dict) -> dict:
 
 
 class DriverManager:
-    def __init__(self, bus: Optional[TelemetryBus] = None, path: str = DRIVER_PROFILES_FILE):
-        self._bus = bus
+    def __init__(self, path: str = DRIVER_PROFILES_FILE):
         self._path = path
         self._lock = threading.RLock()
         self._migrated_in_memory = False
         self._data = self._load()
-        self._pending_driver: Optional[str] = None
-
-    def load_version(self) -> int:
-        with self._lock:
-            return self._data.get("version", 1)
 
     # ── persistence ───────────────────────────────────────────────────────────
 
@@ -231,12 +221,6 @@ class DriverManager:
             idx = max(0, min(profile.get("activeConfig", 0), len(configs) - 1))
             return list(configs[idx].get("slots", _DEFAULT_SLOTS))
 
-    def get_all_data(self) -> dict:
-        # Deep copy: a shallow dict() would share the nested profiles/configs,
-        # letting a caller mutate internal state outside the lock and bypass _save.
-        with self._lock:
-            return copy.deepcopy(self._data)
-
     def create_driver(self, name: str) -> bool:
         with self._lock:
             if not name or name in self._data.get("profiles", {}):
@@ -312,7 +296,7 @@ class DriverManager:
 
     def save_slot_configs(self, driver: Optional[str], slots: list) -> None:
         """Overwrite slots in the active config. Slots are stored as given (no
-        key filtering), so any per-slot `style` value passes straight through."""
+        key filtering)."""
         with self._lock:
             slots = copy.deepcopy(slots)
             name = driver or self._data.get("activeProfile", "Default")
@@ -326,55 +310,10 @@ class DriverManager:
                 configs[idx]["slots"] = slots
             self._save(self._data)
 
-    # ── switch workflow ────────────────────────────────────────────────────────
-
-    @property
-    def approval_pending(self) -> bool:
-        with self._lock:
-            return self._pending_driver is not None
-
-    def switch_driver(self, name: str) -> bool:
-        with self._lock:
-            if name not in self._data.get("profiles", {}):
-                return False
-            self._pending_driver = name
-        if self._bus:
-            self._bus.publish("event/driver_change_request", {"driver": name})
-        return True
-
-    def approve_switch(self) -> None:
-        with self._lock:
-            name = self._pending_driver
-            if not name:
-                return
-            self._data["activeProfile"] = name
-            self._save(self._data)
-            self._pending_driver = None
-        if self._bus:
-            self._bus.publish("event/driver_change", {"driver": name})
-
-    def cancel_switch(self) -> None:
-        with self._lock:
-            self._pending_driver = None
-
-    def get_member_role(self, name: str) -> str:
-        with self._lock:
-            profiles = self._data.get("profiles", {})
-            return profiles.get(name, {}).get("role", "driver")
-
-    def set_member_role(self, name: str, role: str) -> None:
-        with self._lock:
-            profiles = self._data.setdefault("profiles", {})
-            if name in profiles:
-                profiles[name]["role"] = role
-                self._save(self._data)
-
     def switch_profile_immediate(self, name: str) -> bool:
         with self._lock:
             if name not in self._data.get("profiles", {}):
                 return False
             self._data["activeProfile"] = name
             self._save(self._data)
-        if self._bus:
-            self._bus.publish("event/driver_change", {"driver": name})
         return True

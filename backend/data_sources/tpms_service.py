@@ -21,7 +21,6 @@ import logging
 log = logging.getLogger(__name__)
 
 
-# PSI to bar conversion
 _PSI_TO_BAR = 0.0689476
 
 
@@ -135,7 +134,6 @@ class TPMSService:
         if sensor_id is None:
             return
 
-        # Normalise ID to int
         try:
             sid = int(sensor_id)
         except (ValueError, TypeError):
@@ -144,7 +142,6 @@ class TPMSService:
             except (ValueError, TypeError):
                 return
 
-        # Determine wheel from id map; skip unknown IDs
         wheel = self._id_map.get(sid)
         if wheel is None:
             # Unknown sensor — publish with raw ID so user can configure
@@ -159,7 +156,6 @@ class TPMSService:
             bar = float(pressure_psi) * _PSI_TO_BAR
             self._bus.publish(f"sensor/tire_pressure_{wheel}", bar)
 
-        # Also publish temperature if available
         temp = payload.get("temperature_C")
         if temp is not None:
             self._bus.publish(f"sensor/tpms_temp_{wheel}", float(temp))

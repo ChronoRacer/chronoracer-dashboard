@@ -1,5 +1,5 @@
 """
-Map dicts for TrackMap.qml (spec §5.5 "Map"): a polyline, gates, an optional
+Map dicts for TrackMap.qml: a polyline, gates, an optional
 marker and car position, in metres east/north of a local origin. Python does
 the projection and thins long lines, so QML only scales and draws — and the
 maps work with no internet (no tiles).

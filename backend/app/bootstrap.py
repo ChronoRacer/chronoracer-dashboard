@@ -8,7 +8,7 @@ import config
 
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.dash.driver_manager import DriverManager
 from backend.viewmodels.alerts import AlertsViewModel
 from backend.viewmodels.connectivity import ConnectivityViewModel
@@ -77,9 +77,9 @@ def button_takers(*takers):
 
 def run(argv):
     # ── CLI flags ─────────────────────────────────────────────────────────────
-    # Simulation has been removed entirely: the app always runs on real hardware
-    # (real CAN → Picos, TPMS, GNSS and OBD). No fake/simulated data is ever
-    # produced. The legacy --sim / --real-gps flags are accepted but ignored.
+    # There are none: real hardware or the desk simulator is a matter of the car
+    # profile (CAR_PROFILE, the car screen). The legacy --sim / --real-gps flags
+    # are accepted but ignored.
 
     from backend.app.logsetup import setup_logging
     setup_logging()
@@ -95,14 +95,14 @@ def run(argv):
     state_store = StateStore(bus)
 
     # Alarm thresholds arrive once the car's sources are known (registry below).
-    overlay_manager = OverlayManager(bus, {})
+    sensor_alarms = SensorAlarms(bus, {})
 
-    # Everything the app writes while it runs goes to one directory
+    # The app's state files (profiles, car choice, limits) go to one directory
     # (backend/app/state_dir.py); files still loose in the root are moved there.
     from backend.app.state_dir import prepare_state_dir, state_path
     state_dir = prepare_state_dir(ROOT, config.STATE_DIR)
 
-    driver_manager = DriverManager(bus, path=state_path(state_dir, "driver_profiles.json"))
+    driver_manager = DriverManager(path=state_path(state_dir, "driver_profiles.json"))
 
     # ── Chronoracer ingest: every reading as Avro to the race Kafka ────────────
     # The producer needs the Auth0 client secret: from the environment, or
@@ -141,7 +141,7 @@ def run(argv):
     from backend.channels.registry import ChannelRegistry, migrate_sensor_profiles
     migrate_sensor_profiles(state_path(state_dir, "sensor_profiles.json"), car)   # once: driver edits → car_limits.json
     registry = ChannelRegistry(car, sources.available, sources.owner)
-    overlay_manager.update_profiles(registry.thresholds())
+    sensor_alarms.update_profiles(registry.thresholds())
 
     # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
     # Runs in-process so it shares the one OBD stream — no serial-port contention,
@@ -177,19 +177,12 @@ def run(argv):
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
-    # Alarms, flags, the takeover and the inbox. Built before the
-    # dash it reads from: its lambdas only run from DashViewModel methods or its
-    # own timer, i.e. once `dash` exists and the event loop runs. The None guards
-    # cover a timer tick that lands between the constructors.
-    dash = None
-    alerts = AlertsViewModel(bus, state_store, overlay_manager, registry,
-                             dashboard_level=lambda: dash.dashboardLevel if dash is not None else 1,
-                             active_profile=lambda: dash.activeProfileName if dash is not None else "",
-                             inbox_path=state_path(state_dir, "inbox.json"))
+    # The car's own alarms.
+    alerts = AlertsViewModel(sensor_alarms)
     # The operator's flags and messages (Kafka `event` → bus → here). OK or
     # Cancel answers the car's own alarm first, then hides these.
     operator_messages = OperatorMessagesViewModel(bus)
-    dash = DashViewModel(bus, state_store, overlay_manager, driver_manager,
+    dash = DashViewModel(bus, state_store, sensor_alarms, driver_manager,
                          registry=registry,
                          consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
                          recall_warning_pending=alerts.recall_warning_pending,
@@ -205,14 +198,15 @@ def run(argv):
     # or records until the driver enters a mode.
     from backend.app.restart import ExecRestarter
     from backend.app.timing_bridge import TimingBridge
-    from backend.app.wiring import build_menu
+    from backend.app.wiring import build_menu, build_server_race
     from backend.menu.bridge import MenuBridge
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
     menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=driver_manager, registry=registry,
                         state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
-                        restarter=restarter, car_pinned=car_pinned, operator_messages=operator_messages)
+                        restarter=restarter, car_pinned=car_pinned, operator_messages=operator_messages,
+                        server_race=build_server_race(config, driver_manager))
     menu_bridge = MenuBridge(menu.navigator)
     timing_bridge = TimingBridge(bus)
     dash.set_editable(False)
@@ -300,12 +294,15 @@ def run(argv):
     _service_cleanup = _cleanup_services
     app.aboutToQuit.connect(_cleanup_services)
 
-    # SIGTERM (the launcher, `kill`, systemd) quits the event loop cleanly, so
-    # services stop in order: the drive store flushes and closes its drive, the
-    # Kafka producer flushes its queue. Python runs the handler at the next Python call,
-    # and the dash's own timers call into Python many times a second.
+    # SIGTERM (the launcher, `kill`, systemd) and SIGINT (Ctrl+C in the terminal
+    # on a desk, where a full-screen dash has no window button to close it by)
+    # quit the event loop cleanly, so services stop in order: the drive store
+    # flushes and closes its drive, the Kafka producer flushes its queue. Python
+    # runs the handler at the next Python call, and the dash's own timers call
+    # into Python many times a second.
     import signal
-    signal.signal(signal.SIGTERM, lambda signum, frame: app.quit())
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda signum, frame: app.quit())
 
     ret = app.exec()
     _cleanup_services()

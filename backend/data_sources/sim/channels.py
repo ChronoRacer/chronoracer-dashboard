@@ -1,8 +1,9 @@
 """
 Which channels the simulator stands in for: every channel of
 backend/channels/definitions.py that a car source would publish — all of
-them except the lap-timing outputs, which BusTimingSink publishes during a
-race and the simulator must not fight over.
+them except the lap-timing outputs, which belong to the lap timer
+(BusTimingSink publishes three of them during a race) and which the simulator
+must not fight over.
 """
 from backend.channels.definitions import CHANNELS
 

@@ -4,8 +4,6 @@ TelemetryBus — thread-safe in-process pub/sub.
 Topic conventions:
   sensor/{key}       — a sensor value update (data = float)
   event/{type}       — an application event (data = dict)
-  can/heartbeat      — CAN heartbeat received
-  can/raw/{id}       — raw CAN frame (data = bytes)
 
 Subscription types:
   subscribe(exact_topic, cb)         — fires only for that exact topic

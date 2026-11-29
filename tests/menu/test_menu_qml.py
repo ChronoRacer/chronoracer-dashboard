@@ -1,0 +1,79 @@
+"""
+Every menu page loads and renders its sample state without a QML warning
+(tools/make_menu_scenarios.py — most states are snapshots of the real
+screens). Offscreen, no window shown.
+"""
+import pathlib
+
+import pytest
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+from tools.make_menu_scenarios import TIMING, scenarios
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+SCENARIOS = scenarios()
+
+
+class FakeMenu(QObject):
+    stateChanged = Signal()
+
+    def __init__(self, state):
+        super().__init__()
+        self._state = state
+
+    @Property("QVariantMap", notify=stateChanged)
+    def state(self):
+        return self._state
+
+    @Slot(str)
+    def input(self, action):
+        pass
+
+
+def _load(qapp, qml, context):
+    engine = QQmlEngine()
+    engine.addImportPath(str(REPO / "frontend"))
+    warnings = []
+    engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
+    for name, obj in context.items():
+        engine.rootContext().setContextProperty(name, obj)
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(qml)))
+    item = component.create()
+    assert item is not None, [e.toString() for e in component.errors()]
+    for _ in range(3):
+        qapp.processEvents()
+    engine._keep = (component, context)          # the item dies with its component
+    return engine, item, warnings
+
+
+@pytest.mark.parametrize("scenario", sorted(SCENARIOS))
+def test_menu_page_loads_without_warnings(qapp, scenario):
+    menu = FakeMenu(SCENARIOS[scenario])
+    engine, item, warnings = _load(qapp, REPO / "frontend" / "menu" / "MenuView.qml", {"menu": menu})
+    assert warnings == []
+    loader = [c for c in item.children() if c.metaObject().className().startswith("QQuickLoader")]
+    kind = menu.state["base"]["kind"]
+    if kind not in ("mode",):
+        assert any(l.property("item") is not None for l in loader), f"no page loaded for {kind}"
+    del item, engine
+
+
+def test_race_strip_loads_with_timing(qapp):
+    from tools.render_menu import build_arg_parser  # noqa: F401 — the tool stays importable
+
+    class Timing(QObject):
+        changed = Signal()
+        _d = TIMING["race"]
+        armed = Property(bool, lambda s: s._d["armed"], notify=changed)
+        lap = Property(int, lambda s: s._d["lap"], notify=changed)
+        lapTimeText = Property(str, lambda s: s._d["lapTimeText"], notify=changed)
+        lastLapText = Property(str, lambda s: s._d["lastLapText"], notify=changed)
+        bestLapText = Property(str, lambda s: s._d["bestLapText"], notify=changed)
+        deltaText = Property(str, lambda s: s._d["deltaText"], notify=changed)
+        newBest = Property(bool, lambda s: s._d["newBest"], notify=changed)
+        sectors = Property("QVariantList", lambda s: s._d["sectors"], notify=changed)
+
+    engine, item, warnings = _load(qapp, REPO / "frontend" / "components" / "RaceStrip.qml", {"timing": Timing()})
+    assert warnings == []
+    del item, engine

@@ -3,13 +3,13 @@ import QtQuick 6.8
 // Electra Racing startup splash — the team's Mazda MX-5 NC (hardtop, wide-body,
 // rear wing) in its real livery, drawn as vector art (assets/splash/*.svg).
 //
-// Sequence (~3.7 s):
+// Sequence (~4.2 s):
 //   0.0–0.9 s  car brakes in from the left: wheels roll from travel, motion-blur
 //              ghosts and speed streaks fade with speed, suspension settles
-//   0.9–1.2 s  headlamp + LED bar bloom, beam on the tarmac, wordmark slides in
-//   1.2–2.9 s  F1 start lights count up and hold
-//   2.9 s      lights out → GO flash → car launches off to the right
-//   3.3–3.7 s  splash fades to reveal the dashboard
+//   0.7–1.3 s  headlamp + LED bar bloom, beam on the tarmac, wordmark slides in
+//   1.6–3.1 s  F1 start lights count up (one every 0.3 s) and hold
+//   3.4 s      lights out → GO flash → car launches off to the right
+//   3.7–4.2 s  splash fades to reveal the dashboard
 Rectangle {
     id: splash
     anchors.fill: parent
@@ -153,7 +153,6 @@ Rectangle {
             }
         }
 
-        // body
         Image {
             id: body
             anchors.fill: parent
@@ -230,7 +229,7 @@ Rectangle {
                 font.family: splash.brandFont; font.pixelSize: 32; font.letterSpacing: 9
             }
             Item { width: 1; height: 8 }
-            Rectangle {   // underline sweep
+            Rectangle {
                 id: underline
                 anchors.right: parent.right
                 width: 0; height: 3; radius: 1.5

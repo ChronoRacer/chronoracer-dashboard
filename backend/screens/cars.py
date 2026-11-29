@@ -50,7 +50,7 @@ class CarListScreen(ListScreen):
         return [Column("name", "Auto", 0.7), Column("state", "", 0.3)]
 
     def load_rows(self) -> list[Row]:
-        cars = self._catalog.list()          # hidden profiles (the desk simulator) are not offered
+        cars = self._catalog.list()          # hidden profiles are not offered
         self._cars = {c.id: c for c in cars}
         # Counted once here, not per redraw: the count reads the car's limits file.
         self._channels = self._channel_count() if self._channel_count is not None else None

@@ -9,7 +9,7 @@ from backend.cars.profile import load_profile
 from backend.channels.registry import ChannelRegistry
 from backend.dash.driver_manager import DriverManager
 from backend.dash.modules import CYCLE_ORDER
-from backend.dash.overlay_manager import OverlayManager
+from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
@@ -26,8 +26,8 @@ def dash(qapp, tmp_repo):
     registry = ChannelRegistry(car, poll_channels())
     clock = [1000.0]
     store = StateStore(bus, clock=lambda: clock[0])
-    dm = DriverManager(bus)
-    d = DashViewModel(bus, store, OverlayManager(bus, registry.thresholds()), dm,
+    dm = DriverManager()
+    d = DashViewModel(bus, store, SensorAlarms(bus, registry.thresholds()), dm,
                       registry=registry)
     return d, dm, bus, clock
 
@@ -47,7 +47,7 @@ def test_slot_config_reported_by_module_replaces_the_slots_config(dash):
     d, _, _, _ = dash
     d.set_slot_config(1, 2, {"sensorKey": "rpm"})
     assert d.slotConfigs[1]["config"] == {"sensorKey": "rpm"}
-    assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp", "style": 1}   # untouched
+    assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp"}   # untouched
 
 
 def test_a_push_from_a_module_that_is_not_in_the_slot_is_ignored(dash):
@@ -55,9 +55,9 @@ def test_a_push_from_a_module_that_is_not_in_the_slot_is_ignored(dash):
     # still loaded; its push must not clobber the new module's saved channels.
     d, _, _, _ = dash
     d.set_slot_config(1, 4, {"sensors": ["rpm", "speed", "oil_temp", "coolant_temp"]})
-    assert d.slotConfigs[1]["config"] == {"sensorKey": "speed", "style": 1}   # slot 1 holds module 2
+    assert d.slotConfigs[1]["config"] == {"sensorKey": "speed"}   # slot 1 holds module 2
     d.set_slot_config(0, -1, {"sensorKey": "speed"})                 # no identity yet: ignored too
-    assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp", "style": 1}
+    assert d.slotConfigs[0]["config"] == {"sensorKey": "coolant_temp"}
 
 
 def test_save_current_config_persists_what_the_modules_reported(dash):
@@ -111,9 +111,9 @@ def test_values_changed_is_emitted_only_when_a_value_changes(dash, monkeypatch):
 
 def test_saved_slots_the_registry_cannot_name_fall_back_to_module_one(qapp, tmp_repo):
     bus = TelemetryBus()
-    dm = DriverManager(bus)
+    dm = DriverManager()
     dm.add_config(None, "Stare", [{"module": 99, "config": {}}, {"module": "x"}, {}])
-    d = DashViewModel(bus, StateStore(bus), OverlayManager(bus, {}), dm)
+    d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, {}), dm)
     assert d.sectionModuleIds == [1, 1, 1]
     assert all(s["config"] == {} for s in d.slotConfigs)
 

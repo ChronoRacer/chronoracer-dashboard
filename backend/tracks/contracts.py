@@ -4,11 +4,11 @@ lap timer depend on, kept apart from the implementations (SQLite, the
 pendrive's files, the GPS-fed recorder) so nothing above has to import them.
 
   TrackRepository  where the car keeps its tracks (SqliteTrackRepository)
-  TrackSource      where tracks to import come from (UsbTrackSource; the pit
-                   wall / server later)
+  TrackSource      where tracks to import come from (UsbTrackSource)
   MediaMounts      which removable media are mounted (RemovableMedia)
   TraceRecorder    records the line a car drives (TrackRecorder)
 """
+from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
 from typing import Optional, Protocol
 
 from backend.tracks.model import RecordedTrace, Track, TrackInfo

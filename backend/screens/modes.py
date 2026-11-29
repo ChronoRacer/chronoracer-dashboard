@@ -4,9 +4,10 @@ before a race.
 
 In a mode the keys may do three things only (driver ruling 2026-10-07):
 switch the layout (↑↓, layout keys, digits 1–8), acknowledge an alarm, flag
-or pit message (OK/ESC while one is up), and ask to end the mode (ESC with
+or message (OK/ESC while one is up), and ask to end the mode (ESC with
 nothing to acknowledge, or +). No gauge editing, no settings, no tracks.
 """
+from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
 from typing import Callable, Optional, Protocol
 
 from backend.app.ports import DashPort
@@ -87,7 +88,7 @@ class TrackCatalog(Protocol):
 
 
 class RaceTrackPickScreen(ListScreen):
-    """Wyścig, step 1: the car is the one chosen in Samochód (shown, not
+    """Wyścig, the track pick: the car is the one chosen in Samochód (shown, not
     asked); the driver picks the track and the race starts."""
 
     def __init__(self, tracks: TrackCatalog, make_race: Callable[[Track], Screen], car_name: str):

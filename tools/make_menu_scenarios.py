@@ -2,12 +2,13 @@
 """
 make_menu_scenarios.py — sample states of every menu page, for building and
 reviewing the QML (frontend/menu/) without the car: scenarios() and TIMING,
-used by tests/test_menu_qml.py and tools/render_menu.py.
+used by tests/menu/test_menu_qml.py and tools/render_menu.py.
 
 Most states are snapshots of the REAL screens (backend/menu, backend/screens)
 driven with fake data, so the QML is built against exactly what Python sends;
-pages whose screens come later are written by hand to the spec
-(docs/specs/2026-10-07-menu-glowne-design.md §5.5).
+a few pages (track detail, track recording, the gate editor, the layout
+editor) are written by hand
+(docs/architecture.md, "Menu").
 
     ./venv/bin/python tools/make_menu_scenarios.py          # list the scenario names
     ./venv/bin/python tools/make_menu_scenarios.py home     # print one state as JSON
@@ -20,8 +21,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from backend.app.ports import ServerRaceState  # noqa: E402
 from backend.screens import maps  # noqa: E402
 from backend.screens.factory import AppDeps, AppScreens  # noqa: E402
+from backend.screens.server_race import ServerRaceScreen  # noqa: E402
 from backend.menu.navigator import Navigator  # noqa: E402
 from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem,  # noqa: E402
                                    MenuScreen, Row, TextEntryScreen, ValueEditScreen, ValueField)
@@ -111,6 +114,21 @@ class _Sink:
     def progress(self, n, d, f, de): ...
 
 
+class _ServerRace:
+    """ServerRacePort with a fixed state; a start is refused when `refuse` says why."""
+
+    def __init__(self, state, refuse=""):
+        self.s, self.refuse = state, refuse
+
+    def state(self): return self.s
+    def refresh(self): ...
+    def plan(self): return ("r1124-1405", "szymon")
+
+    def start(self, race_id, driver_id):
+        self.s = ServerRaceState(known=True, race_id="deptest8", phase="applied", ready=True,
+                                 start_error=self.refuse)
+
+
 def _app(status=None, tracks=True):
     deps = AppDeps("corolla_hev", "Toyota Corolla 2.0 Hybrid 2023", _Dash(), status or _Status(),
                    _Sessions(), _Tracks() if tracks else type("E", (), {"list": lambda s: [], "get": lambda s, i: None})(),
@@ -180,9 +198,25 @@ def scenarios() -> dict:
     nav.push(MenuScreen("Ustawienia", [
         MenuItem("Profil kierowcy", lambda: None, "Test"),
         MenuItem("Układy zegarów", lambda: None, "7 układów"),
-        MenuItem("Progi alarmów", lambda: None, "27 kanałów"),
-        MenuItem("Wiadomość do boksu", lambda: None, "")]))
+        MenuItem("Progi alarmów", lambda: None, "27 kanałów")]))
     out["menu_settings"] = snap(nav)
+
+    nav = Navigator(app.home())
+    nav.push(ServerRaceScreen(_ServerRace(ServerRaceState(known=True))))
+    out["server_race_none"] = snap(nav)
+    nav.handle("OK")
+    out["server_race_confirm"] = snap(nav)
+    nav = Navigator(app.home())
+    nav.push(ServerRaceScreen(_ServerRace(ServerRaceState(known=True, race_id="r1124-1405", phase="starting"))))
+    nav.handle("Down")
+    out["server_race_starting"] = snap(nav)
+    nav = Navigator(app.home())
+    nav.push(ServerRaceScreen(_ServerRace(ServerRaceState(known=True), refuse="Na serwerze trwa inny wyścig")))
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")
+    nav.tick(0.0)
+    out["server_race_refused"] = snap(nav)
 
     nav = Navigator(app.home())
     nav.push(_Table("Tory",
@@ -307,15 +341,15 @@ def _page(nav, page: dict) -> dict:
 
 
 TIMING = {
-    "race": {"armed": True, "trackName": "Tor Poznań", "lap": 5, "sectorCount": 3, "lapTimeText": "1:03.4",
+    "race": {"armed": True, "lap": 5, "lapTimeText": "1:03.4",
              "lastLapText": "1:42.31", "bestLapText": "1:41.88", "deltaText": "−0.42", "newBest": False,
              "sectors": [{"label": "S1", "time": "31.24", "state": "done"},
                          {"label": "S2", "time": "40.00", "state": "current"},
                          {"label": "S3", "time": "31.07", "state": "previous"}]},
-    "race_waiting": {"armed": True, "trackName": "Tor Poznań", "lap": 0, "sectorCount": 3, "lapTimeText": "—",
+    "race_waiting": {"armed": True, "lap": 0, "lapTimeText": "—",
                      "lastLapText": "—", "bestLapText": "—", "deltaText": "—", "newBest": False,
                      "sectors": [{"label": f"S{i}", "time": "—", "state": "pending"} for i in (1, 2, 3)]},
-    "race_new_best": {"armed": True, "trackName": "Tor Poznań", "lap": 6, "sectorCount": 5, "lapTimeText": "0:04.1",
+    "race_new_best": {"armed": True, "lap": 6, "lapTimeText": "0:04.1",
                       "lastLapText": "1:41.02", "bestLapText": "1:41.02", "deltaText": "—", "newBest": True,
                       "sectors": [{"label": "S1", "time": "20.11", "state": "current"}]
                       + [{"label": f"S{i}", "time": "20.00", "state": "previous"} for i in (2, 3, 4, 5)]},

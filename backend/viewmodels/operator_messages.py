@@ -81,18 +81,10 @@ class OperatorMessagesViewModel(QObject):
         """The message on the whole gauge screen: {type, group, label, text}, or {}."""
         return self._fullscreen
 
-    @Property(bool, notify=changed)
-    def hasFullscreen(self):
-        return bool(self._fullscreen)
-
     @Property("QVariantList", notify=changed)
     def strip(self):
         """The other active messages, left to right."""
         return self._strip
-
-    @Property(bool, notify=changed)
-    def hasStrip(self):
-        return bool(self._strip)
 
     # ---------- THE DRIVER'S BUTTON ----------
     def hide_pending(self) -> bool:

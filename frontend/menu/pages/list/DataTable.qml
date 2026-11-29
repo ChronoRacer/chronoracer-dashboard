@@ -1,7 +1,7 @@
 import QtQuick 6.8
 import common 1.0
 
-// A table with a cursor row (amber, as in the console's module menu) for
+// A table with a cursor row (amber, as in the gauges' module menu) for
 // list pages. Column widths are fractions of the table; 0 shares what the
 // other columns leave. Row tags: "active" / "best" green (a stopped-car
 // screen may use colour), "action" amber, "dim" grey.
