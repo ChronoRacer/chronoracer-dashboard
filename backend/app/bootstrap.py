@@ -43,7 +43,7 @@ _service_cleanup = None
 
 
 def context_properties(*, dash, alarms, gps, menu, timing, connectivity=None, operator_messages=None):
-    """The names QML reads the view models and bridges by. `connectivity`
+    """The names QML reads the view models by. `connectivity`
     (the Wi-Fi and link dots) and `operator_messages` (the operator's flags
     and messages) are optional: without them the dash shows the dots off and
     no messages."""

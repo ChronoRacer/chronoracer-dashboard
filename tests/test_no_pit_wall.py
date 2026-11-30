@@ -28,7 +28,7 @@ def test_verdict_modules_do_not_exist(name):
     _gone(name)
 
 
-def test_alerts_and_dash_take_no_chart_service():
+def test_alarms_and_dash_take_no_chart_service():
     from backend.dash.viewmodels.alarms import AlarmsViewModel
     from backend.dash.viewmodels.dash import DashViewModel
     assert "chart_service" not in inspect.signature(AlarmsViewModel.__init__).parameters
@@ -50,13 +50,13 @@ def test_dash_has_no_mirror_or_remote_button():
     assert "alerts_snapshot" not in inspect.signature(DashViewModel.__init__).parameters
 
 
-def test_alerts_do_not_ask_for_a_republish():
+def test_alarms_do_not_ask_for_a_republish():
     from backend.dash.viewmodels.alarms import AlarmsViewModel
     assert "request_display_publish" not in inspect.signature(AlarmsViewModel.__init__).parameters
     assert not hasattr(AlarmsViewModel, "snapshot")
 
 
-def test_menu_bridge_has_no_mirror():
+def test_menu_view_model_has_no_mirror():
     from backend.menu.viewmodel import MenuViewModel
     assert "mirror" not in inspect.signature(MenuViewModel.__init__).parameters
 
@@ -117,7 +117,7 @@ def test_inbox_and_ack_flash_do_not_exist(name):
     _gone(name)
 
 
-def test_alerts_hold_sensor_alarms_only():
+def test_alarms_hold_sensor_alarms_only():
     from backend.dash.viewmodels.alarms import AlarmsViewModel
     for name in ("post_driver_message", "inbox", "inbox_mark_done", "clear_inbox", "takeoverState",
                  "takeoverAckFlash", "activeFlagOverlay", "hasFlagOverlay", "acknowledge_flag"):

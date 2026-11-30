@@ -42,7 +42,7 @@ def app(qapp, tmp_repo):
                       can_recall_alarms=alarms.can_recall,
                       recall_alarms=alarms.recall)
     return {"bus": bus, "d": d, "alarms": alarms, "dm": dm, "registry": registry,
-            "overlay": sensor_alarms, "dir": tmp_repo}
+            "dir": tmp_repo}
 
 
 def test_mode_dash_only_switches_layouts(app):
