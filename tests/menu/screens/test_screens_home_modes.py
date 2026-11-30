@@ -6,8 +6,8 @@ end — and ending saves the session and goes back to the main menu.
 import pytest
 
 from backend.modes.base import ModeResult
-from backend.screens.factory import AppDeps, AppScreens
-from backend.screens.modes import summary_text
+from backend.menu.screens.factory import AppDeps, AppScreens
+from backend.menu.screens.modes import summary_text
 from backend.menu.navigator import Navigator
 from backend.timing.base import LapResult
 from backend.tracks.model import Gate, Track

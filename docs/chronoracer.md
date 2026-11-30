@@ -17,7 +17,7 @@ one Auth0 application (client credentials) and one secret.
 |---|---|---|---|---|
 | car → server | every `sensor/*` reading as an Avro `SensorBatch` | Kafka, topic `data`, `KAFKA_BOOTSTRAP` | `backend/kafka/kafka_service.py`, `batcher.py`, `avro_codec.py`, `uplink.py` | `docs/component-kafka.md`, `core/avro/sensor_data.avsc` |
 | server → car | operator flags and messages | Kafka, topic `event` | `backend/kafka/event_consumer.py`, `operator_message.py`, `backend/dash/operator_messages.py` | `docs/component-kafka.md` (section Driver display records) |
-| car → server | starting the race and asking about its state | HTTPS, Relay at `RELAY_URL` | `backend/relay/`, `backend/screens/server_race.py` | `docs/component-relay.md`, `relay/app/service.py` |
+| car → server | starting the race and asking about its state | HTTPS, Relay at `RELAY_URL` | `backend/relay/`, `backend/menu/screens/server_race.py` | `docs/component-relay.md`, `relay/app/service.py` |
 | car → Auth0 | token (client credentials) for Relay; for Kafka, librdkafka buys the token | HTTPS, `KAFKA_OAUTH_TOKEN_URL` | `backend/relay/client.py`, `backend/kafka/kafka_service.py` | `docs/component-okta.md`, `infra/contract/platform.json` |
 | car → Google | the Auth0 secret from Secret Manager, using the car's service account key | HTTPS, Secret Manager REST | `backend/kafka/gcp_secret.py`, `tools/check_secret.py` | `infra/always-on/iam.tf`, `infra/contract/names.json` |
 | local test | broker without TLS and without login | Kafka plaintext, `localhost:9092` | `backend/kafka/kafka_service.py` | `core/dev-only/dev-docker/kafka/docker-compose.yaml` |
@@ -130,7 +130,7 @@ up to 10 s for the rest to be delivered (`stopped with N messages undelivered` o
 
 ### Link state on the dash
 
-The server dot in the status bar (`backend/viewmodels/connectivity.py`, `serverConnected`) refreshes every
+The server dot in the status bar (`backend/dash/viewmodels/connectivity.py`, `serverConnected`) refreshes every
 2 s and is green when `link_state()["healthy"]` is true, otherwise red. A healthy
 link means: the producer is running and for the last 30 s there was no dropped batch or delivery error.
 So it is also red with `KAFKA_ENABLED=0`, before the secret is obtained and after the producer has stopped.
@@ -251,7 +251,7 @@ bus as `event/operator_command`:
 | `clear` with the key `ALL` | `ClearAll()` |
 
 From there `MessageBoard` takes over (rules: a newer message replaces one of the same type, the newest
-takes the screen, the rest go to the strip) and `backend/viewmodels/operator_messages.py`. Read errors from
+takes the screen, the rest go to the strip) and `backend/dash/viewmodels/operator_messages.py`. Read errors from
 Kafka (counter `errors`) go to the log as `operator messages: ...`, at most once per 10 s.
 
 ### Sending a record by hand: tools/send_operator_message.py
@@ -281,7 +281,7 @@ settings. The counterpart in the operator application is the Driver radio drawer
 
 ## Starting the race from the car (Relay)
 
-The page "Ustawienia › Serwer wyścigu" (Settings › Race server) (`backend/screens/server_race.py`) asks Relay to start a race
+The page "Ustawienia › Serwer wyścigu" (Settings › Race server) (`backend/menu/screens/server_race.py`) asks Relay to start a race
 on Chronoracer and shows how far along the server is. It works regardless of `KAFKA_ENABLED`.
 It is available only when the car has the Auth0 secret from `OKTA_CLIENT_SECRET` (also `secrets_local.py`) or
 `CAR_SA_KEY`; without them the entry in "Ustawienia" (Settings) is grey with the label "niedostępne" (unavailable), and the log says

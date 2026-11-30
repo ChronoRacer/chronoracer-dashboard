@@ -14,7 +14,7 @@ from typing import Optional
 
 from backend.app.ports import ServerRacePort, ServerRaceState
 from backend.menu.widgets import ConfirmDialog, InfoDialog, MenuItem, MenuScreen
-from backend.screens.settings import SettingsEntry
+from backend.menu.screens.settings import SettingsEntry
 
 POLL_S = 10.0
 

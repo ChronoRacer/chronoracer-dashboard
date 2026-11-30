@@ -4,7 +4,7 @@ make_menu_scenarios.py — sample states of every menu page, for building and
 reviewing the QML (frontend/menu/) without the car: scenarios() and TIMING,
 used by tests/menu/test_menu_qml.py and tools/render_menu.py.
 
-Most states are snapshots of the REAL screens (backend/menu, backend/screens)
+Most states are snapshots of the REAL screens (backend/menu, backend/menu/screens)
 driven with fake data, so the QML is built against exactly what Python sends;
 a few pages (track detail, track recording, the gate editor, the layout
 editor) are written by hand
@@ -22,9 +22,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.app.ports import ServerRaceState  # noqa: E402
-from backend.screens import maps  # noqa: E402
-from backend.screens.factory import AppDeps, AppScreens  # noqa: E402
-from backend.screens.server_race import ServerRaceScreen  # noqa: E402
+from backend.menu.screens import maps  # noqa: E402
+from backend.menu.screens.factory import AppDeps, AppScreens  # noqa: E402
+from backend.menu.screens.server_race import ServerRaceScreen  # noqa: E402
 from backend.menu.navigator import Navigator  # noqa: E402
 from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem,  # noqa: E402
                                    MenuScreen, Row, TextEntryScreen, ValueEditScreen, ValueField)

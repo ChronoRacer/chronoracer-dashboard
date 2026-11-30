@@ -11,8 +11,8 @@ import pytest
 from PySide6.QtCore import QObject, QUrl
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.gps import GpsViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.gps import GpsViewModel
 from backend.dash.driver_manager import DriverManager
 from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
@@ -22,7 +22,7 @@ from backend.channels.registry import ChannelRegistry
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.dash.modules import module_id_for_file
 
-FRONTEND = pathlib.Path(__file__).resolve().parents[2] / "frontend"
+FRONTEND = pathlib.Path(__file__).resolve().parents[3] / "frontend"
 DASH = FRONTEND / "dash"
 
 # Slot i loads the module, then gives it its index and identity — as GaugeSlot does.

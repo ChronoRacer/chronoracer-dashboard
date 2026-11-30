@@ -12,7 +12,7 @@ from typing import Callable, Optional, Protocol
 
 from backend.app.ports import DashPort
 from backend.modes.base import Mode, ModeResult
-from backend.screens import maps
+from backend.menu.screens import maps
 from backend.menu import formatting
 from backend.menu.widgets import Column, ConfirmDialog, ListScreen, Row
 from backend.menu.screen import Screen

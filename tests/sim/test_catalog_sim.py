@@ -6,7 +6,7 @@ import os
 from backend.app.status import AppStatus
 from backend.cars.catalog import SOURCE_LABELS, CarCatalog, source_role
 from backend.gps.sample import GpsSample
-from backend.screens.cars import source_state
+from backend.menu.screens.cars import source_state
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

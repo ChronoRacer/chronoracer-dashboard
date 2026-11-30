@@ -29,8 +29,8 @@ def test_verdict_modules_do_not_exist(name):
 
 
 def test_alerts_and_dash_take_no_chart_service():
-    from backend.viewmodels.alerts import AlertsViewModel
-    from backend.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
     assert "chart_service" not in inspect.signature(AlertsViewModel.__init__).parameters
     assert "chart_service" not in inspect.signature(DashViewModel.__init__).parameters
     assert not hasattr(AlertsViewModel, "verdictText")
@@ -43,7 +43,7 @@ def test_display_state_module_does_not_exist():
 
 
 def test_dash_has_no_mirror_or_remote_button():
-    from backend.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
     for name in ("report_ui", "report_menu", "layout_changed", "handle_remote_button",
                  "set_remote_router", "gaugeMenuHint", "_schedule_display_publish"):
         assert not hasattr(DashViewModel, name), name
@@ -51,7 +51,7 @@ def test_dash_has_no_mirror_or_remote_button():
 
 
 def test_alerts_do_not_ask_for_a_republish():
-    from backend.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.alerts import AlertsViewModel
     assert "request_display_publish" not in inspect.signature(AlertsViewModel.__init__).parameters
     assert not hasattr(AlertsViewModel, "snapshot")
 
@@ -76,7 +76,7 @@ def test_controls_package_does_not_exist():
 
 
 def test_dash_listens_to_no_remote_setting():
-    from backend.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
     for name in ("set_controls", "applyLimit", "_on_set_limit", "_on_set_layout", "_on_night",
                  "_on_set_profile", "_on_save_layout", "_guard_layout"):
         assert not hasattr(DashViewModel, name), name
@@ -88,7 +88,7 @@ def test_limits_port_needs_only_the_registry():
 
 
 # ── RaceInfo / race & stint timers ───────────────────────────────────────────
-@pytest.mark.parametrize("name", ["backend.viewmodels.race_info", "backend.stint.timers", "backend.timing.parse"])
+@pytest.mark.parametrize("name", ["backend.dash.viewmodels.race_info", "backend.stint.timers", "backend.timing.parse"])
 def test_race_info_modules_do_not_exist(name):
     _gone(name)
 
@@ -118,7 +118,7 @@ def test_inbox_and_ack_flash_do_not_exist(name):
 
 
 def test_alerts_hold_sensor_alarms_only():
-    from backend.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.alerts import AlertsViewModel
     for name in ("post_driver_message", "inbox", "inbox_mark_done", "clear_inbox", "takeoverState",
                  "takeoverAckFlash", "activeFlagOverlay", "hasFlagOverlay", "acknowledge_flag"):
         assert not hasattr(AlertsViewModel, name), name
@@ -135,15 +135,15 @@ def test_sensor_alarms_raise_no_flags():
 
 
 def test_levels_have_no_takeover_rule():
-    import backend.viewmodels.levels as levels
+    import backend.dash.viewmodels.levels as levels
     assert not hasattr(levels, "takeover_ok_consumes")
 
 
 def test_menu_has_no_message_to_the_pit_wall():
     import backend.app.dashboard_ports as adapters
     import backend.app.ports as ports
-    import backend.screens.settings as settings
-    from backend.screens.factory import AppDeps
+    import backend.menu.screens.settings as settings
+    from backend.menu.screens.factory import AppDeps
     assert not hasattr(ports, "MessagesPort")
     assert not hasattr(adapters, "DashboardMessagesPort") and not hasattr(adapters, "MESSAGE_PRESETS")
     assert not hasattr(settings, "MessagesScreen") and not hasattr(settings, "messages_entry")

@@ -1,7 +1,7 @@
 import QtQuick 6.8
 import common 1.0
 
-// A track drawn from Python's map dict (backend/screens/maps.py): metres
+// A track drawn from Python's map dict (backend/menu/screens/maps.py): metres
 // east/north, north up, scaled to fit with a margin. No map tiles — works
 // with no internet. Repaints only when the map or the size changes.
 //

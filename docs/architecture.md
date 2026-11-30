@@ -85,20 +85,20 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 | `backend/cars` | car profiles: `catalog.py` (list of `cars/*.json`), `profile.py` (data sources and thresholds, `car_limits.json`), `selection.py` (car selection), `sources.py` (starting the data sources, `FACTORIES`), `contracts.py` |
 | `backend/channels` | `definitions.py` (56 channel definitions), `registry.py` (`ChannelRegistry`), `stale.py` (after what time a reading is out of date) |
 | `backend/dash` | everything that concerns the gauges: `sensor_alarms.py`, `driver_manager.py` (driver profiles and layouts), `modules.py` (the slot module registry), `operator_messages.py` (`MessageBoard`: the flag and message rules), `ui_settings.py` (night mode), `fonts.py` |
+| `backend/dash/viewmodels` | Qt objects for QML: `DashViewModel`, `AlertsViewModel`, `GpsViewModel`, `ConnectivityViewModel`, `OperatorMessagesViewModel` |
 | `backend/data_bus` | `TelemetryBus`, `StateStore` |
 | `backend/data_sources` | `toyota_poll_service.py`, `racebox_service.py`, `tpms_service.py`, `sim/` (simulator) |
 | `backend/gps` | `GpsSample`, `GpsFeed` with the adapter (`feed.py`), the rule "what the car can do between fixes" (`motion.py`) |
 | `backend/inputs` | the input contract and the action dictionary (`base.py`), `keyboard.py`, `window.py`, `make_inputs` |
 | `backend/kafka` | sending to Chronoracer: producer, batcher, Avro codec, operator event consumer, secret reading (described in [chronoracer.md](chronoracer.md)) |
 | `backend/menu` | the menu: screen stack, widgets, formatting, router, bridge to QML |
+| `backend/menu/screens` | the app screens and their factory |
 | `backend/modes` | the Jazda and Wyścig (drive and race) modes |
 | `backend/recording` | local recording: `drive_store.py`, `raw_sample_recorder.py`, `local_csv_logger.py` |
 | `backend/relay` | starting the race on the server: Relay client, identifiers, `ServerRace` ([chronoracer.md](chronoracer.md)) |
-| `backend/screens` | the app screens and their factory |
 | `backend/sessions` | sessions: `SessionManager`, contracts, model, read-only repository |
 | `backend/timing` | lap timing from GPS: `GateLapTimer`, `LapProgress`, result sinks |
 | `backend/tracks` | tracks: model, file format, SQLite repository, sources (USB stick), recording, geometry |
-| `backend/viewmodels` | Qt objects for QML: `DashViewModel`, `AlertsViewModel`, `GpsViewModel`, `ConnectivityViewModel`, `OperatorMessagesViewModel` |
 | `frontend/` | QML. Modules with a `qmldir` file: `common` (the `Theme` singleton), `dash` (`DashView`, `GaugeSlot`, `OperatorStrip`), `menu` (`MenuView`). The `components/` directory (`RaceStrip`, `SplashScreen`) is imported by a relative path, without `qmldir` |
 | `tools/` | helper scripts run by hand (list in "Tests and tools") |
 | `tests/` | pytest tests, one directory per package |
@@ -150,7 +150,7 @@ Seven names reach QML (`context_properties` in `bootstrap.py`):
 
 | name in QML | object | what for |
 |---|---|---|
-| `dash` | `DashViewModel` (`backend/viewmodels/dash.py`) | channel values (`values`), three slots and their modules, profiles and layouts, thresholds, night mode, gauge navigation level, the `buttonPressed` signal |
+| `dash` | `DashViewModel` (`backend/dash/viewmodels/dash.py`) | channel values (`values`), three slots and their modules, profiles and layouts, thresholds, night mode, gauge navigation level, the `buttonPressed` signal |
 | `alerts` | `AlertsViewModel` (`alerts.py`) | active sensor alarms, OK and alarm recall |
 | `gps` | `GpsViewModel` (`gps.py`) | position and fix, for the map module |
 | `menu` | `MenuBridge` (`backend/menu/bridge.py`) | `menu.state`: a navigator snapshot to draw |
@@ -187,7 +187,7 @@ One window. The car panel is 1280×400 (`panelWidth`, `panelHeight`). All the co
 
 Every module inherits from `ModuleBase.qml`: it gets `sectionIndex`, `moduleId`, `values` (`dash.values`, the module binds to it and does not poll) and reports its configuration through `dash.set_slot_config`. The module menu (the channel list) is drawn by the shared `ChannelPicker.qml`. Each module moves its own cursor on `dash.buttonPressed` (`Up`/`Down`, in some modules also `Left`/`Right`); `OK` and `Cancel` close the menu (`DashViewModel.handle_button`). A module with no channels to choose (Opony, Mapa) has no menu (`module_has_menu` in `backend/dash/modules.py`). The gauge colour is set by the modules themselves from the `warning` and `alarm` of the channel (from `dash.gaugeChannelsWith`).
 
-Gauge navigation levels (`backend/viewmodels/levels.py`): 1 normal view, 2 selected slot, 3 module menu. Levels 2 and 3 exist only in the layout editor (`set_editable(True)`).
+Gauge navigation levels (`backend/dash/viewmodels/levels.py`): 1 normal view, 2 selected slot, 3 module menu. Levels 2 and 3 exist only in the layout editor (`set_editable(True)`).
 
 ### `MenuView`
 
@@ -268,11 +268,11 @@ In `DashViewModel.input_action`, on the normal view (level 1) `Up` and `Down` ch
 | `confirm`, `message` (overlays) | `components/ConfirmDialog.qml`, `components/MessageDialog.qml` | `ConfirmDialog`, `InfoDialog` |
 | other | `pages/UnknownPage.qml` | |
 
-The page gets the dictionary as `page` and decides nothing; every key goes to Python. The maps (`menu/common/TrackMap.qml`) get a dictionary made in Python by `backend/screens/maps.py` (projection to metres around the origin of the coordinate system, smoothing to 500 points), so they work without the internet and without tiles.
+The page gets the dictionary as `page` and decides nothing; every key goes to Python. The maps (`menu/common/TrackMap.qml`) get a dictionary made in Python by `backend/menu/screens/maps.py` (projection to metres around the origin of the coordinate system, smoothing to 500 points), so they work without the internet and without tiles.
 
 ## Screens
 
-`backend/screens/`: the app screens built from menu widgets.
+`backend/menu/screens/`: the app screens built from menu widgets.
 
 | class (file) | what it is |
 |---|---|

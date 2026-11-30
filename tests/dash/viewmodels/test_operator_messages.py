@@ -9,7 +9,7 @@ import pytest
 
 from backend.dash.operator_messages import COMMAND_TOPIC, UNTIL_CLEARED, Clear, Show
 from backend.data_bus.telemetry_bus import TelemetryBus
-from backend.viewmodels.operator_messages import OperatorMessagesViewModel
+from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
 
 
 class Clock:

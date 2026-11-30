@@ -9,8 +9,8 @@ import time
 from backend.menu.navigator import Navigator
 from backend.menu.widgets import MenuItem, MenuScreen
 from backend.relay.server_race import ServerRace
-from backend.screens.factory import AppDeps, AppScreens
-from backend.screens.server_race import POLL_S, ServerRaceScreen
+from backend.menu.screens.factory import AppDeps, AppScreens
+from backend.menu.screens.server_race import POLL_S, ServerRaceScreen
 from tests.relay.fakes import FAILED, NO_RACE, READY, STARTED, STARTING, Http, make, token_answer
 from tests.relay.test_server_race import Held, now_run
 

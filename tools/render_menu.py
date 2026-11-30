@@ -60,9 +60,9 @@ def _render_window(args, state, width, height):
     os.chdir(tempfile.mkdtemp(prefix="render_shell_"))          # DriverManager & co. write cwd-relative files
 
     from backend.app.bootstrap import context_properties
-    from backend.viewmodels.alerts import AlertsViewModel
-    from backend.viewmodels.dash import DashViewModel
-    from backend.viewmodels.gps import GpsViewModel
+    from backend.dash.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.gps import GpsViewModel
     from backend.cars.profile import load_profile
     from backend.channels.registry import ChannelRegistry
     from backend.dash.driver_manager import DriverManager

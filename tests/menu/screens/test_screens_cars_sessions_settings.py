@@ -15,8 +15,8 @@ import pytest
 
 from backend.app.ports import ChannelLimit, LayoutInfo
 from backend.cars.catalog import CarCatalog
-from backend.screens.cars import source_state
-from backend.screens.factory import AppDeps, AppScreens
+from backend.menu.screens.cars import source_state
+from backend.menu.screens.factory import AppDeps, AppScreens
 from backend.sessions.model import LapRecord, SessionSummary
 from backend.menu.navigator import Navigator
 

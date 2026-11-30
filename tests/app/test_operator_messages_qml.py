@@ -24,10 +24,10 @@ from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.menu.bridge import MenuBridge
-from backend.viewmodels.alerts import AlertsViewModel
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.gps import GpsViewModel
-from backend.viewmodels.operator_messages import OperatorMessagesViewModel
+from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.gps import GpsViewModel
+from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 STRIP_HEIGHT = 44

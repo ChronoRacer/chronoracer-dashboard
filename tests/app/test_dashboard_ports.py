@@ -20,9 +20,9 @@ from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.gps.sample import GpsSample
-from backend.viewmodels.alerts import AlertsViewModel
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.levels import LEVEL_NORMAL
+from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.levels import LEVEL_NORMAL
 
 
 @pytest.fixture

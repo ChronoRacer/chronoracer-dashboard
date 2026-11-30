@@ -6,7 +6,7 @@ import pathlib
 
 import pytest
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
+REPO = pathlib.Path(__file__).resolve().parents[3]
 
 
 def test_replay_service_is_gone():
@@ -17,7 +17,7 @@ def test_replay_service_is_gone():
 
 def test_gps_view_model_has_no_replay_api(qapp):
     from backend.data_bus.telemetry_bus import TelemetryBus
-    from backend.viewmodels.gps import GpsViewModel
+    from backend.dash.viewmodels.gps import GpsViewModel
     g = GpsViewModel(TelemetryBus())
     for name in ("startReplay", "stopReplay", "getSessionFiles", "replayActive", "replayProgress", "replayChanged"):
         assert not hasattr(g, name), name

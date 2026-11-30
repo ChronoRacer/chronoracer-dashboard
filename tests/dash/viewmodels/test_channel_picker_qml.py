@@ -8,10 +8,10 @@ import re
 import pytest
 from PySide6.QtCore import QObject
 
-from backend.viewmodels.levels import LEVEL_SECTION
-from tests.viewmodels.test_dash_slot_restore_qml import _js, _load
+from backend.dash.viewmodels.levels import LEVEL_SECTION
+from tests.dash.viewmodels.test_dash_slot_restore_qml import _js, _load
 
-MODULES = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "dash" / "modules"
+MODULES = pathlib.Path(__file__).resolve().parents[3] / "frontend" / "dash" / "modules"
 BRAND = "#E10600"      # the red bar of the menu header: drawn in one file only
 
 

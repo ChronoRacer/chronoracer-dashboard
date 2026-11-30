@@ -5,9 +5,9 @@ from backend.channels.registry import ChannelRegistry
 from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
-from backend.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.alerts import AlertsViewModel
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
+REPO = pathlib.Path(__file__).resolve().parents[3]
 
 class Clock:
     def __init__(self):

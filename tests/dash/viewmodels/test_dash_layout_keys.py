@@ -12,11 +12,11 @@ from backend.dash.driver_manager import DriverManager
 from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
-from backend.viewmodels.alerts import AlertsViewModel
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.levels import LEVEL_GAUGE_MENU, LEVEL_SECTION
+from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.levels import LEVEL_GAUGE_MENU, LEVEL_SECTION
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
+REPO = pathlib.Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture

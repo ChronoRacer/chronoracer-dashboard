@@ -23,9 +23,9 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.recording.drive_store import DriveStore, connect
 from backend.tracks.model import Gate, Track
-from backend.viewmodels.alerts import AlertsViewModel
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.gps import GpsViewModel
+from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.gps import GpsViewModel
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 

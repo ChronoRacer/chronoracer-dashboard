@@ -1,5 +1,5 @@
 from backend.data_bus.telemetry_bus import TelemetryBus
-from backend.viewmodels.gps import GpsViewModel
+from backend.dash.viewmodels.gps import GpsViewModel
 
 
 def _pump(qapp):

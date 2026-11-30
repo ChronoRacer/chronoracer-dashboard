@@ -2,7 +2,7 @@
 """
 walk_menu.py — drive the REAL app through every screen and save a screenshot
 of each step: the actual gauge dash (DashViewModel), the actual screens
-(backend/screens), the actual lap timer fed with simulated GPS laps, demo
+(backend/menu/screens), the actual lap timer fed with simulated GPS laps, demo
 tracks, sessions and pendrive files.
 
 Offscreen, in a throw-away directory: no hardware, no device file touched,
@@ -93,10 +93,10 @@ def main(argv=None):
 
     from backend.app.bootstrap import button_takers, context_properties
     from backend.dash.operator_messages import COMMAND_TOPIC, UNTIL_CLEARED, Clear, ClearAll, Show
-    from backend.viewmodels.alerts import AlertsViewModel
-    from backend.viewmodels.operator_messages import OperatorMessagesViewModel
-    from backend.viewmodels.dash import DashViewModel
-    from backend.viewmodels.gps import GpsViewModel
+    from backend.dash.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.gps import GpsViewModel
     from backend.app.timing_bridge import TimingBridge
     from backend.app.wiring import build_menu
     from backend.cars.catalog import CarCatalog

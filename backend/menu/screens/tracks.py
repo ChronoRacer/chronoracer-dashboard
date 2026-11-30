@@ -10,7 +10,7 @@ import os
 from dataclasses import replace
 from typing import Callable, Optional, Sequence
 
-from backend.screens import maps
+from backend.menu.screens import maps
 from backend.menu import formatting
 from backend.menu.screen import Screen
 from backend.menu.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row, TextEntryScreen, cycle

@@ -10,11 +10,11 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.sensor_alarms import SensorAlarms
 from backend.dash.driver_manager import DriverManager
-from backend.viewmodels.alerts import AlertsViewModel
-from backend.viewmodels.connectivity import ConnectivityViewModel
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.gps import GpsViewModel
-from backend.viewmodels.operator_messages import OperatorMessagesViewModel
+from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.connectivity import ConnectivityViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.gps import GpsViewModel
+from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
 from backend.kafka import uplink as kafka_uplink
 import logging
 

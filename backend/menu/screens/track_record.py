@@ -13,7 +13,7 @@ returns an error for the driver or None.
 from typing import Callable, Optional
 
 from backend.app.ports import StatusProvider
-from backend.screens import maps
+from backend.menu.screens import maps
 from backend.menu import formatting
 from backend.menu.screen import Nav, Screen
 from backend.menu.widgets import ConfirmDialog, InfoDialog

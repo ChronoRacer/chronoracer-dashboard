@@ -20,7 +20,7 @@ from backend.app.dashboard_ports import (DashboardDashPort, DashboardNightPort, 
 from backend.app.restart import AppRestarter
 from backend.app.status import AppStatus
 from backend.cars.contracts import CarDirectory, CarSelectionStore
-from backend.screens.factory import AppDeps, AppScreens
+from backend.menu.screens.factory import AppDeps, AppScreens
 from backend.sessions.manager import SessionManager
 from backend.sessions.contracts import SessionRecorder
 from backend.sessions.repository import SqliteSessionRepository

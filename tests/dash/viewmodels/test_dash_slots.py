@@ -13,10 +13,10 @@ from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.levels import LEVEL_SECTION
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.levels import LEVEL_SECTION
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
+REPO = pathlib.Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def dash(qapp, tmp_repo):
 
 def test_values_holds_only_fresh_readings(dash, monkeypatch):
     d, _, bus, clock = dash
-    import backend.viewmodels.dash as mod
+    import backend.dash.viewmodels.dash as mod
     monkeypatch.setattr(mod.time, "monotonic", lambda: clock[0])
     bus.publish("sensor/rpm", 1500.0)
     clock[0] += 40.0                               # rpm stops updating for 40 s
@@ -99,7 +99,7 @@ def test_cycling_a_slot_carries_its_config_and_cycling_back_restores_it(dash):
 
 def test_values_changed_is_emitted_only_when_a_value_changes(dash, monkeypatch):
     d, _, bus, clock = dash
-    import backend.viewmodels.dash as mod
+    import backend.dash.viewmodels.dash as mod
     monkeypatch.setattr(mod.time, "monotonic", lambda: clock[0])
     got = []
     d.valuesChanged.connect(lambda: got.append(1))

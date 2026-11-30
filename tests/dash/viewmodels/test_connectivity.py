@@ -3,7 +3,7 @@ and the Chronoracer link dot (KafkaTelemetryService.link_state())."""
 import threading
 import time
 
-from backend.viewmodels.connectivity import ConnectivityViewModel
+from backend.dash.viewmodels.connectivity import ConnectivityViewModel
 
 
 def _pump(qapp, until, timeout_s=3.0):
@@ -71,7 +71,7 @@ def test_the_dash_no_longer_owns_network_or_link_state(qapp, tmp_repo):
     from backend.dash.sensor_alarms import SensorAlarms
     from backend.data_bus.state_store import StateStore
     from backend.data_bus.telemetry_bus import TelemetryBus
-    from backend.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
     bus = TelemetryBus()
     d = DashViewModel(bus, StateStore(bus), SensorAlarms(bus, {}), DriverManager())
     for name in ("signalStrength", "serverConnected", "networkName", "update_network_status",
