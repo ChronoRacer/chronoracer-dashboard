@@ -1,4 +1,4 @@
-from backend.menu.bridge import MenuBridge
+from backend.menu.viewmodel import MenuViewModel
 from backend.menu.navigator import Navigator
 from backend.menu.screen import Screen
 
@@ -27,18 +27,18 @@ class Counter(Screen):
 def test_bridge_state_signal_and_tick(qapp):
     screen = Counter()
     nav = Navigator(screen)
-    bridge = MenuBridge(nav, tick_hz=50)
+    menu_vm = MenuViewModel(nav, tick_hz=50)
     emitted = []
-    bridge.stateChanged.connect(lambda: emitted.append(1))
-    assert bridge.state["base"]["n"] == 0
-    bridge.input("Up")
-    assert emitted and bridge.state["base"]["n"] == 1
-    assert bridge.state["base"]["nested"] == {"list": [1, 2, None]}
-    bridge.input_action("Up")
-    assert bridge.property("state")["base"]["n"] == 2
+    menu_vm.stateChanged.connect(lambda: emitted.append(1))
+    assert menu_vm.state["base"]["n"] == 0
+    menu_vm.input("Up")
+    assert emitted and menu_vm.state["base"]["n"] == 1
+    assert menu_vm.state["base"]["nested"] == {"list": [1, 2, None]}
+    menu_vm.input_action("Up")
+    assert menu_vm.property("state")["base"]["n"] == 2
     from PySide6.QtCore import QEventLoop, QTimer
     loop = QEventLoop()
     QTimer.singleShot(120, loop.quit)
     loop.exec()
     assert screen.ticks >= 2
-    bridge.stop()
+    menu_vm.stop()

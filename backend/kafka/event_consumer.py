@@ -7,7 +7,7 @@ topic through the public listener, with the same login as the `data`
 producer, and publishes every operator request on the bus as
 `event/operator_command` (a Show, Clear or ClearAll from
 backend/dash/operator_messages.py). Other records on the topic (analysis
-alerts, Relay events, the old plain-text driver radio) are skipped.
+alarms, Relay events, the old plain-text driver radio) are skipped.
 
 Only what is new:
   • every start of the app is a new consumer group that begins at the end of

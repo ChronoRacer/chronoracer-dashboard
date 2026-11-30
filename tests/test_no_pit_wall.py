@@ -29,11 +29,11 @@ def test_verdict_modules_do_not_exist(name):
 
 
 def test_alerts_and_dash_take_no_chart_service():
-    from backend.dash.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.alarms import AlarmsViewModel
     from backend.dash.viewmodels.dash import DashViewModel
-    assert "chart_service" not in inspect.signature(AlertsViewModel.__init__).parameters
+    assert "chart_service" not in inspect.signature(AlarmsViewModel.__init__).parameters
     assert "chart_service" not in inspect.signature(DashViewModel.__init__).parameters
-    assert not hasattr(AlertsViewModel, "verdictText")
+    assert not hasattr(AlarmsViewModel, "verdictText")
     assert not hasattr(DashViewModel, "channelStats")
 
 
@@ -51,14 +51,14 @@ def test_dash_has_no_mirror_or_remote_button():
 
 
 def test_alerts_do_not_ask_for_a_republish():
-    from backend.dash.viewmodels.alerts import AlertsViewModel
-    assert "request_display_publish" not in inspect.signature(AlertsViewModel.__init__).parameters
-    assert not hasattr(AlertsViewModel, "snapshot")
+    from backend.dash.viewmodels.alarms import AlarmsViewModel
+    assert "request_display_publish" not in inspect.signature(AlarmsViewModel.__init__).parameters
+    assert not hasattr(AlarmsViewModel, "snapshot")
 
 
 def test_menu_bridge_has_no_mirror():
-    from backend.menu.bridge import MenuBridge
-    assert "mirror" not in inspect.signature(MenuBridge.__init__).parameters
+    from backend.menu.viewmodel import MenuViewModel
+    assert "mirror" not in inspect.signature(MenuViewModel.__init__).parameters
 
 
 def test_qml_modules_report_nothing():
@@ -118,11 +118,11 @@ def test_inbox_and_ack_flash_do_not_exist(name):
 
 
 def test_alerts_hold_sensor_alarms_only():
-    from backend.dash.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.alarms import AlarmsViewModel
     for name in ("post_driver_message", "inbox", "inbox_mark_done", "clear_inbox", "takeoverState",
                  "takeoverAckFlash", "activeFlagOverlay", "hasFlagOverlay", "acknowledge_flag"):
-        assert not hasattr(AlertsViewModel, name), name
-    params = inspect.signature(AlertsViewModel.__init__).parameters
+        assert not hasattr(AlarmsViewModel, name), name
+    params = inspect.signature(AlarmsViewModel.__init__).parameters
     for name in ("inbox_path", "active_profile", "dashboard_level"):
         assert name not in params, name
 

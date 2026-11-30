@@ -2,8 +2,8 @@
 and layouts, channel limits, sensor values and night mode. The Wi-Fi
 and the Chronoracer link dots are ConnectivityViewModel's (connectivity.py).
 
-Exposed to QML as the `dash` context property. Alarms are AlertsViewModel's
-(backend/dash/viewmodels/alerts.py); what the dash needs of them is handed in as
+Exposed to QML as the `dash` context property. Alarms are AlarmsViewModel's
+(backend/dash/viewmodels/alarms.py); what the dash needs of them is handed in as
 callables, so view models never import each other.
 """
 import os
@@ -89,8 +89,8 @@ class DashViewModel(QObject):
         registry=None,
         *,
         consume_button=lambda b: False,
-        recall_warning_pending=lambda: False,
-        recall_warning=lambda: None,
+        can_recall_alarms=lambda: False,
+        recall_alarms=lambda: None,
         ui_settings_path: str = UI_SETTINGS_FILE,
     ):
         super().__init__()
@@ -105,11 +105,11 @@ class DashViewModel(QObject):
         self._state_store = state_store
         self._sensor_alarms = sensor_alarms
         self._driver_manager = driver_manager
-        # Alarms live in AlertsViewModel (backend/dash/viewmodels/alerts.py);
+        # Alarms live in AlarmsViewModel (backend/dash/viewmodels/alarms.py);
         # bootstrap.run() hands in what the dash needs of them.
         self._consume_button = consume_button
-        self._recall_warning_pending = recall_warning_pending
-        self._recall_warning = recall_warning
+        self._can_recall_alarms = can_recall_alarms
+        self._recall_alarms = recall_alarms
 
         self._values: dict = {}          # fresh readings by key, rebuilt every update_data tick
 
@@ -265,8 +265,8 @@ class DashViewModel(QObject):
         (previous/next), except ↓ while an alarm is a badge at the bottom: then it
         puts the badges back on the bar."""
         if self._dashboardLevel == LEVEL_NORMAL and action in ("Up", "Down"):
-            warning_recall = action == "Down" and self._recall_warning_pending()
-            if not warning_recall:
+            alarm_recall = action == "Down" and self._can_recall_alarms()
+            if not alarm_recall:
                 action = "config:-1" if action == "Up" else "config:+1"
         if action.startswith("config:"):
             self.apply_layout_action(action)
@@ -394,8 +394,8 @@ class DashViewModel(QObject):
             return
 
         if level == LEVEL_NORMAL:
-            if button == "Down" and self._recall_warning_pending():
-                self._recall_warning()
+            if button == "Down" and self._can_recall_alarms():
+                self._recall_alarms()
                 return
             if button in ("Left", "Right"):
                 # ← → do nothing on the live dash: it has no views to switch.

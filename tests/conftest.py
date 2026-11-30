@@ -36,7 +36,7 @@ def _logs_to_stdout():
 
 @pytest.fixture(autouse=True)
 def _qt_garbage_dies_on_the_gui_thread():
-    """View models and their QTimers form reference cycles (dash ↔ alerts
+    """View models and their QTimers form reference cycles (dash ↔ alarms
     callables). Left to the cyclic GC they die on whichever thread happens
     to allocate next — a test's worker thread included, and Qt then kills
     timers from the wrong thread and corrupts the heap (a segfault several

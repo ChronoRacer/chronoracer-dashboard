@@ -29,8 +29,8 @@ The app is Python 3.12 + PySide6 (Qt Quick). The logic lives in `backend/` as pl
                                                                          event/timing_reset, sensor/gps_lap_*,
  GUI (Qt thread)                                                         sensor/gps_delta_best
  ┌─────────────────────────────────────────────┐                                                │
- │ DashViewModel  AlertsViewModel(SensorAlarms)│ ◄── TimingBridge, DriveStore ◄─────────────────┘
- │ GpsViewModel   TimingBridge  MenuBridge     │
+ │ DashViewModel  AlarmsViewModel(SensorAlarms)│ ◄── TimingViewModel, DriveStore ◄─────────────────┘
+ │ GpsViewModel   TimingViewModel  MenuViewModel     │
  │ OperatorMessagesViewModel  Connectivity…    │ ◄── event/operator_command ◄── kafka-events thread
  └───────────────────┬─────────────────────────┘
                      ▼  context properties
@@ -52,7 +52,7 @@ The bus is the only place through which the data sources talk to the rest of the
 `TelemetryBus` has two subscription tables under one `RLock`: exact topics (`subscribe`, `unsubscribe`) and prefixes (`subscribe_prefix`, `unsubscribe_prefix`). `publish(topic, data)` copies the lists of matching callbacks under the lock, releases it and calls each callback `cb(topic, data)` **synchronously in the publisher's thread**. An exception in a callback is logged and does not interrupt the others. Consequences:
 
 - callbacks must be fast; they queue long work themselves (`KafkaTelemetryService`, `DriveStore`, `RawSampleRecorder` have queues and their own threads);
-- Qt objects must not be touched directly from a callback: `GpsViewModel` and `TimingBridge` pass events to the GUI thread through `QMetaObject.invokeMethod(..., Qt.QueuedConnection)` or a queued signal; `OperatorMessagesViewModel` puts the event in a queue that it empties in its own tick on the GUI thread.
+- Qt objects must not be touched directly from a callback: `GpsViewModel` and `TimingViewModel` pass events to the GUI thread through `QMetaObject.invokeMethod(..., Qt.QueuedConnection)` or a queued signal; `OperatorMessagesViewModel` puts the event in a queue that it empties in its own tick on the GUI thread.
 
 ### StateStore
 
@@ -64,12 +64,12 @@ The bus is the only place through which the data sources talk to the rest of the
 |---|---|---|
 | `DashViewModel` (values for the gauges) | `StateStore`, 42 ms timer; only keys fresher than `sensor_stale_after(key)` (30 s, tires 600 s; `backend/channels/stale.py`) get into the values | GUI |
 | `SensorAlarms` | `sensor/` from the bus | publisher thread (under its own lock) |
-| `AlertsViewModel` | `SensorAlarms.active()`, 42 ms timer | GUI |
+| `AlarmsViewModel` | `SensorAlarms.active()`, 42 ms timer | GUI |
 | `GpsViewModel` | `sensor/gps_lat`, `sensor/gps_longitude`, `event/gps_fix` | publisher, then GUI |
 | `AppStatus` (home screen, car panel) | timestamps from `StateStore`, the last `GpsFeed` sample, alarms | GUI (when the screen refreshes) |
 | `KafkaTelemetryService` | `sensor/` from the bus → `SensorBatcher` → `kafka-producer` thread | publisher → producer thread |
 | `GpsFeed` | `event/gps_sample` → listeners: `TrackRecorder`, `GateLapTimer` | RaceBox thread (simulator: `SimThread`) |
-| `BusTimingSink` → `TimingBridge`, `DriveStore` | topics `event/lap_*` etc. | RaceBox thread (timing), then GUI or a queue |
+| `BusTimingSink` → `TimingViewModel`, `DriveStore` | topics `event/lap_*` etc. | RaceBox thread (timing), then GUI or a queue |
 | `DriveStore`, `RawSampleRecorder` | `sensor/`, `obd/raw`, `event/lap_completed` → queue → write thread | publisher → write thread |
 | `LocalCsvLoggerService` | `StateStore` every `CSV_LOG_PERIOD` s | `csv-logger` thread |
 | `OperatorMessagesViewModel` | `event/operator_command` | `kafka-events` thread → queue → GUI |
@@ -81,17 +81,17 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 
 | package | what it contains |
 |---|---|
-| `backend/app` | app startup and wiring: `bootstrap.py` (`run()`), `wiring.py` (`build_menu`, `build_server_race`), ports (`ports.py`, `dashboard_ports.py`), `state_dir.py`, `status.py` (`AppStatus`), `timing_bridge.py`, `restart.py` (`ExecRestarter`), `wifi.py`, `logsetup.py` |
+| `backend/app` | app startup and wiring: `bootstrap.py` (`run()`), `wiring.py` (`build_menu`, `build_server_race`), ports (`ports.py`, `dashboard_ports.py`), `state_dir.py`, `status.py` (`AppStatus`), `restart.py` (`ExecRestarter`), `wifi.py`, `logsetup.py` |
 | `backend/cars` | car profiles: `catalog.py` (list of `cars/*.json`), `profile.py` (data sources and thresholds, `car_limits.json`), `selection.py` (car selection), `sources.py` (starting the data sources, `FACTORIES`), `contracts.py` |
 | `backend/channels` | `definitions.py` (56 channel definitions), `registry.py` (`ChannelRegistry`), `stale.py` (after what time a reading is out of date) |
 | `backend/dash` | everything that concerns the gauges: `sensor_alarms.py`, `driver_manager.py` (driver profiles and layouts), `modules.py` (the slot module registry), `operator_messages.py` (`MessageBoard`: the flag and message rules), `ui_settings.py` (night mode), `fonts.py` |
-| `backend/dash/viewmodels` | Qt objects for QML: `DashViewModel`, `AlertsViewModel`, `GpsViewModel`, `ConnectivityViewModel`, `OperatorMessagesViewModel` |
+| `backend/dash/viewmodels` | Qt objects for QML: `DashViewModel`, `AlarmsViewModel`, `GpsViewModel`, `ConnectivityViewModel`, `OperatorMessagesViewModel`, `TimingViewModel` |
 | `backend/data_bus` | `TelemetryBus`, `StateStore` |
 | `backend/data_sources` | `toyota_poll_service.py`, `racebox_service.py`, `tpms_service.py`, `sim/` (simulator) |
 | `backend/gps` | `GpsSample`, `GpsFeed` with the adapter (`feed.py`), the rule "what the car can do between fixes" (`motion.py`) |
 | `backend/inputs` | the input contract and the action dictionary (`base.py`), `keyboard.py`, `window.py`, `make_inputs` |
 | `backend/kafka` | sending to Chronoracer: producer, batcher, Avro codec, operator event consumer, secret reading (described in [chronoracer.md](chronoracer.md)) |
-| `backend/menu` | the menu: screen stack, widgets, formatting, router, bridge to QML |
+| `backend/menu` | the menu: screen stack, widgets, formatting, router, the view model for QML (`viewmodel.py`) |
 | `backend/menu/screens` | the app screens and their factory |
 | `backend/modes` | the Jazda and Wyścig (drive and race) modes |
 | `backend/recording` | local recording: `drive_store.py`, `raw_sample_recorder.py`, `local_csv_logger.py` |
@@ -115,12 +115,12 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 6. Data sources: `start_sources(car, bus, cfg)` starts the data sources from the profile (rules in [car-data.md](car-data.md)). `cfg` is a dictionary of all the upper-case names from `config.py`.
 7. Channel registry: `migrate_sensor_profiles`, `ChannelRegistry(car, sources.available, sources.owner)`, then `sensor_alarms.update_profiles(registry.thresholds())`.
 8. Local recording, each behind its own switch in `config.py`: `LocalCsvLoggerService` (`CSV_LOG_ENABLED`), `RawSampleRecorder` (`RAW_SAMPLE_LOG`), `DriveStore` (`DRIVE_STORE_ENABLED`). The last two go on the session recorder list.
-9. The QML engine and view models: `AlertsViewModel`, `OperatorMessagesViewModel`, `DashViewModel`, `ConnectivityViewModel` (with the Wi-Fi probe thread started), `GpsViewModel`.
-10. Menu: `ExecRestarter`, `build_menu(...)` (below), `MenuBridge`, `TimingBridge`, `dash.set_editable(False)`.
+9. The QML engine and view models: `AlarmsViewModel`, `OperatorMessagesViewModel`, `DashViewModel`, `ConnectivityViewModel` (with the Wi-Fi probe thread started), `GpsViewModel`.
+10. Menu: `ExecRestarter`, `build_menu(...)` (below), `MenuViewModel`, `TimingViewModel`, `dash.set_editable(False)`.
 11. Context properties (`context_properties(...)`), loading `frontend/DashWindow.qml`; a load error ends `run()` with code -1.
 12. Window: the screen is chosen by connector name `DASH_SCREEN_NAME` (a substring of the name, manufacturer or model), with a fallback in `DASH_SCREEN_INDEX`; `show_dash_window` in the car shows a borderless full-screen window, with `DASH_WINDOWED` as a normal window with a title bar.
-13. Inputs: `make_inputs(config.INPUTS, emit)`; `emit` queues the action to the `MenuBridge.input` slot on the GUI thread. Each input gets `start()`.
-14. Shutdown: `_cleanup_services` stops in order the menu (leaving a mode ends the session), `menu_bridge`, `timing_bridge`, `connectivity`, the inputs, Kafka, the data sources, CSV, `DriveStore`, `RawSampleRecorder`; the failure of one does not stop the rest, and the function runs once. It is hooked to `aboutToQuit`, to SIGTERM and SIGINT (both call `app.quit()`) and to the restart after a car change. After `app.exec()` the QML scene is deleted first.
+13. Inputs: `make_inputs(config.INPUTS, emit)`; `emit` queues the action to the `MenuViewModel.input` slot on the GUI thread. Each input gets `start()`.
+14. Shutdown: `_cleanup_services` stops in order the menu (leaving a mode ends the session), `menu_vm`, `timing_vm`, `connectivity`, the inputs, Kafka, the data sources, CSV, `DriveStore`, `RawSampleRecorder`; the failure of one does not stop the rest, and the function runs once. It is hooked to `aboutToQuit`, to SIGTERM and SIGINT (both call `app.quit()`) and to the restart after a car change. After `app.exec()` the QML scene is deleted first.
 
 ### Building the menu: `backend/app/wiring.py`
 
@@ -134,7 +134,7 @@ The screens know neither `DashViewModel` nor the channel registry, only the narr
 
 | port | what it does | adapter |
 |---|---|---|
-| `DashPort` | `send(action)`, `ack_pending()`, `set_editable()`, `level()`, `open_layout()`, `save_layout()` | `DashboardDashPort` (`DashViewModel`, `AlertsViewModel`, `OperatorMessagesViewModel`) |
+| `DashPort` | `send(action)`, `ack_pending()`, `set_editable()`, `level()`, `open_layout()`, `save_layout()` | `DashboardDashPort` (`DashViewModel`, `AlarmsViewModel`, `OperatorMessagesViewModel`) |
 | `ProfilesPort` | driver profiles: list, active, change, create, delete | `DriverProfilesPort` |
 | `LayoutsPort` | layouts of the active profile: add, rename, delete (at most `MAX_CONFIGS`) | `DriverLayoutsPort` |
 | `LimitsPort` | channel thresholds (`ChannelLimit`), `apply(key, warning, alarm)`; rejects a warning lying on the wrong side of the alarm | `RegistryLimitsPort` (`ChannelRegistry.set_limit`) |
@@ -151,10 +151,10 @@ Seven names reach QML (`context_properties` in `bootstrap.py`):
 | name in QML | object | what for |
 |---|---|---|
 | `dash` | `DashViewModel` (`backend/dash/viewmodels/dash.py`) | channel values (`values`), three slots and their modules, profiles and layouts, thresholds, night mode, gauge navigation level, the `buttonPressed` signal |
-| `alerts` | `AlertsViewModel` (`alerts.py`) | active sensor alarms, OK and alarm recall |
+| `alarms` | `AlarmsViewModel` (`alarms.py`) | active sensor alarms, OK and alarm recall |
 | `gps` | `GpsViewModel` (`gps.py`) | position and fix, for the map module |
-| `menu` | `MenuBridge` (`backend/menu/bridge.py`) | `menu.state`: a navigator snapshot to draw |
-| `timing` | `TimingBridge` (`backend/app/timing_bridge.py`) | race strip: lap times, sector times, delta |
+| `menu` | `MenuViewModel` (`backend/menu/viewmodel.py`) | `menu.state`: a navigator snapshot to draw |
+| `timing` | `TimingViewModel` (`backend/dash/viewmodels/timing.py`) | race strip: lap times, sector times, delta |
 | `connectivity` | `ConnectivityViewModel` (`connectivity.py`) | Wi-Fi network name and bars, the Chronoracer link dot |
 | `operatorMessages` | `OperatorMessagesViewModel` (`operator_messages.py`) | operator flags and messages: `fullscreen` and `strip` |
 
@@ -218,10 +218,10 @@ The two are not enabled together on one device, because every key would be count
 
 ```
  keyboard thread ───┐
- window filter (GUI)┴► emit ─► QMetaObject.invokeMethod(menu_bridge, "input", Queued)
+ window filter (GUI)┴► emit ─► QMetaObject.invokeMethod(menu_vm, "input", Queued)
                                  │ GUI thread
                                  ▼
-                    MenuBridge.input ─► Navigator.handle(action)
+                    MenuViewModel.input ─► Navigator.handle(action)
                                          │ route(action, top.accepts_text)
                                          ▼
                                  Screen.handle(action) on top of the stack
@@ -240,18 +240,18 @@ In `DashViewModel.input_action`, on the normal view (level 1) `Up` and `Down` ch
 
 ## Menu
 
-`backend/menu/` is a menu written in pure Python, without Qt (except `bridge.py`), so every screen can be tested with pytest.
+`backend/menu/` is a menu written in pure Python, without Qt (except `viewmodel.py`), so every screen can be tested with pytest.
 
 - **`Screen`** (`screen.py`): `view()` returns a dictionary of page fields (only `str/int/float/bool/None/list/dict`), `hint()` the hint line, `handle(action)` the key handling (returns `True` when it did something), `on_enter`, `on_resume`, `on_leave`, `tick(now)`; `render()` adds `kind`, `title`, `hint`. Class attributes: `kind` (which QML page), `overlay` (drawn over the screen below, that is a dialog), `accepts_text`, `live` (the view changes by itself, so it is refreshed on every tick). A screen gets a `Nav` object in `self.nav`: `push`, `pop`, `replace`, `pop_to_root`, `remove`, `toast`.
 - **`Navigator`** (`navigator.py`): the screen stack; the bottom one (the main menu) never goes away. `handle()` routes the action through `route()` to the top screen. After each operation (a key, a tick, a push from outside) it compares the new snapshot with the previous one and calls the listeners only when it differs, so screens do not report changes themselves. `snapshot()` returns `base` (the highest screen that is not an overlay), `overlay` (the overlay on top or `None`), `toast`, `depth` and `crumbs` (the stack titles for the header). A toast lives `TOAST_SECS` = 2.5 s. An exception in a screen is logged and shows the toast "Coś poszło nie tak — szczegóły w app.log" (something went wrong, details in app.log); a screen whose `render()` throws an exception turns into a page with an error message. `tick()` redraws only a `live` screen or when a toast is due to expire. `close()` removes all screens from the top: this is how a running mode ends when the app closes.
-- **`MenuBridge`** (`bridge.py`): the only Qt element. It exposes `state` (the snapshot as a `QVariantMap`), the slot `input(action)` and every 250 ms (`tick_hz` = 4) calls `Navigator.tick()`.
+- **`MenuViewModel`** (`viewmodel.py`): the only Qt element. It exposes `state` (the snapshot as a `QVariantMap`), the slot `input(action)` and every 250 ms (`tick_hz` = 4) calls `Navigator.tick()`.
 - **Widgets** (`widgets.py`): `MenuScreen` (`MenuItem` entries), `ListScreen` (a table with a cursor: `Column`, `Row`, the detail panel `detail()`, the map `preview()`, `refresh()`), `TextEntryScreen` (a text field; letters from the keyboard or ↑↓ over `PICKER`), `ConfirmDialog` and `InfoDialog` (overlays), `ValueEditScreen` (numeric fields `ValueField`).
 - **Formatting** (`formatting.py`): lap times (`1:42.31`, the running clock with tenths, never rounded up), delta (`−0.42`), duration, distance (`850 m`, `4,08 km`), date, Polish plurals (`plural`). A missing value is `—`.
 - **Router** (`router.py`): `route(action, accepts_text)`, described above.
 
 ### From `view()` to the picture
 
-`Screen.render()` → `Navigator.snapshot()` → `MenuBridge.state` → `MenuView.qml`. `MenuView` loads with a `Loader` the page from `pageFile(kind)`:
+`Screen.render()` → `Navigator.snapshot()` → `MenuViewModel.state` → `MenuView.qml`. `MenuView` loads with a `Loader` the page from `pageFile(kind)`:
 
 | `kind` | QML page (`frontend/menu/`) | screens |
 |---|---|---|
@@ -422,7 +422,7 @@ For a track with a centre line the position is the projection of the car onto th
 | `sensor/gps_track_progress` | lap fraction 0..1 (0 on a track without a centre line) |
 | `sensor/gps_delta_best` | seconds relative to the best lap, only when known; progress is published at most 10 times a second |
 
-- `TimingBridge` (`backend/app/timing_bridge.py`, context property `timing`) subscribes to `event/timing_reset`, `lap_started`, `sector_crossed`, `lap_completed` and `sensor/gps_delta_best`, moves them with a queued signal to the GUI thread and gives QML ready, formatted texts. The running lap clock ticks every 100 ms from the moment of the `lap_started` event; a new record is marked for 2 s. The sector fields have states: `done` (this sector of this lap), `current`, `previous` (the time from the previous lap, dimmed), `pending`.
+- `TimingViewModel` (`backend/dash/viewmodels/timing.py`, context property `timing`) subscribes to `event/timing_reset`, `lap_started`, `sector_crossed`, `lap_completed` and `sensor/gps_delta_best`, moves them with a queued signal to the GUI thread and gives QML ready, formatted texts. The running lap clock ticks every 100 ms from the moment of the `lap_started` event; a new record is marked for 2 s. The sector fields have states: `done` (this sector of this lap), `current`, `previous` (the time from the previous lap, dimmed), `pending`.
 
 ## Sessions
 
@@ -448,9 +448,9 @@ For a track with a centre line the position is the projection of the car onto th
 - A channel that stops reporting can never clear its alarm, so an acknowledged alarm is dropped once its channel has been silent for `sensor_stale_after(key)` (`backend/channels/stale.py`: 30 s, tire pressure 600 s), the same moment its gauge shows "—". An alarm the driver has not acknowledged stays until the OK, and the OK removes it when its channel is already silent.
 - The `warning` threshold triggers nothing here; the gauges in the QML modules (`frontend/dash/modules`) are coloured by it.
 
-`AlertsViewModel(sensor_alarms)` (context property `alerts`) reads `SensorAlarms.active()` every 42 ms and exposes `activeWarnings` (every active alarm: `name`, `sensor_key`, `value`, `waiting`), `pendingWarnings` (the waiting ones), `badgeWarnings` (the acknowledged and the held ones), `isWarningActive` (an alarm is waiting for the OK) and `hasAlarms`; `warningStatusChanged` is emitted only when the list has changed. The driver's OK: `consume_button` eats `OK` and `Cancel` only when an alarm is waiting, and `acknowledge_warning` calls `acknowledge(...)` with the channels of the waiting alarms it last read, so an alarm raised since that read stays new and a held one stays held. Recall: `Down` on the normal gauge view, while an alarm is a badge (`recall_warning_pending`), calls `recall_warning` → `recall_all()`.
+`AlarmsViewModel(sensor_alarms)` (context property `alarms`) reads `SensorAlarms.active()` every 42 ms and exposes `activeAlarms` (every active alarm: `name`, `sensor_key`, `value`, `waiting`), `waitingAlarms` (the waiting ones), `badgeAlarms` (the acknowledged and the held ones), `hasWaitingAlarms` (an alarm is waiting for the OK) and `hasAlarms`; `alarmsChanged` is emitted only when the list has changed. The driver's OK: `consume_button` eats `OK` and `Cancel` only when an alarm is waiting, and `acknowledge` calls `acknowledge(...)` with the channels of the waiting alarms it last read, so an alarm raised since that read stays new and a held one stays held. Recall: `Down` on the normal gauge view, while an alarm is a badge (`can_recall_alarms`), calls `recall_alarms` → `recall_all()`.
 
-`frontend/dash/DashView.qml` shows each alarm in one place and decides nothing itself. The bar at the top steps through `alerts.pendingWarnings`. The badges at the bottom show `alerts.badgeWarnings`, also while the bar is up for a later alarm; that alarm joins them after the OK. The edge glow lasts as long as any alarm is active.
+`frontend/dash/DashView.qml` shows each alarm in one place and decides nothing itself. The bar at the top steps through `alarms.waitingAlarms`. The badges at the bottom show `alarms.badgeAlarms`, also while the bar is up for a later alarm; that alarm joins them after the OK. The edge glow lasts as long as any alarm is active.
 
 ## State on disk
 

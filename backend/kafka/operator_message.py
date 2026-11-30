@@ -8,7 +8,7 @@ the message type in uppercase (or ALL), the value a JSON object:
     key "YELLOW"   value {"action": "clear"}
     key "ALL"      value {"action": "clear"}
 
-The topic also carries the analysis' alerts and predictions and Relay's
+The topic also carries the analysis' alarms and predictions and Relay's
 operator events, and the first driver radio wrote plain text under
 MSG/BOX/FLAG/PACE. A record that is not exactly an operator record is not an
 error here: decode() returns None and the caller skips it.

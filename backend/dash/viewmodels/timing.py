@@ -1,5 +1,5 @@
 """
-TimingBridge — the race strip's data for QML (context property `timing`).
+TimingViewModel — the race strip's data for QML (context property `timing`).
 
 Listens to the lap timer's bus events (backend/timing/bus_sink.py), which
 arrive on the GPS thread, and moves them onto the GUI thread through a
@@ -22,7 +22,7 @@ TOPICS = ("event/timing_reset", "event/lap_started", "event/sector_crossed",
 NEW_BEST_SECS = 2.0
 
 
-class TimingBridge(QObject):
+class TimingViewModel(QObject):
     changed = Signal()
     _event = Signal(str, object)
 

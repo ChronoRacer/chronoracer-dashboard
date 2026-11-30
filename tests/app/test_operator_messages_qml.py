@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtQml import QQmlApplicationEngine
 
 from backend.app.bootstrap import button_takers, context_properties
-from backend.app.timing_bridge import TimingBridge
+from backend.dash.viewmodels.timing import TimingViewModel
 from backend.app.wiring import build_menu
 from backend.cars.catalog import CarCatalog
 from backend.cars.profile import load_profile
@@ -23,8 +23,8 @@ from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
-from backend.menu.bridge import MenuBridge
-from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.menu.viewmodel import MenuViewModel
+from backend.dash.viewmodels.alarms import AlarmsViewModel
 from backend.dash.viewmodels.dash import DashViewModel
 from backend.dash.viewmodels.gps import GpsViewModel
 from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
@@ -48,30 +48,30 @@ def win(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay, store, dm = SensorAlarms(bus, registry.thresholds()), StateStore(bus), DriverManager()
-    alerts = AlertsViewModel(overlay)
+    sensor_alarms, store, dm = SensorAlarms(bus, registry.thresholds()), StateStore(bus), DriverManager()
+    alarms = AlarmsViewModel(sensor_alarms)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()
-    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
-                         consume_button=button_takers(alerts.consume_button, messages.consume_button),
-                         recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning)
+    dash = DashViewModel(bus, store, sensor_alarms, dm, registry=registry,
+                         consume_button=button_takers(alarms.consume_button, messages.consume_button),
+                         can_recall_alarms=alarms.can_recall,
+                         recall_alarms=alarms.recall)
     (tmp_repo / "obd_logs").mkdir()
     (tmp_repo / "tracks").mkdir()
     cfg = {"TRACK_PROFILES_DB": "tracks/track_profiles.db", "DRIVE_DB_PATH": "obd_logs/drives.db",
            "GPS_MIN_LAP_TIME": 10.0, "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0}
-    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry,
+    menu = build_menu(bus=bus, dash=dash, alarms=alarms, driver_manager=dm, registry=registry,
                       state_store=store, car_id="corolla_hev", car_name=car.name,
                       channel_sources={"rpm": "toyota_poll"}, root=str(tmp_repo), cfg=cfg, recorders=[],
                       catalog=CarCatalog(str(REPO)), selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),
                       restarter=NoRestart(), media=NoMedia(), operator_messages=messages)
-    bridge = MenuBridge(menu.navigator)
+    menu_vm = MenuViewModel(menu.navigator)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=GpsViewModel(bus), menu=bridge,
-                                        timing=TimingBridge(bus), operator_messages=messages).items():
+    for name, obj in context_properties(dash=dash, alarms=alarms, gps=GpsViewModel(bus), menu=menu_vm,
+                                        timing=TimingViewModel(bus), operator_messages=messages).items():
         engine.rootContext().setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     assert engine.rootObjects(), "frontend/DashWindow.qml did not load"
@@ -89,7 +89,7 @@ def win(qapp, tmp_repo):
             self.settle()
 
         def press(self, action):
-            bridge.input(action)
+            menu_vm.input(action)
             self.settle()
 
         def item(self, name):

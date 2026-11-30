@@ -156,7 +156,7 @@ def test_after_close_keys_and_ticks_do_nothing():
     nav = Navigator(Page("Menu"))
     nav.close()
     nav.handle("OK")
-    nav.tick(1.0)                                 # the bridge's timer may still fire once
+    nav.tick(1.0)                                 # the view model's timer may still fire once
     assert nav.snapshot()["base"] is None
 
 

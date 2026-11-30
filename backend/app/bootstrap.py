@@ -10,7 +10,7 @@ from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_bus.state_store import StateStore
 from backend.dash.sensor_alarms import SensorAlarms
 from backend.dash.driver_manager import DriverManager
-from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.alarms import AlarmsViewModel
 from backend.dash.viewmodels.connectivity import ConnectivityViewModel
 from backend.dash.viewmodels.dash import DashViewModel
 from backend.dash.viewmodels.gps import GpsViewModel
@@ -42,12 +42,12 @@ def _clear_qt_location_cache():
 _service_cleanup = None
 
 
-def context_properties(*, dash, alerts, gps, menu, timing, connectivity=None, operator_messages=None):
+def context_properties(*, dash, alarms, gps, menu, timing, connectivity=None, operator_messages=None):
     """The names QML reads the view models and bridges by. `connectivity`
     (the Wi-Fi and link dots) and `operator_messages` (the operator's flags
     and messages) are optional: without them the dash shows the dots off and
     no messages."""
-    out = {"dash": dash, "alerts": alerts, "gps": gps, "menu": menu, "timing": timing}
+    out = {"dash": dash, "alarms": alarms, "gps": gps, "menu": menu, "timing": timing}
     if connectivity is not None:
         out["connectivity"] = connectivity
     if operator_messages is not None:
@@ -178,15 +178,15 @@ def run(argv):
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
     # The car's own alarms.
-    alerts = AlertsViewModel(sensor_alarms)
+    alarms = AlarmsViewModel(sensor_alarms)
     # The operator's flags and messages (Kafka `event` → bus → here). OK or
     # Cancel answers the car's own alarm first, then hides these.
     operator_messages = OperatorMessagesViewModel(bus)
     dash = DashViewModel(bus, state_store, sensor_alarms, driver_manager,
                          registry=registry,
-                         consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
-                         recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning,
+                         consume_button=button_takers(alarms.consume_button, operator_messages.consume_button),
+                         can_recall_alarms=alarms.can_recall,
+                         recall_alarms=alarms.recall,
                          ui_settings_path=state_path(state_dir, "ui_settings.json"))
     # The status bar's dots: Wi-Fi (probed on a worker thread) and the
     # Chronoracer link (None when KAFKA_ENABLED=0: the dot stays off).
@@ -197,23 +197,23 @@ def run(argv):
     # settings (backend/app/wiring.py). Starts on the main menu; nothing runs
     # or records until the driver enters a mode.
     from backend.app.restart import ExecRestarter
-    from backend.app.timing_bridge import TimingBridge
+    from backend.dash.viewmodels.timing import TimingViewModel
     from backend.app.wiring import build_menu, build_server_race
-    from backend.menu.bridge import MenuBridge
+    from backend.menu.viewmodel import MenuViewModel
     restarter = ExecRestarter(lambda: _service_cleanup and _service_cleanup())
-    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=driver_manager, registry=registry,
+    menu = build_menu(bus=bus, dash=dash, alarms=alarms, driver_manager=driver_manager, registry=registry,
                         state_store=state_store, car_id=car_id, car_name=car.name,
                         channel_sources=sources.owner, root=root, cfg=cfg,
                         recorders=session_recorders, catalog=car_catalog, selection=car_selection,
                         restarter=restarter, car_pinned=car_pinned, operator_messages=operator_messages,
                         server_race=build_server_race(config, driver_manager))
-    menu_bridge = MenuBridge(menu.navigator)
-    timing_bridge = TimingBridge(bus)
+    menu_vm = MenuViewModel(menu.navigator)
+    timing_vm = TimingViewModel(bus)
     dash.set_editable(False)
 
     # Register context properties before loading any QML
     engine.addImportPath(os.path.join(root, "frontend"))        # QML modules: frontend/{common,dash,menu}
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing_bridge,
+    for name, obj in context_properties(dash=dash, alarms=alarms, gps=gps, menu=menu_vm, timing=timing_vm,
                                         connectivity=connectivity,
                                         operator_messages=operator_messages).items():
         engine.rootContext().setContextProperty(name, obj)
@@ -260,7 +260,7 @@ def run(argv):
     # top (the app menu decides what a key may do there).
     from backend.inputs import make_inputs
     inputs = make_inputs([n for n in config.INPUTS if n.strip()],
-                         lambda a: QMetaObject.invokeMethod(menu_bridge, "input", Qt.QueuedConnection,
+                         lambda a: QMetaObject.invokeMethod(menu_vm, "input", Qt.QueuedConnection,
                                                             Q_ARG(str, a)))
     for inp in inputs:
         inp.start()
@@ -277,7 +277,7 @@ def run(argv):
         # The menu first: leaving a running drive/race ends its session, so
         # the drive store below flushes it with its end time.
         for name, svc in (
-            ("menu", menu), ("menu_bridge", menu_bridge), ("timing_bridge", timing_bridge),
+            ("menu", menu), ("menu_vm", menu_vm), ("timing_vm", timing_vm),
             ("connectivity", connectivity),
             ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
             ("kafka", kafka_service), ("sources", sources),

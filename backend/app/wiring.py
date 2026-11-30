@@ -1,7 +1,7 @@
 """
 build_menu() — puts the app menu together (main menu, modes, tracks,
 sessions, settings) from the services bootstrap.run() has already started: the bus,
-the gauge dash and its alerts, the driver profiles, the channel registry.
+the gauge dash and its alarms, the driver profiles, the channel registry.
 
 Kept out of bootstrap.run() so the whole composition can be tested without a window
 or hardware (tests/app/test_bootstrap.py), and so bootstrap.run() reads as a list of
@@ -59,7 +59,7 @@ class Menu:
         self.gps.stop()
 
 
-def build_menu(*, bus, dash, alerts, driver_manager, registry, state_store,
+def build_menu(*, bus, dash, alarms, driver_manager, registry, state_store,
                 car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
@@ -75,9 +75,9 @@ def build_menu(*, bus, dash, alerts, driver_manager, registry, state_store,
     sessions = SessionManager(list(recorders))
     session_repo = SqliteSessionRepository(os.path.join(root, cfg.get("DRIVE_DB_PATH", "obd_logs/drives.db")))
     status = AppStatus(car_name, lambda: gps.last, state_store.get_sensor_timestamps, dict(channel_sources),
-                       lambda: alerts.activeWarnings)
+                       lambda: alarms.activeAlarms)
     deps = AppDeps(
-        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alerts, operator_messages), status=status,
+        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alarms, operator_messages), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
         track_sources=[UsbTrackSource(media or RemovableMedia())], recorder=recorder, session_repo=session_repo,
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,

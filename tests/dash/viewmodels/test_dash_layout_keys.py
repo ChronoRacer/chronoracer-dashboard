@@ -1,5 +1,5 @@
 """
-The real DashViewModel and its alerts, offscreen: the keyboard layout keys,
+The real DashViewModel and its alarms, offscreen: the keyboard layout keys,
 the channel lists and the car's limits. No hardware, no QML window.
 """
 import pytest
@@ -12,7 +12,7 @@ from backend.dash.driver_manager import DriverManager
 from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
-from backend.dash.viewmodels.alerts import AlertsViewModel
+from backend.dash.viewmodels.alarms import AlarmsViewModel
 from backend.dash.viewmodels.dash import DashViewModel
 from backend.dash.viewmodels.levels import LEVEL_GAUGE_MENU, LEVEL_SECTION
 
@@ -21,24 +21,24 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 
 @pytest.fixture
 def wired(qapp, tmp_repo):
-    """The dash and its alerts, wired to each other the way bootstrap.run() does it."""
+    """The dash and its alarms, wired to each other the way bootstrap.run() does it."""
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO),
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = SensorAlarms(bus, registry.thresholds())
+    sensor_alarms = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager()
     slots = dm.get_slot_configs()
     dm.add_config(None, "Silnik", slots)
     dm.add_config(None, "Dynamika", slots)
     dm.set_active_config(None, 0)                # add_config makes the new one active
     store = StateStore(bus)
-    alerts = AlertsViewModel(overlay)
-    d = DashViewModel(bus, store, overlay, dm, registry=registry,
-                      consume_button=alerts.consume_button,
-                      recall_warning_pending=alerts.recall_warning_pending,
-                      recall_warning=alerts.recall_warning)
-    return d, None, overlay, None, qapp, alerts, bus
+    alarms = AlarmsViewModel(sensor_alarms)
+    d = DashViewModel(bus, store, sensor_alarms, dm, registry=registry,
+                      consume_button=alarms.consume_button,
+                      can_recall_alarms=alarms.can_recall,
+                      recall_alarms=alarms.recall)
+    return d, None, sensor_alarms, None, qapp, alarms, bus
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def dash(wired):
 
 
 @pytest.fixture
-def alerts(wired):
+def alarms(wired):
     return wired[5]
 
 
@@ -85,15 +85,15 @@ def test_arrow_keys_step_layouts_on_the_plain_dash(dash):
     assert d.activeConfigIndex == 2
 
 
-def test_down_still_recalls_an_acknowledged_warning(wired):
-    d, _, _, _, _, alerts, bus = wired
+def test_down_recalls_an_acknowledged_alarm(wired):
+    d, _, _, _, _, alarms, bus = wired
     bus.publish("sensor/coolant_temp", 118.0)        # Corolla alarm at 113 °C
-    alerts.tick()
+    alarms.tick()
     d.input_action("OK")                             # the driver's OK
-    assert alerts.hasAlarms and not alerts.isWarningActive
+    assert alarms.hasAlarms and not alarms.hasWaitingAlarms
     d.input_action("Down")
     assert d.activeConfigIndex == 0                  # layout untouched
-    assert alerts.isWarningActive                    # the alarm is on the bar again
+    assert alarms.hasWaitingAlarms                    # the alarm is on the bar again
     d.input_action("Down")                           # nothing left to recall: the next layout
     assert d.activeConfigIndex == 1
 
@@ -117,9 +117,9 @@ def test_left_right_do_nothing_on_the_plain_dash_and_there_is_no_view(dash):
 
 
 def test_corolla_coolant_over_its_limit_raises_an_alarm(dash):
-    d, _, overlay, _, _ = dash
+    d, _, sensor_alarms, _, _ = dash
     d._bus.publish("sensor/coolant_temp", 114.0)
-    assert any(o.get("sensor_key") == "coolant_temp" for o in overlay.active())
+    assert any(o.get("sensor_key") == "coolant_temp" for o in sensor_alarms.active())
 
 
 def test_menu_list_is_the_cars(dash):

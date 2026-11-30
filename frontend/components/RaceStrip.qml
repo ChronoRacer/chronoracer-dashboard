@@ -2,7 +2,7 @@ import QtQuick 6.8
 import common 1.0
 
 // The race strip above the gauges in Wyścig (`timing`,
-// backend/app/timing_bridge.py): lap, the running lap clock, last and best
+// backend/dash/viewmodels/timing.py): lap, the running lap clock, last and best
 // lap, delta, and the sectors. Read while driving, so it stays calm — no
 // colour except a short green on a new best lap.
 Rectangle {

@@ -1,5 +1,5 @@
 """
-MenuBridge — the menu's only Qt piece: exposes the Navigator to QML as the
+MenuViewModel — the menu's only Qt piece: exposes the Navigator to QML as the
 `menu` context property.
 
   menu.state         the navigator's snapshot (base page, dialog, toast…)
@@ -18,7 +18,7 @@ import logging
 log = logging.getLogger(__name__)
 
 
-class MenuBridge(QObject):
+class MenuViewModel(QObject):
     stateChanged = Signal()
 
     def __init__(self, navigator: Navigator, tick_hz: float = 4.0, parent=None):

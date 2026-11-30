@@ -93,11 +93,11 @@ def main(argv=None):
 
     from backend.app.bootstrap import button_takers, context_properties
     from backend.dash.operator_messages import COMMAND_TOPIC, UNTIL_CLEARED, Clear, ClearAll, Show
-    from backend.dash.viewmodels.alerts import AlertsViewModel
+    from backend.dash.viewmodels.alarms import AlarmsViewModel
     from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
     from backend.dash.viewmodels.dash import DashViewModel
     from backend.dash.viewmodels.gps import GpsViewModel
-    from backend.app.timing_bridge import TimingBridge
+    from backend.dash.viewmodels.timing import TimingViewModel
     from backend.app.wiring import build_menu
     from backend.cars.catalog import CarCatalog
     from backend.cars.profile import load_profile
@@ -111,7 +111,7 @@ def main(argv=None):
     from backend.data_sources.toyota_poll_service import poll_channels
     from backend.recording.drive_store import DriveStore
     from backend.sessions.model import SessionInfo
-    from backend.menu.bridge import MenuBridge
+    from backend.menu.viewmodel import MenuViewModel
     from backend.tracks.format import ElectraTrackJson
     from tools.make_menu_scenarios import TRACKS, demo_track
 
@@ -121,19 +121,19 @@ def main(argv=None):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(work / "car_limits.json"))
     owner = {k: "toyota_poll" for k in poll_channels()} | {k: "racebox" for k in RaceBoxService.channels(None)}
     registry = ChannelRegistry(car, set(owner), owner)
-    overlay = SensorAlarms(bus, registry.thresholds())
+    sensor_alarms = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager()
     for name, slots in LAYOUTS:
         dm.add_config(None, name, slots)
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    alerts = AlertsViewModel(overlay)
+    alarms = AlarmsViewModel(sensor_alarms)
     operator_messages = OperatorMessagesViewModel(bus)
-    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
-                         consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
-                         recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning)
+    dash = DashViewModel(bus, store, sensor_alarms, dm, registry=registry,
+                         consume_button=button_takers(alarms.consume_button, operator_messages.consume_button),
+                         can_recall_alarms=alarms.can_recall,
+                         recall_alarms=alarms.recall)
     gps = GpsViewModel(bus)
 
     # ── demo data: older sessions, the pendrive, tracks ──────────────────────
@@ -167,7 +167,7 @@ def main(argv=None):
     drives = DriveStore(bus, str(db), car="corolla_hev", channels=registry.catalog(), trigger_topic=None,
                         flush_secs=0.05)
     drives.start()
-    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry, state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
+    menu = build_menu(bus=bus, dash=dash, alarms=alarms, driver_manager=dm, registry=registry, state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
                         root=str(work), cfg={"TRACK_PROFILES_DB": "tracks/track_profiles.db",
                                              "DRIVE_DB_PATH": "obd_logs/drives.db", "GPS_MIN_LAP_TIME": 10.0,
                                              "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},
@@ -178,8 +178,8 @@ def main(argv=None):
         menu.tracks.save(track)
 
     gps_now = [0.0]
-    menu_bridge = MenuBridge(menu.navigator)
-    timing = TimingBridge(bus, clock=lambda: gps_now[0])
+    menu_vm = MenuViewModel(menu.navigator)
+    timing = TimingViewModel(bus, clock=lambda: gps_now[0])
     dash.set_editable(False)
 
     engine = QQmlApplicationEngine()
@@ -187,7 +187,7 @@ def main(argv=None):
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing,
+    for name, obj in context_properties(dash=dash, alarms=alarms, gps=gps, menu=menu_vm, timing=timing,
                                         operator_messages=operator_messages).items():
         ctx.setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
@@ -213,7 +213,7 @@ def main(argv=None):
 
     def press(*actions):
         for a in actions:
-            menu_bridge.input_action(a)
+            menu_vm.input_action(a)
             pump(15)
 
     def shot(name, note=""):
@@ -440,7 +440,7 @@ def main(argv=None):
 
     menu.stop()
     drives.stop()
-    menu_bridge.stop()
+    menu_vm.stop()
     timing.stop()
     (out / "walk.json").write_text(json.dumps({"steps": steps, "qmlWarnings": sorted(set(warnings))},
                                               ensure_ascii=False, indent=1), encoding="utf-8")

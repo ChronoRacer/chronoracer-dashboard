@@ -1,6 +1,6 @@
 from PySide6.QtCore import QCoreApplication
 
-from backend.app.timing_bridge import TimingBridge
+from backend.dash.viewmodels.timing import TimingViewModel
 from backend.data_bus.telemetry_bus import TelemetryBus
 
 
@@ -18,7 +18,7 @@ def _pump():
 
 def test_race_strip_state_through_a_lap(qapp):
     bus, clock = TelemetryBus(), Clock()
-    t = TimingBridge(bus, clock=clock)
+    t = TimingViewModel(bus, clock=clock)
     bus.publish("event/timing_reset", {"track": "Tor Poznań", "sectors": 3})
     _pump()
     assert t.armed and t.lap == 0
@@ -53,7 +53,7 @@ def test_race_strip_state_through_a_lap(qapp):
 def test_events_from_another_thread_arrive_on_the_gui_thread(qapp):
     import threading
     bus = TelemetryBus()
-    t = TimingBridge(bus)
+    t = TimingViewModel(bus)
     th = threading.Thread(target=lambda: bus.publish("event/timing_reset", {"track": "X", "sectors": 2}))
     th.start()
     th.join()
@@ -67,7 +67,7 @@ def test_no_certain_lap_yet_keeps_best_empty(qapp):
     """best_lap_time None (the timer's only lap so far was uncertain): the
     strip shows the last lap but no best, and no 'new best' flash."""
     bus, clock = TelemetryBus(), Clock()
-    t = TimingBridge(bus, clock=clock)
+    t = TimingViewModel(bus, clock=clock)
     bus.publish("event/timing_reset", {"track": "Tor", "sectors": 1})
     bus.publish("event/lap_completed", {"lap_num": 1, "lap_time": 240.0, "sectors": [240.0],
                                         "valid": False, "best_lap_time": None})

@@ -7,7 +7,7 @@ handling), drawn by QML from each screen's view() dict (frontend/menu/).
   router.py     route() — which input actions a screen gets (text vs. keys)
   widgets.py    generic screens: menu, list, text entry, dialogs, value editor
   formatting.py Polish formatting of times, distances, dates
-  bridge.py     MenuBridge — the only Qt file: exposes the navigator to QML
+  viewmodel.py  MenuViewModel — the only Qt file: exposes the navigator to QML
   screens/      the app's own screens, built from the generic ones
 
 See docs/architecture.md ("Menu").

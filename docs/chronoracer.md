@@ -198,7 +198,7 @@ producer, with the same secret and the same login. If it cannot be built, the lo
 - every application start is a new consumer group (`<client id>-events-<12 hex characters>`) that
   starts from the end of the topic (`auto.offset.reset=latest`) and commits nothing
   (`enable.auto.commit=false`). A restarted dash does not replay old flags,
-- the topic also holds records from other senders (analysis alerts, Relay events, text without JSON structure);
+- the topic also holds records from other senders (analysis alarms, Relay events, text without JSON structure);
   they are not an error, they are just skipped (counter `skipped`).
 
 ### Which records are accepted
