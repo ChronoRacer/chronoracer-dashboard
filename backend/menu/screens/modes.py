@@ -34,11 +34,10 @@ def summary_text(result: ModeResult) -> str:
 class ModeScreen(Screen):
     kind = "mode"
 
-    def __init__(self, mode: Mode, dash: DashPort, car_name: str):
+    def __init__(self, mode: Mode, dash: DashPort):
         super().__init__(mode.title)
         self.mode = mode
         self._dash = dash
-        self._car = car_name
 
     def on_enter(self) -> None:
         self._dash.set_editable(False)
@@ -48,10 +47,7 @@ class ModeScreen(Screen):
         self.mode.end()                       # idempotent: also covers an app shutdown
 
     def view(self) -> dict:
-        track: Optional[Track] = getattr(self.mode, "track", None)
-        return {"mode": self.mode.kind, "car": self._car,
-                "startedAt": self.mode.started_at or 0.0,
-                "track": {"name": track.name, "sectors": track.sector_count()} if track else None}
+        return {"mode": self.mode.kind}
 
     def hint(self) -> str:
         return "↑↓ układ · 1–8 układ o numerze · ESC zakończ"

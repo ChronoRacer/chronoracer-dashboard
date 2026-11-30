@@ -117,7 +117,7 @@ def test_home_tiles_and_status(app):
     nav, _, _ = app
     home = _base(nav)
     assert home["kind"] == "home" and home["title"] == "Menu"
-    assert [i["id"] for i in home["items"]] == ["drive", "race", "tracks", "car", "sessions", "settings"]
+    assert [i["label"] for i in home["items"]] == ["Jazda", "Wyścig", "Tory", "Samochód", "Sesje", "Ustawienia"]
     assert home["items"][3]["detail"] == "Toyota Corolla"
     assert home["status"]["gpsSats"] == 12
     nav.handle("Left")
@@ -131,7 +131,7 @@ def test_drive_only_switches_layouts_and_acks(app):
     nav, deps, clock = app
     nav.handle("OK")                                   # Jazda
     mode = _base(nav)
-    assert mode["kind"] == "mode" and mode["mode"] == "drive" and mode["startedAt"] == 1000.0
+    assert mode["kind"] == "mode" and mode["mode"] == "drive"
     assert deps.dash.editable is False and deps.sessions.log == [("begin", "drive", None)]
     for action in ("Up", "Down", "config:+1", "text:3", "text:a", "Left", "OK"):
         nav.handle(action)
@@ -171,7 +171,6 @@ def test_race_pick_then_race_then_home(app):
     nav.handle("OK")
     race = _base(nav)
     assert race["kind"] == "mode" and race["mode"] == "race"
-    assert race["track"] == {"name": "Tor Poznań", "sectors": 1}
     assert deps.timer.armed_track is POZNAN and deps.sessions.log == [("begin", "race", "Tor Poznań")]
     deps.timer.sink.lap_completed(LapResult(1, 102.31, (102.31,), True, 102.31, 0.0, 102.31))
     clock[0] += 600

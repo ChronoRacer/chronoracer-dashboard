@@ -85,7 +85,7 @@ def test_snapshot_base_overlay_crumbs():
     assert snap["base"]["kind"] == "page" and snap["base"]["title"] == "Tory"
     assert snap["overlay"]["kind"] == "dialog"
     assert snap["crumbs"] == ["Menu", "Tory"]
-    assert snap["depth"] == 3
+    assert len(nav.screens) == 3
 
 
 def test_listener_only_on_change_and_once_per_key():

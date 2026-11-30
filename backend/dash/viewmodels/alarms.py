@@ -35,11 +35,11 @@ class AlarmsViewModel(QObject):
         except Exception as e:
             log.error("Error updating alarms: %s", e)
 
-    # ---------- WHAT QML READS ----------
-    @Property("QVariantList", notify=alarmsChanged)
+    @property
     def activeAlarms(self):
         return self._activeAlarms
 
+    # ---------- WHAT QML READS ----------
     @Property("QVariantList", notify=alarmsChanged)
     def waitingAlarms(self):
         """The alarms waiting for the driver's OK: the bar shows these."""
@@ -72,7 +72,6 @@ class AlarmsViewModel(QObject):
             self._activeAlarms = active
             self.alarmsChanged.emit()
 
-    @Slot()
     def acknowledge(self):
         # The OK covers what the bar had. An alarm raised since the last tick
         # has not been on it yet, and a held one is not on it: they stay as they are.

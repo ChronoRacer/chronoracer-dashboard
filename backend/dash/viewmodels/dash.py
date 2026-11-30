@@ -77,7 +77,6 @@ class DashViewModel(QObject):
     levelChanged = Signal()
     buttonPressed = Signal(str)
     slotConfigsChanged = Signal()
-    configsChanged = Signal()
     nightChanged = Signal()
 
     def __init__(
@@ -175,7 +174,7 @@ class DashViewModel(QObject):
     def gaugeMenuActive(self):
         return self._gaugeMenuActive
 
-    @Property(bool, notify=selectionChanged)
+    @property
     def selectedModuleHasMenu(self):
         """Whether OK on the currently selected slot opens a module menu at
         all — False for a module with no channels to choose (Opony, Mapa)."""
@@ -214,7 +213,7 @@ class DashViewModel(QObject):
                 # slot says "brak w tym aucie" instead of falling back to RPM.
                 chans.append(self._registry.entry(k) or {
                     "key": k, "name": k, "label": k, "unit": "", "min": 0, "max": 100,
-                    "warning": None, "alarm": None, "warningHi": None, "alarmHi": None,
+                    "warning": None, "alarm": None,
                     "alarmDirection": "high", "group": "", "byKey": True, "sensorIndex": -1,
                     "available": False})
                 have.add(k)
@@ -246,15 +245,14 @@ class DashViewModel(QObject):
     def slotConfigs(self):
         return self._slotConfigs
 
-    @Property("QVariantList", notify=configsChanged)
+    @property
     def driverConfigs(self):
         return self._driver_manager.get_configs()
 
-    @Property(int, notify=configsChanged)
+    @property
     def activeConfigIndex(self):
         return self._driver_manager.get_active_config_idx()
 
-    @Slot(str)
     def input_action(self, action: str):
         """One action from a driver input (backend/inputs/). Layout
         actions switch the active driver profile's config — only on the plain
@@ -273,18 +271,15 @@ class DashViewModel(QObject):
             return
         self.handle_button(action)
 
-    @Slot(str)
     def switch_profile(self, name):
         if self._driver_manager.switch_profile_immediate(name):
             self._take_slots_from_profile()
-            self.configsChanged.emit()
 
     # ---------- NIGHT MODE ----------
     @Property(bool, notify=nightChanged)
     def nightMode(self):
         return self._nightMode
 
-    @Slot(bool)
     def set_night(self, night: bool) -> None:
         night = bool(night)
         if night == self._nightMode:
@@ -293,7 +288,6 @@ class DashViewModel(QObject):
         save_ui_settings({"night": night}, self._ui_settings_path)
         self.nightChanged.emit()
 
-    @Slot(str)
     def apply_layout_action(self, action: str):
         """Switch the active driver profile's config ("config:+1", "config:-1",
         "config:3"). Only on the plain dash: swapping the layout under an open
@@ -311,11 +305,9 @@ class DashViewModel(QObject):
         if idx != self.activeConfigIndex:
             self.loadConfig(idx)
 
-    @Slot(str)
     def create_profile(self, name):
         self._driver_manager.create_driver(name)
 
-    @Slot(str)
     def delete_profile(self, name):
         if self._driver_manager.delete_driver(name):
             self._take_slots_from_profile()
@@ -358,23 +350,18 @@ class DashViewModel(QObject):
         self.selectionChanged.emit()
 
 
-    @Slot()
     def saveCurrentConfig(self):
         """Overwrite the currently active config with the three slots as the
         modules last reported them."""
         slots = [{"module": s["module"], "config": dict(s["config"])} for s in self._slotConfigs]
         self._driver_manager.save_slot_configs(None, slots)
-        self.configsChanged.emit()
 
-    @Slot(int)
     def loadConfig(self, idx: int):
         """Switch to config at index and show it."""
         if self._driver_manager.set_active_config(None, idx):
             self._take_slots_from_profile()
-            self.configsChanged.emit()
 
     # ---------- BUTTON HANDLING ----------
-    @Slot(str)
     def handle_button(self, button):
         # Priority: an active alarm (and then an operator's message) consumes
         # OK/Cancel and the press must NOT leak to the modules — so this runs

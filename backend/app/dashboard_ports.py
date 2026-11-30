@@ -115,7 +115,6 @@ class DriverLayoutsPort:
             return "Układ o tej nazwie już istnieje"
         if not self._dm.rename_config(None, index, name):
             return "Nie udało się zmienić nazwy"
-        self._d.configsChanged.emit()
         return None
 
     def delete(self, index: int) -> Optional[str]:

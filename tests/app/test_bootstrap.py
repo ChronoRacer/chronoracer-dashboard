@@ -85,7 +85,7 @@ def _drives(con):
 def test_starts_on_the_main_menu_with_nothing_running(app):
     menu, drives, con, dash, _ = app
     snap = menu.navigator.snapshot()
-    assert snap["base"]["kind"] == "home" and snap["depth"] == 1
+    assert snap["base"]["kind"] == "home" and len(menu.navigator.screens) == 1
     assert not menu.timer.armed and menu.sessions.active is None
     drives.flush(con)
     assert _drives(con) == []

@@ -80,7 +80,7 @@ class AppScreens:
     # ── modes ────────────────────────────────────────────────────────────────
     def drive(self) -> Screen:
         d = self.d
-        return ModeScreen(DriveMode(d.sessions, d.car_id, d.clock), d.dash, d.car_name)
+        return ModeScreen(DriveMode(d.sessions, d.car_id, d.clock), d.dash)
 
     def race_pick(self) -> Screen:
         return RaceTrackPickScreen(self.d.tracks, self.race, self.d.car_name)
@@ -88,7 +88,7 @@ class AppScreens:
     def race(self, track: Track) -> Screen:
         d = self.d
         mode = RaceMode(d.sessions, d.car_id, track, d.timer, d.gps, d.timing_sink, d.clock)
-        return ModeScreen(mode, d.dash, d.car_name)
+        return ModeScreen(mode, d.dash)
 
     # ── tracks ───────────────────────────────────────────────────────────────
     def tracks(self) -> Screen:

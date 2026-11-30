@@ -272,7 +272,7 @@ class LayoutEditorScreen(Screen):
         self._dash.set_editable(False)               # also puts a half-edited slot back at rest
 
     def view(self) -> dict:
-        return {"layout": self._name, "level": self._dash.level()}
+        return {"layout": self._name}
 
     def hint(self) -> str:
         return EDITOR_HINTS.get(self._dash.level(), "ESC wstecz")

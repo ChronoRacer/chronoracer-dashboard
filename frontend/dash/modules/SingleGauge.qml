@@ -226,10 +226,7 @@ ModuleBase {
                 var segStart = Math.max(bands[i][0], angleMin)
                 var segEnd   = Math.min(bands[i][1], angleValue)
                 if (segEnd > segStart) {
-                    drawArcSegment(ctx, cx, cy, radius,
-                                   segStart, segEnd,
-                                   bands[i][2], bands[i][2],
-                                   arcThickness, false)
+                    drawArcSegment(ctx, cx, cy, radius, segStart, segEnd, bands[i][2], arcThickness)
                     finalAngleDeg = segEnd
                 }
             }
@@ -237,34 +234,13 @@ ModuleBase {
             return finalAngleDeg
         }
 
-        function drawArcSegment(ctx, cx, cy, radius,
-                                startDeg, endDeg,
-                                colorA, colorB,
-                                lineW, useSpecialBlend) {
+        function drawArcSegment(ctx, cx, cy, radius, startDeg, endDeg, color, lineW) {
             if (endDeg < startDeg) return
-
-            var startRad = degToRad(startDeg)
-            var endRad   = degToRad(endDeg)
-
-            var x1 = cx + radius * Math.cos(startRad)
-            var y1 = cy + radius * Math.sin(startRad)
-            var x2 = cx + radius * Math.cos(endRad)
-            var y2 = cy + radius * Math.sin(endRad)
 
             ctx.save()
             ctx.beginPath()
-            ctx.arc(cx, cy, radius, startRad, endRad, false)
-
-            var grad = ctx.createLinearGradient(x1, y1, x2, y2)
-            if (useSpecialBlend) {
-                grad.addColorStop(0, colorA)
-                grad.addColorStop(1, colorB)
-            } else {
-                grad.addColorStop(0, colorA)
-                grad.addColorStop(1, colorB)
-            }
-
-            ctx.strokeStyle = grad
+            ctx.arc(cx, cy, radius, degToRad(startDeg), degToRad(endDeg), false)
+            ctx.strokeStyle = color
             ctx.lineWidth = lineW
             ctx.lineCap = "butt"
             ctx.stroke()

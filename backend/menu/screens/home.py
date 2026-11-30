@@ -30,8 +30,8 @@ class HomeScreen(Screen):
 
     def view(self) -> dict:
         status = self._status.status()
-        items = [{"id": tid, "label": label, "detail": status.get("car", "") if tid == "car" else detail,
-                  "enabled": True} for tid, label, detail in TILES]
+        items = [{"label": label, "detail": status.get("car", "") if tid == "car" else detail}
+                 for tid, label, detail in TILES]
         return {"items": items, "index": self.index, "status": status}
 
     def hint(self) -> str:

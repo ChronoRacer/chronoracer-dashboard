@@ -325,7 +325,7 @@ def scenarios() -> dict:
     out["confirm_delete"] = snap(nav)
 
     out["layout_editor"] = _page(Navigator(app.home()), {
-        "kind": "layout_editor", "title": "Edycja: Silnik", "layout": "Silnik", "level": "section",
+        "kind": "layout_editor", "title": "Edycja: Silnik", "layout": "Silnik",
         "hint": "↑↓ moduł · ←→ slot · OK menu modułu · ESC zapisz"})
     return out
 
@@ -337,7 +337,7 @@ def maps_distance(m):
 
 def _page(nav, page: dict) -> dict:
     """A snapshot with a hand-written page on top of the menu."""
-    return {"base": page, "overlay": None, "toast": None, "depth": 2, "crumbs": ["Menu", page["title"]]}
+    return {"base": page, "overlay": None, "toast": None, "crumbs": ["Menu", page["title"]]}
 
 
 TIMING = {

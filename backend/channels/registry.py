@@ -12,7 +12,7 @@ import logging
 
 log = logging.getLogger(__name__)
 
-_FIELDS = ("warning", "alarm", "warningHi", "alarmHi")
+_FIELDS = ("warning", "alarm")
 _OLD_DEFAULTS = {   # sensor_profiles.DEFAULT_SENSOR_PROFILES (warning, alarm) before 2026-10-06
     "oil_temperature": (100, 110), "water_temperature": (95, 100), "oil_pressure": (2.0, 1.5),
     "brake_temp_fl": (200, 280), "brake_temp_fr": (200, 280), "brake_temp_rl": (200, 280),
@@ -104,10 +104,6 @@ def migrate_sensor_profiles(path: str, profile, owner_car: str = "mx5_nc") -> No
         pair = (p.get("warning"), p.get("alarm"))
         if None in pair or _OLD_DEFAULTS.get(key) == pair or rename(key) not in BY_KEY:
             continue                      # default, incomplete, or a channel that no longer exists
-        vals = {"warning": pair[0], "alarm": pair[1]}
-        for f in ("warningHi", "alarmHi"):
-            if p.get(f) is not None:
-                vals[f] = p[f]
-        profile.set_limit(rename(key), vals)
+        profile.set_limit(rename(key), {"warning": pair[0], "alarm": pair[1]})
     os.replace(path, path + ".migrated")
     log.info(f"[channels] {path} → car_limits.json ({owner_car})")

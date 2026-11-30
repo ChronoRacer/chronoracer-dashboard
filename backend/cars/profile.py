@@ -10,7 +10,7 @@ import logging
 
 log = logging.getLogger(__name__)
 
-_LIMIT_FIELDS = {"min", "max", "warning", "alarm", "warningHi", "alarmHi", "direction"}
+_LIMIT_FIELDS = {"min", "max", "warning", "alarm", "direction"}
 
 
 def _clean(vals) -> dict:

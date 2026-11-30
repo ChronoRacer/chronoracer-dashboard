@@ -101,7 +101,7 @@ The lap timing values (`sensor/gps_lap_distance`, `gps_track_progress`, `gps_del
 
 **`ChannelRegistry`** (`registry.py`) is the one list of the car's channels for everybody: the gauge menu, alarms, recording and sending. It combines the definitions, the car limits (`CarProfile`) and the set of keys that the started data sources publish:
 
-- `entries()`: the channels with `gauge` that the car has, in group order; each entry has `min`/`max` (the car limit or the scale from the definition), `alarmDirection`, `warning`, `alarm`, `warningHi`, `alarmHi` (empty when not set);
+- `entries()`: the channels with `gauge` that the car has, in group order; each entry has `min`/`max` (the car limit or the scale from the definition), `alarmDirection`, `warning`, `alarm` (empty when not set);
 - `entry(key)`: the entry of any described key;
 - `thresholds()`: the car channels with at least one threshold, in the shape read by `SensorAlarms` (the alarm rules in [architecture.md](architecture.md#sensor-alarms));
 - `catalog()`: all 56 definitions with the status `live` (the car has this channel) or `planned` and an owner; used by `DriveStore`;
@@ -117,7 +117,7 @@ A car profile is `cars/<id>.json`:
 |---|---|
 | `name` | the name shown to the driver (`<id>` by default) |
 | `sources` | a list of entries `{"type": ..., ...}` started in that order; options: `port` (`toyota_poll`), `skip` (a list of keys this data source does not own) |
-| `limits` | a dictionary `key → {min, max, warning, alarm, warningHi, alarmHi, direction}` |
+| `limits` | a dictionary `key → {min, max, warning, alarm, direction}` |
 | `hidden` | `true` leaves the profile off the list on the Samochód screen (it can still be chosen through `CAR_PROFILE`); none of the three profiles sets it |
 
 The `limits` fields are cleaned (`_clean`): a number or `null` (no threshold), `direction` only `high` or `low`; the rest is rejected. `warning` is the warning threshold, `alarm` the alarm threshold; for `direction: low` the warning must lie higher than the alarm (enforced by the thresholds screen). Keys with other names in the profile (e.g. `_note`) are ignored by the code.

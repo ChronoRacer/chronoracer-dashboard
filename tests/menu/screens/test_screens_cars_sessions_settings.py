@@ -760,8 +760,7 @@ def _open_editor(app, index=1):
 def test_the_editor_opens_the_layout_with_editing_on(app):
     _open_editor(app, index=2)                               # Opony
     page = _base(app.nav)
-    assert (page["kind"], page["title"], page["layout"], page["level"]) == (
-        "layout_editor", "Edycja: Opony", "Opony", "rest")
+    assert (page["kind"], page["title"], page["layout"]) == ("layout_editor", "Edycja: Opony", "Opony")
     assert page["hint"] == "OK wybierz slot · ESC zapisz i wyjdź"
     assert app.dash.opened == [2] and app.dash.editable is True
 
@@ -777,12 +776,11 @@ def test_editing_keys_go_to_the_dash_and_esc_at_rest_saves_and_leaves(app):
     nav, dash = app.nav, app.dash
     _open_editor(app)
     nav.handle("OK")                                         # select a slot
-    assert dash.sent == ["OK"] and _base(nav)["level"] == "section"
+    assert dash.sent == ["OK"]
     assert _base(nav)["hint"] == "←→ slot · ↑↓ moduł · OK menu modułu · ESC zapisz"
     for action in ("Right", "Up", "Down", "Left", "Menu", "config:-1", "OK"):
         nav.handle(action)
     assert dash.sent == ["OK", "Right", "Up", "Down", "Left", "OK"]   # + and layout keys never reach it
-    assert _base(nav)["level"] == "module"
     assert _base(nav)["hint"] == "↑↓ ←→ kanał · OK/ESC zamknij"
     nav.handle("Cancel")                                     # module menu → slot
     nav.handle("Cancel")                                     # slot → rest (the real dash saves by itself)
