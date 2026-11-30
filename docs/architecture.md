@@ -268,7 +268,7 @@ In `DashViewModel.input_action`, on the normal view (level 1) `Up` and `Down` ch
 | `confirm`, `message` (overlays) | `components/ConfirmDialog.qml`, `components/MessageDialog.qml` | `ConfirmDialog`, `InfoDialog` |
 | other | `pages/UnknownPage.qml` | |
 
-The page gets the dictionary as `page` and decides nothing; every key goes to Python. The maps (`menu/common/TrackMap.qml`) get a dictionary made in Python by `backend/menu/screens/maps.py` (projection to metres around the origin of the coordinate system, smoothing to 500 points), so they work without the internet and without tiles.
+The page gets the dictionary as `page` and decides nothing; every key goes to Python. The maps (`menu/components/TrackMap.qml`) get a dictionary made in Python by `backend/menu/screens/maps.py` (projection to metres around the origin of the coordinate system, smoothing to 500 points), so they work without the internet and without tiles.
 
 ## Screens
 
@@ -472,7 +472,7 @@ The state directory is `config.STATE_DIR` (`state/` by default, relative to the 
 
 ## Tests and tools
 
-The tests live in `tests/<package>/` and correspond to the packages `backend/<package>/` (`app`, `cars`, `channels`, `dash`, `data_bus`, `data_sources`, `gps`, `inputs`, `kafka`, `menu`, `modes`, `recording`, `relay`, `screens`, `sessions`, `timing`, `tracks`, `viewmodels`). In addition `tests/sim/` (the simulator, `backend/data_sources/sim/`), `tests/config/` (`config.py` and the launcher scripts), `tests/tools/` (the tools) and `tests/fixtures/` (data). Two tests guard the whole repository: `tests/test_import_layout.py` (every `backend` module is imported only as `backend.<...>`, nothing adds `backend/` to `sys.path`, the scripts from `tools/` run) and `tests/test_no_pit_wall.py` (checks that the modules and names indicated in it do not exist in the repository). `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen`, so the tests do not open windows.
+The tests live in `tests/<package>/` and follow the packages `backend/<package>/` folder for folder (`app`, `cars`, `channels`, `dash` with `dash/viewmodels`, `data_bus`, `data_sources` with `data_sources/sim`, `gps`, `inputs`, `kafka`, `menu` with `menu/screens`, `modes`, `recording`, `relay`, `sessions`, `timing`, `tracks`). In addition `tests/config/` (`config.py` and the launcher scripts), `tests/tools/` (the tools) and `tests/fixtures/` (data). Two tests guard the whole repository: `tests/test_import_layout.py` (every `backend` module is imported only as `backend.<...>`, nothing adds `backend/` to `sys.path`, the scripts from `tools/` run) and `tests/test_no_pit_wall.py` (checks that the modules and names indicated in it do not exist in the repository). `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen`, so the tests do not open windows.
 
 ```
 ./venv/bin/python -m pytest                          # all tests (pytest.ini: testpaths = tests)

@@ -458,5 +458,5 @@ that replaces the car and the RaceBox (`cars/symulator.json`, the `sim` source i
    The operator panel in Telemetry (`chronoracer/telemetry`) sends the same records; how to start it
    is described in `chronoracer/telemetry/README.md`, and the contract in `chronoracer/docs/component-telemetry.md`.
 
-Test without a broker: `tests/sim/test_kafka_uplink.py` runs the simulator through the real producer
-with a dummy Kafka client and checks the keys, the schema and the timestamps (`./venv/bin/python -m pytest tests/sim tests/kafka tests/relay`).
+Test without a broker: `tests/data_sources/sim/test_kafka_uplink.py` runs the simulator through the real producer
+with a dummy Kafka client and checks the keys, the schema and the timestamps (`./venv/bin/python -m pytest tests/data_sources/sim tests/kafka tests/relay`).

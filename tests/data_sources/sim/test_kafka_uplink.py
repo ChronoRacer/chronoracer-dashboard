@@ -9,7 +9,7 @@ from backend.data_sources.sim.service import SimService
 from backend.kafka import avro_codec
 from backend.kafka.kafka_service import KafkaTelemetryService
 from tests.kafka.test_service import Producer
-from tests.sim.test_service import Clock, run
+from tests.data_sources.sim.test_service import Clock, run
 
 
 def test_every_simulated_channel_reaches_kafka_as_a_sensor_batch():

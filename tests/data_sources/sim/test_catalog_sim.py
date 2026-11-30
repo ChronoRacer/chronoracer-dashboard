@@ -1,14 +1,14 @@
 """The desk simulator as a car: cars/symulator.json is offered on the car
 screen, and its one source ("sim") counts as both the car's data and its GPS
 on the status screen."""
-import os
+import pathlib
 
 from backend.app.status import AppStatus
 from backend.cars.catalog import SOURCE_LABELS, CarCatalog, source_role
 from backend.gps.sample import GpsSample
 from backend.menu.screens.cars import source_state
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = str(pathlib.Path(__file__).resolve().parents[3])
 
 
 def test_symulator_profile_is_listed_and_not_hidden():
