@@ -4,9 +4,8 @@ SQLite record, the CSV, the read side) so the modes and screens never have
 to import them.
 
   SessionRecorder    anything that keeps the data of a session — the
-                     full-rate SQLite record (backend/recording/drive_store.py)
-                     and the per-session raw CSV (raw_sample_recorder.py) are
-                     two; SessionManager starts and ends them together
+                     SQLite record (backend/recording/drive_store.py);
+                     SessionManager starts and ends every one together
   SessionRepository  the saved sessions as the Sessions screen reads them,
                      and deleting one (SqliteSessionRepository)
   TrackSessions      the sessions raced on a track, as the track screens

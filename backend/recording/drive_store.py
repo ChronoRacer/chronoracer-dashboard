@@ -1,6 +1,6 @@
 """
 DriveStore — every value the car produces, kept locally in SQLite, one drive at
-a time. The full-rate record for analysis (the 5-s CSV is only a trend log).
+a time. The full-rate record for analysis.
 
   drives      (id, car, started_at, ended_at,            one row per drive (session)
                kind, track_id, track_name)

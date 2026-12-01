@@ -76,7 +76,7 @@ flowchart TB
 - A **reader** listens to the bus and does one job with the readings.
 - Sources and readers never talk to each other. They only know the bus.
 
-Sessions and their laps are always saved. Recording of values and the Kafka uplink are off until you turn them on (`DRIVE_STORE_ENABLED`, `RAW_SAMPLE_LOG`, `CSV_LOG_ENABLED`, `KAFKA_ENABLED`).
+Sessions and their laps are always saved. Recording of values and the Kafka uplink are off until you turn them on (`DRIVE_STORE_ENABLED`, `KAFKA_ENABLED`).
 
 ## 2. Getting data out of the car
 

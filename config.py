@@ -18,8 +18,6 @@ CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")
 # Driver threshold changes on top of the car profile's limits
 # (device state, in STATE_DIR).
 CAR_LIMITS_PATH = os.environ.get("CAR_LIMITS_PATH", "car_limits.json")
-# Test drives: write EVERY sensor sample to obd_logs/sesja_<date_time>.csv (~35 MB/h).
-RAW_SAMPLE_LOG = os.environ.get("RAW_SAMPLE_LOG", "0") == "1"
 
 # ── TPMS (rtl_433) ───────────────────────────────────────────────────────────
 RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]
@@ -80,16 +78,10 @@ STATE_DIR              = os.environ.get("STATE_DIR", "state")
 # pressed in the app's own window, for a desk (INPUTS=window).
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
 # Sessions (drives, races) and their laps are always saved to DRIVE_DB_PATH;
-# the Sesje screen reads them there. Recording of values is OFF by default
-# (2026-10-28); each one is turned on with NAME=1 in the environment or in
-# .env (start-dashboard.sh sources it).
-# Trend log: one CSV row of every live channel every CSV_LOG_PERIOD seconds
-# (backend/recording/local_csv_logger.py → obd_logs/obd_full_log.csv).
-CSV_LOG_ENABLED        = os.environ.get("CSV_LOG_ENABLED", "0") == "1"
-CSV_LOG_PERIOD         = 5.0
-# Full-rate local record of every value + raw car reply, with the session
-# they belong to (backend/recording/drive_store.py). Export with
-# tools/drive_export.py. Off: the file holds sessions and laps only.
+# the Sesje screen reads them there. DRIVE_STORE_ENABLED=1 (environment or
+# .env) adds every value and raw car reply to the same file, with the session
+# they belong to (backend/recording/drive_store.py); off by default. Export
+# with Sesje › "Dodaj pliki CSV" or tools/drive_export.py.
 DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "0") == "1"
 DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
 # The car's name towards the outside (Kafka client id).

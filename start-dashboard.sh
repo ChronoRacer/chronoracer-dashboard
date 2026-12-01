@@ -39,8 +39,8 @@ for arg in "$@"; do
     esac
 done
 export KAFKA_ENABLED="${KAFKA_ENABLED:-0}"
-# Local recording of values (in drives.db, obd_full_log.csv, sesja_*.csv) is off
-# unless .env turns it on: DRIVE_STORE_ENABLED=1, CSV_LOG_ENABLED=1, RAW_SAMPLE_LOG=1.
+# Recording of values into drives.db is off unless .env turns it on:
+# DRIVE_STORE_ENABLED=1.
 
 # Keep app.log bounded: at each (re)start, a log over 5 MB moves to app.log.1
 # (the previous app.log.1 to app.log.2; older ones are dropped).

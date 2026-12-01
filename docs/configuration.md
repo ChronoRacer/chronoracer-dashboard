@@ -105,16 +105,13 @@ How it works: [`chronoracer.md`](chronoracer.md#starting-the-race-from-the-car-r
 
 ### Local recording
 
-All three switches are off by default; they are turned on with `NAME=1` in the environment
-or in `.env`.
+Sessions and their laps are always saved. Recording of values is off by default; it is turned on
+with `DRIVE_STORE_ENABLED=1` in the environment or in `.env`.
 
 | Name | Default | Variable | Description |
 |---|---|---|---|
 | `DRIVE_STORE_ENABLED` | `0` | yes | Full recording of every value and raw car response to the `DRIVE_DB_PATH` database; off: the database holds sessions and laps only |
 | `DRIVE_DB_PATH` | `obd_logs/drives.db` | yes | Database file of sessions and laps (always written) and of this recording |
-| `CSV_LOG_ENABLED` | `0` | yes | Every `CSV_LOG_PERIOD` one row of all channels to `obd_logs/obd_full_log.csv` |
-| `CSV_LOG_PERIOD` | `5.0` | no | Seconds between rows of the CSV log |
-| `RAW_SAMPLE_LOG` | `0` | yes | Every sample to `obd_logs/sesja_<date>_<kind>.csv`, about 35 MB per hour |
 
 ### Simulator
 
@@ -166,7 +163,7 @@ a time and a level letter). At every (re)start a file larger than 5 MB goes to `
 (the previous `app.log.1` to `app.log.2`, older ones are deleted). `app.log` is in `.gitignore`.
 
 Variables that are useful in `.env`: `CAR_SA_KEY` or `OKTA_CLIENT_SECRET` (the Auth0 secret),
-`KAFKA_ENABLED=1` (sending after every Pi start), the local recording switches, `RELAY_URL`,
+`KAFKA_ENABLED=1` (sending after every Pi start), `DRIVE_STORE_ENABLED=1`, `RELAY_URL`,
 `KAFKA_EVENTS_ENABLED`.
 
 Autostart: a comment in the script describes it as run from the labwc autostart. The autostart file

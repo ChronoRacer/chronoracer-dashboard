@@ -1,11 +1,11 @@
 """
 SessionManager — the one place a session starts and ends. A mode calls
 begin() when the driver enters it and end() when they leave (or the app
-closes); every SessionRecorder (the SQLite drive record, the raw CSV) starts
-and stops with it, so they always agree on what one session is.
+closes); every SessionRecorder (the SQLite drive record) starts and stops
+with it, so they always agree on what one session is.
 
-A recorder that fails is logged and skipped: losing the CSV must not lose the
-drive record, and a broken recorder must never keep the driver in a mode.
+A recorder that fails is logged and skipped: a broken recorder must never
+keep the driver in a mode.
 """
 import threading
 import time

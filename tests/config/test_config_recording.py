@@ -1,6 +1,7 @@
 """
-Local recording of values (in drives.db, obd_full_log.csv, sesja_*.csv) is off unless the
-environment — on the car, .env sourced by start-dashboard.sh — turns it on.
+Recording of values into drives.db is off unless the environment — on the
+car, .env sourced by start-dashboard.sh — turns it on. The two CSV logs are
+gone (2026-12-01).
 """
 import importlib
 
@@ -8,29 +9,23 @@ import pytest
 
 import config
 
-SWITCHES = ("DRIVE_STORE_ENABLED", "CSV_LOG_ENABLED", "RAW_SAMPLE_LOG")
-
 
 @pytest.fixture
 def reload_config(monkeypatch):
-    for name in SWITCHES:
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("DRIVE_STORE_ENABLED", raising=False)
     yield lambda: importlib.reload(config)
     monkeypatch.undo()
     importlib.reload(config)
 
 
-def test_all_local_recording_is_off_by_default(reload_config):
-    cfg = reload_config()
-    assert [getattr(cfg, name) for name in SWITCHES] == [False, False, False]
+def test_recording_of_values_is_off_by_default(reload_config):
+    assert reload_config().DRIVE_STORE_ENABLED is False
 
 
-@pytest.mark.parametrize("name", SWITCHES)
-def test_one_line_turns_a_recorder_on(monkeypatch, reload_config, name):
-    monkeypatch.setenv(name, "1")
-    assert getattr(reload_config(), name) is True
+def test_one_line_turns_it_on(monkeypatch, reload_config):
+    monkeypatch.setenv("DRIVE_STORE_ENABLED", "1")
+    assert reload_config().DRIVE_STORE_ENABLED is True
 
 
-def test_launcher_no_longer_forces_the_sample_log():
-    launcher = (config.__file__.rsplit("/", 1)[0] + "/start-dashboard.sh")
-    assert "RAW_SAMPLE_LOG=\"${RAW_SAMPLE_LOG:-1}\"" not in open(launcher, encoding="utf-8").read()
+def test_the_csv_logs_are_gone():
+    assert not any(hasattr(config, name) for name in ("CSV_LOG_ENABLED", "CSV_LOG_PERIOD", "RAW_SAMPLE_LOG"))

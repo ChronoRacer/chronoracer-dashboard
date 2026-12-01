@@ -21,9 +21,9 @@ flowchart TB
     SS["StateStore"]
     AL["SensorAlarms"]
     KAF["KafkaTelemetryService"]
-    REC["DriveStore<br/>RawSampleRecorder"]
+    REC["DriveStore"]
     GF["GpsFeed"]
-    RD["DashViewModel<br/>AppStatus<br/>LocalCsvLoggerService"]
+    RD["DashViewModel<br/>AppStatus"]
     KP["kafka-producer thread"]
     WT["write threads"]
     TR["TrackRecorder"]
@@ -109,7 +109,7 @@ The bus is the only place through which the data sources talk to the rest of the
 
 `TelemetryBus` has two subscription tables under one `RLock`: exact topics (`subscribe`, `unsubscribe`) and prefixes (`subscribe_prefix`, `unsubscribe_prefix`). `publish(topic, data)` copies the lists of matching callbacks under the lock, releases it and calls each callback `cb(topic, data)` **synchronously in the publisher's thread**. An exception in a callback is logged and does not interrupt the others. Consequences:
 
-- callbacks must be fast; they queue long work themselves (`KafkaTelemetryService`, `DriveStore`, `RawSampleRecorder` have queues and their own threads);
+- callbacks must be fast; they queue long work themselves (`KafkaTelemetryService` and `DriveStore` have queues and their own threads);
 - Qt objects must not be touched directly from a callback: `GpsViewModel` and `TimingViewModel` pass events to the GUI thread through `QMetaObject.invokeMethod(..., Qt.QueuedConnection)` or a queued signal; `OperatorMessagesViewModel` puts the event in a queue that it empties in its own tick on the GUI thread.
 
 ### StateStore
@@ -128,8 +128,7 @@ The bus is the only place through which the data sources talk to the rest of the
 | `KafkaTelemetryService` | `sensor/` from the bus → `SensorBatcher` → `kafka-producer` thread | publisher → producer thread |
 | `GpsFeed` | `event/gps_sample` → listeners: `TrackRecorder`, `GateLapTimer` | RaceBox thread (simulator: `SimThread`) |
 | `BusTimingSink` → `TimingViewModel`, `DriveStore` | topics `event/lap_*` etc. | RaceBox thread (timing), then GUI or a queue |
-| `DriveStore`, `RawSampleRecorder` | `sensor/`, `obd/raw`, `event/lap_completed` → queue → write thread | publisher → write thread |
-| `LocalCsvLoggerService` | `StateStore` every `CSV_LOG_PERIOD` s | `csv-logger` thread |
+| `DriveStore` | `sensor/`, `obd/raw`, `event/lap_completed` → queue → write thread | publisher → write thread |
 | `OperatorMessagesViewModel` | `event/operator_command` | `kafka-events` thread → queue → GUI |
 | `ConnectivityViewModel` | Wi-Fi probe in the `wifi-probe` thread, Kafka state from a 2 s timer | probe thread → GUI |
 
@@ -152,7 +151,7 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 | `backend/menu` | the menu: screen stack, widgets, formatting, router, the view model for QML (`viewmodel.py`) |
 | `backend/menu/screens` | the app screens and their factory |
 | `backend/modes` | the Jazda and Wyścig (drive and race) modes |
-| `backend/recording` | local recording: `drive_store.py`, `raw_sample_recorder.py`, `local_csv_logger.py`; `export.py` (a session's CSV files) |
+| `backend/recording` | local recording: `drive_store.py`; `export.py` (a session's CSV files) |
 | `backend/relay` | starting the race on the server: Relay client, identifiers, `ServerRace` ([chronoracer.md](chronoracer.md)) |
 | `backend/sessions` | sessions: `SessionManager`, contracts, model, read-only repository |
 | `backend/timing` | lap timing from GPS: `GateLapTimer`, `LapProgress`, result sinks |
@@ -172,13 +171,13 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 5. Car selection: `CarCatalog`, `JsonCarSelection` (`state/car_selection.json`), `resolve_car(CAR_PROFILE from the environment, remembered choice, config.CAR_PROFILE, catalog)`, `load_profile`. The environment variable wins over the remembered selection, which wins over the default. When the environment named the car, the menu cannot change it (`car_pinned`).
 6. Data sources: `start_sources(car, bus, cfg)` starts the data sources from the profile (rules in [car-data.md](car-data.md)). `cfg` is a dictionary of all the upper-case names from `config.py`.
 7. Channel registry: `migrate_sensor_profiles`, `ChannelRegistry(car, sources.available, sources.owner)`, then `sensor_alarms.update_profiles(registry.thresholds())`.
-8. Local recording. `DriveStore` always runs (`make_drive_store`) and saves sessions and their laps; with `DRIVE_STORE_ENABLED` it also saves every value and raw car reply. Behind their own switches in `config.py`: `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) and `RawSampleRecorder` (`RAW_SAMPLE_LOG`). `DriveStore` and `RawSampleRecorder` go on the session recorder list.
+8. Local recording. `DriveStore` always runs (`make_drive_store`) and saves sessions and their laps; with `DRIVE_STORE_ENABLED` it also saves every value and raw car reply. It is the one recorder on the session recorder list.
 9. The QML engine and view models: `AlarmsViewModel`, `OperatorMessagesViewModel`, `DashViewModel`, `ConnectivityViewModel` (with the Wi-Fi probe thread started), `GpsViewModel`.
 10. Menu: `ExecRestarter`, `build_menu(...)` (below), `MenuViewModel`, `TimingViewModel`, `dash.set_editable(False)`.
 11. Context properties (`context_properties(...)`), loading `frontend/DashWindow.qml`; a load error ends `run()` with code -1.
 12. Window: the screen is chosen by connector name `DASH_SCREEN_NAME` (a substring of the name, manufacturer or model), with a fallback in `DASH_SCREEN_INDEX`; `show_dash_window` in the car shows a borderless full-screen window, with `DASH_WINDOWED` as a normal window with a title bar.
 13. Inputs: `make_inputs(config.INPUTS, emit)`; `emit` queues the action to the `MenuViewModel.input` slot on the GUI thread. Each input gets `start()`.
-14. Shutdown: `_cleanup_services` stops in order the menu (leaving a mode ends the session), `menu_vm`, `timing_vm`, `connectivity`, the inputs, Kafka, the data sources, CSV, `DriveStore`, `RawSampleRecorder`; the failure of one does not stop the rest, and the function runs once. It is hooked to `aboutToQuit`, to SIGTERM and SIGINT (both call `app.quit()`) and to the restart after a car change. After `app.exec()` the QML scene is deleted first.
+14. Shutdown: `_cleanup_services` stops in order the menu (leaving a mode ends the session), `menu_vm`, `timing_vm`, `connectivity`, the inputs, Kafka, the data sources, `DriveStore`; the failure of one does not stop the rest, and the function runs once. It is hooked to `aboutToQuit`, to SIGTERM and SIGINT (both call `app.quit()`) and to the restart after a car change. After `app.exec()` the QML scene is deleted first.
 
 ### Building the menu: `backend/app/wiring.py`
 
@@ -495,13 +494,13 @@ For a track with a centre line the position is the projection of the car onto th
 `backend/sessions/`. Sessions and laps are saved by `DriveStore`, which always runs; the Sesje (sessions) screen reads them.
 
 - `SessionManager` (`manager.py`) is the only place where a session starts and ends. A mode calls `begin(SessionInfo)` after entering and `end()` after leaving (or when the app closes). The manager passes this to every recorder; a recorder that throws an exception is logged and skipped, so as not to stop the rest nor keep the driver in the mode. `begin()` with a running session ends it first.
-- The recorder contract (`contracts.py`): `SessionRecorder` has `begin(info)` and `end()`. On the recorder list in `bootstrap.py` there is `DriveStore` and, with `RAW_SAMPLE_LOG`, `RawSampleRecorder`.
+- The recorder contract (`contracts.py`): `SessionRecorder` has `begin(info)` and `end()`. On the recorder list in `bootstrap.py` there is `DriveStore`.
 - `SessionInfo` (`model.py`): kind (`drive` or `race`), car, track id and name. `LapRecord` and `SessionSummary` are read rows (`SessionSummary.has_values`: the session's sensor values were recorded); `best_lap()` picks the shortest `certain` lap.
 - `SqliteSessionRepository` (`repository.py`) is the read side for the Sesje screen (`SessionListScreen`, `SessionDetailScreen`). Stateless: every call opens the `DRIVE_DB_PATH` file (by default `obd_logs/drives.db`) and closes it. `list()` and `laps()` open it in `mode=ro` mode; a missing file or a read error gives an empty list. Older files without the kind and track columns and without the laps table are read as drives without laps. `delete(id)` is the one write: it removes the session's rows from `drives`, `samples`, `raw_replies` and `laps` in one transaction (`delete_drives` in `drive_store.py`, which `tools/drive_export.py --prune-empty` uses too); the file does not shrink, SQLite reuses the pages. A deleted session's id goes to the next session, so its CSV files are deleted with it.
 - `TrackSessions` (`contracts.py`): `count_on_track(id)`, `track_ids()`, `rename_track(id, name)`, implemented by `SqliteSessionRepository`. A session keeps its track's id and name in `drives`; the track screens count its sessions, rename them with the track, and reserve the ids of deleted tracks that still have sessions.
 - `SessionExporter` (`contracts.py`) writes a saved session to files; `CsvSessionExporter` (`backend/recording/export.py`) is the one implementation. `export(id)` returns `{"laps": path}` when the session has laps and `{"values": path}` when its values were recorded, and writes `drive_<id>_laps.csv` and `drive_<id>_wide.csv` next to the database, each file whole or not at all; `exported()` gives the files on disk by session and `delete(id)` removes one session's files. `exported_files()` and `delete_exports()` find and delete exactly the files named `drive_<id>_<laps|wide|long|raw>.csv`.
 
-`backend/recording/` (one paragraph): `DriveStore` writes to SQLite the sessions (`drives`) and the laps from `event/lap_completed` (`laps`), and with `DRIVE_STORE_ENABLED` (`values=True`) also the values from `sensor/` (`samples`, `channels`) and the raw replies from `obd/raw` (`raw_replies`), only during a session (in the app `trigger_topic=None`); it writes in batches through its own thread, an unchanged value at most once per `HEARTBEAT_SECS`, and pauses the values when out of space (sessions and laps are still kept). `RawSampleRecorder` (`RAW_SAMPLE_LOG`) writes every sample of a session to `obd_logs/sesja_<date>_<kind>.csv`. `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) dumps every `CSV_LOG_PERIOD` s all the current channels from `StateStore` to `obd_logs/obd_full_log.csv`, independently of sessions.
+`backend/recording/` (one paragraph): `DriveStore` writes to SQLite the sessions (`drives`) and the laps from `event/lap_completed` (`laps`), and with `DRIVE_STORE_ENABLED` (`values=True`) also the values from `sensor/` (`samples`, `channels`) and the raw replies from `obd/raw` (`raw_replies`), only during a session (in the app `trigger_topic=None`); it writes in batches through its own thread, an unchanged value at most once per `HEARTBEAT_SECS`, and pauses the values when out of space (sessions and laps are still kept).
 
 ## Sensor alarms
 
@@ -531,7 +530,6 @@ For a track with a centre line the position is the projection of the car onto th
 | `state/sensor_profiles.json` | a file with thresholds in the old format; if it lies in the directory, `migrate_sensor_profiles` moves the thresholds from it once into the `mx5_nc` entry in `car_limits.json` and renames it to `.migrated` | no |
 | `tracks/track_profiles.db` | tracks (SQLite) | no (`*.db`) |
 | `obd_logs/drives.db` | sessions and laps (`DriveStore`); with `DRIVE_STORE_ENABLED` also every value | no (`*.db`) |
-| `obd_logs/obd_full_log.csv`, `obd_logs/sesja_*.csv` | the recordings of `LocalCsvLoggerService` and `RawSampleRecorder`, only when enabled | no (`obd_logs/*`) |
 | `obd_logs/drive_<id>_laps.csv`, `obd_logs/drive_<id>_wide.csv` | a session's CSV files: Sesje › "Dodaj pliki CSV" (`CsvSessionExporter`) or `tools/drive_export.py`, which also writes `_long` and `_raw` | no (`obd_logs/*`) |
 | `cars/*.json` | car profiles | yes |
 | `app.log`, `app.log.1`, `app.log.2` | the app log, written and rotated by `start-dashboard.sh` | no (`*.log`, `app.log.*`) |

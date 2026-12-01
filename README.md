@@ -56,8 +56,6 @@ the value `1`. A variable replaces the default from `config.py` until the app is
 |---|---|---|
 | `DRIVE_STORE_ENABLED` | `0` | `1`: also every sensor value and raw car reply of a drive or race, into the same file; then Sesje › "Dodaj pliki CSV" has sensor data to write |
 | `DRIVE_DB_PATH` | `obd_logs/drives.db` | the database of sessions and laps; the CSV files from Sesje go next to it |
-| `CSV_LOG_ENABLED` | `0` | `1`: every 5 s one row of all channels to `obd_logs/obd_full_log.csv` |
-| `RAW_SAMPLE_LOG` | `0` | `1`: every sample of a drive or race to `obd_logs/sesja_<date>_<kind>.csv` (about 35 MB an hour) |
 
 **Simulator** (`CAR_PROFILE=symulator`)
 

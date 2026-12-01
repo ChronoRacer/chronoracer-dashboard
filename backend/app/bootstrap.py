@@ -152,33 +152,12 @@ def run(argv):
     registry = ChannelRegistry(car, sources.available, sources.owner)
     sensor_alarms.update_profiles(registry.thresholds())
 
-    # Local CSV logger: dumps every live channel (StateStore) to disk every 5 s.
-    # Runs in-process so it shares the one OBD stream — no serial-port contention,
-    # works alongside the dashboard. See obd_logs/obd_full_log.csv.
-    csv_logger = None
-    if config.CSV_LOG_ENABLED:
-        from backend.recording.local_csv_logger import LocalCsvLoggerService
-        csv_logger = LocalCsvLoggerService(
-            state_store,
-            os.path.join(ROOT, "obd_logs", "obd_full_log.csv"),
-            period=config.CSV_LOG_PERIOD,
-        )
-        csv_logger.start()
-
-    # Session records — written only between entering a drive/race and leaving
-    # it (the modes start and end them through the SessionManager): the
-    # SQLite record of the session and its laps (make_drive_store) and, for
-    # test drives, every sensor sample in a CSV per session.
-    session_recorders = []
-    raw_recorder = None
-    if config.RAW_SAMPLE_LOG:
-        from backend.recording.raw_sample_recorder import RawSampleRecorder
-        raw_recorder = RawSampleRecorder(bus, os.path.join(root, "obd_logs"))
-        raw_recorder.start()
-        session_recorders.append(raw_recorder)
+    # The session record — written only between entering a drive/race and
+    # leaving it (the modes start and end it through the SessionManager): the
+    # SQLite record of the session and its laps (make_drive_store).
     drive_store = make_drive_store(bus, config, root, car_id, registry.catalog())
     drive_store.start()
-    session_recorders.append(drive_store)
+    session_recorders = [drive_store]
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()
@@ -286,7 +265,7 @@ def run(argv):
             ("connectivity", connectivity),
             ("inputs", type("Inputs", (), {"stop": lambda self: [i.stop() for i in inputs]})()),
             ("kafka", kafka_service), ("sources", sources),
-            ("csv_logger", csv_logger), ("drive_store", drive_store), ("raw_recorder", raw_recorder),
+            ("drive_store", drive_store),
         ):
             if svc is None:
                 continue
