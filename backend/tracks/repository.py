@@ -22,7 +22,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from dataclasses import replace
-from typing import Callable, Iterator, Optional, TypeVar
+from typing import Callable, Collection, Iterator, Optional, TypeVar
 
 from backend.tracks.format import ElectraTrackJson
 from backend.tracks.geo import LocalProjection, gate_across, simplify_latlon
@@ -120,9 +120,9 @@ class SqliteTrackRepository:
         with self._connect() as conn:
             return self._unique_name(conn, base, exclude_id)
 
-    def unique_id(self, base: str) -> str:
+    def unique_id(self, base: str, reserved: Collection[str] = ()) -> str:
         with self._connect() as conn:
-            return self._unique_id(conn, base)
+            return self._unique_id(conn, base, reserved)
 
     # ── internals ────────────────────────────────────────────────────────
 
@@ -181,9 +181,9 @@ class SqliteTrackRepository:
                 return candidate
             n += 1
 
-    def _unique_id(self, conn: sqlite3.Connection, base: str) -> str:
+    def _unique_id(self, conn: sqlite3.Connection, base: str, reserved: Collection[str] = ()) -> str:
         slug = slugify(base)
-        taken = {track_id for (track_id,) in conn.execute("SELECT id FROM tracks")}
+        taken = {track_id for (track_id,) in conn.execute("SELECT id FROM tracks")} | set(reserved)
         if slug not in taken:
             return slug
         n = 2

@@ -78,7 +78,7 @@ def build_menu(*, bus, dash, alarms, driver_manager, registry, state_store,
     deps = AppDeps(
         car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alarms, operator_messages), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
-        recorder=recorder, session_repo=session_repo,
+        recorder=recorder, session_repo=session_repo, track_sessions=session_repo,
         session_exporter=CsvSessionExporter(drive_db, os.path.dirname(drive_db)),   # the files go next to the store
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
         profiles=DriverProfilesPort(dash, driver_manager),

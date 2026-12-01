@@ -281,12 +281,18 @@ longer covers ends, without waiting for the channel's next reading.
 Tory › list: columns Nazwa, Długość, Sektory, Źródło ("nagrany", "ze starej wersji", or "wgrany" for a track
 copied in from a file by an earlier version of the app). The first row is the
 action "+ Nagraj nowy tor" (record a new track). At the side the map and data of the selected track. OK on a track
-opens its screen: map, length, sectors, source, creation date and three actions:
+opens its screen: map, length, sectors, source, creation date, "Sesje" (how many races were driven on it,
+or "brak") and three actions:
 
-- "Zmień nazwę": a text field, name of at most 40 characters;
+- "Zmień nazwę": a text field, name of at most 40 characters. The track's sessions in Sesje get the new
+  name too;
 - "Ustaw linie od nowa" (set the lines again): the same line editor as when recording, on the saved centre line of the track (name,
-  identifier and origin stay). The action is disabled when the track has no centre line;
-- "Usuń tor": the question "Usunąć tor?", the track disappears from the car.
+  identifier and origin stay). The action is disabled when the track has no centre line, and while the track
+  has sessions: their sector times were measured with these lines. Once its sessions are deleted in Sesje,
+  it is enabled again;
+- "Usuń tor": the question "Usunąć tor?", the track disappears from the car. When it has sessions, the
+  question is "Na pewno usunąć tor?" and says how many, and that they stay in Sesje with the track's name. A new track never takes the
+  identifier of a deleted track whose sessions are still there.
 
 ### Recording a new track
 

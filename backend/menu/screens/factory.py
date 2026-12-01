@@ -34,7 +34,7 @@ from backend.tracks.recorder import build_track
 if TYPE_CHECKING:
     from backend.app.restart import AppRestarter
     from backend.cars.contracts import CarDirectory, CarSelectionStore
-    from backend.sessions.contracts import SessionExporter, SessionRepository
+    from backend.sessions.contracts import SessionExporter, SessionRepository, TrackSessions
     from backend.sessions.model import SessionSummary
 
 
@@ -52,6 +52,7 @@ class AppDeps:
     recorder: Optional[TraceRecorder] = None           # fed by the GPS feed; records only when started
     session_repo: Optional[SessionRepository] = None
     session_exporter: Optional[SessionExporter] = None  # None: Sesje offers no CSV files
+    track_sessions: Optional[TrackSessions] = None     # None: no track has sessions
     cars: Optional[CarDirectory] = None
     car_selection: Optional[CarSelectionStore] = None
     car_pinned: bool = False                           # CAR_PROFILE in the environment decides the car
@@ -92,10 +93,10 @@ class AppScreens:
 
     # ── tracks ───────────────────────────────────────────────────────────────
     def tracks(self) -> Screen:
-        return TrackListScreen(self.d.tracks, self.track_record, self.track_detail)
+        return TrackListScreen(self.d.tracks, self.track_record, self.track_detail, self.d.track_sessions)
 
     def track_detail(self, track_id: str) -> Screen:
-        return TrackDetailScreen(self.d.tracks, track_id, self.track_regate)
+        return TrackDetailScreen(self.d.tracks, track_id, self.track_regate, self.d.track_sessions)
 
     def track_record(self) -> Screen:
         return TrackRecordScreen(self.d.recorder, self.d.status, self.new_track_editor)
@@ -123,7 +124,9 @@ class AppScreens:
                 if repo.unique_name(name) != name:
                     return "Tor o tej nazwie już istnieje"
                 try:
-                    repo.save(build_track(trace, start_s, offsets, gate, name, repo.unique_id(slugify(name))))
+                    reserved = self.d.track_sessions.track_ids() if self.d.track_sessions is not None else ()
+                    repo.save(build_track(trace, start_s, offsets, gate, name,
+                                          repo.unique_id(slugify(name), reserved)))
                 except TrackError as e:
                     return str(e)
                 return None

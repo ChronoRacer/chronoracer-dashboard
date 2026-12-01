@@ -44,6 +44,27 @@ class Status:
         return {"car": "Toyota", "gpsFix": True, "gpsSats": 12, "obd": True, "alarm": ""}
 
 
+class TrackSessions:
+    """TrackSessions fake: how many sessions each track id has, and renames."""
+
+    def __init__(self, counts=None):
+        self.counts = dict(counts or {})
+        self.renamed = []
+        self.error = None
+
+    def count_on_track(self, track_id):
+        return self.counts.get(track_id, 0)
+
+    def track_ids(self):
+        return {tid for tid, n in self.counts.items() if n}
+
+    def rename_track(self, track_id, name):
+        if self.error is not None:
+            raise self.error
+        self.renamed.append((track_id, name))
+        return self.counts.get(track_id, 0)
+
+
 def _track(name="Tor Poznań", tid="tor-poznan", source="recorded"):
     a, b = geo.gate_across((0.0, 0.0), (1.0, 0.0), 30.0)
     return Track(tid, name, Gate(PROJ.to_latlon(a), PROJ.to_latlon(b)),
@@ -55,11 +76,12 @@ def app(tmp_path):
     repo = SqliteTrackRepository(str(tmp_path / "tracks.db"))
     recorder = TrackRecorder()
     deps = AppDeps("corolla_hev", "Toyota", None, Status(), None, repo, None, None, None,
-                   recorder=recorder, gate_length_m=30.0,
+                   recorder=recorder, gate_length_m=30.0, track_sessions=TrackSessions(),
                    clock=lambda: 1791380700.0)
     screens = AppScreens(deps)
     nav = Navigator(screens.home())
     nav.push(screens.tracks())
+    nav.track_sessions = deps.track_sessions
     return nav, repo, recorder
 
 
@@ -243,3 +265,144 @@ def test_a_very_dense_line_is_thinned_for_the_map_keeping_its_ends():
     assert 3 <= len(out) <= maps.MAX_POINTS and out[0] == pts[0] and out[-1] == pts[-1]
     assert max(math.hypot(x, y) for x, y in out) == pytest.approx(600.0, abs=1.0)
 
+
+def _open_track(nav, track_id):
+    nav.top.refresh()
+    nav.top.select_key(track_id)
+    nav.handle("OK")
+
+
+def _actions(nav):
+    return [(a["label"], a["enabled"]) for a in _base(nav)["actions"]]
+
+
+def test_a_track_says_how_many_sessions_were_raced_on_it(app):
+    nav, repo, _ = app
+    nav.track_sessions.counts["tor-poznan"] = 2
+    repo.save(_track())
+    repo.save(_track("Kartodrom", "kartodrom"))
+    nav.top.refresh()
+    nav.top.select_key("tor-poznan")
+    assert _base(nav)["detail"]["lines"][-1] == {"label": "Sesje", "value": "2"}
+    nav.handle("OK")
+    assert _base(nav)["info"][-1] == {"label": "Sesje", "value": "2"}
+    nav.handle("Cancel")
+    nav.top.select_key("kartodrom")
+    assert _base(nav)["detail"]["lines"][-1] == {"label": "Sesje", "value": "brak"}
+
+
+def test_lines_cannot_be_placed_again_on_a_track_with_sessions(app):
+    """Its sessions' sector times were measured with these gates."""
+    nav, repo, _ = app
+    nav.track_sessions.counts["tor-poznan"] = 1
+    repo.save(_track())
+    _open_track(nav, "tor-poznan")
+    assert _actions(nav) == [("Zmień nazwę", True), ("Ustaw linie od nowa", False), ("Usuń tor", True)]
+    nav.handle("Down")
+    nav.handle("OK")
+    assert _base(nav)["kind"] == "track_detail"
+    nav.track_sessions.counts["tor-poznan"] = 0               # its last session deleted in Sesje
+    nav.handle("Cancel")
+    _open_track(nav, "tor-poznan")
+    assert _actions(nav)[1] == ("Ustaw linie od nowa", True)
+
+
+def test_deleting_a_track_with_sessions_says_they_stay(app):
+    nav, repo, _ = app
+    nav.track_sessions.counts["tor-poznan"] = 2
+    repo.save(_track())
+    _open_track(nav, "tor-poznan")
+    nav.handle("Up")                                         # Usuń tor
+    nav.handle("OK")
+    over = nav.snapshot()["overlay"]
+    assert over["title"] == "Na pewno usunąć tor?"
+    assert over["message"] == ("Na torze „Tor Poznań” są 2 sesje. Zostaną w Sesjach z jego nazwą, "
+                               "ale toru nie będzie już można wybrać do wyścigu.")
+    nav.handle("OK")                                         # "Nie" is preselected
+    assert repo.get("tor-poznan") is not None
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")
+    assert repo.get("tor-poznan") is None
+
+
+@pytest.mark.parametrize("count, words", [
+    (1, "Na torze „Tor Poznań” jest 1 sesja. Zostanie w Sesjach"),
+    (5, "Na torze „Tor Poznań” jest 5 sesji. Zostaną w Sesjach"),
+    (12, "Na torze „Tor Poznań” jest 12 sesji. Zostaną w Sesjach"),
+    (22, "Na torze „Tor Poznań” są 22 sesje. Zostaną w Sesjach")])
+def test_the_question_counts_the_sessions_in_polish(app, count, words):
+    nav, repo, _ = app
+    nav.track_sessions.counts["tor-poznan"] = count
+    repo.save(_track())
+    _open_track(nav, "tor-poznan")
+    nav.handle("Up")
+    nav.handle("OK")
+    assert nav.snapshot()["overlay"]["message"].startswith(words)
+
+
+def test_deleting_a_track_without_sessions_asks_the_plain_question(app):
+    nav, repo, _ = app
+    repo.save(_track())
+    _open_track(nav, "tor-poznan")
+    nav.handle("Up")
+    nav.handle("OK")
+    over = nav.snapshot()["overlay"]
+    assert (over["title"], over["message"]) == ("Usunąć tor?", "„Tor Poznań” zostanie usunięty z auta.")
+
+
+def _rename(nav, old, new):
+    nav.handle("OK")                                         # Zmień nazwę
+    for _ in range(len(old)):
+        nav.handle("text:backspace")
+    for ch in new:
+        nav.handle("text:space" if ch == " " else f"text:{ch}")
+    nav.handle("OK")
+
+
+def test_renaming_a_track_renames_it_in_its_sessions(app):
+    nav, repo, _ = app
+    nav.track_sessions.counts["tor-poznan"] = 2
+    repo.save(_track())
+    _open_track(nav, "tor-poznan")
+    _rename(nav, "Tor Poznań", "Poznan")
+    assert repo.get("tor-poznan").name == "Poznan"
+    assert nav.track_sessions.renamed == [("tor-poznan", "Poznan")]
+    assert nav.snapshot()["toast"] == {"text": "Zmieniono nazwę: Poznan", "level": "ok"}
+
+
+def test_a_name_refused_for_the_track_renames_no_session(app):
+    nav, repo, _ = app
+    repo.save(_track())
+    repo.save(_track("Kartodrom", "kartodrom"))
+    _open_track(nav, "tor-poznan")
+    _rename(nav, "Tor Poznań", "kartodrom")
+    assert _base(nav)["kind"] == "text" and nav.track_sessions.renamed == []
+
+
+def test_sessions_that_cannot_be_renamed_are_reported(app):
+    nav, repo, _ = app
+    nav.track_sessions.error = OSError(30, "Read-only file system")
+    repo.save(_track())
+    _open_track(nav, "tor-poznan")
+    _rename(nav, "Tor Poznań", "Poznan")
+    assert repo.get("tor-poznan").name == "Poznan" and _base(nav)["kind"] == "track_detail"
+    assert nav.snapshot()["toast"] == {"text": "Zmieniono nazwę toru, ale nie w jego sesjach", "level": "error"}
+
+
+def test_a_new_track_never_takes_the_id_of_a_deleted_track_with_sessions(app):
+    nav, repo, recorder = app
+    nav.track_sessions.counts["owal"] = 2                    # sessions of a deleted "Owal"
+    nav.handle("OK")                                         # + Nagraj nowy tor
+    nav.handle("OK")
+    _drive(recorder, oval())
+    nav.handle("OK")
+    nav.handle("OK")                                         # start/finish
+    nav.handle("Menu")                                       # done, no sector gates
+    for _ in range(len("Tor 07.10")):
+        nav.handle("text:backspace")
+    for ch in "Owal":
+        nav.handle(f"text:{ch}")
+    nav.handle("OK")
+    [info] = repo.list()
+    assert (info.id, info.name) == ("owal-2", "Owal")

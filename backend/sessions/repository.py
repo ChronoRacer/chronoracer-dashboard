@@ -9,7 +9,10 @@ writing on its own thread, and always see the latest committed state. Files
 from before sessions existed (no kind/track columns, no laps table) read as
 drives without laps; a missing or unreadable file is an empty list.
 
-delete() is the one write: the driver deletes a session for good from Sesje.
+Two calls write. delete(): the driver deletes a session for good from
+Sesje. rename_track(): a track renamed in Tory gives its sessions the new
+name. count_on_track() and track_ids() serve the track screens: a session
+points to its track by the track's id.
 """
 from __future__ import annotations      # `list` is a method name here: annotations stay unevaluated
 
@@ -82,6 +85,36 @@ class SqliteSessionRepository:
                 con.close()
         except sqlite3.Error as e:
             raise OSError(f"cannot delete session {session_id} from {self._path}: {e}") from e
+
+    def count_on_track(self, track_id: str) -> int:
+        def query(con: sqlite3.Connection) -> int:
+            if "track_id" not in _columns(con, "drives"):
+                return 0
+            return con.execute("SELECT COUNT(*) FROM drives WHERE track_id=?", (track_id,)).fetchone()[0]
+        return self._read(query) or 0
+
+    def track_ids(self) -> set[str]:
+        def query(con: sqlite3.Connection) -> set[str]:
+            if "track_id" not in _columns(con, "drives"):
+                return set()
+            return {tid for (tid,) in con.execute("SELECT DISTINCT track_id FROM drives WHERE track_id IS NOT NULL")}
+        return self._read(query) or set()
+
+    def rename_track(self, track_id: str, name: str) -> int:
+        if not os.path.isfile(self._path):
+            return 0
+        try:
+            con = sqlite3.connect(self._path, timeout=5.0)
+            try:
+                cols = _columns(con, "drives")
+                if "track_id" not in cols or "track_name" not in cols:
+                    return 0
+                with con:
+                    return con.execute("UPDATE drives SET track_name=? WHERE track_id=?", (name, track_id)).rowcount
+            finally:
+                con.close()
+        except sqlite3.Error as e:
+            raise OSError(f"cannot rename track {track_id} in {self._path}: {e}") from e
 
     def _read(self, query):
         if not os.path.isfile(self._path):

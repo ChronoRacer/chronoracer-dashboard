@@ -194,6 +194,50 @@ def test_a_file_that_cannot_be_written_is_an_oserror(tmp_path):
         os.chmod(path, 0o644)
 
 
+def _on_tracks(tmp_path):
+    path = str(tmp_path / "drives.db")
+    con = connect(path)
+    for sid, track_id, name in ((1, "owal", "Owal"), (2, "owal", "Owal"), (3, "kolo", "Koło"), (4, None, None)):
+        con.execute("INSERT INTO drives(id, car, started_at, ended_at, kind, track_id, track_name) "
+                    "VALUES (?, 'symulator', ?, ?, ?, ?, ?)",
+                    (sid, sid * 100.0, sid * 100.0 + 50, "race" if track_id else "drive", track_id, name))
+    con.commit()
+    con.close()
+    return path
+
+
+def test_sessions_on_a_track_are_counted_by_its_id(tmp_path):
+    repo = SqliteSessionRepository(_on_tracks(tmp_path))
+    assert (repo.count_on_track("owal"), repo.count_on_track("kolo"), repo.count_on_track("nie-ma")) == (2, 1, 0)
+    assert repo.track_ids() == {"owal", "kolo"}
+
+
+def test_renaming_a_track_renames_it_in_its_sessions_only(tmp_path):
+    repo = SqliteSessionRepository(_on_tracks(tmp_path))
+    assert repo.rename_track("owal", "Owal długi") == 2
+    assert [(s.id, s.track_name) for s in repo.list()] == [(4, None), (3, "Koło"), (2, "Owal długi"),
+                                                            (1, "Owal długi")]
+    assert repo.rename_track("nie-ma", "X") == 0
+
+
+def test_sessions_on_tracks_without_a_file_or_a_column(tmp_path):
+    missing = SqliteSessionRepository(str(tmp_path / "nie-ma.db"))
+    assert (missing.count_on_track("owal"), missing.track_ids(), missing.rename_track("owal", "X")) == (0, set(), 0)
+    assert not (tmp_path / "nie-ma.db").exists()
+    old = SqliteSessionRepository(_db(tmp_path / "old.db", OLD_DDL, drives=[(1, "mx5", 100.0, 200.0)]))
+    assert (old.count_on_track("owal"), old.track_ids(), old.rename_track("owal", "X")) == (0, set(), 0)
+
+
+def test_renaming_in_a_file_that_cannot_be_written_is_an_oserror(tmp_path):
+    path = _on_tracks(tmp_path)
+    os.chmod(path, 0o444)
+    try:
+        with pytest.raises(OSError):
+            SqliteSessionRepository(path).rename_track("owal", "X")
+    finally:
+        os.chmod(path, 0o644)
+
+
 def test_reads_a_database_the_writer_keeps_open_in_wal_mode(tmp_path):
     path = _db(tmp_path / "d.db", NEW_DDL, drives=[(1, "x", 0.0, 1.0, "race", "t", "T")])
     writer = sqlite3.connect(path)

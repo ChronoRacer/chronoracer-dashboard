@@ -431,8 +431,8 @@ erDiagram
 - One row in `drives` is one session. Everything else in that file hangs on it by `drive_id`.
 - `laps` is filled in a race. `samples`, `raw_replies` and `channels` are filled only with `DRIVE_STORE_ENABLED=1`.
 - `samples` is the big one: one row per reading, so `rpm` alone adds several rows a second.
-- A session remembers its track by id and by name, but the track lives in the other file, so nothing ties them together (the dashed line). Deleting a track leaves its old sessions as they are.
-- The links are not enforced by SQLite. Deleting a session (Sesje › Usuń sesję) removes its rows from all four tables at once.
+- A session remembers its track by id and by name. The track lives in the other file, so SQLite does not enforce the link (the dashed line); the app keeps it: renaming a track renames its sessions, a track with sessions keeps its lines, and a new track never takes the id of a deleted track that still has sessions. Deleting a track leaves its sessions, with its last name.
+- The other links are not enforced by SQLite either. Deleting a session (Sesje › Usuń sesję) removes its rows from all four tables at once.
 
 The tracks file also has a small `meta` table (key, value) for the app's own notes, and may still hold the old `track_profiles` table from before the current track format.
 

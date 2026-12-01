@@ -179,6 +179,13 @@ def test_unique_name_and_id(repo):
     assert repo.unique_id("tor-poznan") == "tor-poznan-3"
 
 
+def test_a_new_id_skips_the_reserved_ones(repo):
+    """Ids sessions still point to, from tracks deleted since."""
+    assert repo.unique_id("Owal testowy", reserved={"owal-testowy"}) == "owal-testowy-2"
+    assert repo.unique_id("Owal testowy", reserved={"owal-testowy", "owal-testowy-2"}) == "owal-testowy-3"
+    assert repo.unique_id("Koło", reserved={"owal-testowy"}) == "kolo"
+
+
 def test_rename(repo, clock):
     repo.save(_track("Tor", "a"))
     repo.save(_track("Inny", "b"))

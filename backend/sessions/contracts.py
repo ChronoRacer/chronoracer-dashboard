@@ -9,6 +9,8 @@ to import them.
                      two; SessionManager starts and ends them together
   SessionRepository  the saved sessions as the Sessions screen reads them,
                      and deleting one (SqliteSessionRepository)
+  TrackSessions      the sessions raced on a track, as the track screens
+                     need them (SqliteSessionRepository too)
   SessionExporter    writes a saved session to files someone can take off
                      the car, and deletes them again
                      (backend/recording/export.py CsvSessionExporter)
@@ -52,3 +54,17 @@ class SessionExporter(Protocol):
         """Delete the session's files and return their paths; the session
         itself stays. OSError when a file can't be deleted."""
 
+
+class TrackSessions(Protocol):
+    """A session points to its track by the track's id and keeps its name."""
+
+    def count_on_track(self, track_id: str) -> int:
+        """How many sessions were raced on this track."""
+
+    def track_ids(self) -> set[str]:
+        """Every track id a session points to, the deleted tracks' too: a
+        new track must not take one of them."""
+
+    def rename_track(self, track_id: str, name: str) -> int:
+        """Give the track's sessions its new name; how many there were.
+        OSError when they can't be changed."""

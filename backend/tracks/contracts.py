@@ -7,7 +7,7 @@ GPS-fed recorder) so nothing above has to import them.
   TraceRecorder    records the line a car drives (TrackRecorder)
 """
 from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
-from typing import Optional, Protocol
+from typing import Collection, Optional, Protocol
 
 from backend.tracks.model import RecordedTrace, Track, TrackInfo
 from backend.tracks.geo import LatLon
@@ -33,8 +33,9 @@ class TrackRepository(Protocol):
     def unique_name(self, base: str, exclude_id: Optional[str] = None) -> str:
         """`base`, or "base 2", "base 3"… — the first one no other track has."""
 
-    def unique_id(self, base: str) -> str:
-        """slugify(base), or "slug-2", "slug-3"… — the first id not in use."""
+    def unique_id(self, base: str, reserved: Collection[str] = ()) -> str:
+        """slugify(base), or "slug-2", "slug-3"… — the first id no track has
+        and not in `reserved` (ids sessions still point to)."""
 
 
 class TraceRecorder(Protocol):
