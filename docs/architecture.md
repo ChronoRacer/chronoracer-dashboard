@@ -1,41 +1,99 @@
 # Architecture
 
-How the app works inside: where the data comes from, who reads it, how a key press reaches the screen and where everything lives on disk. Operation from the driver's point of view is in [usage.md](usage.md), data sources and channels in [car-data.md](car-data.md), sending to Chronoracer in [chronoracer.md](chronoracer.md), settings in [configuration.md](configuration.md).
+How the app works inside: where the data comes from, who reads it, how a key press reaches the screen and where everything lives on disk. For the short version in pictures, start with [how-it-works.md](how-it-works.md). Operation from the driver's point of view is in [usage.md](usage.md), data sources and channels in [car-data.md](car-data.md), sending to Chronoracer in [chronoracer.md](chronoracer.md), settings in [configuration.md](configuration.md).
 
 The app is Python 3.12 + PySide6 (Qt Quick). The logic lives in `backend/` as plain Python, and the QML in `frontend/` only draws what it gets from Python.
 
 ## Data flow
 
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Helvetica, Arial","fontSize":"15px","primaryColor":"#f1f5f9","primaryTextColor":"#0f172a","primaryBorderColor":"#94a3b8","lineColor":"#64748b","clusterBkg":"#f8fafc","clusterBorder":"#cbd5e1","titleColor":"#334155","edgeLabelBackground":"#ffffff"}}}%%
+flowchart TB
+    subgraph SRC["Data sources · one thread each"]
+        TP["ToyotaPollService<br/>sensor/…<br/>obd/raw<br/>event/obd_status"]
+        RB["RaceBoxService<br/>sensor/gps_…<br/>event/gps_fix<br/>event/gps_sample"]
+        TPMS["TPMSService<br/>sensor/tire_pressure_…<br/>sensor/tpms_…"]
+        SIM["SimService<br/>sensor/…<br/>event/obd_status<br/>event/gps_fix<br/>event/gps_sample"]
+    end
+
+    BUS{{"TelemetryBus<br/>publish() calls subscribers<br/>in the publisher's thread"}}
+
+    SS["StateStore"]
+    AL["SensorAlarms"]
+    KAF["KafkaTelemetryService"]
+    REC["DriveStore<br/>RawSampleRecorder"]
+    GF["GpsFeed"]
+    RD["DashViewModel<br/>AppStatus<br/>LocalCsvLoggerService"]
+    KP["kafka-producer thread"]
+    WT["write threads"]
+    TR["TrackRecorder"]
+    LT["GateLapTimer"]
+    SINK["BusTimingSink<br/>event/timing_reset<br/>event/lap_started<br/>event/sector_crossed<br/>event/lap_completed<br/>sensor/gps_lap_distance<br/>sensor/gps_track_progress<br/>sensor/gps_delta_best"]
+
+    TP & RB & TPMS & SIM --> BUS
+    BUS -- "sensor/" --> SS & AL & KAF
+    BUS -- "sensor/ · obd/raw<br/>event/lap_completed" --> REC
+    BUS -- "event/gps_sample" --> GF
+    SS -- "read by" --> RD
+    KAF -- "queue" --> KP
+    REC -- "queues" --> WT
+    GF --> TR
+    GF -- "in a race" --> LT
+    LT --> SINK
+    SINK --> BUS
+
+    classDef src fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a
+    classDef bus fill:#fde68a,stroke:#d97706,color:#78350f,stroke-width:2px
+    classDef read fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class TP,RB,TPMS,SIM src
+    class BUS bus
+    class SS,AL,KAF,REC,GF,RD,KP,WT,TR,LT,SINK read
 ```
- source threads                       TelemetryBus  (backend/data_bus/telemetry_bus.py)
- ┌───────────────────┐                ┌──────────────────────────────────────────────┐
- │ ToyotaPoll        │  sensor/<k>    │ publish(topic, data): synchronously, in the   │
- │ RaceBoxService    │ ─────────────► │ publisher's thread, to matching subscribers   │
- │ TPMSService       │  event/<type>  │ subscribe(topic, cb)  — exact topic           │
- │ SimService        │  obd/raw       │ subscribe_prefix(pfx, cb) — by prefix         │
- └───────────────────┘                └───┬───────┬───────┬────────┬───────┬─────────┘
-   (RaceBox thread also publishes         │       │       │        │       │
-    event/gps_sample)                     ▼       ▼       ▼        ▼       ▼
-                                  StateStore  SensorAlarms  KafkaTelemetry  DriveStore  GpsFeed
-                                  sensor/*    sensor/*      Service         RawSample   event/gps_sample
-                                  event/*     (alarms)      sensor/*        Recorder        │
-                                      │                     (queue →        (queues →       ├─► TrackRecorder
-                       polling        │                      producer)      write threads)  └─► GateLapTimer
-                       every 42 ms    │                                                          │ (race only)
-                                      ▼                                                          ▼
-                              DashViewModel                                                BusTimingSink
-                              AppStatus (timestamps)                                             │
-                              LocalCsvLoggerService                      event/lap_*, event/sector_crossed,
-                                                                         event/timing_reset, sensor/gps_lap_*,
- GUI (Qt thread)                                                         sensor/gps_delta_best
- ┌─────────────────────────────────────────────┐                                                │
- │ DashViewModel  AlarmsViewModel(SensorAlarms)│ ◄── TimingViewModel, DriveStore ◄─────────────────┘
- │ GpsViewModel   TimingViewModel  MenuViewModel     │
- │ OperatorMessagesViewModel  Connectivity…    │ ◄── event/operator_command ◄── kafka-events thread
- └───────────────────┬─────────────────────────┘
-                     ▼  context properties
-                   QML (DashWindow.qml)
+
+The view models live on the GUI thread. This is what feeds each of them:
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Helvetica, Arial","fontSize":"15px","primaryColor":"#f1f5f9","primaryTextColor":"#0f172a","primaryBorderColor":"#94a3b8","lineColor":"#64748b","clusterBkg":"#f8fafc","clusterBorder":"#cbd5e1","titleColor":"#334155","edgeLabelBackground":"#ffffff"}}}%%
+flowchart LR
+    SS["StateStore"]
+    AL["SensorAlarms"]
+    BUS{{"TelemetryBus"}}
+    NAV["Navigator<br/>the menu's screens"]
+    NET["wifi-probe thread<br/>Kafka link state"]
+
+    subgraph GUI["GUI thread · the view models"]
+        direction TB
+        DVM["DashViewModel"]
+        AVM["AlarmsViewModel"]
+        GVM["GpsViewModel"]
+        TVM["TimingViewModel"]
+        OVM["OperatorMessagesViewModel"]
+        MVM["MenuViewModel"]
+        CVM["ConnectivityViewModel"]
+    end
+
+    QML["QML<br/>DashWindow.qml"]
+
+    SS -- "read every 42 ms" --> DVM
+    AL -- "read every 42 ms" --> AVM
+    BUS -- "sensor/gps_lat<br/>sensor/gps_longitude<br/>event/gps_fix" --> GVM
+    BUS -- "event/timing_reset<br/>event/lap_started<br/>event/sector_crossed<br/>event/lap_completed<br/>sensor/gps_delta_best" --> TVM
+    BUS -- "event/operator_command<br/>from the kafka-events thread" --> OVM
+    NAV --> MVM
+    NET --> CVM
+    DVM & AVM & GVM & TVM & OVM & MVM & CVM --> QML
+
+    classDef bus fill:#fde68a,stroke:#d97706,color:#78350f,stroke-width:2px
+    classDef read fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef ui fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+    classDef def fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    class BUS bus
+    class SS,AL read
+    class NAV,NET def
+    class DVM,AVM,GVM,TVM,OVM,MVM,CVM,QML ui
 ```
+
+The colours are those of [how-it-works.md](how-it-works.md): blue data sources, yellow the bus, green readers, purple the screen. That file also says how to view Mermaid diagrams outside GitHub.
 
 The bus is the only place through which the data sources talk to the rest of the app. A data source knows nothing about the readers, and a reader knows nothing about the data sources.
 
@@ -216,15 +274,28 @@ The two are not enabled together on one device, because every key would be count
 
 ### How an action reaches a screen
 
-```
- keyboard thread ───┐
- window filter (GUI)┴► emit ─► QMetaObject.invokeMethod(menu_vm, "input", Queued)
-                                 │ GUI thread
-                                 ▼
-                    MenuViewModel.input ─► Navigator.handle(action)
-                                         │ route(action, top.accepts_text)
-                                         ▼
-                                 Screen.handle(action) on top of the stack
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Helvetica, Arial","fontSize":"15px","primaryColor":"#f1f5f9","primaryTextColor":"#0f172a","primaryBorderColor":"#94a3b8","lineColor":"#64748b","clusterBkg":"#f8fafc","clusterBorder":"#cbd5e1","titleColor":"#334155","edgeLabelBackground":"#ffffff"}}}%%
+flowchart TB
+    KB["KeyboardInput<br/>one thread<br/>per keyboard"]
+    WIN["WindowKeyInput<br/>event filter,<br/>GUI thread"]
+    EMIT["emit(action)"]
+
+    subgraph GUI["GUI thread"]
+        VM["MenuViewModel.input(action)"]
+        NAV["Navigator.handle(action)"]
+        SCR["Screen.handle(action)<br/>the screen on top<br/>of the stack"]
+    end
+
+    KB & WIN --> EMIT
+    EMIT -- "QMetaObject.invokeMethod(<br/>menu_vm, #quot;input#quot;, Qt.QueuedConnection)" --> VM
+    VM --> NAV
+    NAV -- "route(action,<br/>top.accepts_text)" --> SCR
+
+    classDef def fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef ui fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+    class KB,WIN,EMIT def
+    class VM,NAV,SCR ui
 ```
 
 `route()`: actions other than `text:*` pass unchanged; `text:*` is given only to a screen with an active text field (`accepts_text`). Elsewhere `text:backspace` turns into `Cancel`, the digits `text:1`…`text:8` into `config:0`…`config:7`, and the other letters are rejected, so during driving no character switches anything.

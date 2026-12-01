@@ -30,6 +30,7 @@ opens the gauges.
 | document | what it contains |
 |---|---|
 | [`docs/usage.md`](docs/usage.md) | starting the app, keys, menu and screens, gauges, alarms, tracks, operator flags |
+| [`docs/how-it-works.md`](docs/how-it-works.md) | the short version in pictures: from the car to the gauge, the bus, channels, modes and sessions |
 | [`docs/architecture.md`](docs/architecture.md) | how the app works inside: data flow, packages, tracks, lap timing, tests and tools |
 | [`docs/car-data.md`](docs/car-data.md) | data sources, channels, car profiles and limits |
 | [`docs/chronoracer.md`](docs/chronoracer.md) | Kafka, operator flags, starting the race through Relay, Auth0 secret, checking the connection |
