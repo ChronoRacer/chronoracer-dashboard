@@ -63,26 +63,6 @@ Item {
         }
     }
 
-    Rectangle {
-        id: alarm
-        visible: (root.status.alarm || "") !== ""
-        anchors.top: statusRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.leftMargin: 18
-        anchors.rightMargin: 18
-        height: visible ? 34 : 0
-        radius: 4
-        color: Theme.redline
-        Text {
-            anchors.centerIn: parent
-            text: "Alarm: " + (root.status.alarm || "")
-            font.family: Theme.fontTextMedium
-            font.pixelSize: 18
-            color: Theme.bone
-        }
-    }
-
     // ── tiles ────────────────────────────────────────────────────────────
     Row {
         id: tiles
@@ -91,7 +71,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: 18
         anchors.topMargin: 12
-        height: parent.height - statusRow.height - alarm.height - 18 * 2 - 12
+        height: parent.height - statusRow.height - 18 * 2 - 12
         spacing: 12
         readonly property real tileW: (width - spacing * (root.items.length - 1)) / Math.max(1, root.items.length)
 

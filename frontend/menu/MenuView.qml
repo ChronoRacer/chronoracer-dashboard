@@ -18,6 +18,7 @@ Item {
     readonly property var overlay: state && state.overlay ? state.overlay : null
     readonly property string baseKind: base ? base.kind : ""
     readonly property bool overDash: baseKind === "mode" || baseKind === "layout_editor"
+    readonly property string homeAlarm: baseKind === "home" && base.status ? (base.status.alarm || "") : ""
 
     function pageFile(kind) {
         switch (kind) {
@@ -48,8 +49,27 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        visible: root.base !== null && !root.overDash
+        visible: root.base !== null && !root.overDash && root.homeAlarm === ""
         crumbs: root.state && root.state.crumbs ? root.state.crumbs : []
+    }
+
+    // On the main menu an active alarm takes the header's place, drawn like
+    // the alarm badges on the dash (DashView.qml, alarmBadgeStrip).
+    Rectangle {
+        anchors.fill: header
+        anchors.margins: 4
+        visible: root.homeAlarm !== ""
+        radius: height / 2
+        color: "#1a0505"
+        border.color: "#E74C3C"
+        border.width: 2
+        Text {
+            anchors.centerIn: parent
+            text: "⚠ Alarm: " + root.homeAlarm
+            color: "#E74C3C"
+            font.pixelSize: 20
+            font.bold: true
+        }
     }
 
     Loader {

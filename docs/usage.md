@@ -153,7 +153,9 @@ Above the tiles is a status line:
   delivered a reading in the last 5 s;
 - "GPS fix · N sat." (green) or "GPS bez fixa · N sat." (red). A fix counts only when
   the GPS source is currently delivering data;
-- when a sensor alarm is active, below it a red bar "Alarm: <name>: <value>" (the oldest of the active ones).
+- when a sensor alarm is active, a bar "⚠ Alarm: <name>: <value>" (the oldest of the active ones), red-bordered
+  like the alarm badges on the gauges, takes the
+  place of the header line with "Menu" and the time.
 
 ### Jazda and Wyścig (drive and race)
 
