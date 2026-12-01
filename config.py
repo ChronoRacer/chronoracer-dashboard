@@ -2,9 +2,53 @@
 Dashboard app configuration.
 Hardware-specific settings live here; most can be overridden through
 environment variables.
+
+Six of them are launch options the driver also changes in Ustawienia › Opcje
+aplikacji (backend/app/options.py): for those, an environment variable (.env,
+a launcher flag) wins over the value saved there, which wins over the default.
 """
 
+import json
 import os
+
+# ── Where files live ──────────────────────────────────────────────────────────
+# Shipped configuration people edit (in git): cars/. The app's state files
+# (driver profiles, limits, the launch options — backend/app/state_dir.py
+# STATE_FILES): STATE_DIR, device state, not in git. Relative paths are taken
+# from the repo root.
+STATE_DIR              = os.environ.get("STATE_DIR", "state")
+# The launch options saved by Ustawienia › Opcje aplikacji, in STATE_DIR.
+APP_OPTIONS_PATH       = os.environ.get("APP_OPTIONS_PATH", "app_options.json")
+
+
+def _saved_options() -> dict:
+    """The saved launch options, as text; {} when the file is missing or broken."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), STATE_DIR, APP_OPTIONS_PATH)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, str)} if isinstance(data, dict) else {}
+
+
+_SAVED_OPTIONS = _saved_options()
+
+
+def _option(name: str, default: str) -> str:
+    return os.environ.get(name, _SAVED_OPTIONS.get(name, default))
+
+
+def _number_option(name: str, default: str) -> float:
+    """A number from the environment must be one (a typo stops the start);
+    a saved one that isn't falls back to the default."""
+    if name in os.environ:
+        return float(os.environ[name])
+    try:
+        return float(_SAVED_OPTIONS.get(name, default))
+    except ValueError:
+        return float(default)
+
 
 # ── OBD-II (Vgate vLinker FS) ────────────────────────────────────────────────
 # Adapter path. Empty = use any vLinker found under /dev/serial/by-id (stable
@@ -18,8 +62,6 @@ CAR_PROFILE = os.environ.get("CAR_PROFILE", "corolla_hev")
 # Driver threshold changes on top of the car profile's limits
 # (device state, in STATE_DIR).
 CAR_LIMITS_PATH = os.environ.get("CAR_LIMITS_PATH", "car_limits.json")
-# Test drives: write EVERY sensor sample to obd_logs/sesja_<date_time>.csv (~35 MB/h).
-RAW_SAMPLE_LOG = os.environ.get("RAW_SAMPLE_LOG", "0") == "1"
 
 # ── TPMS (rtl_433) ───────────────────────────────────────────────────────────
 RTL433_ARGS = ["-F", "json", "-R", "161", "-f", "433920000"]
@@ -49,7 +91,7 @@ GPS_CROSSING_COOLDOWN  = 15.0   # seconds between re-triggers of same line
 # The car's GPS: RaceBox Mini's own u-blox GNSS over Bluetooth LE (25 Hz),
 # publishing the gps_* bus topics lap timing and the dash read — see
 # backend/data_sources/racebox_service.py. (The SIM7600 modem is used for 4G only.)
-RACEBOX_ENABLED        = os.environ.get("RACEBOX_ENABLED", "1") == "1"
+RACEBOX_ENABLED        = _option("RACEBOX_ENABLED", "1") == "1"
 # Empty string ⇒ RaceBoxService scans by RACEBOX_NAME_PREFIX instead.
 RACEBOX_ADDRESS        = os.environ.get("RACEBOX_ADDRESS", "C4:31:08:6A:C9:B8")
 RACEBOX_NAME_PREFIX    = "RaceBox"
@@ -68,27 +110,18 @@ TRACK_GATE_LENGTH_M    = 30.0
 # the environment still wins over it; device state, in STATE_DIR.
 CAR_SELECTION_PATH     = "car_selection.json"
 
-# ── Where files live ──────────────────────────────────────────────────────────
-# Shipped configuration people edit (in git): cars/. The app's state files
-# (driver profiles, limits — backend/app/state_dir.py STATE_FILES): STATE_DIR,
-# device state, not in git. Relative paths are taken from the repo root.
-STATE_DIR              = os.environ.get("STATE_DIR", "state")
 
 # ── Inputs, UI, local recording ───────────────────────────────────────────────
 # Driver controls to run (backend/inputs SOURCES), comma-separated: `keyboard`
 # is the car's USB keyboards (/dev/input, Linux only); `window` takes the keys
 # pressed in the app's own window, for a desk (INPUTS=window).
 INPUTS                 = os.environ.get("INPUTS", "keyboard").split(",")
-# Local recording is OFF by default (2026-10-28); each one is turned on with
-# NAME=1 in the environment or in .env (start-dashboard.sh sources it).
-# Trend log: one CSV row of every live channel every CSV_LOG_PERIOD seconds
-# (backend/recording/local_csv_logger.py → obd_logs/obd_full_log.csv).
-CSV_LOG_ENABLED        = os.environ.get("CSV_LOG_ENABLED", "0") == "1"
-CSV_LOG_PERIOD         = 5.0
-# Full-rate local record of every value + raw car reply, one row set per drive
-# (backend/recording/drive_store.py). Export with tools/drive_export.py. Off:
-# drives and races are not saved, the Sesje screen lists only what is there.
-DRIVE_STORE_ENABLED    = os.environ.get("DRIVE_STORE_ENABLED", "0") == "1"
+# Sessions (drives, races) and their laps are always saved to DRIVE_DB_PATH;
+# the Sesje screen reads them there. DRIVE_STORE_ENABLED=1 (environment or
+# .env) adds every value and raw car reply to the same file, with the session
+# they belong to (backend/recording/drive_store.py); off by default. Export
+# with Sesje › "Dodaj pliki CSV" or tools/drive_export.py.
+DRIVE_STORE_ENABLED    = _option("DRIVE_STORE_ENABLED", "0") == "1"
 DRIVE_DB_PATH          = os.environ.get("DRIVE_DB_PATH", "obd_logs/drives.db")
 # The car's name towards the outside (Kafka client id).
 CAR_KEY                = "car-95"
@@ -105,7 +138,7 @@ SIM_GPS_HZ             = int(os.environ.get("SIM_GPS_HZ", "25"))
 # Every sensor reading, Avro-encoded, to the race Kafka's public listener
 # (backend/kafka/kafka_service.py). Contract: chronoracer/docs/component-kafka.md.
 # OFF by default; KAFKA_ENABLED=1 turns it on.
-KAFKA_ENABLED          = os.environ.get("KAFKA_ENABLED", "0") == "1"
+KAFKA_ENABLED          = _option("KAFKA_ENABLED", "0") == "1"
 # Public Kafka host:port. The hostname and certificate are fixed across races;
 # only the IP behind the name changes (Relay `status` reports both once the
 # race is ready). For the local dev broker use localhost:9092 + plaintext.
@@ -145,7 +178,7 @@ OKTA_SECRET_NAME       = "chronoracer-okta-oauth"
 KAFKA_SECRET_RETRY_S   = 30.0
 # Seconds between flushes: every tick sends one SensorBatch per sensor that
 # had readings. The Avro window caps a batch at 2 s regardless.
-KAFKA_FLUSH_INTERVAL   = float(os.environ.get("KAFKA_FLUSH_INTERVAL", "0.5"))
+KAFKA_FLUSH_INTERVAL   = _number_option("KAFKA_FLUSH_INTERVAL", "0.5")
 
 # ── Starting the race from the car (Relay) ────────────────────────────────────
 # Ustawienia › Serwer wyścigu asks Relay to start the race on Chronoracer and
@@ -159,7 +192,7 @@ RELAY_URL              = os.environ.get("RELAY_URL", "https://relay.chronoracer.
 # and messages for the driver (backend/kafka/event_consumer.py; contract:
 # chronoracer/docs/component-kafka.md#driver-display-records). KAFKA_EVENTS_ENABLED=0
 # keeps the uplink and turns only these off.
-KAFKA_EVENTS_ENABLED   = os.environ.get("KAFKA_EVENTS_ENABLED", "1") == "1"
+KAFKA_EVENTS_ENABLED   = _option("KAFKA_EVENTS_ENABLED", "1") == "1"
 KAFKA_EVENT_TOPIC      = "event"                # platform.json kafka_event_topic
 # A timed message that reaches the car later than this is not shown.
-OPERATOR_MESSAGE_MAX_LATE_S = float(os.environ.get("OPERATOR_MESSAGE_MAX_LATE_S", "10"))
+OPERATOR_MESSAGE_MAX_LATE_S = _number_option("OPERATOR_MESSAGE_MAX_LATE_S", "10")

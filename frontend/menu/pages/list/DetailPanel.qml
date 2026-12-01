@@ -1,6 +1,6 @@
 import QtQuick 6.8
 import common 1.0
-import "../../common"
+import "../../components"
 
 // Side panel of a list page: a map of the selected track (when there is
 // one) and label/value lines about the selected row. The lines always fit:

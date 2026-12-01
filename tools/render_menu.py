@@ -60,9 +60,9 @@ def _render_window(args, state, width, height):
     os.chdir(tempfile.mkdtemp(prefix="render_shell_"))          # DriverManager & co. write cwd-relative files
 
     from backend.app.bootstrap import context_properties
-    from backend.viewmodels.alerts import AlertsViewModel
-    from backend.viewmodels.dash import DashViewModel
-    from backend.viewmodels.gps import GpsViewModel
+    from backend.dash.viewmodels.alarms import AlarmsViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.gps import GpsViewModel
     from backend.cars.profile import load_profile
     from backend.channels.registry import ChannelRegistry
     from backend.dash.driver_manager import DriverManager
@@ -75,12 +75,12 @@ def _render_window(args, state, width, height):
     store = StateStore(bus)
     car = load_profile("corolla_hev", root=str(REPO), limits_path="car_limits.json")
     registry = ChannelRegistry(car, poll_channels())
-    overlay, dm = SensorAlarms(bus, registry.thresholds()), DriverManager()
-    alerts = AlertsViewModel(overlay)
-    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
-                         consume_button=alerts.consume_button,
-                         recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning)
+    sensor_alarms, dm = SensorAlarms(bus, registry.thresholds()), DriverManager()
+    alarms = AlarmsViewModel(sensor_alarms)
+    dash = DashViewModel(bus, store, sensor_alarms, dm, registry=registry,
+                         consume_button=alarms.consume_button,
+                         can_recall_alarms=alarms.can_recall,
+                         recall_alarms=alarms.recall)
     gps = GpsViewModel(bus)
     for key, value in SAMPLE_VALUES.items():
         bus.publish(f"sensor/{key}", value)
@@ -118,7 +118,7 @@ def _render_window(args, state, width, height):
     engine.warnings.connect(lambda errs: warnings.extend(errs))
     menu, timing = FakeMenu(state), FakeTiming()
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu, timing=timing).items():
+    for name, obj in context_properties(dash=dash, alarms=alarms, gps=gps, menu=menu, timing=timing).items():
         ctx.setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
     if not engine.rootObjects():

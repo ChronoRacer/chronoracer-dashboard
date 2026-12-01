@@ -26,8 +26,6 @@ Rectangle {
     property int  litCount: 0      // F1 lights illuminated (0..5)
     property bool lightsOut: false
 
-    signal finished()
-
     // ── car geometry (viewBox 1200×480, ground at y=400, axles at x=300/880 y=322, tyre r=90)
     readonly property real carW: Math.min(720, width * 0.56)
     readonly property real carH: carW * 0.4
@@ -389,6 +387,6 @@ Rectangle {
         id: outro
         PauseAnimation { duration: 120 }
         NumberAnimation { target: splash; property: "opacity"; to: 0; duration: 380; easing.type: Easing.InCubic }
-        ScriptAction { script: { splash.visible = false; splash.finished() } }
+        ScriptAction { script: splash.visible = false }
     }
 }

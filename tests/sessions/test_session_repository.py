@@ -11,6 +11,7 @@ import sqlite3
 
 import pytest
 
+from backend.recording.drive_store import connect
 from backend.sessions.model import LapRecord, SessionSummary
 from backend.sessions.repository import SqliteSessionRepository
 
@@ -66,6 +67,22 @@ def test_sessions_newest_first_with_lap_count_and_best(tmp_path):
         SessionSummary(1, "drive", "corolla_hev", None, 1000.0, 1600.0, 0, None),
     ]
     assert sessions[0].duration_s is None and sessions[1].duration_s == 900.0
+
+
+def test_a_session_says_whether_its_values_were_recorded(tmp_path):
+    path = _db(tmp_path / "d.db", NEW_DDL, drives=[(1, "corolla_hev", 1000.0, 1600.0, "drive", None, None),
+                                                   (2, "corolla_hev", 2000.0, 2600.0, "drive", None, None)])
+    con = sqlite3.connect(path)
+    con.execute("INSERT INTO samples VALUES (2, 2001.0, 'rpm', 900.0)")
+    con.commit()
+    con.close()
+    assert [(s.id, s.has_values) for s in SqliteSessionRepository(path).list()] == [(2, True), (1, False)]
+
+
+def test_a_file_without_a_samples_table_has_no_values(tmp_path):
+    path = _db(tmp_path / "d.db", "CREATE TABLE drives (id INTEGER PRIMARY KEY, car TEXT NOT NULL, "
+                                  "started_at REAL NOT NULL, ended_at REAL);", drives=[(1, "mx5", 100.0, 200.0)])
+    assert [s.has_values for s in SqliteSessionRepository(path).list()] == [False]
 
 
 def test_limit_keeps_the_newest(tmp_path):
@@ -131,6 +148,92 @@ def test_reading_never_writes(tmp_path):
         before = open(path, "rb").read()
         assert len(SqliteSessionRepository(path).list()) == 1
         assert open(path, "rb").read() == before                # no migration from the read side
+    finally:
+        os.chmod(path, 0o644)
+
+
+def test_deleting_a_session_removes_everything_recorded_with_it(tmp_path):
+    path = str(tmp_path / "drives.db")
+    con = connect(path)
+    for sid in (1, 2):
+        con.execute("INSERT INTO drives(id, car, started_at, ended_at, kind) VALUES (?, 'corolla_hev', ?, ?, 'race')",
+                    (sid, sid * 1000.0, sid * 1000.0 + 600))
+        con.execute("INSERT INTO samples VALUES (?, ?, 'rpm', 900.0)", (sid, sid * 1000.0 + 1))
+        con.execute("INSERT INTO raw_replies VALUES (?, ?, '7E8', '010C', '41 0C')", (sid, sid * 1000.0 + 1))
+        con.execute(INSERT_LAP + "(?, 1, 60.0, '[]', 1, ?)", (sid, sid * 1000.0 + 61))
+    con.commit()
+    repo = SqliteSessionRepository(path)
+    assert repo.delete(1) is True
+    assert [s.id for s in repo.list()] == [2] and repo.laps(1) == []
+    for table in ("drives", "samples", "raw_replies", "laps"):
+        key = "id" if table == "drives" else "drive_id"
+        assert [r for (r,) in con.execute(f"SELECT {key} FROM {table}")] == [2], table
+    assert repo.delete(1) is False
+    con.close()
+
+
+def test_deleting_from_a_file_that_is_not_there_makes_none(tmp_path):
+    path = tmp_path / "drives.db"
+    assert SqliteSessionRepository(str(path)).delete(1) is False
+    assert not path.exists()
+
+
+def test_deleting_from_a_file_without_sessions_is_false(tmp_path):
+    path = _db(tmp_path / "d.db", "CREATE TABLE other (x INTEGER);")
+    assert SqliteSessionRepository(path).delete(1) is False
+
+
+def test_a_file_that_cannot_be_written_is_an_oserror(tmp_path):
+    path = _db(tmp_path / "d.db", NEW_DDL, drives=[(1, "x", 0.0, 1.0, "race", "t", "T")])
+    os.chmod(path, 0o444)
+    try:
+        with pytest.raises(OSError):
+            SqliteSessionRepository(path).delete(1)
+        assert len(SqliteSessionRepository(path).list()) == 1
+    finally:
+        os.chmod(path, 0o644)
+
+
+def _on_tracks(tmp_path):
+    path = str(tmp_path / "drives.db")
+    con = connect(path)
+    for sid, track_id, name in ((1, "owal", "Owal"), (2, "owal", "Owal"), (3, "kolo", "Koło"), (4, None, None)):
+        con.execute("INSERT INTO drives(id, car, started_at, ended_at, kind, track_id, track_name) "
+                    "VALUES (?, 'symulator', ?, ?, ?, ?, ?)",
+                    (sid, sid * 100.0, sid * 100.0 + 50, "race" if track_id else "drive", track_id, name))
+    con.commit()
+    con.close()
+    return path
+
+
+def test_sessions_on_a_track_are_counted_by_its_id(tmp_path):
+    repo = SqliteSessionRepository(_on_tracks(tmp_path))
+    assert (repo.count_on_track("owal"), repo.count_on_track("kolo"), repo.count_on_track("nie-ma")) == (2, 1, 0)
+    assert repo.track_ids() == {"owal", "kolo"}
+
+
+def test_renaming_a_track_renames_it_in_its_sessions_only(tmp_path):
+    repo = SqliteSessionRepository(_on_tracks(tmp_path))
+    assert repo.rename_track("owal", "Owal długi") == 2
+    assert [(s.id, s.track_name) for s in repo.list()] == [(4, None), (3, "Koło"), (2, "Owal długi"),
+                                                            (1, "Owal długi")]
+    assert repo.rename_track("nie-ma", "X") == 0
+
+
+def test_sessions_on_tracks_without_a_file_or_a_column(tmp_path):
+    missing = SqliteSessionRepository(str(tmp_path / "nie-ma.db"))
+    assert (missing.count_on_track("owal"), missing.track_ids(), missing.rename_track("owal", "X")) == (0, set(), 0)
+    assert not (tmp_path / "nie-ma.db").exists()
+    old = SqliteSessionRepository(_db(tmp_path / "old.db", OLD_DDL, drives=[(1, "mx5", 100.0, 200.0)]))
+    assert (old.count_on_track("owal"), old.track_ids(), old.rename_track("owal", "X")) == (0, set(), 0)
+
+
+def test_renaming_in_a_file_that_cannot_be_written_is_an_oserror(tmp_path):
+    path = _on_tracks(tmp_path)
+    os.chmod(path, 0o444)
+    try:
+        with pytest.raises(OSError):
+            SqliteSessionRepository(path).rename_track("owal", "X")
     finally:
         os.chmod(path, 0o644)
 

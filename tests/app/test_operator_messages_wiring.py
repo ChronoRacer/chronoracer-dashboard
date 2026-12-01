@@ -18,9 +18,9 @@ from backend.dash.sensor_alarms import SensorAlarms
 from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
-from backend.viewmodels.alerts import AlertsViewModel
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.operator_messages import OperatorMessagesViewModel
+from backend.dash.viewmodels.alarms import AlarmsViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
@@ -30,16 +30,16 @@ def app(qapp, tmp_repo):
     bus = TelemetryBus()
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = SensorAlarms(bus, registry.thresholds())
+    sensor_alarms = SensorAlarms(bus, registry.thresholds())
     store = StateStore(bus)
-    alerts = AlertsViewModel(overlay)
+    alarms = AlarmsViewModel(sensor_alarms)
     messages = OperatorMessagesViewModel(bus)
     messages.timer.stop()
-    dash = DashViewModel(bus, store, overlay, DriverManager(), registry=registry,
-                         consume_button=button_takers(alerts.consume_button, messages.consume_button),
-                         recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning)
-    return {"bus": bus, "dash": dash, "alerts": alerts, "messages": messages}
+    dash = DashViewModel(bus, store, sensor_alarms, DriverManager(), registry=registry,
+                         consume_button=button_takers(alarms.consume_button, messages.consume_button),
+                         can_recall_alarms=alarms.can_recall,
+                         recall_alarms=alarms.recall)
+    return {"bus": bus, "dash": dash, "alarms": alarms, "messages": messages}
 
 
 def yellow_flag(app):
@@ -48,7 +48,7 @@ def yellow_flag(app):
 
 
 def test_a_message_over_the_gauges_waits_for_the_drivers_ok(app):
-    port = DashboardDashPort(app["dash"], app["alerts"], app["messages"])
+    port = DashboardDashPort(app["dash"], app["alarms"], app["messages"])
     assert port.ack_pending() is False
     yellow_flag(app)
     assert port.ack_pending() is True
@@ -59,19 +59,19 @@ def test_a_message_over_the_gauges_waits_for_the_drivers_ok(app):
 
 
 def test_the_cars_own_alarm_takes_the_press_before_the_operators_message(app):
-    port = DashboardDashPort(app["dash"], app["alerts"], app["messages"])
+    port = DashboardDashPort(app["dash"], app["alarms"], app["messages"])
     yellow_flag(app)
     app["bus"].publish("sensor/coolant_temp", 118.0)         # Corolla alarm at 113 °C
-    app["alerts"].tick()
+    app["alarms"].tick()
     port.send("Cancel")
-    assert app["alerts"].isWarningActive is False
+    assert app["alarms"].hasWaitingAlarms is False
     assert app["messages"].fullscreen != {}             # still there: the press went to the alarm
     port.send("Cancel")
     assert app["messages"].fullscreen == {}
 
 
 def test_the_port_without_operator_messages_is_as_before(app):
-    port = DashboardDashPort(app["dash"], app["alerts"])
+    port = DashboardDashPort(app["dash"], app["alarms"])
     yellow_flag(app)
     assert port.ack_pending() is False
 
@@ -88,8 +88,8 @@ def test_button_takers_stop_at_the_first_that_takes_the_press():
 
 
 def test_qml_gets_the_view_model_as_operator_messages(app):
-    names = context_properties(dash=app["dash"], alerts=app["alerts"], gps=None, menu=None, timing=None,
+    names = context_properties(dash=app["dash"], alarms=app["alarms"], gps=None, menu=None, timing=None,
                                operator_messages=app["messages"])
     assert names["operatorMessages"] is app["messages"]
-    assert "operatorMessages" not in context_properties(dash=app["dash"], alerts=app["alerts"], gps=None,
+    assert "operatorMessages" not in context_properties(dash=app["dash"], alarms=app["alarms"], gps=None,
                                                         menu=None, timing=None)

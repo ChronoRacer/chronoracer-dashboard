@@ -2,10 +2,8 @@
 Track model: a timing loop described by gates, plus an optional centre line
 for the map, the position on track and the delta to the best lap.
 
-Value objects only (frozen dataclasses). The file format, the repository, the
-pendrive source and the lap recorder all produce and consume these same
-objects — a track imported from a pendrive and one recorded by driving are
-indistinguishable from here on
+Value objects only (frozen dataclasses). The file format, the repository and
+the track recorder all produce and consume these same objects
 (docs/architecture.md, "Tracks").
 """
 import re
@@ -19,10 +17,11 @@ MAX_SECTOR_GATES = MAX_SECTORS - 1     # 4 sector gates + the start/finish gate
 MIN_GATE_M = 3.0
 MAX_GATE_M = 200.0
 MAX_NAME_LEN = 40
+# Nothing makes an "imported" track any more; a car's store may still hold some.
 SOURCES = ("recorded", "imported", "migrated")
 # The most centre-line points a track keeps in the car: plenty for the map and
 # the delta (~3 m apart on a 4 km lap), cheap for the lap timer to search at
-# 25 Hz. A recording or an imported file with more is simplified to it.
+# 25 Hz. A recording with more is simplified to it.
 MAX_CENTERLINE_POINTS = 1500
 
 

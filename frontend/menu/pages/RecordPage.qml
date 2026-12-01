@@ -1,6 +1,6 @@
 import QtQuick 6.8
 import common 1.0
-import "../common"
+import "../components"
 
 // Recording a track by driving it: the trace growing on the map, GPS state,
 // distance and time. OK starts and stops; ESC abandons.

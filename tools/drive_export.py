@@ -7,15 +7,19 @@ drive_export.py — list recorded drives and export one to CSV.
     ./venv/bin/python tools/drive_export.py 7 --hz 20 --keys steering_angle,brake_pressure_raw
     ./venv/bin/python tools/drive_export.py 7 --long             # every sample as recorded
     ./venv/bin/python tools/drive_export.py 7 --raw              # raw car replies
+    ./venv/bin/python tools/drive_export.py 7 --laps             # the laps of a race
+    ./venv/bin/python tools/drive_export.py --delete-exports     # delete the exported files
     ./venv/bin/python tools/drive_export.py --prune-empty [--yes] # drives with no car data
 
 Wide = one column per channel on a fixed time grid, each cell holding the last
 value received at or before that instant (what the dash showed then) — the
 shape a spreadsheet chart wants. Long = ts,key,value exactly as recorded.
-Output defaults to obd_logs/drive_<id>_<kind>.csv.
+Output defaults to drive_<id>_<kind>.csv next to the database (obd_logs/):
+the files Sesje writes with "Dodaj pliki CSV" (backend/recording/export.py).
+--delete-exports removes those files, whoever wrote them, and nothing else:
+the database keeps the sessions.
 """
 import argparse
-import csv
 import datetime
 import pathlib
 import sqlite3
@@ -23,7 +27,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from backend.channels.definitions import rename  # noqa: E402
+from backend.recording.drive_store import delete_drives  # noqa: E402
+from backend.recording.export import (delete_exports, delete_session_exports, export_path, lap_rows,  # noqa: E402
+                                      long_rows, wide_rows, write_csv)
+from backend.sessions.repository import SqliteSessionRepository  # noqa: E402
 
 DEFAULT_DB = ROOT / "obd_logs" / "drives.db"
 
@@ -49,7 +56,7 @@ def empty_drives(con) -> list:
     GPS status — what a GPS logger reporting "no fix" left behind before drives
     followed the OBD link. Only those automatic drives: a session the driver
     started (a drive or race from the menu, `kind` set) is never pruned, even
-    with GPS data only and no lap — race data is not deleted from the car."""
+    with GPS data only and no lap: only the driver deletes one, from Sesje."""
     no_laps = ("AND NOT EXISTS (SELECT 1 FROM laps l WHERE l.drive_id = d.id)"
                if _has_table(con, "laps") else "")
     if _has_column(con, "drives", "kind"):
@@ -62,49 +69,14 @@ def empty_drives(con) -> list:
         ORDER BY d.id""")]
 
 
-def prune(con, ids: list) -> None:
-    tables = ["samples", "raw_replies"] + (["laps"] if _has_table(con, "laps") else [])
-    with con:
+def prune(con, ids: list, folder=None) -> None:
+    """Delete the drives, and their exported files in `folder`: SQLite hands
+    a deleted drive's id to the next session, which must not show them."""
+    delete_drives(con, ids)
+    if folder is not None:
         for did in ids:
-            for table in tables:
-                con.execute(f"DELETE FROM {table} WHERE drive_id=?", (did,))
-            con.execute("DELETE FROM drives WHERE id=?", (did,))
+            delete_session_exports(str(folder), did)
     con.execute("VACUUM")
-
-
-def long_rows(con, drive_id: int):
-    """(ts, key, value) as recorded; keys from before the 2026-10-06 rename
-    come out under their current names."""
-    for ts, key, value in con.execute(
-            "SELECT ts, key, value FROM samples WHERE drive_id=? ORDER BY ts", (drive_id,)):
-        yield ts, rename(key), value
-
-
-def wide_rows(con, drive_id: int, hz: float, keys: list | None):
-    """Header + rows on a 1/hz grid, forward-filled per channel."""
-    data = list(long_rows(con, drive_id))
-    if keys is None:
-        keys = sorted({k for _, k, _ in data})
-    else:
-        keys = [rename(k) for k in keys]
-        wanted = set(keys)
-        data = [r for r in data if r[1] in wanted]
-    yield ["t_s", "time"] + keys
-    if not data:
-        return
-    t0, t_end, step = data[0][0], data[-1][0], 1.0 / hz
-    last = {}
-    i, n = 0, 0
-    while True:
-        t = t0 + n * step
-        if t > t_end + 1e-9:
-            break
-        while i < len(data) and data[i][0] <= t + 1e-9:
-            last[data[i][1]] = data[i][2]
-            i += 1
-        yield ([f"{t - t0:.3f}", datetime.datetime.fromtimestamp(t).isoformat(timespec="milliseconds")]
-               + [last.get(k, "") for k in keys])
-        n += 1
 
 
 def main():
@@ -116,18 +88,30 @@ def main():
     kind = ap.add_mutually_exclusive_group()
     kind.add_argument("--long", action="store_true")
     kind.add_argument("--raw", action="store_true")
+    kind.add_argument("--laps", action="store_true")
     ap.add_argument("--out")
     ap.add_argument("--prune-empty", action="store_true",
                     help="list drives with no car data (GPS status only); delete them with --yes")
     ap.add_argument("--yes", action="store_true")
+    ap.add_argument("--delete-exports", action="store_true",
+                    help="delete the exported CSV files next to the database")
     a = ap.parse_args()
+
+    folder = pathlib.Path(a.db).parent
+    if a.delete_exports:
+        deleted = delete_exports(str(folder))
+        for path in deleted:
+            print(f"deleted {path}")
+        if not deleted:
+            print(f"no exported files in {folder}")
+        return
 
     con = sqlite3.connect(a.db)
     if a.prune_empty:
         ids = empty_drives(con)
         print(f"drives without car data: {ids or 'none'}")
         if ids and a.yes:
-            prune(con, ids)
+            prune(con, ids, folder)
             print(f"deleted {len(ids)} drive(s) and compacted the database")
         elif ids:
             print("re-run with --yes to delete them")
@@ -139,20 +123,18 @@ def main():
             print(f"{did:4d}  {car:12s} {s:%Y-%m-%d %H:%M}  {dur}  {n:8d} samples")
         return
 
-    kind_name = "raw" if a.raw else "long" if a.long else "wide"
-    out = pathlib.Path(a.out or ROOT / "obd_logs" / f"drive_{a.drive}_{kind_name}.csv")
-    with open(out, "w", newline="") as f:
-        w = csv.writer(f)
-        if a.raw:
-            w.writerow(["ts", "module", "request", "hex"])
-            w.writerows(con.execute("SELECT ts, module, request, hex FROM raw_replies "
-                                    "WHERE drive_id=? ORDER BY ts", (a.drive,)))
-        elif a.long:
-            w.writerow(["ts", "key", "value"])
-            w.writerows(long_rows(con, a.drive))
-        else:
-            keys = a.keys.split(",") if a.keys else None
-            w.writerows(wide_rows(con, a.drive, a.hz, keys))
+    kind_name = "raw" if a.raw else "long" if a.long else "laps" if a.laps else "wide"
+    out = a.out or export_path(str(folder), a.drive, kind_name)
+    if a.raw:
+        rows = [("ts", "module", "request", "hex")] + con.execute(
+            "SELECT ts, module, request, hex FROM raw_replies WHERE drive_id=? ORDER BY ts", (a.drive,)).fetchall()
+    elif a.long:
+        rows = [("ts", "key", "value"), *long_rows(con, a.drive)]
+    elif a.laps:
+        rows = lap_rows(SqliteSessionRepository(a.db).laps(a.drive))
+    else:
+        rows = wide_rows(con, a.drive, a.hz, a.keys.split(",") if a.keys else None)
+    write_csv(out, rows)
     print(f"wrote {out}")
 
 

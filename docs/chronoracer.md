@@ -17,7 +17,7 @@ one Auth0 application (client credentials) and one secret.
 |---|---|---|---|---|
 | car → server | every `sensor/*` reading as an Avro `SensorBatch` | Kafka, topic `data`, `KAFKA_BOOTSTRAP` | `backend/kafka/kafka_service.py`, `batcher.py`, `avro_codec.py`, `uplink.py` | `docs/component-kafka.md`, `core/avro/sensor_data.avsc` |
 | server → car | operator flags and messages | Kafka, topic `event` | `backend/kafka/event_consumer.py`, `operator_message.py`, `backend/dash/operator_messages.py` | `docs/component-kafka.md` (section Driver display records) |
-| car → server | starting the race and asking about its state | HTTPS, Relay at `RELAY_URL` | `backend/relay/`, `backend/screens/server_race.py` | `docs/component-relay.md`, `relay/app/service.py` |
+| car → server | starting the race and asking about its state | HTTPS, Relay at `RELAY_URL` | `backend/relay/`, `backend/menu/screens/server_race.py` | `docs/component-relay.md`, `relay/app/service.py` |
 | car → Auth0 | token (client credentials) for Relay; for Kafka, librdkafka buys the token | HTTPS, `KAFKA_OAUTH_TOKEN_URL` | `backend/relay/client.py`, `backend/kafka/kafka_service.py` | `docs/component-okta.md`, `infra/contract/platform.json` |
 | car → Google | the Auth0 secret from Secret Manager, using the car's service account key | HTTPS, Secret Manager REST | `backend/kafka/gcp_secret.py`, `tools/check_secret.py` | `infra/always-on/iam.tf`, `infra/contract/names.json` |
 | local test | broker without TLS and without login | Kafka plaintext, `localhost:9092` | `backend/kafka/kafka_service.py` | `core/dev-only/dev-docker/kafka/docker-compose.yaml` |
@@ -33,7 +33,8 @@ section Driver messages).
 
 ## Sending measurements (Kafka, topic data)
 
-`KAFKA_ENABLED=1` turns it on (off by default). `bootstrap.py` then builds a `KafkaUplink`
+Ustawienia › Opcje aplikacji › "Wysyłka do Chronoracer" turns it on from the next start, or `KAFKA_ENABLED=1` in the
+environment or `.env`, which wins over the menu (off by default). `bootstrap.py` then builds a `KafkaUplink`
 (`backend/kafka/uplink.py`) and starts it in the background. Without the secret, or with wrong settings, the dash keeps
 running and only does not send.
 
@@ -130,7 +131,7 @@ up to 10 s for the rest to be delivered (`stopped with N messages undelivered` o
 
 ### Link state on the dash
 
-The server dot in the status bar (`backend/viewmodels/connectivity.py`, `serverConnected`) refreshes every
+The server dot in the status bar (`backend/dash/viewmodels/connectivity.py`, `serverConnected`) refreshes every
 2 s and is green when `link_state()["healthy"]` is true, otherwise red. A healthy
 link means: the producer is running and for the last 30 s there was no dropped batch or delivery error.
 So it is also red with `KAFKA_ENABLED=0`, before the secret is obtained and after the producer has stopped.
@@ -186,7 +187,8 @@ With the uplink enabled (`KAFKA_ENABLED=1`) the dash also reads the topic `event
 messages. The screen rules (what goes on the whole screen, what in the strip, how to hide them) are described in
 [`usage.md`](usage.md); here is the record's path from Kafka to the bus.
 
-`KAFKA_EVENTS_ENABLED=0` turns off only the messages and leaves the uplink. The consumer is created right after the
+"Flagi i komunikaty operatora" in Ustawienia › Opcje aplikacji (`KAFKA_EVENTS_ENABLED=0`) turns off only the messages and
+leaves the uplink. The consumer is created right after the
 producer, with the same secret and the same login. If it cannot be built, the log says
 `[kafka] operator messages not started: ...`, and the producer keeps running.
 
@@ -198,7 +200,7 @@ producer, with the same secret and the same login. If it cannot be built, the lo
 - every application start is a new consumer group (`<client id>-events-<12 hex characters>`) that
   starts from the end of the topic (`auto.offset.reset=latest`) and commits nothing
   (`enable.auto.commit=false`). A restarted dash does not replay old flags,
-- the topic also holds records from other senders (analysis alerts, Relay events, text without JSON structure);
+- the topic also holds records from other senders (analysis alarms, Relay events, text without JSON structure);
   they are not an error, they are just skipped (counter `skipped`).
 
 ### Which records are accepted
@@ -251,7 +253,7 @@ bus as `event/operator_command`:
 | `clear` with the key `ALL` | `ClearAll()` |
 
 From there `MessageBoard` takes over (rules: a newer message replaces one of the same type, the newest
-takes the screen, the rest go to the strip) and `backend/viewmodels/operator_messages.py`. Read errors from
+takes the screen, the rest go to the strip) and `backend/dash/viewmodels/operator_messages.py`. Read errors from
 Kafka (counter `errors`) go to the log as `operator messages: ...`, at most once per 10 s.
 
 ### Sending a record by hand: tools/send_operator_message.py
@@ -281,7 +283,7 @@ settings. The counterpart in the operator application is the Driver radio drawer
 
 ## Starting the race from the car (Relay)
 
-The page "Ustawienia › Serwer wyścigu" (Settings › Race server) (`backend/screens/server_race.py`) asks Relay to start a race
+The page "Ustawienia › Serwer wyścigu" (Settings › Race server) (`backend/menu/screens/server_race.py`) asks Relay to start a race
 on Chronoracer and shows how far along the server is. It works regardless of `KAFKA_ENABLED`.
 It is available only when the car has the Auth0 secret from `OKTA_CLIENT_SECRET` (also `secrets_local.py`) or
 `CAR_SA_KEY`; without them the entry in "Ustawienia" (Settings) is grey with the label "niedostępne" (unavailable), and the log says
@@ -421,7 +423,7 @@ You run the commands on the Pi in the repository directory (also over SSH). Set 
 6. **Confirmation:** the only real proof is the data visible on the Chronoracer side
    (`sensor_id` = the channel's `kafka_id`). The green server dot is not enough (see above).
 7. **Turning the uplink off:** `./restart-dashboard.sh` without the flag. `--kafka` lasts until the Pi restarts;
-   to make the uplink turn on by itself, set `KAFKA_ENABLED=1` in `.env`
+   to make the uplink turn on by itself, turn on Ustawienia › Opcje aplikacji › "Wysyłka do Chronoracer"
    ([`configuration.md`](configuration.md#launcher-scripts)).
 
 ## Local test without the cloud
@@ -458,5 +460,5 @@ that replaces the car and the RaceBox (`cars/symulator.json`, the `sim` source i
    The operator panel in Telemetry (`chronoracer/telemetry`) sends the same records; how to start it
    is described in `chronoracer/telemetry/README.md`, and the contract in `chronoracer/docs/component-telemetry.md`.
 
-Test without a broker: `tests/sim/test_kafka_uplink.py` runs the simulator through the real producer
-with a dummy Kafka client and checks the keys, the schema and the timestamps (`./venv/bin/python -m pytest tests/sim tests/kafka tests/relay`).
+Test without a broker: `tests/data_sources/sim/test_kafka_uplink.py` runs the simulator through the real producer
+with a dummy Kafka client and checks the keys, the schema and the timestamps (`./venv/bin/python -m pytest tests/data_sources/sim tests/kafka tests/relay`).

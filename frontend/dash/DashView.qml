@@ -11,7 +11,7 @@ Item {
     //----------------------------------------
     // Edge alarm glows (Tesla-style ambient)
     //----------------------------------------
-    property color _alarmEdgeColor: alerts.hasAlarms ? "#E74C3C" : "transparent"
+    property color _alarmEdgeColor: alarms.hasAlarms ? "#E74C3C" : "transparent"
 
     Rectangle {
         id: edgeGlowLeft
@@ -62,7 +62,7 @@ Item {
     // Pulse animation for all edge glows
     SequentialAnimation {
         id: edgePulse
-        running: alerts.hasAlarms
+        running: alarms.hasAlarms
         loops: Animation.Infinite
         NumberAnimation {
             targets: [edgeGlowLeft, edgeGlowRight, edgeGlowTop, edgeGlowBottom]
@@ -76,7 +76,7 @@ Item {
     NumberAnimation {
         targets: [edgeGlowLeft, edgeGlowRight, edgeGlowTop, edgeGlowBottom]
         property: "opacity"; to: 0; duration: 500
-        running: !alerts.hasAlarms
+        running: !alarms.hasAlarms
     }
 
     //----------------------------------------
@@ -176,7 +176,7 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right
         anchors.leftMargin: 80; anchors.rightMargin: 80
         height: 44; radius: 22
-        y: alerts.isWarningActive ? 6 : -50
+        y: alarms.hasWaitingAlarms ? 6 : -50
         z: 300
         clip: false
 
@@ -191,23 +191,23 @@ Item {
         property int alarmIndex: 0
 
         Timer {
-            running: alerts.pendingWarnings.length > 1
+            running: alarms.waitingAlarms.length > 1
             interval: 2500; repeat: true
             onTriggered: notificationBar.alarmIndex =
-                (notificationBar.alarmIndex + 1) % alerts.pendingWarnings.length
+                (notificationBar.alarmIndex + 1) % alarms.waitingAlarms.length
         }
 
         Connections {
-            target: alerts
-            function onWarningStatusChanged() {
-                if (!alerts.isWarningActive) notificationBar.alarmIndex = 0
+            target: alarms
+            function onAlarmsChanged() {
+                if (!alarms.hasWaitingAlarms) notificationBar.alarmIndex = 0
             }
         }
 
         // The index can point past the end right after an alarm clears: wrapped,
         // so the bar never stands empty while another alarm is still waiting.
-        property var w: alerts.pendingWarnings.length > 0
-                        ? alerts.pendingWarnings[notificationBar.alarmIndex % alerts.pendingWarnings.length] : null
+        property var w: alarms.waitingAlarms.length > 0
+                        ? alarms.waitingAlarms[notificationBar.alarmIndex % alarms.waitingAlarms.length] : null
 
         Row {
             anchors.centerIn: parent
@@ -219,7 +219,7 @@ Item {
                 color: "#E74C3C"
                 anchors.verticalCenter: parent.verticalCenter
                 SequentialAnimation on opacity {
-                    running: alerts.isWarningActive; loops: Animation.Infinite
+                    running: alarms.hasWaitingAlarms; loops: Animation.Infinite
                     NumberAnimation { to: 1.0; duration: 400 }
                     NumberAnimation { to: 0.2; duration: 400 }
                 }
@@ -257,11 +257,11 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 8
         spacing: 10
-        visible: alerts.badgeWarnings.length > 0
+        visible: alarms.badgeAlarms.length > 0
         z: 298
 
         Repeater {
-            model: alerts.badgeWarnings
+            model: alarms.badgeAlarms
             delegate: Rectangle {
                 required property var modelData
                 // Read at a glance while driving: the size of a gauge tile's label.

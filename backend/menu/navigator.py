@@ -114,7 +114,7 @@ class Navigator:
     # ── what QML draws ──────────────────────────────────────────────────────
     def snapshot(self) -> dict:
         if not self._stack:
-            return {"base": None, "overlay": None, "toast": None, "depth": 0, "crumbs": []}
+            return {"base": None, "overlay": None, "toast": None, "crumbs": []}
         base_i = len(self._stack) - 1
         while base_i > 0 and self._stack[base_i].overlay:
             base_i -= 1
@@ -126,7 +126,6 @@ class Navigator:
             "base": self._render(self._stack[base_i]),
             "overlay": self._render(top) if top.overlay and top is not self._stack[base_i] else None,
             "toast": toast,
-            "depth": len(self._stack),
             "crumbs": [s.title for s in self._stack[:base_i + 1] if s.title and not s.overlay],
         }
 

@@ -1,7 +1,11 @@
 import os
 import sys
 import pathlib
+import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# The launch options saved on this machine (state/app_options.json) must not
+# change the defaults the tests see: config.py reads this file instead.
+os.environ.setdefault("APP_OPTIONS_PATH", os.path.join(tempfile.mkdtemp(prefix="app_options_"), "none.json"))
 REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
@@ -36,7 +40,7 @@ def _logs_to_stdout():
 
 @pytest.fixture(autouse=True)
 def _qt_garbage_dies_on_the_gui_thread():
-    """View models and their QTimers form reference cycles (dash ↔ alerts
+    """View models and their QTimers form reference cycles (dash ↔ alarms
     callables). Left to the cyclic GC they die on whichever thread happens
     to allocate next — a test's worker thread included, and Qt then kills
     timers from the wrong thread and corrupts the heap (a segfault several

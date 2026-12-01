@@ -1,7 +1,7 @@
 """
 Adapters from the menu's ports (backend/app/ports.py) to the parts of the
 app that predate the menu: DashViewModel (the gauge dash, its driver
-profiles and layouts), AlertsViewModel (alarms) and the channel registry.
+profiles and layouts), AlarmsViewModel (alarms) and the channel registry.
 
 They are thin on purpose: every change still goes through the same code the
 old screens used (DashViewModel slots, ChannelRegistry.set_limit), so the QML
@@ -16,12 +16,12 @@ from backend.dash.modules import module_by_id
 
 class DashboardDashPort:
     """DashPort over DashViewModel; whether an alarm is waiting for its OK
-    is AlertsViewModel's, whether an operator's message covers the gauges is
+    is AlarmsViewModel's, whether an operator's message covers the gauges is
     OperatorMessagesViewModel's (optional: the render tools run without it)."""
 
-    def __init__(self, dash, alerts, operator_messages=None):
+    def __init__(self, dash, alarms, operator_messages=None):
         self._d = dash
-        self._a = alerts
+        self._a = alarms
         self._m = operator_messages
 
     def send(self, action: str) -> None:
@@ -115,7 +115,6 @@ class DriverLayoutsPort:
             return "Układ o tej nazwie już istnieje"
         if not self._dm.rename_config(None, index, name):
             return "Nie udało się zmienić nazwy"
-        self._d.configsChanged.emit()
         return None
 
     def delete(self, index: int) -> Optional[str]:

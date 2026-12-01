@@ -1,6 +1,6 @@
 """
 DriveStore — every value the car produces, kept locally in SQLite, one drive at
-a time. The full-rate record for analysis (the 5-s CSV is only a trend log).
+a time. The full-rate record for analysis.
 
   drives      (id, car, started_at, ended_at,            one row per drive (session)
                kind, track_id, track_name)
@@ -26,6 +26,9 @@ hiccup doesn't split a drive, and other sources talking while the car is off
 (a GPS logger reporting "no fix" 25 times a second) never open one; an
 explicit session takes over from such a drive and outlives the link. Values
 arriving outside a drive are dropped.
+
+values=False keeps the sessions and their laps only — what the Sessions
+screen shows — and writes no value, raw reply or channel.
 
 Files written before sessions existed are upgraded in place on the first open
 (the new columns are added, the laps table created; nothing is rewritten).
@@ -136,6 +139,19 @@ def _add_columns(con: sqlite3.Connection) -> None:
     con.commit()
 
 
+def delete_drives(con: sqlite3.Connection, ids) -> None:
+    """Delete these drives and everything recorded in them (values, raw
+    replies, laps), in one transaction. The file does not shrink: SQLite
+    reuses the freed pages for the next drives."""
+    have = {name for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    tables = [t for t in ("samples", "raw_replies", "laps") if t in have]
+    with con:
+        for did in ids:
+            for table in tables:
+                con.execute(f"DELETE FROM {table} WHERE drive_id=?", (did,))
+            con.execute("DELETE FROM drives WHERE id=?", (did,))
+
+
 def close_dangling(con: sqlite3.Connection) -> int:
     """Close drives a crash or power cut left open, at their last recorded value."""
     rows = con.execute("SELECT id, started_at FROM drives WHERE ended_at IS NULL").fetchall()
@@ -159,7 +175,7 @@ class DriveStore:
                  idle_secs: float = IDLE_SECS, flush_secs: float = FLUSH_SECS,
                  heartbeat_secs: float = HEARTBEAT_SECS, min_free_mb: float = MIN_FREE_MB,
                  trigger_topic: Optional[str] = "event/obd_status", clock=time.time,
-                 free_bytes=None, queue_max: int = QUEUE_MAX):
+                 free_bytes=None, queue_max: int = QUEUE_MAX, values: bool = True):
         self._bus = bus
         self._path = path
         self._car = car
@@ -169,6 +185,7 @@ class DriveStore:
         self._heartbeat = heartbeat_secs
         self._min_free = min_free_mb * 1024 * 1024
         self._trigger = trigger_topic
+        self._values = values
         self._clock = clock
         self._free_bytes = free_bytes or self._disk_free
         # Unbounded so session events always fit; values are bounded by _queue_max.
@@ -224,7 +241,9 @@ class DriveStore:
             self._q.put(("lap", self._clock()) + lap)
 
     def _topics(self) -> list:
-        topics = [("obd/raw", self._on_raw), ("event/lap_completed", self._on_lap)]
+        topics = [("event/lap_completed", self._on_lap)]
+        if self._values:
+            topics.append(("obd/raw", self._on_raw))
         if self._trigger:
             topics.append((self._trigger, self._on_link))
         return topics
@@ -232,17 +251,20 @@ class DriveStore:
     def start(self) -> None:
         os.makedirs(os.path.dirname(os.path.abspath(self._path)), exist_ok=True)
         self._running = True
-        self._bus.subscribe_prefix("sensor/", self._on_sensor)
+        if self._values:
+            self._bus.subscribe_prefix("sensor/", self._on_sensor)
         for topic, callback in self._topics():
             self._bus.subscribe(topic, callback)
         self._thread = threading.Thread(target=self._run, name="DriveStore", daemon=True)
         self._thread.start()
         what = f"drives (opened by {self._trigger})" if self._trigger else "sessions"
-        log.info(f"[drives] recording {what} -> {self._path}")
+        kept = "every value" if self._values else "laps only"
+        log.info(f"[drives] recording {what}, {kept} -> {self._path}")
 
     def stop(self) -> None:
         if self._thread is not None:
-            self._bus.unsubscribe_prefix("sensor/", self._on_sensor)
+            if self._values:
+                self._bus.unsubscribe_prefix("sensor/", self._on_sensor)
             for topic, callback in self._topics():
                 self._bus.unsubscribe(topic, callback)
         self._running = False
@@ -253,9 +275,10 @@ class DriveStore:
     def _run(self) -> None:
         try:
             con = connect(self._path)
-            con.executemany("INSERT OR REPLACE INTO channels(key, label, unit, source) VALUES (?,?,?,?)",
-                            [(c["key"], c.get("label"), c.get("unit"), c.get("source")) for c in self._channels])
-            con.commit()
+            if self._values:
+                con.executemany("INSERT OR REPLACE INTO channels(key, label, unit, source) VALUES (?,?,?,?)",
+                                [(c["key"], c.get("label"), c.get("unit"), c.get("source")) for c in self._channels])
+                con.commit()
             n = close_dangling(con)
             if n:
                 log.info(f"[drives] closed {n} drive(s) left open by the last run")
@@ -294,7 +317,7 @@ class DriveStore:
 
     def _check_disk(self) -> None:
         now = self._clock()
-        if now < self._next_disk_check:
+        if not self._values or now < self._next_disk_check:    # sessions and laps are kept on a full disk too
             return
         self._next_disk_check = now + DISK_CHECK_SECS
         low = self._free_bytes() < self._min_free

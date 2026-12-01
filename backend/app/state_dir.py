@@ -1,6 +1,6 @@
 """
 state/ — the one directory for the app's state files:
-driver profiles, the driver's car choice and threshold edits. Device state, not in git (.gitignore: state/).
+driver profiles, the driver's car choice, threshold edits and launch options. Device state, not in git (.gitignore: state/).
 config.STATE_DIR names it (relative to the repo root, or absolute).
 
 Shipped configuration edited by people lives elsewhere: cars/ (car profiles).
@@ -22,6 +22,7 @@ STATE_FILES = (
     "car_limits.json",        # backend/cars/profile.py
     "car_selection.json",     # backend/cars/selection.py
     "ui_settings.json",       # backend/dash/ui_settings.py
+    "app_options.json",       # backend/app/options.py
     "sensor_profiles.json",   # retired; migrated once by backend/channels/registry.py
 )
 

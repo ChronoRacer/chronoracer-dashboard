@@ -2,8 +2,8 @@
 `file` is the module's QML file relative to frontend/dash/ (loaded by DashView.qml)."""
 
 MODULES = [
-    {"id": 1, "name": "nadzor", "label": "Nadzór",        "file": "modules/SingleGauge.qml", "configKind": "single"},
-    {"id": 2, "name": "jeden",  "label": "Jeden kanał",   "file": "modules/SingleGaugeV2.qml", "configKind": "single"},
+    {"id": 1, "name": "nadzor", "label": "Pojedynczy",    "file": "modules/SingleGauge.qml", "configKind": "single"},
+    {"id": 2, "name": "jeden",  "label": "Pojedynczy",    "file": "modules/SingleGaugeV2.qml", "configKind": "single"},
     {"id": 3, "name": "dwa",    "label": "Dwa kanały",    "file": "modules/TwoSlot.qml", "configKind": "pair"},
     {"id": 4, "name": "cztery", "label": "Cztery kanały", "file": "modules/FourGauges.qml", "configKind": "multi4"},
     {"id": 5, "name": "szesc",  "label": "Sześć kanałów", "file": "modules/SixData.qml", "configKind": "multi6"},
@@ -13,7 +13,7 @@ MODULES = [
 ]
 CYCLE_ORDER = [m["id"] for m in MODULES]
 
-# Old index 5 was the race-info panel, retired 2026-10-28: it falls back to Nadzór.
+# Old index 5 was the race-info panel, retired 2026-10-28: it falls back to module 1.
 _LEGACY = {0: 1, 4: 1, 7: 2, 8: 3, 6: 4, 3: 5, 2: 5, 1: 6, 5: 1}
 # Every historical filename that has ever named a module slot, keyed to the
 # new id — module_id_for_file() also matches m["file"] directly, so most

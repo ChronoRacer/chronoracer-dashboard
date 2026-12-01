@@ -2,7 +2,7 @@
 BusTimingSink — the lap timer's results on the TelemetryBus, for everything
 that listens there: the dash's lap display, the
 session record (backend/recording/drive_store.py stores each lap) and the
-timing bridge of the race strip.
+timing view model of the race strip.
 
 Topics (docs/architecture.md, "Lap timing"):
   event/timing_reset    {track: name | None, sectors: n}       armed (n sectors) / disarmed (0)

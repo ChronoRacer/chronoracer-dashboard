@@ -85,7 +85,7 @@ def test_snapshot_base_overlay_crumbs():
     assert snap["base"]["kind"] == "page" and snap["base"]["title"] == "Tory"
     assert snap["overlay"]["kind"] == "dialog"
     assert snap["crumbs"] == ["Menu", "Tory"]
-    assert snap["depth"] == 3
+    assert len(nav.screens) == 3
 
 
 def test_listener_only_on_change_and_once_per_key():
@@ -156,7 +156,7 @@ def test_after_close_keys_and_ticks_do_nothing():
     nav = Navigator(Page("Menu"))
     nav.close()
     nav.handle("OK")
-    nav.tick(1.0)                                 # the bridge's timer may still fire once
+    nav.tick(1.0)                                 # the view model's timer may still fire once
     assert nav.snapshot()["base"] is None
 
 

@@ -1,7 +1,7 @@
 """
 build_menu() — puts the app menu together (main menu, modes, tracks,
 sessions, settings) from the services bootstrap.run() has already started: the bus,
-the gauge dash and its alerts, the driver profiles, the channel registry.
+the gauge dash and its alarms, the driver profiles, the channel registry.
 
 Kept out of bootstrap.run() so the whole composition can be tested without a window
 or hardware (tests/app/test_bootstrap.py), and so bootstrap.run() reads as a list of
@@ -17,10 +17,12 @@ from typing import Mapping, Optional, Sequence
 
 from backend.app.dashboard_ports import (DashboardDashPort, DashboardNightPort, DriverLayoutsPort,
                                         DriverProfilesPort, RegistryLimitsPort)
+from backend.app.options import StateOptions
 from backend.app.restart import AppRestarter
 from backend.app.status import AppStatus
 from backend.cars.contracts import CarDirectory, CarSelectionStore
-from backend.screens.factory import AppDeps, AppScreens
+from backend.menu.screens.factory import AppDeps, AppScreens
+from backend.recording.export import CsvSessionExporter
 from backend.sessions.manager import SessionManager
 from backend.sessions.contracts import SessionRecorder
 from backend.sessions.repository import SqliteSessionRepository
@@ -32,8 +34,6 @@ from backend.gps.feed import GpsFeed
 from backend.timing.gate_timer import GateLapTimer
 from backend.tracks.recorder import TrackRecorder
 from backend.tracks.repository import SqliteTrackRepository
-from backend.tracks.contracts import MediaMounts
-from backend.tracks.sources import RemovableMedia, UsbTrackSource
 
 def build_server_race(cfg, driver_manager) -> Optional[ServerRace]:
     """Ustawienia › Serwer wyścigu as config.py describes it (backend/relay);
@@ -59,12 +59,11 @@ class Menu:
         self.gps.stop()
 
 
-def build_menu(*, bus, dash, alerts, driver_manager, registry, state_store,
+def build_menu(*, bus, dash, alarms, driver_manager, registry, state_store,
                 car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
-                media: Optional[MediaMounts] = None, car_pinned: bool = False,
-                operator_messages=None, server_race=None) -> Menu:
+                car_pinned: bool = False, operator_messages=None, server_race=None) -> Menu:
     gps = GpsFeed(bus)
     gps.start()
     timer = GateLapTimer(min_lap_s=float(cfg.get("GPS_MIN_LAP_TIME", 10.0)),
@@ -73,19 +72,23 @@ def build_menu(*, bus, dash, alerts, driver_manager, registry, state_store,
     recorder = TrackRecorder()
     gps.add_listener(recorder.on_sample)          # records only between start() and stop()
     sessions = SessionManager(list(recorders))
-    session_repo = SqliteSessionRepository(os.path.join(root, cfg.get("DRIVE_DB_PATH", "obd_logs/drives.db")))
+    drive_db = os.path.join(root, cfg.get("DRIVE_DB_PATH", "obd_logs/drives.db"))
+    session_repo = SqliteSessionRepository(drive_db)
     status = AppStatus(car_name, lambda: gps.last, state_store.get_sensor_timestamps, dict(channel_sources),
-                       lambda: alerts.activeWarnings)
+                       lambda: alarms.activeAlarms)
     deps = AppDeps(
-        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alerts, operator_messages), status=status,
+        car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alarms, operator_messages), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
-        track_sources=[UsbTrackSource(media or RemovableMedia())], recorder=recorder, session_repo=session_repo,
+        recorder=recorder, session_repo=session_repo, track_sessions=session_repo,
+        session_exporter=CsvSessionExporter(drive_db, os.path.dirname(drive_db)),   # the files go next to the store
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
         profiles=DriverProfilesPort(dash, driver_manager),
         layouts=DriverLayoutsPort(dash, driver_manager),
         limits=RegistryLimitsPort(registry),
         night=DashboardNightPort(dash),
         server_race=server_race,
+        options=StateOptions(os.path.join(root, cfg.get("STATE_DIR", "state"),
+                                          cfg.get("APP_OPTIONS_PATH", "app_options.json")), cfg, restarter),
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),
     )
     screens = AppScreens(deps)

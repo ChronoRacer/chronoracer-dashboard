@@ -148,7 +148,7 @@ def test_without_a_centre_line_distance_is_the_sum_of_steps():
 
 def test_off_the_line_the_whole_line_is_searched_once_a_second(monkeypatch):
     """Parked in the paddock 60 m off the line, a 25 Hz feed must not cost a
-    full search per sample (an imported line can have thousands of points)."""
+    full search per sample (a centre line can have 1500 points)."""
     from backend.timing import delta as delta_mod
     p = LapProgress(rect_track(centerline_step=2.0))
     p.start_lap(0.0, at(p, SF_S))

@@ -2,8 +2,8 @@
 """
 walk_menu.py — drive the REAL app through every screen and save a screenshot
 of each step: the actual gauge dash (DashViewModel), the actual screens
-(backend/screens), the actual lap timer fed with simulated GPS laps, demo
-tracks, sessions and pendrive files.
+(backend/menu/screens), the actual lap timer fed with simulated GPS laps, demo
+tracks and sessions.
 
 Offscreen, in a throw-away directory: no hardware, no device file touched,
 backend/app/bootstrap.py is not run. For reviewing the main-menu work.
@@ -47,14 +47,6 @@ LAYOUTS = [
 ]
 
 
-class FakeMounts:
-    def __init__(self, roots):
-        self._roots = [str(r) for r in roots]
-
-    def roots(self):
-        return list(self._roots)
-
-
 class NoRestart:
     def restart(self):
         print("[walk] (restart requested — not done in the walk)")
@@ -88,17 +80,19 @@ def main(argv=None):
 
     work = Path(tempfile.mkdtemp(prefix="walk_menu_"))
     os.chdir(work)                                # every cwd-relative device file lands here
-    for d in ("obd_logs", "tracks", "usb/PENDRIVE/tracks"):
+    for d in ("obd_logs", "tracks", "state"):
         (work / d).mkdir(parents=True)
 
     from backend.app.bootstrap import button_takers, context_properties
     from backend.dash.operator_messages import COMMAND_TOPIC, UNTIL_CLEARED, Clear, ClearAll, Show
-    from backend.viewmodels.alerts import AlertsViewModel
-    from backend.viewmodels.operator_messages import OperatorMessagesViewModel
-    from backend.viewmodels.dash import DashViewModel
-    from backend.viewmodels.gps import GpsViewModel
-    from backend.app.timing_bridge import TimingBridge
+    from backend.dash.viewmodels.alarms import AlarmsViewModel
+    from backend.dash.viewmodels.operator_messages import OperatorMessagesViewModel
+    from backend.dash.viewmodels.dash import DashViewModel
+    from backend.dash.viewmodels.gps import GpsViewModel
+    from backend.dash.viewmodels.timing import TimingViewModel
+    from backend.app.options import OPTIONS
     from backend.app.wiring import build_menu
+    import config
     from backend.cars.catalog import CarCatalog
     from backend.cars.profile import load_profile
     from backend.cars.selection import JsonCarSelection
@@ -111,8 +105,7 @@ def main(argv=None):
     from backend.data_sources.toyota_poll_service import poll_channels
     from backend.recording.drive_store import DriveStore
     from backend.sessions.model import SessionInfo
-    from backend.menu.bridge import MenuBridge
-    from backend.tracks.format import ElectraTrackJson
+    from backend.menu.viewmodel import MenuViewModel
     from tools.make_menu_scenarios import TRACKS, demo_track
 
     # ── the car side, as main() builds it ────────────────────────────────────
@@ -121,22 +114,22 @@ def main(argv=None):
     car = load_profile("corolla_hev", root=str(REPO), limits_path=str(work / "car_limits.json"))
     owner = {k: "toyota_poll" for k in poll_channels()} | {k: "racebox" for k in RaceBoxService.channels(None)}
     registry = ChannelRegistry(car, set(owner), owner)
-    overlay = SensorAlarms(bus, registry.thresholds())
+    sensor_alarms = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager()
     for name, slots in LAYOUTS:
         dm.add_config(None, name, slots)
     dm.delete_config(None, 0)                      # the generic "Default" layout
     dm.set_active_config(None, 0)
     dm.create_driver("Ola")
-    alerts = AlertsViewModel(overlay)
+    alarms = AlarmsViewModel(sensor_alarms)
     operator_messages = OperatorMessagesViewModel(bus)
-    dash = DashViewModel(bus, store, overlay, dm, registry=registry,
-                         consume_button=button_takers(alerts.consume_button, operator_messages.consume_button),
-                         recall_warning_pending=alerts.recall_warning_pending,
-                         recall_warning=alerts.recall_warning)
+    dash = DashViewModel(bus, store, sensor_alarms, dm, registry=registry,
+                         consume_button=button_takers(alarms.consume_button, operator_messages.consume_button),
+                         can_recall_alarms=alarms.can_recall,
+                         recall_alarms=alarms.recall)
     gps = GpsViewModel(bus)
 
-    # ── demo data: older sessions, the pendrive, tracks ──────────────────────
+    # ── demo data: older sessions, tracks ────────────────────────────────────
     db = work / "obd_logs" / "drives.db"
     now = time.time()
     t = [now - 2 * 86400]
@@ -158,28 +151,23 @@ def main(argv=None):
     time.sleep(0.2)
     seed.stop()
 
-    fmt = ElectraTrackJson()
-    usb = work / "usb" / "PENDRIVE" / "tracks"
-    (usb / "tor-poznan.json").write_bytes(fmt.encode(TRACKS[0]))
-    (usb / "slomczyn.json").write_bytes(fmt.encode(demo_track("Kartodrom Słomczyn", "slomczyn", 3)))
-    (usb / "zepsuty.json").write_text("{to nie jest tor", encoding="utf-8")
-
     drives = DriveStore(bus, str(db), car="corolla_hev", channels=registry.catalog(), trigger_topic=None,
                         flush_secs=0.05)
     drives.start()
-    menu = build_menu(bus=bus, dash=dash, alerts=alerts, driver_manager=dm, registry=registry, state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
+    menu = build_menu(bus=bus, dash=dash, alarms=alarms, driver_manager=dm, registry=registry, state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
                         root=str(work), cfg={"TRACK_PROFILES_DB": "tracks/track_profiles.db",
                                              "DRIVE_DB_PATH": "obd_logs/drives.db", "GPS_MIN_LAP_TIME": 10.0,
-                                             "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},
+                                             "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0,
+                                             **{o.key: getattr(config, o.key) for o in OPTIONS}},
                         recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(work / "car_selection.json")), restarter=NoRestart(),
-                        media=FakeMounts([work / "usb" / "PENDRIVE"]), operator_messages=operator_messages)
+                        operator_messages=operator_messages)
     for track in TRACKS:
         menu.tracks.save(track)
 
     gps_now = [0.0]
-    menu_bridge = MenuBridge(menu.navigator)
-    timing = TimingBridge(bus, clock=lambda: gps_now[0])
+    menu_vm = MenuViewModel(menu.navigator)
+    timing = TimingViewModel(bus, clock=lambda: gps_now[0])
     dash.set_editable(False)
 
     engine = QQmlApplicationEngine()
@@ -187,7 +175,7 @@ def main(argv=None):
     warnings = []
     engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
     ctx = engine.rootContext()
-    for name, obj in context_properties(dash=dash, alerts=alerts, gps=gps, menu=menu_bridge, timing=timing,
+    for name, obj in context_properties(dash=dash, alarms=alarms, gps=gps, menu=menu_vm, timing=timing,
                                         operator_messages=operator_messages).items():
         ctx.setContextProperty(name, obj)
     engine.load(str(REPO / "frontend" / "DashWindow.qml"))
@@ -213,7 +201,7 @@ def main(argv=None):
 
     def press(*actions):
         for a in actions:
-            menu_bridge.input_action(a)
+            menu_vm.input_action(a)
             pump(15)
 
     def shot(name, note=""):
@@ -330,14 +318,14 @@ def main(argv=None):
         press("text:4")
         shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” pod paskiem")
         press("Menu")
-        shot("wyscig_zakonczyc", "+ albo ESC: pytanie o koniec wyścigu")
+        shot("wyscig_zakonczyc", "Tab albo ESC: pytanie o koniec wyścigu")
         press("Left", "OK")
         shot("menu_po_wyscigu", "po wyścigu: zapisane okrążenia i najlepszy czas (czasy w symulacji skrócone)")
         let_toast_go()
 
     def tracks():
         home_tile(2)
-        shot("tory", "Tory: nagraj, wgraj z pendrive’a, lista z mapą")
+        shot("tory", "Tory: nagraj, lista z mapą")
         press("Up")                                  # the last row: Tor Poznań
         shot("tory_wybrany", "wybrany tor: mapa z bramkami S/M, 1, 2")
         press("OK")
@@ -374,15 +362,6 @@ def main(argv=None):
         press("OK")
         shot("tory_po_zapisie", "zapisany tor na liście")
         let_toast_go()
-
-    def pendrive():
-        select("Wgraj")                              # the cursor came back on the new track
-        shot("pendrive_wybor", "+ Wgraj (pendrive)")
-        press("OK")
-        shot("pendrive", "tory z katalogu tracks/ na pendrivie; zepsuty plik pominięty")
-        press("OK")
-        shot("po_imporcie", "import z pendrive’a: tor dopisany do listy")
-        let_toast_go()
         press("Cancel")
 
     def car_screen():
@@ -398,12 +377,33 @@ def main(argv=None):
         shot("sesje", "Sesje: zapisane jazdy i wyścigi")
         select("Wyścig")
         press("OK")
+        shot("sesja_menu", "OK na sesji: okrążenia, pliki CSV, usunięcie sesji")
+        select("Dodaj pliki CSV")
+        press("OK")
+        shot("sesja_csv", "Dodaj pliki CSV: okrążenia i dane z czujników zapisane, ścieżki plików")
+        press("OK")
+        shot("sesja_csv_zapisane", "przycisk zmienia się na Usuń pliki CSV")
+        press("OK")
+        shot("sesja_csv_usun", "Usuń pliki CSV: pytanie, domyślnie Nie")
+        press("Left", "OK")
+        shot("sesja_csv_usuniete", "pliki usunięte, przycisk znów Dodaj pliki CSV, sesja została")
+        select("Okrążenia")
+        press("OK")
         shot("sesja", "okrążenia i sektory sesji; najlepsze wyróżnione")
         press("Cancel", "Cancel")
+        select("Jazda")
+        press("OK")
+        shot("jazda_menu", "OK na jeździe: okrążeń brak (wyszarzone)")
+        select("Usuń sesję")
+        press("OK")
+        shot("sesja_usun", "usunięcie sesji: pytanie, domyślnie Nie")
+        press("Left", "OK")
+        shot("sesja_usunieta", "sesja usunięta z listy i z bazy")
+        press("Cancel")
 
     def settings():
         home_tile(5)
-        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny, serwer wyścigu")
+        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny, serwer wyścigu, opcje aplikacji")
         select("Profil")
         press("OK")
         shot("profile", "profile kierowców")
@@ -431,16 +431,29 @@ def main(argv=None):
         select("Coolant")                         # channel labels come from the car profile (English)
         press("OK")
         shot("prog_edycja", "edycja progu: ←→ zmienia, OK zapisuje")
-        press("Cancel", "Cancel", "Cancel")
+        press("Cancel", "Cancel")
+        select("Opcje aplikacji")
+        press("OK")
+        shot("opcje", "Opcje aplikacji: przełączniki i wybory, uruchom ponownie")
+        press("OK")
+        shot("opcje_zmiana", "OK na przełączniku: zmiana czeka na restart")
+        select("Wysyłka do Chronoracer co")
+        press("OK")
+        shot("opcje_lista", "lista wyboru, obecna wartość oznaczona")
+        press("Cancel")
+        select("Uruchom ponownie")
+        press("OK")
+        shot("opcje_restart", "Uruchomić ponownie? domyślnie Nie")
+        press("OK", "Cancel", "Cancel")
 
     publish_values()
     pump(300)
-    for fn in (home, drive, race, tracks, record, pendrive, car_screen, sessions, settings):
+    for fn in (home, drive, race, tracks, record, car_screen, sessions, settings):
         step(fn)
 
     menu.stop()
     drives.stop()
-    menu_bridge.stop()
+    menu_vm.stop()
     timing.stop()
     (out / "walk.json").write_text(json.dumps({"steps": steps, "qmlWarnings": sorted(set(warnings))},
                                               ensure_ascii=False, indent=1), encoding="utf-8")

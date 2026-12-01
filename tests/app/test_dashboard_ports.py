@@ -20,9 +20,9 @@ from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.gps.sample import GpsSample
-from backend.viewmodels.alerts import AlertsViewModel
-from backend.viewmodels.dash import DashViewModel
-from backend.viewmodels.levels import LEVEL_NORMAL
+from backend.dash.viewmodels.alarms import AlarmsViewModel
+from backend.dash.viewmodels.dash import DashViewModel
+from backend.dash.viewmodels.levels import LEVEL_NORMAL
 
 
 @pytest.fixture
@@ -31,23 +31,23 @@ def app(qapp, tmp_repo):
     car = load_profile("corolla_hev", root=str(pathlib.Path(__file__).resolve().parents[2]),
                        limits_path=str(tmp_repo / "car_limits.json"))
     registry = ChannelRegistry(car, poll_channels())
-    overlay = SensorAlarms(bus, registry.thresholds())
+    sensor_alarms = SensorAlarms(bus, registry.thresholds())
     dm = DriverManager()
     dm.add_config(None, "Silnik", dm.get_slot_configs())
     dm.set_active_config(None, 0)
     store = StateStore(bus)
-    alerts = AlertsViewModel(overlay)
-    d = DashViewModel(bus, store, overlay, dm, registry=registry,
-                      consume_button=alerts.consume_button,
-                      recall_warning_pending=alerts.recall_warning_pending,
-                      recall_warning=alerts.recall_warning)
-    return {"bus": bus, "d": d, "alerts": alerts, "dm": dm, "registry": registry,
-            "overlay": overlay, "dir": tmp_repo}
+    alarms = AlarmsViewModel(sensor_alarms)
+    d = DashViewModel(bus, store, sensor_alarms, dm, registry=registry,
+                      consume_button=alarms.consume_button,
+                      can_recall_alarms=alarms.can_recall,
+                      recall_alarms=alarms.recall)
+    return {"bus": bus, "d": d, "alarms": alarms, "dm": dm, "registry": registry,
+            "dir": tmp_repo}
 
 
 def test_mode_dash_only_switches_layouts(app):
     d = app["d"]
-    port = DashboardDashPort(d, app["alerts"])
+    port = DashboardDashPort(d, app["alarms"])
     port.set_editable(False)
     port.send("OK")                                  # no slot selection in a drive
     assert port.level() == "rest" and d.dashboardLevel == LEVEL_NORMAL
@@ -61,7 +61,7 @@ def test_mode_dash_only_switches_layouts(app):
 
 def test_layout_editor_may_edit_and_leaving_resets(app):
     d = app["d"]
-    port = DashboardDashPort(d, app["alerts"])
+    port = DashboardDashPort(d, app["alarms"])
     port.set_editable(True)
     port.send("OK")
     assert port.level() == "section"

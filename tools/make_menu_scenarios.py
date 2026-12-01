@@ -4,7 +4,7 @@ make_menu_scenarios.py — sample states of every menu page, for building and
 reviewing the QML (frontend/menu/) without the car: scenarios() and TIMING,
 used by tests/menu/test_menu_qml.py and tools/render_menu.py.
 
-Most states are snapshots of the REAL screens (backend/menu, backend/screens)
+Most states are snapshots of the REAL screens (backend/menu, backend/menu/screens)
 driven with fake data, so the QML is built against exactly what Python sends;
 a few pages (track detail, track recording, the gate editor, the layout
 editor) are written by hand
@@ -22,9 +22,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.app.ports import ServerRaceState  # noqa: E402
-from backend.screens import maps  # noqa: E402
-from backend.screens.factory import AppDeps, AppScreens  # noqa: E402
-from backend.screens.server_race import ServerRaceScreen  # noqa: E402
+from backend.menu.screens import maps  # noqa: E402
+from backend.menu.screens.factory import AppDeps, AppScreens  # noqa: E402
+from backend.menu.screens.server_race import ServerRaceScreen  # noqa: E402
 from backend.menu.navigator import Navigator  # noqa: E402
 from backend.menu.widgets import (Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem,  # noqa: E402
                                    MenuScreen, Row, TextEntryScreen, ValueEditScreen, ValueField)
@@ -222,8 +222,7 @@ def scenarios() -> dict:
     nav.push(_Table("Tory",
                     [Column("name", "Nazwa", 0.46), Column("length", "Długość", 0.18, "right"),
                      Column("sectors", "Sektory", 0.14, "right"), Column("source", "Źródło", 0.22)],
-                    [Row({"name": "+ Nagraj nowy tor", "length": "", "sectors": "", "source": ""}, "rec", "action"),
-                     Row({"name": "+ Wgraj z pendrive’a", "length": "", "sectors": "", "source": ""}, "usb", "action")]
+                    [Row({"name": "+ Nagraj nowy tor", "length": "", "sectors": "", "source": ""}, "rec", "action")]
                     + [Row({"name": t.name, "length": maps_distance(t.length_m), "sectors": str(t.sector_count()),
                             "source": "nagrany"}, t.id) for t in TRACKS]
                     + [Row({"name": "Stary tor (bez linii)", "length": "—", "sectors": "3", "source": "ze starej wersji"},
@@ -232,14 +231,8 @@ def scenarios() -> dict:
                                                              {"label": "Sektory", "value": "3"},
                                                              {"label": "Utworzony", "value": "07.10 14:05"}]},
                     preview=maps.track_map(TRACKS[0])))
-    nav.top.index = 2
+    nav.top.index = 1
     out["track_list"] = snap(nav)
-
-    nav = Navigator(app.home())
-    nav.push(_Table("Wgraj z pendrive’a", [Column("name", "Tor", 0.6), Column("length", "Długość", 0.2, "right"),
-                                           Column("sectors", "Sektory", 0.2, "right")], [],
-                    empty="Na pendrivie nie ma katalogu tracks/"))
-    out["track_import_empty"] = snap(nav)
 
     t = TRACKS[0]
     out["track_detail"] = _page(nav, {
@@ -264,7 +257,7 @@ def scenarios() -> dict:
     sf = geo.gate_across(xy[0], geo.direction_at(xy, cum, 0.0), 30.0)
     mk = geo.gate_across(geo.point_at(xy, cum, 1250.0), geo.direction_at(xy, cum, 1250.0), 30.0)
     out["gate_editor"] = _page(nav, {
-        "kind": "gate_editor", "title": "Ustaw linie", "hint": "←→ przesuń · ↑↓ krok · OK ustaw · + gotowe · ESC cofnij",
+        "kind": "gate_editor", "title": "Ustaw linie", "hint": "←→ przesuń · ↑↓ krok · OK ustaw · Tab gotowe · ESC cofnij",
         "step": "Bramka sektora 1", "position": "1250 m z 4083 m", "stepSize": "25 m", "gates": 1,
         "map": maps.polyline_map(xy, closed=True, gates=[maps.gate_dict(sf[0], sf[1], "S/M", "start")],
                                  marker={"a": [round(mk[0][0], 1), round(mk[0][1], 1)],
@@ -285,20 +278,22 @@ def scenarios() -> dict:
     out["value_edit"] = snap(nav)
 
     nav = Navigator(app.home())
-    nav.push(_Table("Sesje", [Column("date", "Data", 0.2), Column("kind", "Typ", 0.14), Column("track", "Tor", 0.26),
-                              Column("time", "Czas", 0.13, "right"), Column("laps", "Okr.", 0.1, "right"),
-                              Column("best", "Najlepsze", 0.17, "right")],
+    nav.push(_Table("Sesje", [Column("date", "Data", 0.19), Column("kind", "Typ", 0.12), Column("track", "Tor", 0.24),
+                              Column("time", "Czas", 0.12, "right"), Column("laps", "Okr.", 0.08, "right"),
+                              Column("best", "Najlepsze", 0.15, "right"), Column("csv", "CSV", 0.1)],
                     [Row({"date": "07.10 14:05", "kind": "Wyścig", "track": "Tor Poznań", "time": "41:12",
-                          "laps": "22", "best": "1:42.31"}, 4),
+                          "laps": "22", "best": "1:42.31", "csv": "tak"}, 4),
                      Row({"date": "07.10 11:20", "kind": "Jazda", "track": "—", "time": "23:41",
-                          "laps": "—", "best": "—"}, 3),
+                          "laps": "—", "best": "—", "csv": ""}, 3),
                      Row({"date": "06.10 18:02", "kind": "Jazda", "track": "—", "time": "1:02:05",
-                          "laps": "—", "best": "—"}, 2)],
+                          "laps": "—", "best": "—", "csv": ""}, 2)],
                     detail={"title": "Wyścig · Tor Poznań", "lines": [
                         {"label": "Auto", "value": "Toyota Corolla 2.0 Hybrid 2023"},
-                        {"label": "Początek", "value": "07.10 14:05"}, {"label": "Koniec", "value": "07.10 14:46"}]}))
+                        {"label": "Początek", "value": "07.10 14:05"}, {"label": "Koniec", "value": "07.10 14:46"},
+                        {"label": "Okrążenia", "value": "22"}, {"label": "Dane z czujników", "value": "są"},
+                        {"label": "Pliki CSV", "value": "zapisane"}]}))
     out["sessions"] = snap(nav)
-    nav.push(_Table("Wyścig · 07.10 14:05", [Column("lap", "Okr.", 0.1, "right"), Column("time", "Czas", 0.18, "right"),
+    nav.push(_Table("Okrążenia", [Column("lap", "Okr.", 0.1, "right"), Column("time", "Czas", 0.18, "right"),
                                             Column("s1", "S1", 0.16, "right"), Column("s2", "S2", 0.16, "right"),
                                             Column("s3", "S3", 0.16, "right"), Column("valid", "", 0.24)],
                     [Row({"lap": "1", "time": "1:48.02", "s1": "33.10", "s2": "41.88", "s3": "33.04", "valid": ""}, 1),
@@ -325,7 +320,7 @@ def scenarios() -> dict:
     out["confirm_delete"] = snap(nav)
 
     out["layout_editor"] = _page(Navigator(app.home()), {
-        "kind": "layout_editor", "title": "Edycja: Silnik", "layout": "Silnik", "level": "section",
+        "kind": "layout_editor", "title": "Edycja: Silnik", "layout": "Silnik",
         "hint": "↑↓ moduł · ←→ slot · OK menu modułu · ESC zapisz"})
     return out
 
@@ -337,7 +332,7 @@ def maps_distance(m):
 
 def _page(nav, page: dict) -> dict:
     """A snapshot with a hand-written page on top of the menu."""
-    return {"base": page, "overlay": None, "toast": None, "depth": 2, "crumbs": ["Menu", page["title"]]}
+    return {"base": page, "overlay": None, "toast": None, "crumbs": ["Menu", page["title"]]}
 
 
 TIMING = {

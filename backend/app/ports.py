@@ -80,6 +80,33 @@ class NightPort(Protocol):
     def set(self, on: bool) -> None: ...
 
 
+@dataclass(frozen=True)
+class AppOption:
+    """One launch option as Ustawienia › Opcje aplikacji shows it
+    (backend/app/options.py)."""
+    key: str                                  # the environment variable, e.g. "KAFKA_ENABLED"
+    label: str
+    choices: tuple[tuple[str, str], ...]      # (value, text); ("0", "1") is a switch
+    value: str                                # what the next start uses
+    value_text: str
+    pending: bool                             # differs from what this run uses
+    locked: bool = False                      # the environment sets it (.env, a launcher flag): it wins
+
+    @property
+    def is_switch(self) -> bool:
+        return [v for v, _ in self.choices] == ["0", "1"]
+
+
+class OptionsPort(Protocol):
+    def options(self) -> list[AppOption]: ...
+
+    def set(self, key: str, value: str) -> None:
+        """Save a value for the next start. OSError when it can't be saved."""
+
+    def restart(self) -> None:
+        """Restart the app; it starts with the saved values."""
+
+
 class StatusProvider(Protocol):
     def status(self) -> dict:
         """{"car": str, "gpsFix": bool, "gpsSats": int, "obd": bool, "alarm": str,

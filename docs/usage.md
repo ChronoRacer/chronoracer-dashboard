@@ -28,7 +28,8 @@ The flags of `start-dashboard.sh` concern only sending to Chronoracer:
 ./start-dashboard.sh --no-kafka   # do not send
 ```
 
-Without a flag, `KAFKA_ENABLED` from `.env` or from the environment decides; when it is missing, sending is off.
+Without a flag, `KAFKA_ENABLED` from `.env` or from the environment decides; when it is missing, Ustawienia › Opcje
+aplikacji › "Wysyłka do Chronoracer" does (off until it is turned on there).
 Any other flag ends the script with a usage message. Where to get the Kafka secret:
 [`chronoracer.md`](chronoracer.md).
 
@@ -84,7 +85,7 @@ knows only these actions:
 | `Up` `Down` `Left` `Right` | arrows |
 | `OK` | confirm, open |
 | `Cancel` | go back, cancel |
-| `Menu` | the "+" key from the hints (ends the drive, saves, "done") |
+| `Menu` | the Tab key from the hints (ends the drive, saves, "done") |
 | `config:+1` `config:-1` `config:<n>` | next, previous, n-th (from 0) gauge layout |
 | `text:<char>` `text:space` `text:backspace` | a typed character, space, Backspace |
 
@@ -129,22 +130,22 @@ The rest of the numeric keypad does nothing, holding a key counts once.
   Backspace works like ESC, and digits 1–8 select the gauge layout with that number.
 - In a text field the typed character counts. A name can also be entered with the numeric keypad alone:
   ↑↓ select a character, → adds it, ← deletes the last one, OK saves, ESC cancels.
-- The hint line under every screen shows the keys that work on it. The "+" sign in it is the
-  Menu key.
+- The hint line under every screen shows the keys that work on it. "Tab" in it is the Menu key;
+  + on the numeric keypad does the same.
 
 ## Main menu and screens
 
-The main menu is six tiles; ←→ (or ↑↓) moves the selection, OK opens. ESC and "+" do nothing
+The main menu is six tiles; ←→ (or ↑↓) moves the selection, OK opens. ESC and Tab do nothing
 here. The tiles are numbered 1–6, but digits do not select tiles.
 
 | tile | caption | what for |
 |---|---|---|
 | Jazda | Zegary i mapa, zapis jazdy | gauges without lap timing |
 | Wyścig | Wybór toru, okrążenia i sektory | gauges with lap timing on the selected track |
-| Tory | Lista, nagrywanie, pendrive | tracks in the car |
+| Tory | Lista, nagrywanie | tracks in the car |
 | Samochód | name of the current car | choosing the car |
 | Sesje | Zapisane jazdy i wyścigi | list of sessions |
-| Ustawienia | Profil, układy zegarów, progi | driver profile, layouts, alarm thresholds, night mode, race server |
+| Ustawienia | Profil, układy zegarów, progi | driver profile, layouts, alarm thresholds, night mode, race server, app options |
 
 Above the tiles is a status line:
 
@@ -153,7 +154,9 @@ Above the tiles is a status line:
   delivered a reading in the last 5 s;
 - "GPS fix · N sat." (green) or "GPS bez fixa · N sat." (red). A fix counts only when
   the GPS source is currently delivering data;
-- when a sensor alarm is active, below it a red bar "Alarm: <name>: <value>" (the oldest of the active ones).
+- when a sensor alarm is active, a bar "⚠ Alarm: <name>: <value>" (the oldest of the active ones), red-bordered
+  like the alarm badges on the gauges, takes the
+  place of the header line with "Menu" and the time.
 
 ### Jazda and Wyścig (drive and race)
 
@@ -170,7 +173,7 @@ things:
 1. switch the gauge layout (↑ previous, ↓ next, KP 7 / KP 9, digits 1–8);
 2. acknowledge an alarm or an operator message (OK or ESC, when one is waiting), and put the alarm badges
    back on the bar (↓, while there is a badge: it does this instead of switching the layout);
-3. ask about the end (ESC, when nothing is waiting, or "+").
+3. ask about the end (ESC, when nothing is waiting, or Tab).
 
 The gauges are not edited here and no settings are changed. OK, when nothing is waiting, does nothing.
 
@@ -203,8 +206,8 @@ The gauges screen has three slots side by side. Each shows one module:
 
 | module | what it shows |
 |---|---|
-| Nadzór | one channel on an arc indicator with markers of the warning and alarm thresholds |
-| Jeden kanał | one channel as a large indicator |
+| Pojedynczy (module 1) | one channel on an arc indicator with markers of the warning and alarm thresholds |
+| Pojedynczy (module 2) | one channel as a large number |
 | Dwa kanały | two channels one above the other |
 | Cztery kanały | four channels |
 | Sześć kanałów | six channels |
@@ -244,6 +247,24 @@ also deletes its layouts (the question "Usunąć profil?").
 gauges, is then dimmed (by an overlay; the app does not control the panel backlight). The setting
 is remembered.
 
+**App options** (Ustawienia › Opcje aplikacji): how the car's computer starts. Each line says what the
+option is set to:
+
+| line | what | values |
+|---|---|---|
+| Zapis danych z czujników | every sensor value of a drive or race to `drives.db` (`DRIVE_STORE_ENABLED`) | wł. / wył. |
+| Wysyłka do Chronoracer | readings to the race server (`KAFKA_ENABLED`) | wł. / wył. |
+| Flagi i komunikaty operatora | the operator's flags and messages, with the sending on (`KAFKA_EVENTS_ENABLED`) | wł. / wył. |
+| GPS RaceBox | the RaceBox source (`RACEBOX_ENABLED`) | wł. / wył. |
+| Wysyłka do Chronoracer co | seconds between sends (`KAFKA_FLUSH_INTERVAL`) | 0,25 / 0,5 / 1 / 2 s |
+| Komunikat operatora spóźniony do | a timed message that comes later is not shown (`OPERATOR_MESSAGE_MAX_LATE_S`) | 5 / 10 / 30 / 60 s |
+
+OK on a wł./wył. line switches it; OK on the other two opens their list, with the current value marked
+"ustawione". A change is saved at once (`state/app_options.json`) and works from the next start: until
+then the line says "po restarcie", and the side of "Uruchom ponownie" says how many changes wait. "Uruchom
+ponownie" asks "Uruchomić ponownie?" (preselected "Nie") and restarts the app. An option set in `.env` or by
+a launcher flag wins over the menu: its line is greyed out with "ustawione przy starcie".
+
 ## Sensor alarms
 
 - An alarm appears when a channel reaches the `alarm` threshold: a value too high or, for channels such as
@@ -276,14 +297,21 @@ longer covers ends, without waiting for the channel's next reading.
 
 ## Tracks
 
-Tory › list: columns Nazwa, Długość, Sektory, Źródło ("nagrany", "wgrany" or "ze starej wersji"). The first rows are the
-actions "+ Nagraj nowy tor" (record a new track) and "+ Wgraj (pendrive)" (import from a USB stick). At the side the map and data of the selected track. OK on a track
-opens its screen: map, length, sectors, source, creation date and three actions:
+Tory › list: columns Nazwa, Długość, Sektory, Źródło ("nagrany", "ze starej wersji", or "wgrany" for a track
+copied in from a file by an earlier version of the app). The first row is the
+action "+ Nagraj nowy tor" (record a new track). At the side the map and data of the selected track. OK on a track
+opens its screen: map, length, sectors, source, creation date, "Sesje" (how many races were driven on it,
+or "brak") and three actions:
 
-- "Zmień nazwę": a text field, name of at most 40 characters;
+- "Zmień nazwę": a text field, name of at most 40 characters. The track's sessions in Sesje get the new
+  name too;
 - "Ustaw linie od nowa" (set the lines again): the same line editor as when recording, on the saved centre line of the track (name,
-  identifier and origin stay). The action is disabled when the track has no centre line;
-- "Usuń tor": the question "Usunąć tor?", the track disappears from the car.
+  identifier and origin stay). The action is disabled when the track has no centre line, and while the track
+  has sessions: their sector times were measured with these lines. Once its sessions are deleted in Sesje,
+  it is enabled again;
+- "Usuń tor": the question "Usunąć tor?", the track disappears from the car. When it has sessions, the
+  question is "Na pewno usunąć tor?" and says how many, and that they stay in Sesje with the track's name. A new track never takes the
+  identifier of a deleted track whose sessions are still there.
 
 ### Recording a new track
 
@@ -295,25 +323,13 @@ opens its screen: map, length, sectors, source, creation date and three actions:
 4. The "Ustaw linie" editor. First "Linia start/meta": ←→ moves the marker along the trace, ↑↓ changes
    the step (1, 5, 25 or 100 m; it starts at 25 m), OK sets the line. Then "Bramka sektora 1", 2, …:
    the same keys, OK sets the gate. There are **at most 4** sector gates (so 5 sectors); after the
-   fourth the editor finishes by itself, earlier "+" finishes it. ESC goes back one step (the last gate, then the
+   fourth the editor finishes by itself, earlier Tab finishes it. ESC goes back one step (the last gate, then the
    start/finish line); ESC at the first step asks "Porzucić nagrany tor?".
 5. The distance between gates, and also from the start/finish line on both sides of the lap, is at least
    **20 m**; the marker will not go closer. A gate is 30 m wide (`TRACK_GATE_LENGTH_M`).
 6. The "Nazwa toru" field (default "Tor dd.mm", at most 40 characters). The name must be non-empty and
    must not repeat the name of another track. OK saves and returns to the track list with the message "Zapisano
    tor: <name>".
-
-### Importing from a USB stick
-
-"+ Wgraj (pendrive)" looks for `.json` files in the `tracks/` directory (case-insensitive) in the
-root directory of the USB stick, in the electra-track v1 format. The USB stick must be mounted in
-`/media/<user>` or `/run/media/<user>` (automounting of a Linux desktop). At most
-200 files are read, each up to 5 MB; hidden files and subdirectories are skipped. The list shows the name,
-length and sectors of the track, and the map at the side. OK copies the track to the car; a name already taken is changed by the screen to "name
-2", "name 3" (nothing is overwritten). When the list is empty, the screen rescans by itself every 2 s,
-so a USB stick inserted later appears without any action. An empty screen says what is wrong, e.g. "Brak
-pendrive’a", "Na pendrivie nie ma katalogu tracks/", "Pominięto N plików, których nie da się
-odczytać".
 
 ## Operator flags and messages
 
@@ -391,12 +407,48 @@ start without that variable.
 ## Sessions
 
 A list from the newest: Data, Typ ("Jazda" or "Wyścig"), Tor, Czas ("trwa" when the session has no end),
-Okr. and Najlepsze. At the side the car, start and end. OK on a session shows its laps: number, time and
-sector times S1, S2, …; next to a lap the notes "najlepsze", "niepewny pomiar", "bez sektorów",
-and an invalid lap is dimmed. ESC goes back. The screen is read-only: you delete nothing here.
+Okr., Najlepsze and CSV ("tak" when the session's CSV files are on disk). At the side the car, start, end,
+"Okrążenia" (how many, or "brak"), "Dane z czujników" ("są" when the sensor values of the session were
+recorded, "brak" when not) and "Pliki CSV" ("zapisane" or "brak").
 
-Sessions and laps are saved only when `DRIVE_STORE_ENABLED=1` is set; by default it is
-off. Without it the list is empty ("Brak zapisanych sesji").
+OK on a session opens it ("Wyścig · 07.10 14:05"). Its items follow what the session has:
+
+- "Okrążenia" shows the laps: number, time and sector times S1, S2, …; next to a lap the notes "najlepsze",
+  "niepewny pomiar", "bez sektorów", and an invalid lap is dimmed. A drive is not on a track and never has
+  laps: there, and for a race without laps, the item is greyed out with "brak".
+- "Dodaj pliki CSV" writes the session's files (below); next to it, what goes in them. Greyed out with
+  "brak danych do zapisania" when the session has no laps and no recorded values. Once the files are
+  written the item is "Usuń pliki CSV", with their names: it deletes them after "Usunąć pliki CSV?"
+  (preselected "Nie"; ← and OK for "Tak"), and the session stays.
+- "Usuń sesję" deletes the session for good, after "Usunąć sesję na stałe?" (preselected "Nie"): its CSV
+  files, then its laps, sensor values and raw car replies in `drives.db`. It disappears from the list. A
+  session without an end ("sesja trwa") cannot be deleted.
+
+ESC goes back.
+
+Every drive and race is saved with its laps when the driver ends it. Ustawienia › Opcje aplikacji › "Zapis danych z
+czujników" (`DRIVE_STORE_ENABLED`) adds every value read from the car to the same file; it is off by default. An empty list says "Brak zapisanych sesji".
+
+### CSV files of a session
+
+"Dodaj pliki CSV" writes them next to the database (`obd_logs/`) and shows their names; the CSV column
+then says "tak":
+
+| file | what | which sessions |
+|---|---|---|
+| `drive_<id>_laps.csv` | one row per lap: `lap`, `time_s`, `s1`…, `valid`, `certain`, `ended` | a race with at least one lap |
+| `drive_<id>_wide.csv` | the sensor values, 10 rows a second, one column per channel | a session recorded with "Zapis danych z czujników" on |
+
+A drive is not on a track, so it has no laps file.
+
+The same files from a terminal, and deleting all of them at once:
+
+```sh
+./venv/bin/python tools/drive_export.py                    # list of sessions
+./venv/bin/python tools/drive_export.py 7                  # drive_7_wide.csv
+./venv/bin/python tools/drive_export.py 7 --laps           # drive_7_laps.csv
+./venv/bin/python tools/drive_export.py --delete-exports   # delete every drive_<id>_<kind>.csv
+```
 
 ## Previewing screens without the car
 
@@ -408,7 +460,7 @@ touch the device's files.
 ```
 
 Walks the real app through all screens, with real gauges, with simulated GPS
-laps, demo tracks, sessions and files from the USB stick. It writes to `OUT_DIR`
+laps, demo tracks and sessions. It writes to `OUT_DIR`
 `NN_name.png` from every step and `walk.json` (step, title, what was pressed).
 
 ```sh
