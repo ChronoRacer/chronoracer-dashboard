@@ -413,7 +413,7 @@ def test_old_database_is_upgraded_in_place(tmp_path):
     assert con.execute("SELECT COUNT(*) FROM raw_replies").fetchone()[0] == 1
     assert con.execute("SELECT COUNT(*) FROM laps").fetchone()[0] == 0
     assert SqliteSessionRepository(path).list()[0] == SessionSummary(
-        2, "drive", "corolla_hev", None, 200.0, 250.0, 0, None)
+        2, "drive", "corolla_hev", None, 200.0, 250.0, 0, None, has_values=True)
 
 
 def test_session_open_at_shutdown_ends_at_shutdown(tmp_path):

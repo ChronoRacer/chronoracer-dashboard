@@ -21,6 +21,7 @@ from backend.app.restart import AppRestarter
 from backend.app.status import AppStatus
 from backend.cars.contracts import CarDirectory, CarSelectionStore
 from backend.menu.screens.factory import AppDeps, AppScreens
+from backend.recording.export import CsvSessionExporter
 from backend.sessions.manager import SessionManager
 from backend.sessions.contracts import SessionRecorder
 from backend.sessions.repository import SqliteSessionRepository
@@ -70,13 +71,15 @@ def build_menu(*, bus, dash, alarms, driver_manager, registry, state_store,
     recorder = TrackRecorder()
     gps.add_listener(recorder.on_sample)          # records only between start() and stop()
     sessions = SessionManager(list(recorders))
-    session_repo = SqliteSessionRepository(os.path.join(root, cfg.get("DRIVE_DB_PATH", "obd_logs/drives.db")))
+    drive_db = os.path.join(root, cfg.get("DRIVE_DB_PATH", "obd_logs/drives.db"))
+    session_repo = SqliteSessionRepository(drive_db)
     status = AppStatus(car_name, lambda: gps.last, state_store.get_sensor_timestamps, dict(channel_sources),
                        lambda: alarms.activeAlarms)
     deps = AppDeps(
         car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alarms, operator_messages), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
         recorder=recorder, session_repo=session_repo,
+        session_exporter=CsvSessionExporter(drive_db, os.path.dirname(drive_db)),   # the files go next to the store
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
         profiles=DriverProfilesPort(dash, driver_manager),
         layouts=DriverLayoutsPort(dash, driver_manager),

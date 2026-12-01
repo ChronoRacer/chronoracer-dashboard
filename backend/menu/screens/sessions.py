@@ -1,22 +1,28 @@
 """
-Sesje — the saved drives and races, read only.
+Sesje — the saved drives and races.
 
-  SessionListScreen    newest first: when, what, where, how long, laps, best lap
+  SessionListScreen    newest first: when, what, where, how long, laps, best
+                       lap, CSV files written; OK opens the session
+  SessionScreen        one session's menu: its laps, adding or deleting its
+                       CSV files, deleting the session for good
   SessionDetailScreen  one session's laps with their sector times
 
-Nothing here deletes a session: race data is never deleted from the car.
+A session is deleted only here, by the driver, after a question that says it
+can't be undone; its CSV files go first, then everything in the store.
 """
+import os
 from typing import Callable, Optional
 
 from backend.cars.contracts import CarDirectory
-from backend.sessions.contracts import SessionRepository
+from backend.sessions.contracts import SessionExporter, SessionRepository
 from backend.sessions.model import SessionSummary, best_lap
 from backend.menu import formatting
 from backend.menu.screen import Screen
-from backend.menu.widgets import Column, ListScreen, Row
+from backend.menu.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, MenuItem, MenuScreen, Row
 from backend.tracks.model import MAX_SECTORS
 
 ONGOING = "trwa"                 # a session with no end yet
+FILE_LABELS = {"laps": "Okrążenia", "values": "Dane z czujników"}
 
 # Lap table widths (fractions of the table): a sector column is 0.16 wide, all
 # of them together at most 0.55 (narrower with 4–5 sectors); the note column at
@@ -28,35 +34,44 @@ def kind_text(kind: str) -> str:
     return "Wyścig" if kind == "race" else "Jazda"
 
 
-def _cells(s: SessionSummary) -> dict:
+def _cells(s: SessionSummary, written: bool) -> dict:
     return {"date": formatting.date_time(s.started_at),
             "kind": kind_text(s.kind),
             "track": s.track_name or formatting.NONE,
             "time": ONGOING if s.ended_at is None else formatting.duration(s.duration_s),
             "laps": str(s.lap_count) if s.kind == "race" or s.lap_count else formatting.NONE,
-            "best": formatting.lap_time(s.best_lap)}
+            "best": formatting.lap_time(s.best_lap),
+            "csv": "tak" if written else ""}
+
+
+def session_title(s: SessionSummary) -> str:
+    """"Wyścig · 07.10 14:05": the title of a session's menu."""
+    return f"{kind_text(s.kind)} · {formatting.date_time(s.started_at)}"
 
 
 class SessionListScreen(ListScreen):
     def __init__(self, repo: SessionRepository, cars: Optional[CarDirectory],
-                 make_detail: Callable[[SessionSummary], Screen]):
+                 make_session: Callable[[SessionSummary], Screen], exporter: Optional[SessionExporter] = None):
         super().__init__("Sesje")
         self._repo = repo
         self._cars = cars
-        self._make_detail = make_detail
+        self._make_session = make_session
+        self._exporter = exporter
         self._sessions: dict[int, SessionSummary] = {}
+        self._written: dict[int, list[str]] = {}       # session id → its CSV files on disk
         self._car_names: dict[str, str] = {}
 
     def columns(self) -> list[Column]:
-        return [Column("date", "Data", 0.2), Column("kind", "Typ", 0.14), Column("track", "Tor", 0.26),
-                Column("time", "Czas", 0.13, "right"), Column("laps", "Okr.", 0.1, "right"),
-                Column("best", "Najlepsze", 0.17, "right")]
+        return [Column("date", "Data", 0.19), Column("kind", "Typ", 0.12), Column("track", "Tor", 0.24),
+                Column("time", "Czas", 0.12, "right"), Column("laps", "Okr.", 0.08, "right"),
+                Column("best", "Najlepsze", 0.15, "right"), Column("csv", "CSV", 0.1)]
 
     def load_rows(self) -> list[Row]:
         sessions = self._repo.list()
         self._sessions = {s.id: s for s in sessions}
+        self._written = self._exporter.exported() if self._exporter is not None else {}
         self._car_names.clear()
-        return [Row(_cells(s), s.id) for s in sessions]
+        return [Row(_cells(s, s.id in self._written), s.id) for s in sessions]
 
     def empty_text(self) -> str:
         return "Brak zapisanych sesji"
@@ -69,7 +84,10 @@ class SessionListScreen(ListScreen):
         return {"title": title, "lines": [
             {"label": "Auto", "value": self._car_name(s.car)},
             {"label": "Początek", "value": formatting.date_time(s.started_at)},
-            {"label": "Koniec", "value": ONGOING if s.ended_at is None else formatting.date_time(s.ended_at)}]}
+            {"label": "Koniec", "value": ONGOING if s.ended_at is None else formatting.date_time(s.ended_at)},
+            {"label": "Okrążenia", "value": str(s.lap_count) if s.lap_count else "brak"},
+            {"label": "Dane z czujników", "value": "są" if s.has_values else "brak"},
+            {"label": "Pliki CSV", "value": "zapisane" if s.id in self._written else "brak"}]}
 
     def _car_name(self, car_id: str) -> str:
         """The car's name from cars/<id>.json, read once per refresh (the panel
@@ -84,7 +102,109 @@ class SessionListScreen(ListScreen):
     def on_ok(self, row: Row) -> None:
         s = self._sessions.get(row.key)
         if s is not None:
-            self.nav.push(self._make_detail(s))
+            self.nav.push(self._make_session(s))
+
+
+class SessionScreen(MenuScreen):
+    """One session's menu. The items follow the session's state: "Okrążenia"
+    greyed out without laps (a drive never has any), "Dodaj pliki CSV" or
+    "Usuń pliki CSV" by whether its files are on disk, "Usuń sesję" greyed
+    out while the session has no end. Rebuilt after every action, since a
+    dialog closing over it does not bring it back on top."""
+
+    def __init__(self, session: SessionSummary, repo: SessionRepository,
+                 make_laps: Callable[[SessionSummary], Screen], exporter: Optional[SessionExporter] = None):
+        super().__init__(session_title(session), [])
+        self._s = session
+        self._repo = repo
+        self._make_laps = make_laps
+        self._exporter = exporter
+        self._rebuild()
+        self.index = next((i for i, item in enumerate(self.items) if item.enabled), 0)
+
+    def on_resume(self) -> None:
+        self._rebuild()
+
+    def _rebuild(self) -> None:
+        s = self._s
+        items = [MenuItem("Okrążenia", self._open_laps, str(s.lap_count) if s.lap_count else "brak",
+                          bool(s.lap_count))]
+        if self._exporter is not None:
+            written = self._exporter.exported().get(s.id, [])
+            if written:
+                items.append(MenuItem("Usuń pliki CSV", self._ask_delete_files,
+                                      ", ".join(os.path.basename(p) for p in written)))
+            else:
+                what = [text for text, has in (("okrążenia", s.lap_count), ("dane z czujników", s.has_values)) if has]
+                items.append(MenuItem("Dodaj pliki CSV", self._add_files,
+                                      ", ".join(what) or "brak danych do zapisania", bool(what)))
+        ended = s.ended_at is not None
+        items.append(MenuItem("Usuń sesję", self._ask_delete_session,
+                              "na stałe, z plikami CSV" if ended else "sesja trwa", ended))
+        self.items = items
+        self.index = min(self.index, len(items) - 1)
+
+    def _open_laps(self) -> None:
+        self.nav.push(self._make_laps(self._s))
+
+    def _add_files(self) -> None:
+        nav = self.nav
+        try:
+            files = self._exporter.export(self._s.id)
+        except OSError as e:
+            self._rebuild()
+            nav.push(InfoDialog("Nie zapisano plików", e.strerror or str(e), "error"))
+            return
+        self._rebuild()
+        if not files:
+            nav.push(InfoDialog("Brak danych do zapisania", "Ta sesja nie ma okrążeń ani danych z czujników."))
+            return
+        lines = [f"{FILE_LABELS.get(what, what)}: {_folder_and_name(path)}" for what, path in files.items()]
+        nav.push(InfoDialog("Zapisano pliki CSV", "\n".join(lines)))
+
+    def _ask_delete_files(self) -> None:
+        names = ", ".join(os.path.basename(p) for p in self._exporter.exported().get(self._s.id, []))
+        self.nav.push(ConfirmDialog("Usunąć pliki CSV?",
+                                    f"{names}\nSesja zostaje w aucie, pliki można dodać od nowa.",
+                                    self._delete_files))
+
+    def _delete_files(self) -> None:
+        nav = self.nav
+        try:
+            self._exporter.delete(self._s.id)
+        except OSError as e:
+            self._rebuild()
+            nav.push(InfoDialog("Nie usunięto plików", e.strerror or str(e), "error"))
+            return
+        self._rebuild()
+        nav.toast("Usunięto pliki CSV", "ok")
+
+    def _ask_delete_session(self) -> None:
+        self.nav.push(ConfirmDialog(
+            "Usunąć sesję na stałe?",
+            f"{self.title}: okrążenia, dane z czujników i pliki CSV znikną z auta. Tego nie da się cofnąć.",
+            self._delete_session))
+
+    def _delete_session(self) -> None:
+        """Files first: when they can't be deleted the session stays whole.
+        Back to the list after, which reads the sessions again."""
+        nav = self.nav
+        try:
+            if self._exporter is not None:
+                self._exporter.delete(self._s.id)
+            self._repo.delete(self._s.id)
+        except OSError as e:
+            self._rebuild()
+            nav.push(InfoDialog("Nie usunięto sesji", e.strerror or str(e), "error"))
+            return
+        nav.pop()
+        nav.toast("Usunięto sesję", "ok")
+
+
+def _folder_and_name(path: str) -> str:
+    """"obd_logs/drive_3_laps.csv" out of the full path: enough to find the file."""
+    folder, name = os.path.split(path)
+    return f"{os.path.basename(folder)}/{name}" if os.path.basename(folder) else name
 
 
 class SessionDetailScreen(ListScreen):
@@ -94,7 +214,7 @@ class SessionDetailScreen(ListScreen):
     invalid lap is dimmed."""
 
     def __init__(self, repo: SessionRepository, session: SessionSummary):
-        super().__init__(f"{kind_text(session.kind)} · {formatting.date_time(session.started_at)}")
+        super().__init__("Okrążenia")                # under the session's menu, which names the session
         self._repo = repo
         self._session = session
         self._sectors = 0

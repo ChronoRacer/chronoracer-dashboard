@@ -105,12 +105,53 @@ class Sessions:
     def __init__(self, sessions=(), laps=None):
         self.sessions = list(sessions)
         self.lap_records = dict(laps or {})
+        self.deleted = []
+        self.delete_error = None
 
     def list(self, limit=200):
         return self.sessions[:limit]
 
     def laps(self, session_id):
         return list(self.lap_records.get(session_id, []))
+
+    def delete(self, session_id):
+        if self.delete_error is not None:
+            raise self.delete_error
+        self.deleted.append(session_id)
+        before = len(self.sessions)
+        self.sessions = [s for s in self.sessions if s.id != session_id]
+        return len(self.sessions) < before
+
+
+class Exporter:
+    """SessionExporter fake: `files` says what export() would write for a
+    session; what it wrote is exported() until delete()."""
+
+    def __init__(self):
+        self.calls = []
+        self.files = {}
+        self.written = {}
+        self.deleted = []
+        self.error = None
+        self.delete_error = None
+
+    def export(self, session_id):
+        self.calls.append(session_id)
+        if self.error is not None:
+            raise self.error
+        files = dict(self.files.get(session_id, {}))
+        if files:
+            self.written[session_id] = list(files.values())
+        return files
+
+    def exported(self):
+        return {sid: list(paths) for sid, paths in self.written.items()}
+
+    def delete(self, session_id):
+        if self.delete_error is not None:
+            raise self.delete_error
+        self.deleted.append(session_id)
+        return self.written.pop(session_id, [])
 
 
 class Profiles:
@@ -211,6 +252,7 @@ INTAKE = ChannelLimit("intake_temp", "Temp. powietrza", "°C", None, None, -20.0
 OPEN = SessionSummary(4, "race", "corolla_hev", None, at(7, 15, 0), None, 0, None)
 RACE = SessionSummary(3, "race", "corolla_hev", "Tor Poznań", at(7, 14, 5), at(7, 14, 5) + 2472, 22, 102.31)
 DRIVE = SessionSummary(2, "drive", "corolla_hev", None, at(7, 11, 20), at(7, 11, 20) + 1421, 0, None)
+RECORDED_DRIVE = SessionSummary(5, "drive", "corolla_hev", None, at(7, 16, 0), at(7, 16, 0) + 600, 0, None, True)
 OLD = SessionSummary(1, "drive", "mx5_2019", None, at(6, 18, 2), at(6, 18, 2) + 3725, 0, None)
 RACE_LAPS = [LapRecord(1, 108.02, (33.10, 41.88, 33.04), True, 0.0),
              LapRecord(2, 102.31, (31.24, 40.00, 31.07), True, 0.0),
@@ -242,7 +284,7 @@ def app(tmp_path):
     log = []
     a = types.SimpleNamespace(
         log=log, dash=Dash(), status=Status(), selection=Selection(log), restarter=Restarter(log),
-        sessions=Sessions([OPEN, RACE, DRIVE, OLD], {3: RACE_LAPS}),
+        sessions=Sessions([OPEN, RACE, DRIVE, OLD], {3: RACE_LAPS}), exporter=Exporter(),
         profiles=Profiles(["Default", "Szymon", "Ania"], "Szymon"),
         layouts=Layouts([LayoutInfo("Wyścig", ("Prędkość", "Obroty", "Okrążenia")),
                          LayoutInfo("Silnik", ("Temp. płynu", "Olej", "Napięcie")),
@@ -250,7 +292,7 @@ def app(tmp_path):
         limits=Limits([COOLANT, OIL, FUEL, VOLTAGE, INTAKE]), cars=_catalog(tmp_path),
         night=Night())
     deps = AppDeps("corolla_hev", COROLLA, a.dash, a.status, None, None, None, None, None,
-                   session_repo=a.sessions, cars=a.cars, car_selection=a.selection,
+                   session_repo=a.sessions, session_exporter=a.exporter, cars=a.cars, car_selection=a.selection,
                    restarter=a.restarter, profiles=a.profiles, layouts=a.layouts, limits=a.limits,
                    night=a.night)
     a.nav = Navigator(AppScreens(deps).home())
@@ -392,28 +434,237 @@ def test_session_list_newest_first_with_the_selected_session_beside(app):
     assert page["title"] == "Sesje"
     assert [(c["label"], c["align"]) for c in page["columns"]] == [
         ("Data", "left"), ("Typ", "left"), ("Tor", "left"), ("Czas", "right"), ("Okr.", "right"),
-        ("Najlepsze", "right")]
-    assert _cells(page, "date", "kind", "track", "time", "laps", "best") == [
-        ("07.10 15:00", "Wyścig", "—", "trwa", "0", "—", ""),
-        ("07.10 14:05", "Wyścig", "Tor Poznań", "41:12", "22", "1:42.31", ""),
-        ("07.10 11:20", "Jazda", "—", "23:41", "—", "—", ""),
-        ("06.10 18:02", "Jazda", "—", "1:02:05", "—", "—", "")]
+        ("Najlepsze", "right"), ("CSV", "left")]
+    assert sum(c["width"] for c in page["columns"]) == pytest.approx(1.0)
+    assert _cells(page, "date", "kind", "track", "time", "laps", "best", "csv") == [
+        ("07.10 15:00", "Wyścig", "—", "trwa", "0", "—", "", ""),
+        ("07.10 14:05", "Wyścig", "Tor Poznań", "41:12", "22", "1:42.31", "", ""),
+        ("07.10 11:20", "Jazda", "—", "23:41", "—", "—", "", ""),
+        ("06.10 18:02", "Jazda", "—", "1:02:05", "—", "—", "", "")]
     assert page["detail"] == {"title": "Wyścig", "lines": [
         {"label": "Auto", "value": COROLLA},
         {"label": "Początek", "value": "07.10 15:00"},
-        {"label": "Koniec", "value": "trwa"}]}
+        {"label": "Koniec", "value": "trwa"},
+        {"label": "Okrążenia", "value": "brak"},
+        {"label": "Dane z czujników", "value": "brak"},
+        {"label": "Pliki CSV", "value": "brak"}]}
+    assert page["hint"] == "↑↓ wybierz · OK otwórz · ESC wróć"
     nav.handle("Down")
     assert _base(nav)["detail"] == {"title": "Wyścig · Tor Poznań", "lines": [
         {"label": "Auto", "value": COROLLA},
         {"label": "Początek", "value": "07.10 14:05"},
-        {"label": "Koniec", "value": "07.10 14:46"}]}
+        {"label": "Koniec", "value": "07.10 14:46"},
+        {"label": "Okrążenia", "value": "22"},
+        {"label": "Dane z czujników", "value": "brak"},
+        {"label": "Pliki CSV", "value": "brak"}]}
+    assert _base(nav)["hint"] == "↑↓ wybierz · OK otwórz · ESC wróć"
+    nav.handle("Down")
+    assert _base(nav)["detail"]["lines"][3] == {"label": "Okrążenia", "value": "brak"}
+    nav.handle("Up")
     nav.handle("Up")
     nav.handle("Up")                                         # wraps to the oldest: a car no longer in cars/
     assert _base(nav)["detail"]["title"] == "Jazda"
     assert _base(nav)["detail"]["lines"][0] == {"label": "Auto", "value": "mx5_2019"}
-    for key in ("Menu", "Left", "Right"):                    # nothing here deletes a session
+    for key in ("Left", "Right", "Menu"):                    # every action is in the session's own menu
         nav.handle(key)
-    assert _overlay(nav) is None and len(_base(nav)["rows"]) == 4
+    assert _overlay(nav) is None and len(_base(nav)["rows"]) == 4 and app.exporter.calls == []
+
+
+def _items(page):
+    return [(i["label"], i["detail"], i["enabled"]) for i in page["items"]]
+
+
+def open_session(nav, downs):
+    """Sesje, `downs` rows down, OK: the session's own menu."""
+    open_tile(nav, "sessions")
+    for _ in range(downs):
+        nav.handle("Down")
+    nav.handle("OK")
+
+
+def test_ok_opens_the_session_with_its_laps_files_and_deleting_it(app):
+    nav = app.nav
+    open_session(nav, 1)                                     # the race at Tor Poznań
+    page = _base(nav)
+    assert (page["kind"], page["title"]) == ("menu", "Wyścig · 07.10 14:05")
+    assert _items(page) == [("Okrążenia", "22", True), ("Dodaj pliki CSV", "okrążenia", True),
+                            ("Usuń sesję", "na stałe, z plikami CSV", True)]
+    nav.handle("OK")                                         # Okrążenia
+    assert _base(nav)["title"] == "Okrążenia" and _base(nav)["kind"] == "list"
+    assert nav.snapshot()["crumbs"] == ["Menu", "Sesje", "Wyścig · 07.10 14:05", "Okrążenia"]
+    nav.handle("Cancel")
+    assert _base(nav)["kind"] == "menu"
+    nav.handle("Cancel")
+    assert _base(nav)["title"] == "Sesje" and _base(nav)["index"] == 1
+
+
+def test_a_session_without_laps_or_values_has_them_greyed_out(app):
+    nav = app.nav
+    open_session(nav, 2)                                     # Jazda 07.10 11:20: a drive never has laps
+    page = _base(nav)
+    assert page["title"] == "Jazda · 07.10 11:20"
+    assert _items(page) == [("Okrążenia", "brak", False), ("Dodaj pliki CSV", "brak danych do zapisania", False),
+                            ("Usuń sesję", "na stałe, z plikami CSV", True)]
+    assert page["index"] == 2                                # the cursor starts on what can be done
+    nav.handle("Up")
+    nav.handle("OK")
+    nav.handle("Up")
+    nav.handle("OK")                                         # neither greyed-out item opens anything
+    assert _base(nav)["kind"] == "menu" and len(nav.screens) == 3 and app.exporter.calls == []
+
+
+def test_a_session_still_going_cannot_be_deleted(app):
+    nav = app.nav
+    open_session(nav, 0)                                     # the race with no end
+    assert _items(_base(nav))[2] == ("Usuń sesję", "sesja trwa", False)
+    nav.handle("Up")                                         # wraps to Usuń sesję
+    nav.handle("OK")
+    assert _overlay(nav) is None and app.sessions.deleted == []
+
+
+def test_adding_the_files_of_a_race_turns_the_item_into_deleting_them(app):
+    nav = app.nav
+    app.exporter.files[3] = {"laps": "/home/pi/dash/obd_logs/drive_3_laps.csv"}
+    open_session(nav, 1)
+    nav.handle("Down")
+    nav.handle("OK")                                         # Dodaj pliki CSV
+    assert app.exporter.calls == [3]
+    over = _overlay(nav)
+    assert (over["kind"], over["title"], over["level"]) == ("message", "Zapisano pliki CSV", "info")
+    assert over["message"] == "Okrążenia: obd_logs/drive_3_laps.csv"
+    nav.handle("OK")
+    page = _base(nav)
+    assert page["kind"] == "menu" and page["index"] == 1
+    assert _items(page)[1] == ("Usuń pliki CSV", "drive_3_laps.csv", True)
+    nav.handle("Cancel")
+    page = _base(nav)
+    assert page["rows"][1]["cells"]["csv"] == "tak"
+    assert page["detail"]["lines"][-1] == {"label": "Pliki CSV", "value": "zapisane"}
+
+
+def test_adding_the_files_of_a_race_recorded_with_values(app):
+    nav = app.nav
+    app.sessions.sessions[1] = replace(RACE, has_values=True)
+    app.exporter.files[3] = {"laps": "/home/pi/dash/obd_logs/drive_3_laps.csv",
+                             "values": "/home/pi/dash/obd_logs/drive_3_wide.csv"}
+    open_session(nav, 1)
+    assert _items(_base(nav))[1] == ("Dodaj pliki CSV", "okrążenia, dane z czujników", True)
+    nav.handle("Down")
+    nav.handle("OK")
+    assert _overlay(nav)["message"] == ("Okrążenia: obd_logs/drive_3_laps.csv\n"
+                                        "Dane z czujników: obd_logs/drive_3_wide.csv")
+    nav.handle("OK")
+    assert _items(_base(nav))[1] == ("Usuń pliki CSV", "drive_3_laps.csv, drive_3_wide.csv", True)
+
+
+def test_adding_the_files_of_a_drive_recorded_with_values(app):
+    nav = app.nav
+    app.sessions.sessions.insert(0, RECORDED_DRIVE)
+    app.exporter.files[5] = {"values": "/home/pi/dash/obd_logs/drive_5_wide.csv"}
+    open_session(nav, 0)
+    assert _items(_base(nav))[1] == ("Dodaj pliki CSV", "dane z czujników", True)
+    assert _base(nav)["index"] == 1                          # laps are greyed out: the cursor starts here
+    nav.handle("OK")
+    assert app.exporter.calls == [5]
+    assert _overlay(nav)["message"] == "Dane z czujników: obd_logs/drive_5_wide.csv"
+
+
+def test_files_that_cannot_be_written_are_reported(app):
+    nav = app.nav
+    app.exporter.error = OSError(28, "No space left on device")
+    open_session(nav, 1)
+    nav.handle("Down")
+    nav.handle("OK")
+    over = _overlay(nav)
+    assert (over["title"], over["level"]) == ("Nie zapisano plików", "error")
+    assert "No space left on device" in over["message"]
+    nav.handle("OK")
+    assert _items(_base(nav))[1][0] == "Dodaj pliki CSV"
+
+
+def test_deleting_the_files_asks_first_and_keeps_the_session(app):
+    nav = app.nav
+    app.exporter.written[3] = ["/home/pi/dash/obd_logs/drive_3_laps.csv"]
+    open_session(nav, 1)
+    nav.handle("Down")
+    nav.handle("OK")                                         # Usuń pliki CSV
+    over = _overlay(nav)
+    assert (over["kind"], over["title"]) == ("confirm", "Usunąć pliki CSV?")
+    assert over["message"] == "drive_3_laps.csv\nSesja zostaje w aucie, pliki można dodać od nowa."
+    nav.handle("OK")                                         # "Nie" is preselected
+    assert app.exporter.deleted == [] and _overlay(nav) is None
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")                                         # Tak
+    assert app.exporter.deleted == [3] and app.sessions.deleted == [] and app.exporter.calls == []
+    assert _toast(nav) == {"text": "Usunięto pliki CSV", "level": "ok"}
+    assert _items(_base(nav))[1] == ("Dodaj pliki CSV", "okrążenia", True)
+    nav.handle("Cancel")
+    assert _base(nav)["rows"][1]["cells"]["csv"] == "" and len(_base(nav)["rows"]) == 4
+
+
+def test_files_that_cannot_be_deleted_are_reported(app):
+    nav = app.nav
+    app.exporter.written[3] = ["/home/pi/dash/obd_logs/drive_3_laps.csv"]
+    app.exporter.delete_error = PermissionError(13, "Permission denied")
+    open_session(nav, 1)
+    nav.handle("Down")
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")
+    over = _overlay(nav)
+    assert (over["title"], over["level"]) == ("Nie usunięto plików", "error")
+    assert "Permission denied" in over["message"]
+
+
+def test_deleting_a_session_asks_once_then_removes_it_and_its_files(app):
+    nav = app.nav
+    app.exporter.written[3] = ["/home/pi/dash/obd_logs/drive_3_laps.csv"]
+    open_session(nav, 1)
+    nav.handle("Up")                                         # wraps to Usuń sesję
+    nav.handle("OK")
+    over = _overlay(nav)
+    assert (over["kind"], over["title"]) == ("confirm", "Usunąć sesję na stałe?")
+    assert over["message"] == ("Wyścig · 07.10 14:05: okrążenia, dane z czujników i pliki CSV znikną z auta. "
+                               "Tego nie da się cofnąć.")
+    nav.handle("OK")                                         # "Nie" is preselected
+    assert app.sessions.deleted == [] and app.exporter.deleted == [] and _base(nav)["kind"] == "menu"
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")                                         # Tak
+    assert app.exporter.deleted == [3] and app.sessions.deleted == [3]
+    page = _base(nav)
+    assert page["title"] == "Sesje" and _overlay(nav) is None
+    assert [r["cells"]["date"] for r in page["rows"]] == ["07.10 15:00", "07.10 11:20", "06.10 18:02"]
+    assert _toast(nav) == {"text": "Usunięto sesję", "level": "ok"}
+
+
+def test_files_that_cannot_be_deleted_keep_the_session(app):
+    nav = app.nav
+    app.exporter.written[3] = ["/home/pi/dash/obd_logs/drive_3_laps.csv"]
+    app.exporter.delete_error = PermissionError(13, "Permission denied")
+    open_session(nav, 1)
+    nav.handle("Up")
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")
+    over = _overlay(nav)
+    assert (over["title"], over["level"]) == ("Nie usunięto sesji", "error") and "Permission denied" in over["message"]
+    assert app.sessions.deleted == []
+
+
+def test_a_store_that_cannot_be_written_is_reported(app):
+    nav = app.nav
+    app.sessions.delete_error = OSError(30, "Read-only file system")
+    open_session(nav, 1)
+    nav.handle("Up")
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")
+    assert _overlay(nav)["title"] == "Nie usunięto sesji"
+    nav.handle("OK")
+    nav.handle("Cancel")
+    assert len(_base(nav)["rows"]) == 4
 
 
 def test_no_sessions_yet(app):
@@ -427,11 +678,10 @@ def test_no_sessions_yet(app):
 
 def test_session_laps_with_sectors_best_lap_and_a_lap_without_sectors(app):
     nav = app.nav
-    open_tile(nav, "sessions")
-    nav.handle("Down")                                       # the race at Tor Poznań
-    nav.handle("OK")
+    open_session(nav, 1)                                     # the race at Tor Poznań
+    nav.handle("OK")                                         # Okrążenia
     page = _base(nav)
-    assert page["kind"] == "list" and page["title"] == "Wyścig · 07.10 14:05"
+    assert page["kind"] == "list" and page["title"] == "Okrążenia"
     assert [(c["label"], c["align"]) for c in page["columns"]] == [
         ("Okr.", "right"), ("Czas", "right"), ("S1", "right"), ("S2", "right"), ("S3", "right"), ("", "left")]
     assert sum(c["width"] for c in page["columns"]) == pytest.approx(1.0)
@@ -441,29 +691,33 @@ def test_session_laps_with_sectors_best_lap_and_a_lap_without_sectors(app):
         ("3", "1:43.90", "31.60", "—", "—", "bez sektorów", "dim")]
     assert page["detail"] is None and page["preview"] is None    # the table gets the full width
     nav.handle("Cancel")
+    nav.handle("Cancel")
     assert _base(nav)["title"] == "Sesje" and _base(nav)["index"] == 1
 
 
 @pytest.mark.parametrize("sectors, labels", [
     (0, []), (1, ["S1"]), (5, ["S1", "S2", "S3", "S4", "S5"]), (7, ["S1", "S2", "S3", "S4", "S5"])])
 def test_session_lap_columns_follow_the_sector_count(app, sectors, labels):
-    app.sessions.lap_records[2] = [LapRecord(1, 95.0, tuple([19.0] * sectors), True, 0.0)]
+    app.sessions.lap_records[3] = [LapRecord(1, 95.0, tuple([19.0] * sectors), True, 0.0)]
     open_tile(app.nav, "sessions")
-    app.nav.handle("Down")
-    app.nav.handle("Down")                                   # the drive at 11:20
+    app.nav.handle("Down")                                   # the race at Tor Poznań
+    app.nav.handle("OK")
     app.nav.handle("OK")
     columns = _base(app.nav)["columns"]
     assert [c["label"] for c in columns] == ["Okr.", "Czas"] + labels + [""]
     assert sum(c["width"] for c in columns) == pytest.approx(1.0) and min(c["width"] for c in columns) >= 0.1
 
 
-def test_a_session_without_laps(app):
+def test_laps_read_when_the_screen_opens_may_be_gone(app):
+    """The list counted laps the store no longer gives: the laps screen
+    opens empty and says so."""
+    app.sessions.lap_records[3] = []
     open_tile(app.nav, "sessions")
     app.nav.handle("Down")
-    app.nav.handle("Down")
+    app.nav.handle("OK")
     app.nav.handle("OK")
     page = _base(app.nav)
-    assert page["title"] == "Jazda · 07.10 11:20"
+    assert page["title"] == "Okrążenia"
     assert page["rows"] == [] and page["empty"] == "Brak okrążeń w tej sesji"
 
 
@@ -904,11 +1158,11 @@ def test_a_stored_threshold_beyond_the_scale_steps_from_where_it_is(app):
 
 
 def test_an_uncertain_lap_is_noted_and_never_the_best(app):
-    app.sessions.lap_records[2] = [LapRecord(1, 88.0, (44.0, 44.0), False, 0.0, certain=False),
+    app.sessions.lap_records[3] = [LapRecord(1, 88.0, (44.0, 44.0), False, 0.0, certain=False),
                                    LapRecord(2, 101.5, (50.0, 51.5), True, 0.0)]
     open_tile(app.nav, "sessions")
     app.nav.handle("Down")
-    app.nav.handle("Down")
+    app.nav.handle("OK")
     app.nav.handle("OK")
     assert _cells(_base(app.nav), "lap", "valid") == [("1", "niepewny pomiar", "dim"), ("2", "najlepsze", "best")]
 

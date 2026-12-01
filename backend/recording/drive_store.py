@@ -139,6 +139,19 @@ def _add_columns(con: sqlite3.Connection) -> None:
     con.commit()
 
 
+def delete_drives(con: sqlite3.Connection, ids) -> None:
+    """Delete these drives and everything recorded in them (values, raw
+    replies, laps), in one transaction. The file does not shrink: SQLite
+    reuses the freed pages for the next drives."""
+    have = {name for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    tables = [t for t in ("samples", "raw_replies", "laps") if t in have]
+    with con:
+        for did in ids:
+            for table in tables:
+                con.execute(f"DELETE FROM {table} WHERE drive_id=?", (did,))
+            con.execute("DELETE FROM drives WHERE id=?", (did,))
+
+
 def close_dangling(con: sqlite3.Connection) -> int:
     """Close drives a crash or power cut left open, at their last recorded value."""
     rows = con.execute("SELECT id, started_at FROM drives WHERE ended_at IS NULL").fetchall()

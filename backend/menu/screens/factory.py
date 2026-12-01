@@ -19,7 +19,7 @@ from backend.menu.screens.cars import CarListScreen
 from backend.menu.screens.home import HomeScreen
 from backend.menu.screens.modes import ModeScreen, RaceTrackPickScreen
 from backend.menu.screens.server_race import server_race_entry
-from backend.menu.screens.sessions import SessionDetailScreen, SessionListScreen
+from backend.menu.screens.sessions import SessionDetailScreen, SessionListScreen, SessionScreen
 from backend.menu.screens.settings import (LayoutEditorScreen, SettingsScreen, layouts_entry, limits_entry,
                                       night_entry, profiles_entry)
 from backend.menu.screens.track_record import Finish, GateEditorScreen, TrackRecordScreen
@@ -34,7 +34,7 @@ from backend.tracks.recorder import build_track
 if TYPE_CHECKING:
     from backend.app.restart import AppRestarter
     from backend.cars.contracts import CarDirectory, CarSelectionStore
-    from backend.sessions.contracts import SessionRepository
+    from backend.sessions.contracts import SessionExporter, SessionRepository
     from backend.sessions.model import SessionSummary
 
 
@@ -51,6 +51,7 @@ class AppDeps:
     timing_sink: TimingSink
     recorder: Optional[TraceRecorder] = None           # fed by the GPS feed; records only when started
     session_repo: Optional[SessionRepository] = None
+    session_exporter: Optional[SessionExporter] = None  # None: Sesje offers no CSV files
     cars: Optional[CarDirectory] = None
     car_selection: Optional[CarSelectionStore] = None
     car_pinned: bool = False                           # CAR_PROFILE in the environment decides the car
@@ -161,7 +162,10 @@ class AppScreens:
         return CarListScreen(d.cars, d.car_id, d.status, d.car_selection, d.restarter, count, pinned=d.car_pinned)
 
     def sessions(self) -> Screen:
-        return SessionListScreen(self.d.session_repo, self.d.cars, self._session_laps)
+        return SessionListScreen(self.d.session_repo, self.d.cars, self._session, self.d.session_exporter)
+
+    def _session(self, session: SessionSummary) -> Screen:
+        return SessionScreen(session, self.d.session_repo, self._session_laps, self.d.session_exporter)
 
     def _session_laps(self, session: SessionSummary) -> Screen:
         return SessionDetailScreen(self.d.session_repo, session)

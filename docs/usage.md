@@ -382,12 +382,48 @@ start without that variable.
 ## Sessions
 
 A list from the newest: Data, Typ ("Jazda" or "Wyścig"), Tor, Czas ("trwa" when the session has no end),
-Okr. and Najlepsze. At the side the car, start and end. OK on a session shows its laps: number, time and
-sector times S1, S2, …; next to a lap the notes "najlepsze", "niepewny pomiar", "bez sektorów",
-and an invalid lap is dimmed. ESC goes back. The screen is read-only: you delete nothing here.
+Okr., Najlepsze and CSV ("tak" when the session's CSV files are on disk). At the side the car, start, end,
+"Okrążenia" (how many, or "brak"), "Dane z czujników" ("są" when the sensor values of the session were
+recorded, "brak" when not) and "Pliki CSV" ("zapisane" or "brak").
+
+OK on a session opens it ("Wyścig · 07.10 14:05"). Its items follow what the session has:
+
+- "Okrążenia" shows the laps: number, time and sector times S1, S2, …; next to a lap the notes "najlepsze",
+  "niepewny pomiar", "bez sektorów", and an invalid lap is dimmed. A drive is not on a track and never has
+  laps: there, and for a race without laps, the item is greyed out with "brak".
+- "Dodaj pliki CSV" writes the session's files (below); next to it, what goes in them. Greyed out with
+  "brak danych do zapisania" when the session has no laps and no recorded values. Once the files are
+  written the item is "Usuń pliki CSV", with their names: it deletes them after "Usunąć pliki CSV?"
+  (preselected "Nie"; ← and OK for "Tak"), and the session stays.
+- "Usuń sesję" deletes the session for good, after "Usunąć sesję na stałe?" (preselected "Nie"): its CSV
+  files, then its laps, sensor values and raw car replies in `drives.db`. It disappears from the list. A
+  session without an end ("sesja trwa") cannot be deleted.
+
+ESC goes back.
 
 Every drive and race is saved with its laps when the driver ends it. `DRIVE_STORE_ENABLED=1` adds
 every value read from the car to the same file; it is off by default. An empty list says "Brak zapisanych sesji".
+
+### CSV files of a session
+
+"Dodaj pliki CSV" writes them next to the database (`obd_logs/`) and shows their names; the CSV column
+then says "tak":
+
+| file | what | which sessions |
+|---|---|---|
+| `drive_<id>_laps.csv` | one row per lap: `lap`, `time_s`, `s1`…, `valid`, `certain`, `ended` | a race with at least one lap |
+| `drive_<id>_wide.csv` | the sensor values, 10 rows a second, one column per channel | a session recorded with `DRIVE_STORE_ENABLED=1` |
+
+A drive is not on a track, so it has no laps file.
+
+The same files from a terminal, and deleting all of them at once:
+
+```sh
+./venv/bin/python tools/drive_export.py                    # list of sessions
+./venv/bin/python tools/drive_export.py 7                  # drive_7_wide.csv
+./venv/bin/python tools/drive_export.py 7 --laps           # drive_7_laps.csv
+./venv/bin/python tools/drive_export.py --delete-exports   # delete every drive_<id>_<kind>.csv
+```
 
 ## Previewing screens without the car
 

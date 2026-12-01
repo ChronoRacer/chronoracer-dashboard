@@ -278,20 +278,22 @@ def scenarios() -> dict:
     out["value_edit"] = snap(nav)
 
     nav = Navigator(app.home())
-    nav.push(_Table("Sesje", [Column("date", "Data", 0.2), Column("kind", "Typ", 0.14), Column("track", "Tor", 0.26),
-                              Column("time", "Czas", 0.13, "right"), Column("laps", "Okr.", 0.1, "right"),
-                              Column("best", "Najlepsze", 0.17, "right")],
+    nav.push(_Table("Sesje", [Column("date", "Data", 0.19), Column("kind", "Typ", 0.12), Column("track", "Tor", 0.24),
+                              Column("time", "Czas", 0.12, "right"), Column("laps", "Okr.", 0.08, "right"),
+                              Column("best", "Najlepsze", 0.15, "right"), Column("csv", "CSV", 0.1)],
                     [Row({"date": "07.10 14:05", "kind": "Wyścig", "track": "Tor Poznań", "time": "41:12",
-                          "laps": "22", "best": "1:42.31"}, 4),
+                          "laps": "22", "best": "1:42.31", "csv": "tak"}, 4),
                      Row({"date": "07.10 11:20", "kind": "Jazda", "track": "—", "time": "23:41",
-                          "laps": "—", "best": "—"}, 3),
+                          "laps": "—", "best": "—", "csv": ""}, 3),
                      Row({"date": "06.10 18:02", "kind": "Jazda", "track": "—", "time": "1:02:05",
-                          "laps": "—", "best": "—"}, 2)],
+                          "laps": "—", "best": "—", "csv": ""}, 2)],
                     detail={"title": "Wyścig · Tor Poznań", "lines": [
                         {"label": "Auto", "value": "Toyota Corolla 2.0 Hybrid 2023"},
-                        {"label": "Początek", "value": "07.10 14:05"}, {"label": "Koniec", "value": "07.10 14:46"}]}))
+                        {"label": "Początek", "value": "07.10 14:05"}, {"label": "Koniec", "value": "07.10 14:46"},
+                        {"label": "Okrążenia", "value": "22"}, {"label": "Dane z czujników", "value": "są"},
+                        {"label": "Pliki CSV", "value": "zapisane"}]}))
     out["sessions"] = snap(nav)
-    nav.push(_Table("Wyścig · 07.10 14:05", [Column("lap", "Okr.", 0.1, "right"), Column("time", "Czas", 0.18, "right"),
+    nav.push(_Table("Okrążenia", [Column("lap", "Okr.", 0.1, "right"), Column("time", "Czas", 0.18, "right"),
                                             Column("s1", "S1", 0.16, "right"), Column("s2", "S2", 0.16, "right"),
                                             Column("s3", "S3", 0.16, "right"), Column("valid", "", 0.24)],
                     [Row({"lap": "1", "time": "1:48.02", "s1": "33.10", "s2": "41.88", "s3": "33.04", "valid": ""}, 1),

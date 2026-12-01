@@ -432,7 +432,7 @@ erDiagram
 - `laps` is filled in a race. `samples`, `raw_replies` and `channels` are filled only with `DRIVE_STORE_ENABLED=1`.
 - `samples` is the big one: one row per reading, so `rpm` alone adds several rows a second.
 - A session remembers its track by id and by name, but the track lives in the other file, so nothing ties them together (the dashed line). Deleting a track leaves its old sessions as they are.
-- The links are not enforced by SQLite. Removing a session means removing its rows from all four tables by hand.
+- The links are not enforced by SQLite. Deleting a session (Sesje › Usuń sesję) removes its rows from all four tables at once.
 
 The tracks file also has a small `meta` table (key, value) for the app's own notes, and may still hold the old `track_profiles` table from before the current track format.
 

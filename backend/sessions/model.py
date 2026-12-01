@@ -31,6 +31,7 @@ class SessionSummary:
     ended_at: Optional[float]
     lap_count: int
     best_lap: Optional[float]
+    has_values: bool = False           # sensor values were recorded with it (DRIVE_STORE_ENABLED)
 
     @property
     def duration_s(self) -> Optional[float]:

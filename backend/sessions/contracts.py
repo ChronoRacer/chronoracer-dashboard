@@ -7,8 +7,11 @@ to import them.
                      full-rate SQLite record (backend/recording/drive_store.py)
                      and the per-session raw CSV (raw_sample_recorder.py) are
                      two; SessionManager starts and ends them together
-  SessionRepository  the saved sessions as the Sessions screen reads them
-                     (SqliteSessionRepository)
+  SessionRepository  the saved sessions as the Sessions screen reads them,
+                     and deleting one (SqliteSessionRepository)
+  SessionExporter    writes a saved session to files someone can take off
+                     the car, and deletes them again
+                     (backend/recording/export.py CsvSessionExporter)
 """
 from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
 
@@ -28,3 +31,24 @@ class SessionRepository(Protocol):
 
     def laps(self, session_id: int) -> list[LapRecord]:
         """In lap order."""
+
+    def delete(self, session_id: int) -> bool:
+        """Delete the session and everything recorded with it; False when
+        there is no such session. OSError when it can't be deleted."""
+
+
+class SessionExporter(Protocol):
+    def export(self, session_id: int) -> dict[str, str]:
+        """Write the session's files and return the path of each by what it
+        holds: "laps" when the session has any, "values" when its sensor
+        values were recorded; {} and no file when it has neither. OSError
+        when a file can't be written."""
+
+    def exported(self) -> dict[int, list[str]]:
+        """The files already written, by session (a session without any is
+        not in it)."""
+
+    def delete(self, session_id: int) -> list[str]:
+        """Delete the session's files and return their paths; the session
+        itself stays. OSError when a file can't be deleted."""
+

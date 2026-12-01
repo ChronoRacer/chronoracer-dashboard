@@ -355,7 +355,7 @@ The page gets the dictionary as `page` and decides nothing; every key goes to Py
 | `TrackRecordScreen` (`track_record.py`) | recording a track by driving it; the map grows live |
 | `GateEditorScreen` (`track_record.py`) | setting the start/finish and up to four sector gates with the arrows |
 | `CarListScreen` (`cars.py`) | choosing the car, saving and restarting the app; a side panel with the data source state |
-| `SessionListScreen`, `SessionDetailScreen` (`sessions.py`) | saved sessions and their laps, read-only |
+| `SessionListScreen`, `SessionScreen`, `SessionDetailScreen` (`sessions.py`) | saved sessions; OK opens one session's menu (`SessionScreen`, a `MenuScreen` rebuilt after every action): "Okrążenia" (its laps), "Dodaj pliki CSV" / "Usuń pliki CSV" (`SessionExporter`) and "Usuń sesję", which deletes its files and then the session (`SessionRepository.delete`) |
 | `SettingsScreen` (`settings.py`) | entries: profiles, layouts, thresholds, night mode, race server |
 | `ProfilesScreen`, `LayoutsScreen` (`settings.py`) | driver profiles, layouts of the active profile |
 | `LayoutEditorScreen` (`settings.py`) | one layout on gauges with editing enabled |
@@ -496,8 +496,9 @@ For a track with a centre line the position is the projection of the car onto th
 
 - `SessionManager` (`manager.py`) is the only place where a session starts and ends. A mode calls `begin(SessionInfo)` after entering and `end()` after leaving (or when the app closes). The manager passes this to every recorder; a recorder that throws an exception is logged and skipped, so as not to stop the rest nor keep the driver in the mode. `begin()` with a running session ends it first.
 - The recorder contract (`contracts.py`): `SessionRecorder` has `begin(info)` and `end()`. On the recorder list in `bootstrap.py` there is `DriveStore` and, with `RAW_SAMPLE_LOG`, `RawSampleRecorder`.
-- `SessionInfo` (`model.py`): kind (`drive` or `race`), car, track id and name. `LapRecord` and `SessionSummary` are read rows; `best_lap()` picks the shortest `certain` lap.
-- `SqliteSessionRepository` (`repository.py`) is the read side for the Sesje screen (`SessionListScreen`, `SessionDetailScreen`). Read-only and stateless: every call opens the `DRIVE_DB_PATH` file (by default `obd_logs/drives.db`) in `mode=ro` mode and closes it; a missing file or a read error gives an empty list. Older files without the kind and track columns and without the laps table are read as drives without laps. The screen deletes nothing.
+- `SessionInfo` (`model.py`): kind (`drive` or `race`), car, track id and name. `LapRecord` and `SessionSummary` are read rows (`SessionSummary.has_values`: the session's sensor values were recorded); `best_lap()` picks the shortest `certain` lap.
+- `SqliteSessionRepository` (`repository.py`) is the read side for the Sesje screen (`SessionListScreen`, `SessionDetailScreen`). Stateless: every call opens the `DRIVE_DB_PATH` file (by default `obd_logs/drives.db`) and closes it. `list()` and `laps()` open it in `mode=ro` mode; a missing file or a read error gives an empty list. Older files without the kind and track columns and without the laps table are read as drives without laps. `delete(id)` is the one write: it removes the session's rows from `drives`, `samples`, `raw_replies` and `laps` in one transaction (`delete_drives` in `drive_store.py`, which `tools/drive_export.py --prune-empty` uses too); the file does not shrink, SQLite reuses the pages. A deleted session's id goes to the next session, so its CSV files are deleted with it.
+- `SessionExporter` (`contracts.py`) writes a saved session to files; `CsvSessionExporter` (`backend/recording/export.py`) is the one implementation. `export(id)` returns `{"laps": path}` when the session has laps and `{"values": path}` when its values were recorded, and writes `drive_<id>_laps.csv` and `drive_<id>_wide.csv` next to the database, each file whole or not at all; `exported()` gives the files on disk by session and `delete(id)` removes one session's files. `exported_files()` and `delete_exports()` find and delete exactly the files named `drive_<id>_<laps|wide|long|raw>.csv`.
 
 `backend/recording/` (one paragraph): `DriveStore` writes to SQLite the sessions (`drives`) and the laps from `event/lap_completed` (`laps`), and with `DRIVE_STORE_ENABLED` (`values=True`) also the values from `sensor/` (`samples`, `channels`) and the raw replies from `obd/raw` (`raw_replies`), only during a session (in the app `trigger_topic=None`); it writes in batches through its own thread, an unchanged value at most once per `HEARTBEAT_SECS`, and pauses when out of space. `RawSampleRecorder` (`RAW_SAMPLE_LOG`) writes every sample of a session to `obd_logs/sesja_<date>_<kind>.csv`. `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) dumps every `CSV_LOG_PERIOD` s all the current channels from `StateStore` to `obd_logs/obd_full_log.csv`, independently of sessions.
 
@@ -556,7 +557,7 @@ Tools in `tools/` (each has a description in its docstring; the measurement tool
 |---|---|
 | `check_secret.py` | shows step by step how the car reads the Auth0 client secret from Secret Manager with the service account key (the same code as the app) |
 | `did_watch.py` | reads in a loop the DIDs found by the full scan and logs value changes (read-only) |
-| `drive_export.py` | lists the saved drives from `drives.db` and exports one to CSV |
+| `drive_export.py` | lists the saved drives from `drives.db`, exports one to CSV (`--laps`, `--long`, `--raw`; wide by default) and deletes the exported files (`--delete-exports`) |
 | `drive_record.py` | records the raw replies of the Corolla while driving for offline analysis |
 | `full_scan.py` | a read-only survey of everything the Corolla answers on the OBD port |
 | `kwp21_record.py` | reads the local IDs of the Toyota service 0x21 from selected modules to CSV |

@@ -2,12 +2,14 @@
 SessionRepository — the saved sessions as the Sessions screen shows them.
 
 SqliteSessionRepository reads the drive store's file
-(backend/recording/drive_store.py, obd_logs/drives.db). Read-only and
-stateless: every call opens the file read-only and closes it again, so it
-never creates, migrates or locks anything the recorder is writing on its own
-thread, and always sees the latest committed state. Files from before
-sessions existed (no kind/track columns, no laps table) read as drives
-without laps; a missing or unreadable file is an empty list.
+(backend/recording/drive_store.py, obd_logs/drives.db). Stateless: every
+call opens the file and closes it again. list() and laps() open it
+read-only, so they never create, migrate or lock anything the recorder is
+writing on its own thread, and always see the latest committed state. Files
+from before sessions existed (no kind/track columns, no laps table) read as
+drives without laps; a missing or unreadable file is an empty list.
+
+delete() is the one write: the driver deletes a session for good from Sesje.
 """
 from __future__ import annotations      # `list` is a method name here: annotations stay unevaluated
 
@@ -17,6 +19,7 @@ import pathlib
 import sqlite3
 from typing import Optional
 
+from backend.recording.drive_store import delete_drives
 from backend.sessions.model import LapRecord, SessionSummary
 import logging
 
@@ -40,10 +43,12 @@ class SqliteSessionRepository:
             laps = ("(SELECT COUNT(*) FROM laps l WHERE l.drive_id = d.id), "
                     f"(SELECT MIN(l.lap_time) FROM laps l WHERE l.drive_id = d.id{certain})"
                     if lap_cols else "0, NULL")
+            values = ("EXISTS (SELECT 1 FROM samples s WHERE s.drive_id = d.id)"
+                      if _columns(con, "samples") else "0")
             rows = con.execute(
-                f"SELECT d.id, {kind}, d.car, {track}, d.started_at, d.ended_at, {laps} "
+                f"SELECT d.id, {kind}, d.car, {track}, d.started_at, d.ended_at, {laps}, {values} "
                 "FROM drives d ORDER BY d.started_at DESC, d.id DESC LIMIT ?", (limit,))
-            return [SessionSummary(*row) for row in rows]
+            return [SessionSummary(*row[:-1], bool(row[-1])) for row in rows]
         return self._read(query)
 
     def laps(self, session_id: int) -> list[LapRecord]:
@@ -57,6 +62,26 @@ class SqliteSessionRepository:
             return [LapRecord(num, time, _sectors(sectors), bool(valid), ended, bool(sure))
                     for num, time, sectors, valid, ended, sure in rows]
         return self._read(query)
+
+    def delete(self, session_id: int) -> bool:
+        """Delete the session and everything recorded with it; False when the
+        file has no such session (a missing file is not created). OSError
+        when the file can't be written."""
+        if not os.path.isfile(self._path):
+            return False
+        try:
+            con = sqlite3.connect(self._path, timeout=5.0)
+            try:
+                if not _columns(con, "drives"):
+                    return False
+                if con.execute("SELECT 1 FROM drives WHERE id=?", (session_id,)).fetchone() is None:
+                    return False
+                delete_drives(con, [session_id])
+                return True
+            finally:
+                con.close()
+        except sqlite3.Error as e:
+            raise OSError(f"cannot delete session {session_id} from {self._path}: {e}") from e
 
     def _read(self, query):
         if not os.path.isfile(self._path):
