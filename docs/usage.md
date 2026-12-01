@@ -386,8 +386,8 @@ Okr. and Najlepsze. At the side the car, start and end. OK on a session shows it
 sector times S1, S2, …; next to a lap the notes "najlepsze", "niepewny pomiar", "bez sektorów",
 and an invalid lap is dimmed. ESC goes back. The screen is read-only: you delete nothing here.
 
-Sessions and laps are saved only when `DRIVE_STORE_ENABLED=1` is set; by default it is
-off. Without it the list is empty ("Brak zapisanych sesji").
+Every drive and race is saved with its laps when the driver ends it. `DRIVE_STORE_ENABLED=1` adds
+every value read from the car to the same file; it is off by default. An empty list says "Brak zapisanych sesji".
 
 ## Previewing screens without the car
 

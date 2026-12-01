@@ -473,6 +473,29 @@ def test_sessions_on_the_bus_end_to_end(tmp_path):
     assert con.execute("SELECT value FROM samples").fetchall() == [(900.0,)]
 
 
+def test_without_values_a_session_keeps_its_laps_and_nothing_else(tmp_path):
+    """values=False (bootstrap.run() without DRIVE_STORE_ENABLED): the session
+    and its laps reach the Sessions screen; no value, raw reply or channel is
+    written."""
+    bus = TelemetryBus()
+    path = str(tmp_path / "drives.db")
+    s = DriveStore(bus, path, car="corolla_hev", trigger_topic=None, values=False, flush_secs=0.01,
+                   channels=[{"key": "rpm", "label": "RPM", "unit": "rpm", "source": "obd"}])
+    s.start()
+    s.begin(RACE)
+    bus.publish("sensor/rpm", 900.0)
+    bus.publish("obd/raw", {"module": "7E0", "request": "2101", "hex": "6101"})
+    bus.publish("event/lap_completed", {"lap_num": 1, "lap_time": 101.5, "sectors": [30.1, 71.4], "valid": True})
+    s.end()
+    s.stop()
+    summary, = SqliteSessionRepository(path).list()
+    assert (summary.kind, summary.track_name, summary.lap_count, summary.best_lap) == ("race", "Tor Poznań", 1, 101.5)
+    assert summary.ended_at is not None
+    con = sqlite3.connect(path)
+    assert [con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("samples", "raw_replies", "channels")] == [0, 0, 0]
+
+
 def test_export_prune_never_drops_a_session_the_driver_started(tmp_path):
     """Only automatic drives (kind NULL) with no car data are prunable. A race
     or drive started from the menu stays even with GPS data only and no lap —

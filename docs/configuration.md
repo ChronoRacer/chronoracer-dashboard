@@ -22,7 +22,7 @@ starting and using the app in [`usage.md`](usage.md).
   Files from `STATE_FILES` (`backend/app/state_dir.py`) lying loose in the repository root the app
   moves to `state/` at startup, without overwriting existing ones.
 - Relative paths are counted from the repository root.
-- The test `tests/config/` guards the default values: local recording off, desk mode
+- The test `tests/config/` guards the default values: local recording of values off, desk mode
   off, operator messages on with a 10 s limit, `STATE_DIR` = `state`, Relay under
   `https://relay.…`, the order of the Auth0 secret sources.
 
@@ -110,8 +110,8 @@ or in `.env`.
 
 | Name | Default | Variable | Description |
 |---|---|---|---|
-| `DRIVE_STORE_ENABLED` | `0` | yes | Full recording of every value and raw car response to the `DRIVE_DB_PATH` database; off: drives and races are not saved |
-| `DRIVE_DB_PATH` | `obd_logs/drives.db` | yes | Database file of this recording |
+| `DRIVE_STORE_ENABLED` | `0` | yes | Full recording of every value and raw car response to the `DRIVE_DB_PATH` database; off: the database holds sessions and laps only |
+| `DRIVE_DB_PATH` | `obd_logs/drives.db` | yes | Database file of sessions and laps (always written) and of this recording |
 | `CSV_LOG_ENABLED` | `0` | yes | Every `CSV_LOG_PERIOD` one row of all channels to `obd_logs/obd_full_log.csv` |
 | `CSV_LOG_PERIOD` | `5.0` | no | Seconds between rows of the CSV log |
 | `RAW_SAMPLE_LOG` | `0` | yes | Every sample to `obd_logs/sesja_<date>_<kind>.csv`, about 35 MB per hour |

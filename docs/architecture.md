@@ -172,7 +172,7 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 5. Car selection: `CarCatalog`, `JsonCarSelection` (`state/car_selection.json`), `resolve_car(CAR_PROFILE from the environment, remembered choice, config.CAR_PROFILE, catalog)`, `load_profile`. The environment variable wins over the remembered selection, which wins over the default. When the environment named the car, the menu cannot change it (`car_pinned`).
 6. Data sources: `start_sources(car, bus, cfg)` starts the data sources from the profile (rules in [car-data.md](car-data.md)). `cfg` is a dictionary of all the upper-case names from `config.py`.
 7. Channel registry: `migrate_sensor_profiles`, `ChannelRegistry(car, sources.available, sources.owner)`, then `sensor_alarms.update_profiles(registry.thresholds())`.
-8. Local recording, each behind its own switch in `config.py`: `LocalCsvLoggerService` (`CSV_LOG_ENABLED`), `RawSampleRecorder` (`RAW_SAMPLE_LOG`), `DriveStore` (`DRIVE_STORE_ENABLED`). The last two go on the session recorder list.
+8. Local recording. `DriveStore` always runs (`make_drive_store`) and saves sessions and their laps; with `DRIVE_STORE_ENABLED` it also saves every value and raw car reply. Behind their own switches in `config.py`: `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) and `RawSampleRecorder` (`RAW_SAMPLE_LOG`). `DriveStore` and `RawSampleRecorder` go on the session recorder list.
 9. The QML engine and view models: `AlarmsViewModel`, `OperatorMessagesViewModel`, `DashViewModel`, `ConnectivityViewModel` (with the Wi-Fi probe thread started), `GpsViewModel`.
 10. Menu: `ExecRestarter`, `build_menu(...)` (below), `MenuViewModel`, `TimingViewModel`, `dash.set_editable(False)`.
 11. Context properties (`context_properties(...)`), loading `frontend/DashWindow.qml`; a load error ends `run()` with code -1.
@@ -492,14 +492,14 @@ For a track with a centre line the position is the projection of the car onto th
 
 ## Sessions
 
-`backend/sessions/`. **Sessions and laps are saved only by `DriveStore`, which is off by default (`DRIVE_STORE_ENABLED`).** Without it the Sesje (sessions) screen is empty.
+`backend/sessions/`. Sessions and laps are saved by `DriveStore`, which always runs; the Sesje (sessions) screen reads them.
 
 - `SessionManager` (`manager.py`) is the only place where a session starts and ends. A mode calls `begin(SessionInfo)` after entering and `end()` after leaving (or when the app closes). The manager passes this to every recorder; a recorder that throws an exception is logged and skipped, so as not to stop the rest nor keep the driver in the mode. `begin()` with a running session ends it first.
-- The recorder contract (`contracts.py`): `SessionRecorder` has `begin(info)` and `end()`. On the recorder list in `bootstrap.py` there can be `DriveStore` and `RawSampleRecorder`.
+- The recorder contract (`contracts.py`): `SessionRecorder` has `begin(info)` and `end()`. On the recorder list in `bootstrap.py` there is `DriveStore` and, with `RAW_SAMPLE_LOG`, `RawSampleRecorder`.
 - `SessionInfo` (`model.py`): kind (`drive` or `race`), car, track id and name. `LapRecord` and `SessionSummary` are read rows; `best_lap()` picks the shortest `certain` lap.
 - `SqliteSessionRepository` (`repository.py`) is the read side for the Sesje screen (`SessionListScreen`, `SessionDetailScreen`). Read-only and stateless: every call opens the `DRIVE_DB_PATH` file (by default `obd_logs/drives.db`) in `mode=ro` mode and closes it; a missing file or a read error gives an empty list. Older files without the kind and track columns and without the laps table are read as drives without laps. The screen deletes nothing.
 
-`backend/recording/` (one paragraph): `DriveStore` writes to SQLite (`drives`, `channels`, `samples`, `raw_replies`, `laps`) the values from `sensor/`, the raw replies from `obd/raw` and the laps from `event/lap_completed`, only during a session (in the app `trigger_topic=None`); it writes in batches through its own thread, an unchanged value at most once per `HEARTBEAT_SECS`, and pauses when out of space. `RawSampleRecorder` (`RAW_SAMPLE_LOG`) writes every sample of a session to `obd_logs/sesja_<date>_<kind>.csv`. `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) dumps every `CSV_LOG_PERIOD` s all the current channels from `StateStore` to `obd_logs/obd_full_log.csv`, independently of sessions.
+`backend/recording/` (one paragraph): `DriveStore` writes to SQLite the sessions (`drives`) and the laps from `event/lap_completed` (`laps`), and with `DRIVE_STORE_ENABLED` (`values=True`) also the values from `sensor/` (`samples`, `channels`) and the raw replies from `obd/raw` (`raw_replies`), only during a session (in the app `trigger_topic=None`); it writes in batches through its own thread, an unchanged value at most once per `HEARTBEAT_SECS`, and pauses when out of space. `RawSampleRecorder` (`RAW_SAMPLE_LOG`) writes every sample of a session to `obd_logs/sesja_<date>_<kind>.csv`. `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) dumps every `CSV_LOG_PERIOD` s all the current channels from `StateStore` to `obd_logs/obd_full_log.csv`, independently of sessions.
 
 ## Sensor alarms
 
@@ -528,7 +528,7 @@ For a track with a centre line the position is the projection of the car onto th
 | `state/ui_settings.json` | night mode | no |
 | `state/sensor_profiles.json` | a file with thresholds in the old format; if it lies in the directory, `migrate_sensor_profiles` moves the thresholds from it once into the `mx5_nc` entry in `car_limits.json` and renames it to `.migrated` | no |
 | `tracks/track_profiles.db` | tracks (SQLite) | no (`*.db`) |
-| `obd_logs/drives.db` | sessions and laps (`DriveStore`), only with `DRIVE_STORE_ENABLED` | no (`*.db`) |
+| `obd_logs/drives.db` | sessions and laps (`DriveStore`); with `DRIVE_STORE_ENABLED` also every value | no (`*.db`) |
 | `obd_logs/obd_full_log.csv`, `obd_logs/sesja_*.csv` | the recordings of `LocalCsvLoggerService` and `RawSampleRecorder`, only when enabled | no (`obd_logs/*`) |
 | `cars/*.json` | car profiles | yes |
 | `app.log`, `app.log.1`, `app.log.2` | the app log, written and rotated by `start-dashboard.sh` | no (`*.log`, `app.log.*`) |

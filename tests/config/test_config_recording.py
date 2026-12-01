@@ -1,5 +1,5 @@
 """
-Local recording (drives.db, obd_full_log.csv, sesja_*.csv) is off unless the
+Local recording of values (in drives.db, obd_full_log.csv, sesja_*.csv) is off unless the
 environment — on the car, .env sourced by start-dashboard.sh — turns it on.
 """
 import importlib

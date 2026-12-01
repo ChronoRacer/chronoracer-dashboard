@@ -7,10 +7,11 @@ disarmed; a drive opens a session and leaving it — or shutting the app down
 """
 import os
 import pathlib
+import types
 
 import pytest
 
-from backend.app.bootstrap import context_properties
+from backend.app.bootstrap import context_properties, make_drive_store
 from backend.app.wiring import build_menu
 from backend.cars.catalog import CarCatalog
 from backend.cars.profile import load_profile
@@ -22,6 +23,9 @@ from backend.data_bus.state_store import StateStore
 from backend.data_bus.telemetry_bus import TelemetryBus
 from backend.data_sources.toyota_poll_service import poll_channels
 from backend.recording.drive_store import DriveStore, connect
+from backend.sessions.manager import SessionManager
+from backend.sessions.model import SessionInfo
+from backend.sessions.repository import SqliteSessionRepository
 from backend.tracks.model import Gate, Track
 from backend.dash.viewmodels.alarms import AlarmsViewModel
 from backend.dash.viewmodels.dash import DashViewModel
@@ -123,6 +127,28 @@ def test_a_race_arms_the_timer_with_the_track(app):
     nav.handle("Left")
     nav.handle("OK")
     assert not menu.timer.armed
+
+
+@pytest.mark.parametrize("recording, samples", [(False, 0), (True, 1)])
+def test_a_session_is_saved_whether_or_not_values_are_recorded(tmp_repo, recording, samples):
+    """The store bootstrap.run() always starts: a drive the driver ends is on
+    the Sessions screen with the defaults too; DRIVE_STORE_ENABLED only adds
+    the values."""
+    cfg = types.SimpleNamespace(DRIVE_DB_PATH="obd_logs/drives.db", DRIVE_STORE_ENABLED=recording)
+    bus = TelemetryBus()
+    store = make_drive_store(bus, cfg, str(tmp_repo), "corolla_hev", [])
+    store.start()
+    sessions = SessionManager([store])
+    sessions.begin(SessionInfo("drive", "corolla_hev"))
+    bus.publish("sensor/rpm", 900.0)
+    sessions.end()
+    store.stop()
+    path = str(tmp_repo / "obd_logs" / "drives.db")
+    summary, = SqliteSessionRepository(path).list()
+    assert summary.kind == "drive" and summary.ended_at is not None
+    con = connect(path)
+    assert con.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == samples
+    con.close()
 
 
 def test_root_is_the_app_directory():

@@ -68,6 +68,15 @@ def show_dash_window(win, screen, *, windowed: bool) -> None:
         win.showFullScreen()
 
 
+def make_drive_store(bus, cfg, root: str, car_id: str, channels: list):
+    """The record of sessions and their laps, which the Sesje screen reads.
+    It always runs, so a drive or race the driver ends is saved;
+    DRIVE_STORE_ENABLED adds every value and raw car reply to the same file."""
+    from backend.recording.drive_store import DriveStore
+    return DriveStore(bus, os.path.join(root, cfg.DRIVE_DB_PATH), car=car_id, channels=channels,
+                      trigger_topic=None, values=cfg.DRIVE_STORE_ENABLED)
+
+
 def button_takers(*takers):
     """One consume_button out of several: a press goes to the first that takes
     it. The order is the priority on screen, the car's own alarm before the
@@ -157,8 +166,8 @@ def run(argv):
         csv_logger.start()
 
     # Session records — written only between entering a drive/race and leaving
-    # it (the modes start and end them through the SessionManager):
-    # the full-rate SQLite record (every value, raw car reply, laps) and, for
+    # it (the modes start and end them through the SessionManager): the
+    # SQLite record of the session and its laps (make_drive_store) and, for
     # test drives, every sensor sample in a CSV per session.
     session_recorders = []
     raw_recorder = None
@@ -167,13 +176,9 @@ def run(argv):
         raw_recorder = RawSampleRecorder(bus, os.path.join(root, "obd_logs"))
         raw_recorder.start()
         session_recorders.append(raw_recorder)
-    drive_store = None
-    if config.DRIVE_STORE_ENABLED:
-        from backend.recording.drive_store import DriveStore
-        drive_store = DriveStore(bus, os.path.join(root, config.DRIVE_DB_PATH), car=car_id,
-                                 channels=registry.catalog(), trigger_topic=None)
-        drive_store.start()
-        session_recorders.append(drive_store)
+    drive_store = make_drive_store(bus, config, root, car_id, registry.catalog())
+    drive_store.start()
+    session_recorders.append(drive_store)
 
     # ── QML engine ────────────────────────────────────────────────────────────
     engine = QQmlApplicationEngine()

@@ -76,7 +76,7 @@ flowchart TB
 - A **reader** listens to the bus and does one job with the readings.
 - Sources and readers never talk to each other. They only know the bus.
 
-Recording and the Kafka uplink are off until you turn them on (`DRIVE_STORE_ENABLED`, `RAW_SAMPLE_LOG`, `CSV_LOG_ENABLED`, `KAFKA_ENABLED`).
+Sessions and their laps are always saved. Recording of values and the Kafka uplink are off until you turn them on (`DRIVE_STORE_ENABLED`, `RAW_SAMPLE_LOG`, `CSV_LOG_ENABLED`, `KAFKA_ENABLED`).
 
 ## 2. Getting data out of the car
 
@@ -297,7 +297,7 @@ sequenceDiagram
 - `SessionManager` starts and stops every recorder together, so they agree on what one session is.
 - A track cannot be changed during a race. End the race and start again.
 
-Sessions are saved to disk only with `DRIVE_STORE_ENABLED=1`. Without it the Sesje screen is empty.
+A session and its laps are always saved to disk. `DRIVE_STORE_ENABLED=1` adds every value to the same file.
 
 ## 7. Lap timing
 
