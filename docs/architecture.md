@@ -152,7 +152,7 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 | `backend/menu` | the menu: screen stack, widgets, formatting, router, the view model for QML (`viewmodel.py`) |
 | `backend/menu/screens` | the app screens and their factory |
 | `backend/modes` | the Jazda and Wyścig (drive and race) modes |
-| `backend/recording` | local recording: `drive_store.py`, `raw_sample_recorder.py`, `local_csv_logger.py` |
+| `backend/recording` | local recording: `drive_store.py`, `raw_sample_recorder.py`, `local_csv_logger.py`; `export.py` (a session's CSV files) |
 | `backend/relay` | starting the race on the server: Relay client, identifiers, `ServerRace` ([chronoracer.md](chronoracer.md)) |
 | `backend/sessions` | sessions: `SessionManager`, contracts, model, read-only repository |
 | `backend/timing` | lap timing from GPS: `GateLapTimer`, `LapProgress`, result sinks |
@@ -182,7 +182,7 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 
 ### Building the menu: `backend/app/wiring.py`
 
-`build_menu(...)` creates `GpsFeed` (and starts it), `GateLapTimer` (`GPS_MIN_LAP_TIME`, `GPS_CROSSING_COOLDOWN`), `SqliteTrackRepository` (`TRACK_PROFILES_DB`), `TrackRecorder` (attached as a `GpsFeed` listener, records only between `start()` and `stop()`), `SessionManager` with the recorders, `SqliteSessionRepository` (`DRIVE_DB_PATH`), `AppStatus`. It puts all of that into `AppDeps` (together with the port adapters, `BusTimingSink`, the car catalog, the car selection, the restarter), builds `AppScreens` and returns `Menu` (navigator, screens, GPS, timer, tracks, sessions, recorder) with a `stop()` method (closes the navigator, stops `GpsFeed`). Nothing here starts a mode or a session: the app starts on the main menu with the lap timer disarmed.
+`build_menu(...)` creates `GpsFeed` (and starts it), `GateLapTimer` (`GPS_MIN_LAP_TIME`, `GPS_CROSSING_COOLDOWN`), `SqliteTrackRepository` (`TRACK_PROFILES_DB`), `TrackRecorder` (attached as a `GpsFeed` listener, records only between `start()` and `stop()`), `SessionManager` with the recorders, `SqliteSessionRepository` (`DRIVE_DB_PATH`; also the track screens' `TrackSessions`), `CsvSessionExporter` (the CSV files next to `DRIVE_DB_PATH`), `AppStatus`. It puts all of that into `AppDeps` (together with the port adapters, `BusTimingSink`, the car catalog, the car selection, the restarter), builds `AppScreens` and returns `Menu` (navigator, screens, GPS, timer, tracks, sessions, recorder) with a `stop()` method (closes the navigator, stops `GpsFeed`). Nothing here starts a mode or a session: the app starts on the main menu with the lap timer disarmed.
 
 `build_server_race(config, driver_manager)` returns `ServerRace` or `None` when the car has no way to log in to Relay.
 
@@ -362,7 +362,7 @@ The page gets the dictionary as `page` and decides nothing; every key goes to Py
 | `ChannelLimitsScreen` (`settings.py`) | the `warning` and `alarm` thresholds of channels (through `LimitsPort`) |
 | `ServerRaceScreen` (`server_race.py`) | starting the race on Chronoracer and the server state |
 
-`factory.py`: `AppDeps` is the dependency container (car, ports, repositories, timer, GPS, timing sink, recorder, session repository, car catalog, restarter, `gate_length_m` from `TRACK_GATE_LENGTH_M`, clock), `AppScreens` builds every screen with exactly what it needs: `home()`, `tile(id)` (tile → screen), `drive()`, `race_pick()`, `race(track)`, `tracks()`, `track_detail()`, `track_record()`, `new_track_editor()`, `track_regate()`, `cars()`, `sessions()`, `settings()`. Screens ask the factory for the next screen and do not know the rest of the services. Saving a new track: the gate editor, `build_track`, the question about the name (`TextEntryScreen`), `TrackRepository.save`.
+`factory.py`: `AppDeps` is the dependency container (car, ports, repositories, timer, GPS, timing sink, recorder, session repository, session exporter, track sessions, car catalog, restarter, `gate_length_m` from `TRACK_GATE_LENGTH_M`, clock), `AppScreens` builds every screen with exactly what it needs: `home()`, `tile(id)` (tile → screen), `drive()`, `race_pick()`, `race(track)`, `tracks()`, `track_detail()`, `track_record()`, `new_track_editor()`, `track_regate()`, `cars()`, `sessions()`, `settings()`. Screens ask the factory for the next screen and do not know the rest of the services. Saving a new track: the gate editor, `build_track`, the question about the name (`TextEntryScreen`), `TrackRepository.save` with an id from `unique_id(name, reserved)` that no session points to.
 
 ## Driving modes
 
@@ -501,7 +501,7 @@ For a track with a centre line the position is the projection of the car onto th
 - `TrackSessions` (`contracts.py`): `count_on_track(id)`, `track_ids()`, `rename_track(id, name)`, implemented by `SqliteSessionRepository`. A session keeps its track's id and name in `drives`; the track screens count its sessions, rename them with the track, and reserve the ids of deleted tracks that still have sessions.
 - `SessionExporter` (`contracts.py`) writes a saved session to files; `CsvSessionExporter` (`backend/recording/export.py`) is the one implementation. `export(id)` returns `{"laps": path}` when the session has laps and `{"values": path}` when its values were recorded, and writes `drive_<id>_laps.csv` and `drive_<id>_wide.csv` next to the database, each file whole or not at all; `exported()` gives the files on disk by session and `delete(id)` removes one session's files. `exported_files()` and `delete_exports()` find and delete exactly the files named `drive_<id>_<laps|wide|long|raw>.csv`.
 
-`backend/recording/` (one paragraph): `DriveStore` writes to SQLite the sessions (`drives`) and the laps from `event/lap_completed` (`laps`), and with `DRIVE_STORE_ENABLED` (`values=True`) also the values from `sensor/` (`samples`, `channels`) and the raw replies from `obd/raw` (`raw_replies`), only during a session (in the app `trigger_topic=None`); it writes in batches through its own thread, an unchanged value at most once per `HEARTBEAT_SECS`, and pauses when out of space. `RawSampleRecorder` (`RAW_SAMPLE_LOG`) writes every sample of a session to `obd_logs/sesja_<date>_<kind>.csv`. `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) dumps every `CSV_LOG_PERIOD` s all the current channels from `StateStore` to `obd_logs/obd_full_log.csv`, independently of sessions.
+`backend/recording/` (one paragraph): `DriveStore` writes to SQLite the sessions (`drives`) and the laps from `event/lap_completed` (`laps`), and with `DRIVE_STORE_ENABLED` (`values=True`) also the values from `sensor/` (`samples`, `channels`) and the raw replies from `obd/raw` (`raw_replies`), only during a session (in the app `trigger_topic=None`); it writes in batches through its own thread, an unchanged value at most once per `HEARTBEAT_SECS`, and pauses the values when out of space (sessions and laps are still kept). `RawSampleRecorder` (`RAW_SAMPLE_LOG`) writes every sample of a session to `obd_logs/sesja_<date>_<kind>.csv`. `LocalCsvLoggerService` (`CSV_LOG_ENABLED`) dumps every `CSV_LOG_PERIOD` s all the current channels from `StateStore` to `obd_logs/obd_full_log.csv`, independently of sessions.
 
 ## Sensor alarms
 
@@ -532,6 +532,7 @@ For a track with a centre line the position is the projection of the car onto th
 | `tracks/track_profiles.db` | tracks (SQLite) | no (`*.db`) |
 | `obd_logs/drives.db` | sessions and laps (`DriveStore`); with `DRIVE_STORE_ENABLED` also every value | no (`*.db`) |
 | `obd_logs/obd_full_log.csv`, `obd_logs/sesja_*.csv` | the recordings of `LocalCsvLoggerService` and `RawSampleRecorder`, only when enabled | no (`obd_logs/*`) |
+| `obd_logs/drive_<id>_laps.csv`, `obd_logs/drive_<id>_wide.csv` | a session's CSV files: Sesje › "Dodaj pliki CSV" (`CsvSessionExporter`) or `tools/drive_export.py`, which also writes `_long` and `_raw` | no (`obd_logs/*`) |
 | `cars/*.json` | car profiles | yes |
 | `app.log`, `app.log.1`, `app.log.2` | the app log, written and rotated by `start-dashboard.sh` | no (`*.log`, `app.log.*`) |
 | `.env`, `backend/secrets_local.py`, `*.pem`, `*.key`, `mutants/` | local settings and secrets, a copy of the code for mutation tests | no |

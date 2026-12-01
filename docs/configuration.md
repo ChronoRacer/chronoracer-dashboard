@@ -223,7 +223,7 @@ These must not go into git (`.gitignore`):
 | the car's service account key (`*-sa.json`, `*.iam.gserviceaccount.com.json`, `*.pem`, `*.key`) | allows reading the Auth0 secret from Secret Manager; keep it outside the repository (path in `CAR_SA_KEY`) |
 | `state/` | device state: driver profiles, limits, car choice |
 | `*.db`, `*.db-shm`, `*.db-wal` | local databases (drive recording, tracks) |
-| `*.log`, `obd_logs/*` | logs (`app.log` and its rotations), drive recordings and the output of the measurement tools |
+| `*.log`, `obd_logs/*` | logs (`app.log` and its rotations), drive recordings, the CSV files of sessions and the output of the measurement tools |
 
 `config.py` contains no secret: `KAFKA_OAUTH_CLIENT_SECRET` always comes from the environment,
 from `secrets_local.py` or from Secret Manager (`tests/config/test_config_secrets.py`). The test guards
