@@ -235,8 +235,8 @@ One window. The car panel is 1280×400 (`panelWidth`, `panelHeight`). All the co
 
 | id | label | file in `frontend/dash/modules/` |
 |---|---|---|
-| 1 | Nadzór (supervision) | `SingleGauge.qml` |
-| 2 | Jeden kanał (one channel) | `SingleGaugeV2.qml` |
+| 1 | Pojedynczy (single; an arc) | `SingleGauge.qml` |
+| 2 | Pojedynczy (single; a large number) | `SingleGaugeV2.qml` |
 | 3 | Dwa kanały (two channels) | `TwoSlot.qml` |
 | 4 | Cztery kanały (four channels) | `FourGauges.qml` |
 | 5 | Sześć kanałów (six channels) | `SixData.qml` |

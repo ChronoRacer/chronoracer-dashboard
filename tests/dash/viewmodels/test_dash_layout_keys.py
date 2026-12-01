@@ -161,7 +161,7 @@ def _select_slot(d, section, module):
 
 def test_ok_on_a_slot_opens_the_menu_of_a_module_with_channels(dash):
     d = dash[0]
-    _select_slot(d, 0, 1)                                   # Nadzór
+    _select_slot(d, 0, 1)                                   # module 1
     d.handle_button("OK")
     assert d.dashboardLevel == LEVEL_GAUGE_MENU and d.gaugeMenuActive == [True, False, False]
 

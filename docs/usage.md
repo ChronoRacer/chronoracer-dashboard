@@ -205,8 +205,8 @@ The gauges screen has three slots side by side. Each shows one module:
 
 | module | what it shows |
 |---|---|
-| Nadzór | one channel on an arc indicator with markers of the warning and alarm thresholds |
-| Jeden kanał | one channel as a large indicator |
+| Pojedynczy (module 1) | one channel on an arc indicator with markers of the warning and alarm thresholds |
+| Pojedynczy (module 2) | one channel as a large number |
 | Dwa kanały | two channels one above the other |
 | Cztery kanały | four channels |
 | Sześć kanałów | six channels |

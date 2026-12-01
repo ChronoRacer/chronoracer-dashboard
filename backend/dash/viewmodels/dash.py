@@ -425,8 +425,8 @@ class DashViewModel(QObject):
     def _cycle_module(self, section: int, step: int) -> None:
         """The slot's next/previous module (CYCLE_ORDER). It starts from what
         it last showed in this slot, else from the slot's current config
-        (a module applies the keys it knows — sensorKey carries from Nadzór
-        to Jeden kanał), and reports its own once it is on screen."""
+        (a module applies the keys it knows — sensorKey carries from module 1
+        to module 2), and reports its own once it is on screen."""
         slot = self._slotConfigs[section]
         i = CYCLE_ORDER.index(slot["module"]) if slot["module"] in CYCLE_ORDER else 0
         nxt = CYCLE_ORDER[(i + step) % _N_MODULES]

@@ -36,14 +36,14 @@ def test_module_id_for_file_accepts_legacy_names():
 
 def test_registry_for_qml_is_plain_dicts():
     r = M.registry_for_qml()
-    assert r[0] == {"id": 1, "name": "nadzor", "label": "Nadzór", "file": "modules/SingleGauge.qml"}
+    assert r[0] == {"id": 1, "name": "nadzor", "label": "Pojedynczy", "file": "modules/SingleGauge.qml"}
 
 
 def test_registry_labels_are_polish_display_names():
     # What the driver reads for a module (dashboard_ports.py puts it in the
     # layout list), not the bare `name` identifier.
     assert [m["label"] for m in M.MODULES] == [
-        "Nadzór", "Jeden kanał", "Dwa kanały", "Cztery kanały",
+        "Pojedynczy", "Pojedynczy", "Dwa kanały", "Cztery kanały",
         "Sześć kanałów", "Opony", "Mapa",
     ]
 
