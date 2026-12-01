@@ -13,7 +13,7 @@ from dataclasses import replace
 
 import pytest
 
-from backend.app.ports import ChannelLimit, LayoutInfo
+from backend.app.ports import AppOption, ChannelLimit, LayoutInfo
 from backend.cars.catalog import CarCatalog
 from backend.menu.screens.cars import source_state
 from backend.menu.screens.factory import AppDeps, AppScreens
@@ -279,6 +279,41 @@ class Night:
     def set(self, on): self.on = bool(on)
 
 
+SWITCH = (("0", "wył."), ("1", "wł."))
+FLUSH = (("0.25", "0,25 s"), ("0.5", "0,5 s"), ("1", "1 s"), ("2", "2 s"))
+
+
+class Options:
+    """OptionsPort fake: saved values against what this run uses."""
+
+    def __init__(self):
+        self.running = {"DRIVE_STORE_ENABLED": "0", "KAFKA_ENABLED": "0", "KAFKA_FLUSH_INTERVAL": "0.5"}
+        self.saved = dict(self.running)
+        self.locked = set()
+        self.log = []
+        self.error = None
+
+    def options(self):
+        labels = {"DRIVE_STORE_ENABLED": "Zapis danych z czujników", "KAFKA_ENABLED": "Wysyłka do Chronoracer",
+                  "KAFKA_FLUSH_INTERVAL": "Wysyłka do Chronoracer co"}
+        out = []
+        for key, label in labels.items():
+            choices = FLUSH if key == "KAFKA_FLUSH_INTERVAL" else SWITCH
+            value = self.saved[key]
+            out.append(AppOption(key, label, choices, value, dict(choices)[value], value != self.running[key],
+                                 key in self.locked))
+        return out
+
+    def set(self, key, value):
+        if self.error is not None:
+            raise self.error
+        self.log.append(("set", key, value))
+        self.saved[key] = value
+
+    def restart(self):
+        self.log.append(("restart",))
+
+
 @pytest.fixture
 def app(tmp_path):
     log = []
@@ -290,11 +325,11 @@ def app(tmp_path):
                          LayoutInfo("Silnik", ("Temp. płynu", "Olej", "Napięcie")),
                          LayoutInfo("Opony", ("Opony", "Mapa", "Paliwo"))], active=1),
         limits=Limits([COOLANT, OIL, FUEL, VOLTAGE, INTAKE]), cars=_catalog(tmp_path),
-        night=Night())
+        night=Night(), options=Options())
     deps = AppDeps("corolla_hev", COROLLA, a.dash, a.status, None, None, None, None, None,
                    session_repo=a.sessions, session_exporter=a.exporter, cars=a.cars, car_selection=a.selection,
                    restarter=a.restarter, profiles=a.profiles, layouts=a.layouts, limits=a.limits,
-                   night=a.night)
+                   night=a.night, options=a.options)
     a.nav = Navigator(AppScreens(deps).home())
     return a
 
@@ -730,7 +765,7 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     assert [(i["label"], i["detail"], i["enabled"]) for i in page["items"]] == [
         ("Profil kierowcy", "Szymon", True), ("Układy zegarów", "3 układy", True),
         ("Progi alarmów", "5 kanałów", True), ("Tryb nocny", "wyłączony", True),
-        ("Serwer wyścigu", "niedostępne", False)]
+        ("Serwer wyścigu", "niedostępne", False), ("Opcje aplikacji", "", True)]
     nav.handle("OK")                                         # Profil kierowcy
     nav.handle("Down")                                       # Ania
     nav.handle("OK")
@@ -747,7 +782,7 @@ def test_settings_details_are_current_whenever_the_menu_is_back(app):
     nav.handle("Cancel")
     page = _base(nav)
     assert page["index"] == 1
-    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", "wyłączony", "niedostępne"]
+    assert [i["detail"] for i in page["items"]] == ["Ania", "4 układy", "4 kanały", "wyłączony", "niedostępne", ""]
 
 
 def test_night_mode_toggles_from_settings(app):
@@ -771,7 +806,7 @@ def test_settings_entries_without_a_port_are_off(app):
                    profiles=app.profiles, layouts=app.layouts)
     nav = Navigator(AppScreens(deps).home())
     open_tile(nav, "settings")
-    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False, False]
+    assert [i["enabled"] for i in _base(nav)["items"]] == [True, True, False, False, False, False]
     nav.handle("Up")
     nav.handle("OK")
     assert _base(nav)["title"] == "Ustawienia" and _toast(nav) is None
@@ -1180,3 +1215,111 @@ def test_a_car_pinned_by_car_profile_is_not_switched_from_the_menu(app):
     assert dialog["kind"] == "message" and dialog["title"] == "Nie można zmienić auta"
     assert "CAR_PROFILE" in dialog["message"]
     assert app.log == []                                     # nothing saved, no restart
+
+
+# ── Opcje aplikacji ──────────────────────────────────────────────────────────
+def open_options(nav):
+    open_tile(nav, "settings")
+    for _ in range(5):
+        nav.handle("Down")
+    nav.handle("OK")
+
+
+def _items_of(page):
+    return [(i["label"], i["detail"], i["enabled"]) for i in page["items"]]
+
+
+def test_the_options_with_what_each_is_set_to_and_the_restart(app):
+    open_options(app.nav)
+    page = _base(app.nav)
+    assert (page["kind"], page["title"]) == ("menu", "Opcje aplikacji")
+    assert _items_of(page) == [("Zapis danych z czujników", "wył.", True), ("Wysyłka do Chronoracer", "wył.", True),
+                               ("Wysyłka do Chronoracer co", "0,5 s", True),
+                               ("Uruchom ponownie", "bez zmian", True)]
+
+
+def test_ok_on_a_switch_flips_it_until_the_restart(app):
+    nav = app.nav
+    open_options(nav)
+    nav.handle("OK")
+    assert app.options.log == [("set", "DRIVE_STORE_ENABLED", "1")]
+    items = _items_of(_base(nav))
+    assert items[0] == ("Zapis danych z czujników", "wł. · po restarcie", True)
+    assert items[-1] == ("Uruchom ponownie", "1 zmiana czeka", True)
+    nav.handle("OK")                                         # back as it runs: nothing waits
+    assert _items_of(_base(nav))[0] == ("Zapis danych z czujników", "wył.", True)
+    nav.handle("OK")
+    nav.handle("Cancel")
+    assert _items_of(_base(nav))[-1] == ("Opcje aplikacji", "1 zmiana po restarcie", True)
+
+
+def test_two_changes_wait_in_polish(app):
+    nav = app.nav
+    open_options(nav)
+    nav.handle("OK")
+    nav.handle("Down")
+    nav.handle("OK")
+    assert _items_of(_base(nav))[-1] == ("Uruchom ponownie", "2 zmiany czekają", True)
+
+
+def test_a_choice_opens_its_list_and_the_pick_is_saved(app):
+    nav = app.nav
+    open_options(nav)
+    nav.handle("Down")
+    nav.handle("Down")
+    nav.handle("OK")                                         # Wysyłka do Chronoracer co
+    page = _base(nav)
+    assert (page["kind"], page["title"]) == ("menu", "Wysyłka do Chronoracer co")
+    assert _items_of(page) == [("0,25 s", "", True), ("0,5 s", "ustawione", True), ("1 s", "", True),
+                               ("2 s", "", True)]
+    assert page["index"] == 1                                # the cursor starts on what is set
+    nav.handle("Down")
+    nav.handle("OK")
+    assert app.options.log == [("set", "KAFKA_FLUSH_INTERVAL", "1")]
+    page = _base(nav)
+    assert page["title"] == "Opcje aplikacji" and page["index"] == 2
+    assert _items_of(page)[2] == ("Wysyłka do Chronoracer co", "1 s · po restarcie", True)
+
+
+def test_restart_asks_first(app):
+    nav = app.nav
+    open_options(nav)
+    nav.handle("OK")                                         # one change waits
+    nav.handle("Up")                                         # wraps to Uruchom ponownie
+    nav.handle("OK")
+    over = _overlay(nav)
+    assert (over["kind"], over["title"]) == ("confirm", "Uruchomić ponownie?")
+    assert over["message"] == "Aplikacja uruchomi się ponownie z nowymi opcjami."
+    nav.handle("OK")                                         # "Nie" is preselected
+    assert app.options.log == [("set", "DRIVE_STORE_ENABLED", "1")]
+    nav.handle("OK")
+    nav.handle("Left")
+    nav.handle("OK")
+    assert app.options.log[-1] == ("restart",)
+
+
+def test_an_option_that_cannot_be_saved_is_reported(app):
+    nav = app.nav
+    app.options.error = PermissionError(13, "Permission denied")
+    open_options(nav)
+    nav.handle("OK")
+    over = _overlay(nav)
+    assert (over["title"], over["level"]) == ("Nie zapisano opcji", "error") and "Permission denied" in over["message"]
+    nav.handle("OK")
+    assert _items_of(_base(nav))[0] == ("Zapis danych z czujników", "wył.", True)
+
+
+def test_an_option_the_environment_sets_is_greyed_out(app):
+    app.options.locked.add("KAFKA_ENABLED")
+    open_options(app.nav)
+    assert _items_of(_base(app.nav))[1] == ("Wysyłka do Chronoracer", "wył. · ustawione przy starcie", False)
+    app.nav.handle("Down")
+    app.nav.handle("OK")
+    assert app.options.log == []
+
+
+def test_without_options_the_line_is_greyed_out(app):
+    deps = AppDeps("corolla_hev", COROLLA, app.dash, app.status, None, None, None, None, None)
+    nav = Navigator(AppScreens(deps).home())
+    open_tile(nav, "settings")
+    assert _items_of(_base(nav))[-1] == ("Opcje aplikacji", "niedostępne", False)

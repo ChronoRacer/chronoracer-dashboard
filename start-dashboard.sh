@@ -21,8 +21,9 @@ fi
 # Settings that stay out of the repo (gitignored .env next to this script):
 # CAR_SA_KEY=/path/to/car-sa.json (the car service account key: the app reads
 # the Auth0 client secret from Secret Manager with it) or OKTA_CLIENT_SECRET
-# itself; optionally KAFKA_ENABLED=1 to send by default. Lines are plain
-# NAME=value.
+# itself. Lines are plain NAME=value. The launch options (KAFKA_ENABLED,
+# DRIVE_STORE_ENABLED, ...) are set in the app, Ustawienia › Opcje aplikacji;
+# one written here wins over the app's choice and greys it out there.
 if [ -f .env ]; then
     set -a
     . ./.env
@@ -30,7 +31,8 @@ if [ -f .env ]; then
 fi
 
 # Chronoracer uplink: ./start-dashboard.sh --kafka sends, --no-kafka does
-# not. Without a flag, KAFKA_ENABLED from .env or the environment; else off.
+# not. Without a flag, KAFKA_ENABLED from .env or the environment; else what
+# Ustawienia › Opcje aplikacji saved (off until it is turned on there).
 for arg in "$@"; do
     case "$arg" in
         --kafka)    KAFKA_ENABLED=1 ;;
@@ -38,9 +40,7 @@ for arg in "$@"; do
         *) echo "usage: $0 [--kafka|--no-kafka]" >&2; exit 2 ;;
     esac
 done
-export KAFKA_ENABLED="${KAFKA_ENABLED:-0}"
-# Recording of values into drives.db is off unless .env turns it on:
-# DRIVE_STORE_ENABLED=1.
+[ -n "${KAFKA_ENABLED:-}" ] && export KAFKA_ENABLED
 
 # Keep app.log bounded: at each (re)start, a log over 5 MB moves to app.log.1
 # (the previous app.log.1 to app.log.2; older ones are dropped).

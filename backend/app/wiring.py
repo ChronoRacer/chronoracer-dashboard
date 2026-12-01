@@ -17,6 +17,7 @@ from typing import Mapping, Optional, Sequence
 
 from backend.app.dashboard_ports import (DashboardDashPort, DashboardNightPort, DriverLayoutsPort,
                                         DriverProfilesPort, RegistryLimitsPort)
+from backend.app.options import StateOptions
 from backend.app.restart import AppRestarter
 from backend.app.status import AppStatus
 from backend.cars.contracts import CarDirectory, CarSelectionStore
@@ -86,6 +87,8 @@ def build_menu(*, bus, dash, alarms, driver_manager, registry, state_store,
         limits=RegistryLimitsPort(registry),
         night=DashboardNightPort(dash),
         server_race=server_race,
+        options=StateOptions(os.path.join(root, cfg.get("STATE_DIR", "state"),
+                                          cfg.get("APP_OPTIONS_PATH", "app_options.json")), cfg, restarter),
         gate_length_m=float(cfg.get("TRACK_GATE_LENGTH_M", 30.0)),
     )
     screens = AppScreens(deps)

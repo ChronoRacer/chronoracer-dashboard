@@ -10,11 +10,12 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Callable, Optional
 
-from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, NightPort, ProfilesPort, ServerRacePort,
+from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, NightPort, OptionsPort, ProfilesPort, ServerRacePort,
                                StatusProvider)
 from backend.modes.base import Sessions
 from backend.modes.drive import DriveMode
 from backend.modes.race import RaceMode, SampleFeed
+from backend.menu.screens.app_options import options_entry
 from backend.menu.screens.cars import CarListScreen
 from backend.menu.screens.home import HomeScreen
 from backend.menu.screens.modes import ModeScreen, RaceTrackPickScreen
@@ -62,6 +63,7 @@ class AppDeps:
     limits: Optional[LimitsPort] = None
     night: Optional[NightPort] = None
     server_race: Optional[ServerRacePort] = None       # None: no way to log in to Relay (backend/relay)
+    options: Optional[OptionsPort] = None              # None: Opcje aplikacji greyed out
     gate_length_m: float = 30.0                        # gates of a recorded track (config TRACK_GATE_LENGTH_M)
     clock: Callable[[], float] = field(default=time.time)
 
@@ -176,7 +178,8 @@ class AppScreens:
     def settings(self) -> Screen:
         d = self.d
         return SettingsScreen([profiles_entry(d.profiles), layouts_entry(d.layouts, self._layout_editor),
-                               limits_entry(d.limits), night_entry(d.night), server_race_entry(d.server_race)])
+                               limits_entry(d.limits), night_entry(d.night), server_race_entry(d.server_race),
+                               options_entry(d.options)])
 
     def _layout_editor(self, index: int, name: str) -> Screen:
         return LayoutEditorScreen(self.d.dash, index, name)

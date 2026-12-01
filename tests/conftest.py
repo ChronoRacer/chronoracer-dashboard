@@ -1,7 +1,11 @@
 import os
 import sys
 import pathlib
+import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# The launch options saved on this machine (state/app_options.json) must not
+# change the defaults the tests see: config.py reads this file instead.
+os.environ.setdefault("APP_OPTIONS_PATH", os.path.join(tempfile.mkdtemp(prefix="app_options_"), "none.json"))
 REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 

@@ -196,6 +196,7 @@ The screens know neither `DashViewModel` nor the channel registry, only the narr
 | `LayoutsPort` | layouts of the active profile: add, rename, delete (at most `MAX_CONFIGS`) | `DriverLayoutsPort` |
 | `LimitsPort` | channel thresholds (`ChannelLimit`), `apply(key, warning, alarm)`; rejects a warning lying on the wrong side of the alarm | `RegistryLimitsPort` (`ChannelRegistry.set_limit`) |
 | `NightPort` | night mode | `DashboardNightPort` |
+| `OptionsPort` | launch options (`AppOption`): `options()`, `set(key, value)`, `restart()` | `StateOptions` (`backend/app/options.py`) |
 | `StatusProvider` | `status()`: car, GPS fix, satellites, "obd", alarm, which data sources deliver data | `AppStatus` |
 | `ServerRacePort` | server race state, `refresh()`, `plan()`, `start()` | `ServerRace` |
 
@@ -326,7 +327,7 @@ In `DashViewModel.input_action`, on the normal view (level 1) `Up` and `Down` ch
 | `kind` | QML page (`frontend/menu/`) | screens |
 |---|---|---|
 | `home` | `pages/HomePage.qml` | `HomeScreen` |
-| `menu` | `pages/MenuPage.qml` | `MenuScreen`, `SettingsScreen`, `ServerRaceScreen` |
+| `menu` | `pages/MenuPage.qml` | `MenuScreen`, `SettingsScreen`, `ServerRaceScreen`, `OptionsScreen` |
 | `list` | `pages/ListPage.qml` (+ `pages/list/DataTable.qml`, `DetailPanel.qml`) | all `ListScreen` |
 | `text` | `pages/TextEntryPage.qml` | `TextEntryScreen` |
 | `value_edit` | `pages/ValuePage.qml` | `ValueEditScreen` |
@@ -355,11 +356,12 @@ The page gets the dictionary as `page` and decides nothing; every key goes to Py
 | `GateEditorScreen` (`track_record.py`) | setting the start/finish and up to four sector gates with the arrows |
 | `CarListScreen` (`cars.py`) | choosing the car, saving and restarting the app; a side panel with the data source state |
 | `SessionListScreen`, `SessionScreen`, `SessionDetailScreen` (`sessions.py`) | saved sessions; OK opens one session's menu (`SessionScreen`, a `MenuScreen` rebuilt after every action): "Okrążenia" (its laps), "Dodaj pliki CSV" / "Usuń pliki CSV" (`SessionExporter`) and "Usuń sesję", which deletes its files and then the session (`SessionRepository.delete`) |
-| `SettingsScreen` (`settings.py`) | entries: profiles, layouts, thresholds, night mode, race server |
+| `SettingsScreen` (`settings.py`) | entries: profiles, layouts, thresholds, night mode, race server, app options |
 | `ProfilesScreen`, `LayoutsScreen` (`settings.py`) | driver profiles, layouts of the active profile |
 | `LayoutEditorScreen` (`settings.py`) | one layout on gauges with editing enabled |
 | `ChannelLimitsScreen` (`settings.py`) | the `warning` and `alarm` thresholds of channels (through `LimitsPort`) |
 | `ServerRaceScreen` (`server_race.py`) | starting the race on Chronoracer and the server state |
+| `OptionsScreen` (`app_options.py`) | the launch options: OK switches one or opens its list; "Uruchom ponownie" restarts the app |
 
 `factory.py`: `AppDeps` is the dependency container (car, ports, repositories, timer, GPS, timing sink, recorder, session repository, session exporter, track sessions, car catalog, restarter, `gate_length_m` from `TRACK_GATE_LENGTH_M`, clock), `AppScreens` builds every screen with exactly what it needs: `home()`, `tile(id)` (tile → screen), `drive()`, `race_pick()`, `race(track)`, `tracks()`, `track_detail()`, `track_record()`, `new_track_editor()`, `track_regate()`, `cars()`, `sessions()`, `settings()`. Screens ask the factory for the next screen and do not know the rest of the services. Saving a new track: the gate editor, `build_track`, the question about the name (`TextEntryScreen`), `TrackRepository.save` with an id from `unique_id(name, reserved)` that no session points to.
 
@@ -527,6 +529,7 @@ For a track with a centre line the position is the projection of the car onto th
 | `state/car_limits.json` | thresholds changed by the driver, separately for each car (`CarProfile`) | no |
 | `state/car_selection.json` | the selected car (`JsonCarSelection`) | no |
 | `state/ui_settings.json` | night mode | no |
+| `state/app_options.json` | the launch options from Ustawienia › Opcje aplikacji (`StateOptions`), read by `config.py` at start | no |
 | `state/sensor_profiles.json` | a file with thresholds in the old format; if it lies in the directory, `migrate_sensor_profiles` moves the thresholds from it once into the `mx5_nc` entry in `car_limits.json` and renames it to `.migrated` | no |
 | `tracks/track_profiles.db` | tracks (SQLite) | no (`*.db`) |
 | `obd_logs/drives.db` | sessions and laps (`DriveStore`); with `DRIVE_STORE_ENABLED` also every value | no (`*.db`) |

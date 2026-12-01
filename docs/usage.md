@@ -144,7 +144,7 @@ here. The tiles are numbered 1–6, but digits do not select tiles.
 | Tory | Lista, nagrywanie | tracks in the car |
 | Samochód | name of the current car | choosing the car |
 | Sesje | Zapisane jazdy i wyścigi | list of sessions |
-| Ustawienia | Profil, układy zegarów, progi | driver profile, layouts, alarm thresholds, night mode, race server |
+| Ustawienia | Profil, układy zegarów, progi | driver profile, layouts, alarm thresholds, night mode, race server, app options |
 
 Above the tiles is a status line:
 
@@ -245,6 +245,24 @@ also deletes its layouts (the question "Usunąć profil?").
 **Night mode** (Ustawienia › Tryb nocny): OK toggles "włączony" / "wyłączony". The whole screen, menu and
 gauges, is then dimmed (by an overlay; the app does not control the panel backlight). The setting
 is remembered.
+
+**App options** (Ustawienia › Opcje aplikacji): how the car's computer starts. Each line says what the
+option is set to:
+
+| line | what | values |
+|---|---|---|
+| Zapis danych z czujników | every sensor value of a drive or race to `drives.db` (`DRIVE_STORE_ENABLED`) | wł. / wył. |
+| Wysyłka do Chronoracer | readings to the race server (`KAFKA_ENABLED`) | wł. / wył. |
+| Flagi i komunikaty operatora | the operator's flags and messages, with the sending on (`KAFKA_EVENTS_ENABLED`) | wł. / wył. |
+| GPS RaceBox | the RaceBox source (`RACEBOX_ENABLED`) | wł. / wył. |
+| Wysyłka do Chronoracer co | seconds between sends (`KAFKA_FLUSH_INTERVAL`) | 0,25 / 0,5 / 1 / 2 s |
+| Komunikat operatora spóźniony do | a timed message that comes later is not shown (`OPERATOR_MESSAGE_MAX_LATE_S`) | 5 / 10 / 30 / 60 s |
+
+OK on a wł./wył. line switches it; OK on the other two opens their list, with the current value marked
+"ustawione". A change is saved at once (`state/app_options.json`) and works from the next start: until
+then the line says "po restarcie", and the side of "Uruchom ponownie" says how many changes wait. "Uruchom
+ponownie" asks "Uruchomić ponownie?" (preselected "Nie") and restarts the app. An option set in `.env` or by
+a launcher flag wins over the menu: its line is greyed out with "ustawione przy starcie".
 
 ## Sensor alarms
 

@@ -10,6 +10,7 @@ lap or records a session):
   ChannelLimitsScreen  warning/alarm thresholds per channel
   Tryb nocny           a switch on the Ustawienia menu itself (no sub-screen)
   Serwer wyścigu       its own file: backend/menu/screens/server_race.py
+  Opcje aplikacji      its own file: backend/menu/screens/app_options.py
 
 Every change goes through a port (backend/app/ports.py), so the dash sees it
 exactly as before.

@@ -217,15 +217,21 @@ def line(nav):
     return item
 
 
+def open_line(nav):
+    """The cursor down to Serwer wyścigu, then OK."""
+    labels = [i["label"] for i in nav.snapshot()["base"]["items"]]
+    for _ in range(labels.index("Serwer wyścigu")):
+        nav.handle("Down")
+    nav.handle("OK")
+
+
 def test_ustawienia_has_the_server_race_line_and_it_opens_the_page():
     http = Http({"/oauth/token": [token_answer()], "/race/status": [NO_RACE]})
     client, _ = make(http)
     nav = settings(ServerRace(client, active_profile=lambda: "Szymon", spawn=now_run))
     assert line(nav) == {"label": "Serwer wyścigu", "detail": "", "enabled": True}
     assert http.calls == []                               # nothing is asked until the page is opened
-    for _ in range(len(nav.snapshot()["base"]["items"]) - 1):
-        nav.handle("Down")
-    nav.handle("OK")
+    open_line(nav)
     assert nav.snapshot()["base"]["title"] == "Serwer wyścigu"
     assert len(http.to("/race/status")) == 1
 
@@ -234,8 +240,7 @@ def test_back_on_ustawienia_the_line_says_what_the_server_is_doing():
     http = Http({"/oauth/token": [token_answer()], "/race/status": [STARTING]})
     client, _ = make(http)
     nav = settings(ServerRace(client, active_profile=lambda: "Szymon", spawn=now_run))
-    nav.handle("Up")                                      # from the first line round to the last
-    nav.handle("OK")
+    open_line(nav)
     nav.handle("Cancel")
     assert line(nav)["detail"] == "r1124-1405 · startuje (kilka minut)"
 

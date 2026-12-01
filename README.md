@@ -32,13 +32,17 @@ as in the quick start (`NAME=value NAME=value ./venv/bin/python main.py`). A yes
 the value `1`. A variable replaces the default from `config.py` until the app is started without it.
 `start-dashboard.sh` also reads them from the gitignored `.env` next to it.
 
+In the car, six of them are also set in the app: Ustawienia › Opcje aplikacji (marked "menu" below). The
+choice is saved in `state/app_options.json` and holds from the next start. A variable set in the
+environment or in `.env` still wins over it, and the menu then shows the option greyed out.
+
 **Car and data**
 
 | Variable | Default | What it does |
 |---|---|---|
 | `CAR_PROFILE` | `corolla_hev` | which car the app runs as: `corolla_hev`, `mx5_nc` or `symulator` (desk simulator in place of the car and the GPS). Set, it wins over the car chosen on the Samochód screen, and the menu cannot change it |
 | `OBD_PORT` | empty | port of the OBD adapter; empty: any vLinker found under `/dev/serial/by-id` |
-| `RACEBOX_ENABLED` | `1` | `0` turns off the RaceBox GPS |
+| `RACEBOX_ENABLED` (menu) | `1` | `0` turns off the RaceBox GPS |
 | `RACEBOX_ADDRESS` | the team's RaceBox | Bluetooth address of the RaceBox; empty: look for any device named RaceBox… |
 | `CAR_LIMITS_PATH` | `car_limits.json` | file with the driver's alarm threshold changes, in `STATE_DIR` |
 | `STATE_DIR` | `state` | folder of what the app saves while running: driver profiles and their layouts, car choice, thresholds, night mode |
@@ -54,7 +58,7 @@ the value `1`. A variable replaces the default from `config.py` until the app is
 
 | Variable | Default | What it does |
 |---|---|---|
-| `DRIVE_STORE_ENABLED` | `0` | `1`: also every sensor value and raw car reply of a drive or race, into the same file; then Sesje › "Dodaj pliki CSV" has sensor data to write |
+| `DRIVE_STORE_ENABLED` (menu) | `0` | `1`: also every sensor value and raw car reply of a drive or race, into the same file; then Sesje › "Dodaj pliki CSV" has sensor data to write |
 | `DRIVE_DB_PATH` | `obd_logs/drives.db` | the database of sessions and laps; the CSV files from Sesje go next to it |
 
 **Simulator** (`CAR_PROFILE=symulator`)
@@ -68,13 +72,13 @@ the value `1`. A variable replaces the default from `config.py` until the app is
 
 | Variable | Default | What it does |
 |---|---|---|
-| `KAFKA_ENABLED` | `0` | `1`: send every reading to the race server, and show the operator's flags and messages |
+| `KAFKA_ENABLED` (menu) | `0` | `1`: send every reading to the race server, and show the operator's flags and messages |
 | `KAFKA_BOOTSTRAP` | `ingest.chronoracer.live:9094` | address of the race Kafka; a local broker: `localhost:9092` |
 | `KAFKA_SECURITY` | `sasl_ssl` | `sasl_ssl` (the race server, with login) or `plaintext` (a local broker without login) |
 | `KAFKA_CLIENT_ID` | `electra-car-95` | the car's name for Kafka |
-| `KAFKA_FLUSH_INTERVAL` | `0.5` | seconds between sends |
-| `KAFKA_EVENTS_ENABLED` | `1` | `0`: keep sending, but do not read the operator's flags and messages |
-| `OPERATOR_MESSAGE_MAX_LATE_S` | `10` | a timed operator message that arrives later than this many seconds is not shown |
+| `KAFKA_FLUSH_INTERVAL` (menu) | `0.5` | seconds between sends |
+| `KAFKA_EVENTS_ENABLED` (menu) | `1` | `0`: keep sending, but do not read the operator's flags and messages |
+| `OPERATOR_MESSAGE_MAX_LATE_S` (menu) | `10` | a timed operator message that arrives later than this many seconds is not shown |
 | `OKTA_CLIENT_SECRET` | empty | the login secret for Kafka and Relay |
 | `CAR_SA_KEY` | empty | path to the car's Google key; without `OKTA_CLIENT_SECRET` the app reads the secret with it |
 | `RELAY_URL` | `https://relay.chronoracer.live` | address used by Ustawienia › Serwer wyścigu to start the race on the server |

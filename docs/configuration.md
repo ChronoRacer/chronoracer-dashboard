@@ -11,6 +11,12 @@ starting and using the app in [`usage.md`](usage.md).
 - Most read an environment variable with the same name. The variable replaces the default value from
   `config.py`, and a change takes effect after the app restarts. The other settings are constants in the file;
   they are changed by editing `config.py`.
+- Six launch options are also set in the app, Ustawienia › Opcje aplikacji: `DRIVE_STORE_ENABLED`,
+  `KAFKA_ENABLED`, `KAFKA_EVENTS_ENABLED`, `RACEBOX_ENABLED`, `KAFKA_FLUSH_INTERVAL`,
+  `OPERATOR_MESSAGE_MAX_LATE_S` (`backend/app/options.py`). The choice goes to `STATE_DIR/APP_OPTIONS_PATH`
+  (`state/app_options.json`, text values, e.g. `{"KAFKA_ENABLED": "1"}`), and `config.py` reads it at every
+  start. For these six an environment variable wins over the saved value, which wins over the default; a
+  saved value that is not a number where one is needed is ignored.
 - Yes/no flags: exactly the value `1` is on, any other (also `true`) means off.
   Numbers (`SIM_SENSOR_HZ`, `KAFKA_FLUSH_INTERVAL`, `OPERATOR_MESSAGE_MAX_LATE_S`) are read
   when `config.py` is imported; a non-numeric value aborts the app start.
@@ -18,7 +24,7 @@ starting and using the app in [`usage.md`](usage.md).
   `./venv/bin/python main.py` gets only the variables from the shell environment. Details in
   [Launcher scripts](#launcher-scripts).
 - The device state (what the app saves while running) lives in `state/`, outside git:
-  `driver_profiles.json`, `car_limits.json`, `car_selection.json`, `ui_settings.json`.
+  `driver_profiles.json`, `car_limits.json`, `car_selection.json`, `ui_settings.json`, `app_options.json`.
   Files from `STATE_FILES` (`backend/app/state_dir.py`) lying loose in the repository root the app
   moves to `state/` at startup, without overwriting existing ones.
 - Relative paths are counted from the repository root.
@@ -28,7 +34,8 @@ starting and using the app in [`usage.md`](usage.md).
 
 ## Settings
 
-The "Variable" column says whether an environment variable with the same name replaces the default value.
+The "Variable" column says whether an environment variable with the same name replaces the default value; "menu": it is also
+set in Ustawienia › Opcje aplikacji (see above).
 
 ### Car and data sources
 
@@ -40,7 +47,7 @@ The "Variable" column says whether an environment variable with the same name re
 | `OBD_PORT` | `""` | yes | Port of the OBD adapter. Empty: any vLinker from `/dev/serial/by-id` (the source with `"port": "auto"` in the profile) |
 | `RTL433_ARGS` | `["-F", "json", "-R", "161", "-f", "433920000"]` | no | `rtl_433` arguments for the tire pressure sensors |
 | `TPMS_ID_MAP` | `{}` | no | Map of TPMS sensor identifiers to the wheels `fl`, `fr`, `rl`, `rr` |
-| `RACEBOX_ENABLED` | `1` | yes | `0` turns off the RaceBox GPS source |
+| `RACEBOX_ENABLED` | `1` | yes, menu | `0` turns off the RaceBox GPS source |
 | `RACEBOX_ADDRESS` | the team's RaceBox address (in `config.py`) | yes | BLE address of the device. Empty: scan by `RACEBOX_NAME_PREFIX` |
 | `RACEBOX_NAME_PREFIX` | `RaceBox` | no | Beginning of the RaceBox name when scanning |
 | `RACEBOX_LOG_EVERY` | `300.0` | no | Seconds between GPS status lines in the log (gaining and losing the fix are logged at once) |
@@ -70,12 +77,12 @@ How it works: [`chronoracer.md`](chronoracer.md#sending-measurements-kafka-topic
 
 | Name | Default | Variable | Description |
 |---|---|---|---|
-| `KAFKA_ENABLED` | `0` | yes | `1` turns on sending (and reading flags). `start-dashboard.sh` sets it by itself: see below |
+| `KAFKA_ENABLED` | `0` | yes, menu | `1` turns on sending (and reading flags). `--kafka` / `--no-kafka` of `start-dashboard.sh` set it: see below |
 | `KAFKA_BOOTSTRAP` | `ingest.chronoracer.live:9094` | yes | Kafka address; locally `localhost:9092` |
 | `KAFKA_SECURITY` | `sasl_ssl` | yes | `sasl_ssl` (TLS and Auth0) or `plaintext` (local broker without login) |
 | `KAFKA_DATA_TOPIC` | `data` | no | Measurements topic |
 | `KAFKA_CLIENT_ID` | `electra-car-95` (`electra-` + `CAR_KEY`) | yes | Kafka client identifier |
-| `KAFKA_FLUSH_INTERVAL` | `0.5` | yes | Seconds between sends; every tick sends one batch per sensor. A batch is at most 2 s |
+| `KAFKA_FLUSH_INTERVAL` | `0.5` | yes, menu | Seconds between sends; every tick sends one batch per sensor. A batch is at most 2 s |
 | `KAFKA_OAUTH_CLIENT_ID` | constant in `config.py` | no | Client id of the Auth0 application (a public value of the contract) |
 | `KAFKA_OAUTH_TOKEN_URL` | `https://chronoracer.eu.auth0.com/oauth/token` | no | Auth0 token address |
 | `KAFKA_OAUTH_AUDIENCE` | `https://api.chronoracer.com` | no | Token audience |
@@ -91,9 +98,9 @@ How it works: [`chronoracer.md`](chronoracer.md#operator-flags-and-messages-kafk
 
 | Name | Default | Variable | Description |
 |---|---|---|---|
-| `KAFKA_EVENTS_ENABLED` | `1` | yes | `0` turns off reading the `event` topic, sending stays. Works only with `KAFKA_ENABLED=1` |
+| `KAFKA_EVENTS_ENABLED` | `1` | yes, menu | `0` turns off reading the `event` topic, sending stays. Works only with `KAFKA_ENABLED=1` |
 | `KAFKA_EVENT_TOPIC` | `event` | no | Topic of flags and messages |
-| `OPERATOR_MESSAGE_MAX_LATE_S` | `10` | yes | A message with a time that arrived later than this many seconds is not shown |
+| `OPERATOR_MESSAGE_MAX_LATE_S` | `10` | yes, menu | A message with a time that arrived later than this many seconds is not shown |
 
 ### Relay
 
@@ -110,7 +117,7 @@ with `DRIVE_STORE_ENABLED=1` in the environment or in `.env`.
 
 | Name | Default | Variable | Description |
 |---|---|---|---|
-| `DRIVE_STORE_ENABLED` | `0` | yes | Full recording of every value and raw car response to the `DRIVE_DB_PATH` database; off: the database holds sessions and laps only |
+| `DRIVE_STORE_ENABLED` | `0` | yes, menu | Full recording of every value and raw car response to the `DRIVE_DB_PATH` database; off: the database holds sessions and laps only |
 | `DRIVE_DB_PATH` | `obd_logs/drives.db` | yes | Database file of sessions and laps (always written) and of this recording |
 
 ### Simulator
@@ -129,7 +136,8 @@ A higher Hz loads the bus, recording and the Kafka uplink, and does not change t
 
 | Name | Default | Variable | Description |
 |---|---|---|---|
-| `STATE_DIR` | `state` | yes | Directory of the device state: driver profiles, limits, car choice, interface settings. Relative to the repository root or absolute |
+| `STATE_DIR` | `state` | yes | Directory of the device state: driver profiles, limits, car choice, interface settings, launch options. Relative to the repository root or absolute |
+| `APP_OPTIONS_PATH` | `app_options.json` | yes | The launch options saved by Ustawienia › Opcje aplikacji, in `STATE_DIR` |
 
 The paths `CAR_LIMITS_PATH` and `CAR_SELECTION_PATH` are counted in `STATE_DIR`. `DRIVE_DB_PATH` and
 `TRACK_PROFILES_DB` from the repository root.
@@ -153,7 +161,7 @@ The app's startup loop, meant for the labwc autostart on the Pi. The script:
    | other | the message `usage: ...` and code 2 |
 
    Flags win over `.env`. Without a flag, `KAFKA_ENABLED` from `.env` or from the environment applies, and when
-   it is missing, `0`,
+   it is missing, what Ustawienia › Opcje aplikacji saved (`0` until it is turned on there),
 4. runs in a loop, as long as `labwc` is running: `./venv/bin/python -u main.py`, after the app exits
    it waits 2 s and starts it again. `-u` turns off buffering, so that `tail -f app.log` does not lag
    by minutes.
@@ -162,9 +170,9 @@ The log goes to `app.log` in the repository directory (the app's stdout and stde
 a time and a level letter). At every (re)start a file larger than 5 MB goes to `app.log.1`
 (the previous `app.log.1` to `app.log.2`, older ones are deleted). `app.log` is in `.gitignore`.
 
-Variables that are useful in `.env`: `CAR_SA_KEY` or `OKTA_CLIENT_SECRET` (the Auth0 secret),
-`KAFKA_ENABLED=1` (sending after every Pi start), `DRIVE_STORE_ENABLED=1`, `RELAY_URL`,
-`KAFKA_EVENTS_ENABLED`.
+Variables that are useful in `.env`: `CAR_SA_KEY` or `OKTA_CLIENT_SECRET` (the Auth0 secret), `RELAY_URL`.
+The launch options are set in Ustawienia › Opcje aplikacji instead: one written in `.env` wins over the
+app's choice and is greyed out in the menu.
 
 Autostart: a comment in the script describes it as run from the labwc autostart. The autostart file
 itself is not in this repository. The script should not be run by `lwrespawn` (its

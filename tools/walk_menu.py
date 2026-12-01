@@ -80,7 +80,7 @@ def main(argv=None):
 
     work = Path(tempfile.mkdtemp(prefix="walk_menu_"))
     os.chdir(work)                                # every cwd-relative device file lands here
-    for d in ("obd_logs", "tracks"):
+    for d in ("obd_logs", "tracks", "state"):
         (work / d).mkdir(parents=True)
 
     from backend.app.bootstrap import button_takers, context_properties
@@ -90,7 +90,9 @@ def main(argv=None):
     from backend.dash.viewmodels.dash import DashViewModel
     from backend.dash.viewmodels.gps import GpsViewModel
     from backend.dash.viewmodels.timing import TimingViewModel
+    from backend.app.options import OPTIONS
     from backend.app.wiring import build_menu
+    import config
     from backend.cars.catalog import CarCatalog
     from backend.cars.profile import load_profile
     from backend.cars.selection import JsonCarSelection
@@ -155,7 +157,8 @@ def main(argv=None):
     menu = build_menu(bus=bus, dash=dash, alarms=alarms, driver_manager=dm, registry=registry, state_store=store, car_id="corolla_hev", car_name=car.name, channel_sources=owner,
                         root=str(work), cfg={"TRACK_PROFILES_DB": "tracks/track_profiles.db",
                                              "DRIVE_DB_PATH": "obd_logs/drives.db", "GPS_MIN_LAP_TIME": 10.0,
-                                             "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},
+                                             "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0,
+                                             **{o.key: getattr(config, o.key) for o in OPTIONS}},
                         recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(work / "car_selection.json")), restarter=NoRestart(),
                         operator_messages=operator_messages)
@@ -400,7 +403,7 @@ def main(argv=None):
 
     def settings():
         home_tile(5)
-        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny, serwer wyścigu")
+        shot("ustawienia", "Ustawienia: profil, układy, progi, tryb nocny, serwer wyścigu, opcje aplikacji")
         select("Profil")
         press("OK")
         shot("profile", "profile kierowców")
@@ -428,7 +431,20 @@ def main(argv=None):
         select("Coolant")                         # channel labels come from the car profile (English)
         press("OK")
         shot("prog_edycja", "edycja progu: ←→ zmienia, OK zapisuje")
-        press("Cancel", "Cancel", "Cancel")
+        press("Cancel", "Cancel")
+        select("Opcje aplikacji")
+        press("OK")
+        shot("opcje", "Opcje aplikacji: przełączniki i wybory, uruchom ponownie")
+        press("OK")
+        shot("opcje_zmiana", "OK na przełączniku: zmiana czeka na restart")
+        select("Wysyłka do Chronoracer co")
+        press("OK")
+        shot("opcje_lista", "lista wyboru, obecna wartość oznaczona")
+        press("Cancel")
+        select("Uruchom ponownie")
+        press("OK")
+        shot("opcje_restart", "Uruchomić ponownie? domyślnie Nie")
+        press("OK", "Cancel", "Cancel")
 
     publish_values()
     pump(300)
