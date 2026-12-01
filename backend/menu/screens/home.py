@@ -1,7 +1,7 @@
 """
 HomeScreen — the main menu the app starts on: six tiles (Jazda, Wyścig,
 Tory, Samochód, Sesje, Ustawienia) and the car/GPS/OBD status. It is the
-bottom of the screen stack and never leaves; ESC and + do nothing here.
+bottom of the screen stack and never leaves; ESC and Tab do nothing here.
 """
 from typing import Callable
 

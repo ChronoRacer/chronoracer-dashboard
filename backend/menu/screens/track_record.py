@@ -162,7 +162,7 @@ class GateEditorScreen(Screen):
     def hint(self) -> str:
         if self.placing_start:
             return "←→ przesuń · ↑↓ krok · OK ustaw start/metę · ESC porzuć"
-        return "←→ przesuń · ↑↓ krok · OK ustaw bramkę · + gotowe · ESC cofnij"
+        return "←→ przesuń · ↑↓ krok · OK ustaw bramkę · Tab gotowe · ESC cofnij"
 
     # ── keys ─────────────────────────────────────────────────────────────────
     def handle(self, action: str) -> bool:
@@ -193,7 +193,7 @@ class GateEditorScreen(Screen):
             return
         low, high = self._limits()
         if low > high:
-            self.error = "Nie zmieści się już bramka — naciśnij + (gotowe)"
+            self.error = "Nie zmieści się już bramka — naciśnij Tab (gotowe)"
             return
         self.offsets.append(self.pos)
         if len(self.offsets) >= MAX_SECTOR_GATES:

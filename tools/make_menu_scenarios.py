@@ -257,7 +257,7 @@ def scenarios() -> dict:
     sf = geo.gate_across(xy[0], geo.direction_at(xy, cum, 0.0), 30.0)
     mk = geo.gate_across(geo.point_at(xy, cum, 1250.0), geo.direction_at(xy, cum, 1250.0), 30.0)
     out["gate_editor"] = _page(nav, {
-        "kind": "gate_editor", "title": "Ustaw linie", "hint": "←→ przesuń · ↑↓ krok · OK ustaw · + gotowe · ESC cofnij",
+        "kind": "gate_editor", "title": "Ustaw linie", "hint": "←→ przesuń · ↑↓ krok · OK ustaw · Tab gotowe · ESC cofnij",
         "step": "Bramka sektora 1", "position": "1250 m z 4083 m", "stepSize": "25 m", "gates": 1,
         "map": maps.polyline_map(xy, closed=True, gates=[maps.gate_dict(sf[0], sf[1], "S/M", "start")],
                                  marker={"a": [round(mk[0][0], 1), round(mk[0][1], 1)],

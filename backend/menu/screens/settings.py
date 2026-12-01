@@ -252,10 +252,10 @@ EDITOR_HINTS = {
 class LayoutEditorScreen(Screen):
     """One layout on the dash with editing on. The dash's own slot and module
     menus do the editing, so the keys go to it, except:
-      - at rest ESC or + saves and leaves (ESC acknowledges an alarm first);
+      - at rest ESC or Tab saves and leaves (ESC acknowledges an alarm first);
       - nothing here switches to another layout: ↑↓ at rest (the dash would
         page through layouts) and the layout keys (config:*) are dropped;
-      - + on a slot or module menu is dropped."""
+      - Tab on a slot or module menu is dropped."""
     kind = "layout_editor"
 
     def __init__(self, dash: DashPort, index: int, name: str):

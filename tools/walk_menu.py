@@ -315,7 +315,7 @@ def main(argv=None):
         press("text:4")
         shot("wyscig_uklad_domyslny", "klawisz 4 — układ „Domyślny” pod paskiem")
         press("Menu")
-        shot("wyscig_zakonczyc", "+ albo ESC: pytanie o koniec wyścigu")
+        shot("wyscig_zakonczyc", "Tab albo ESC: pytanie o koniec wyścigu")
         press("Left", "OK")
         shot("menu_po_wyscigu", "po wyścigu: zapisane okrążenia i najlepszy czas (czasy w symulacji skrócone)")
         let_toast_go()

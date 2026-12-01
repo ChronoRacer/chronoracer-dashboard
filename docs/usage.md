@@ -84,7 +84,7 @@ knows only these actions:
 | `Up` `Down` `Left` `Right` | arrows |
 | `OK` | confirm, open |
 | `Cancel` | go back, cancel |
-| `Menu` | the "+" key from the hints (ends the drive, saves, "done") |
+| `Menu` | the Tab key from the hints (ends the drive, saves, "done") |
 | `config:+1` `config:-1` `config:<n>` | next, previous, n-th (from 0) gauge layout |
 | `text:<char>` `text:space` `text:backspace` | a typed character, space, Backspace |
 
@@ -129,12 +129,12 @@ The rest of the numeric keypad does nothing, holding a key counts once.
   Backspace works like ESC, and digits 1–8 select the gauge layout with that number.
 - In a text field the typed character counts. A name can also be entered with the numeric keypad alone:
   ↑↓ select a character, → adds it, ← deletes the last one, OK saves, ESC cancels.
-- The hint line under every screen shows the keys that work on it. The "+" sign in it is the
-  Menu key.
+- The hint line under every screen shows the keys that work on it. "Tab" in it is the Menu key;
+  + on the numeric keypad does the same.
 
 ## Main menu and screens
 
-The main menu is six tiles; ←→ (or ↑↓) moves the selection, OK opens. ESC and "+" do nothing
+The main menu is six tiles; ←→ (or ↑↓) moves the selection, OK opens. ESC and Tab do nothing
 here. The tiles are numbered 1–6, but digits do not select tiles.
 
 | tile | caption | what for |
@@ -172,7 +172,7 @@ things:
 1. switch the gauge layout (↑ previous, ↓ next, KP 7 / KP 9, digits 1–8);
 2. acknowledge an alarm or an operator message (OK or ESC, when one is waiting), and put the alarm badges
    back on the bar (↓, while there is a badge: it does this instead of switching the layout);
-3. ask about the end (ESC, when nothing is waiting, or "+").
+3. ask about the end (ESC, when nothing is waiting, or Tab).
 
 The gauges are not edited here and no settings are changed. OK, when nothing is waiting, does nothing.
 
@@ -298,7 +298,7 @@ opens its screen: map, length, sectors, source, creation date and three actions:
 4. The "Ustaw linie" editor. First "Linia start/meta": ←→ moves the marker along the trace, ↑↓ changes
    the step (1, 5, 25 or 100 m; it starts at 25 m), OK sets the line. Then "Bramka sektora 1", 2, …:
    the same keys, OK sets the gate. There are **at most 4** sector gates (so 5 sectors); after the
-   fourth the editor finishes by itself, earlier "+" finishes it. ESC goes back one step (the last gate, then the
+   fourth the editor finishes by itself, earlier Tab finishes it. ESC goes back one step (the last gate, then the
    start/finish line); ESC at the first step asks "Porzucić nagrany tor?".
 5. The distance between gates, and also from the start/finish line on both sides of the lap, is at least
    **20 m**; the marker will not go closer. A gate is 30 m wide (`TRACK_GATE_LENGTH_M`).
