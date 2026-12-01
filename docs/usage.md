@@ -28,7 +28,8 @@ The flags of `start-dashboard.sh` concern only sending to Chronoracer:
 ./start-dashboard.sh --no-kafka   # do not send
 ```
 
-Without a flag, `KAFKA_ENABLED` from `.env` or from the environment decides; when it is missing, sending is off.
+Without a flag, `KAFKA_ENABLED` from `.env` or from the environment decides; when it is missing, Ustawienia › Opcje
+aplikacji › "Wysyłka do Chronoracer" does (off until it is turned on there).
 Any other flag ends the script with a usage message. Where to get the Kafka secret:
 [`chronoracer.md`](chronoracer.md).
 
@@ -425,8 +426,8 @@ OK on a session opens it ("Wyścig · 07.10 14:05"). Its items follow what the s
 
 ESC goes back.
 
-Every drive and race is saved with its laps when the driver ends it. `DRIVE_STORE_ENABLED=1` adds
-every value read from the car to the same file; it is off by default. An empty list says "Brak zapisanych sesji".
+Every drive and race is saved with its laps when the driver ends it. Ustawienia › Opcje aplikacji › "Zapis danych z
+czujników" (`DRIVE_STORE_ENABLED`) adds every value read from the car to the same file; it is off by default. An empty list says "Brak zapisanych sesji".
 
 ### CSV files of a session
 
@@ -436,7 +437,7 @@ then says "tak":
 | file | what | which sessions |
 |---|---|---|
 | `drive_<id>_laps.csv` | one row per lap: `lap`, `time_s`, `s1`…, `valid`, `certain`, `ended` | a race with at least one lap |
-| `drive_<id>_wide.csv` | the sensor values, 10 rows a second, one column per channel | a session recorded with `DRIVE_STORE_ENABLED=1` |
+| `drive_<id>_wide.csv` | the sensor values, 10 rows a second, one column per channel | a session recorded with "Zapis danych z czujników" on |
 
 A drive is not on a track, so it has no laps file.
 

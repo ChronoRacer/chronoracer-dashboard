@@ -87,7 +87,7 @@ environment or in `.env` still wins over it, and the menu then shows the option 
 
 | Command | What it does |
 |---|---|
-| `./start-dashboard.sh` | reads `.env`, starts the app and starts it again whenever it exits; `KAFKA_ENABLED` from `.env`, or off |
+| `./start-dashboard.sh` | reads `.env`, starts the app and starts it again whenever it exits; `KAFKA_ENABLED` from `.env`, else the menu's choice |
 | `./start-dashboard.sh --kafka` / `--no-kafka` | the same, with sending to Chronoracer on / off, whatever `.env` says |
 | `./restart-dashboard.sh` (also with `--kafka` / `--no-kafka`) | stops the app and its loop, then runs `start-dashboard.sh` again, so a changed `.env` takes effect |
 

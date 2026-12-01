@@ -19,7 +19,7 @@ starting and using the app in [`usage.md`](usage.md).
   saved value that is not a number where one is needed is ignored.
 - Yes/no flags: exactly the value `1` is on, any other (also `true`) means off.
   Numbers (`SIM_SENSOR_HZ`, `KAFKA_FLUSH_INTERVAL`, `OPERATOR_MESSAGE_MAX_LATE_S`) are read
-  when `config.py` is imported; a non-numeric value aborts the app start.
+  when `config.py` is imported; a non-numeric value in the environment aborts the app start.
 - `.env` is read by the `start-dashboard.sh` script, not by `main.py`. Started directly,
   `./venv/bin/python main.py` gets only the variables from the shell environment. Details in
   [Launcher scripts](#launcher-scripts).
@@ -113,7 +113,8 @@ How it works: [`chronoracer.md`](chronoracer.md#starting-the-race-from-the-car-r
 ### Local recording
 
 Sessions and their laps are always saved. Recording of values is off by default; it is turned on
-with `DRIVE_STORE_ENABLED=1` in the environment or in `.env`.
+in Ustawienia › Opcje aplikacji › "Zapis danych z czujników", or with `DRIVE_STORE_ENABLED=1` in the environment
+or in `.env`, which wins over the menu.
 
 | Name | Default | Variable | Description |
 |---|---|---|---|

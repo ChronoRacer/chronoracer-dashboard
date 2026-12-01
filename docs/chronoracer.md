@@ -33,7 +33,8 @@ section Driver messages).
 
 ## Sending measurements (Kafka, topic data)
 
-`KAFKA_ENABLED=1` turns it on (off by default). `bootstrap.py` then builds a `KafkaUplink`
+Ustawienia › Opcje aplikacji › "Wysyłka do Chronoracer" turns it on from the next start, or `KAFKA_ENABLED=1` in the
+environment or `.env`, which wins over the menu (off by default). `bootstrap.py` then builds a `KafkaUplink`
 (`backend/kafka/uplink.py`) and starts it in the background. Without the secret, or with wrong settings, the dash keeps
 running and only does not send.
 
@@ -186,7 +187,8 @@ With the uplink enabled (`KAFKA_ENABLED=1`) the dash also reads the topic `event
 messages. The screen rules (what goes on the whole screen, what in the strip, how to hide them) are described in
 [`usage.md`](usage.md); here is the record's path from Kafka to the bus.
 
-`KAFKA_EVENTS_ENABLED=0` turns off only the messages and leaves the uplink. The consumer is created right after the
+"Flagi i komunikaty operatora" in Ustawienia › Opcje aplikacji (`KAFKA_EVENTS_ENABLED=0`) turns off only the messages and
+leaves the uplink. The consumer is created right after the
 producer, with the same secret and the same login. If it cannot be built, the log says
 `[kafka] operator messages not started: ...`, and the producer keeps running.
 
@@ -421,7 +423,7 @@ You run the commands on the Pi in the repository directory (also over SSH). Set 
 6. **Confirmation:** the only real proof is the data visible on the Chronoracer side
    (`sensor_id` = the channel's `kafka_id`). The green server dot is not enough (see above).
 7. **Turning the uplink off:** `./restart-dashboard.sh` without the flag. `--kafka` lasts until the Pi restarts;
-   to make the uplink turn on by itself, set `KAFKA_ENABLED=1` in `.env`
+   to make the uplink turn on by itself, turn on Ustawienia › Opcje aplikacji › "Wysyłka do Chronoracer"
    ([`configuration.md`](configuration.md#launcher-scripts)).
 
 ## Local test without the cloud
