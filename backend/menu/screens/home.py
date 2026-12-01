@@ -11,7 +11,7 @@ from backend.menu.screen import Screen
 TILES = (
     ("drive", "Jazda", "Zegary i mapa, zapis jazdy"),
     ("race", "Wyścig", "Wybór toru, okrążenia i sektory"),
-    ("tracks", "Tory", "Lista, nagrywanie, pendrive"),
+    ("tracks", "Tory", "Lista, nagrywanie"),
     ("car", "Samochód", ""),
     ("sessions", "Sesje", "Zapisane jazdy i wyścigi"),
     ("settings", "Ustawienia", "Profil, układy zegarów, progi"),

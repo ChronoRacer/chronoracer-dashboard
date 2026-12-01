@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Callable, Optional, Sequence
+from typing import TYPE_CHECKING, Callable, Optional
 
 from backend.app.ports import (DashPort, LayoutsPort, LimitsPort, NightPort, ProfilesPort, ServerRacePort,
                                StatusProvider)
@@ -23,11 +23,11 @@ from backend.menu.screens.sessions import SessionDetailScreen, SessionListScreen
 from backend.menu.screens.settings import (LayoutEditorScreen, SettingsScreen, layouts_entry, limits_entry,
                                       night_entry, profiles_entry)
 from backend.menu.screens.track_record import Finish, GateEditorScreen, TrackRecordScreen
-from backend.menu.screens.tracks import TrackDetailScreen, TrackImportScreen, TrackListScreen
+from backend.menu.screens.tracks import TrackDetailScreen, TrackListScreen
 from backend.menu.screen import Nav, Screen
 from backend.menu.widgets import TextEntryScreen
 from backend.timing.base import LapTimer, TimingSink
-from backend.tracks.contracts import TraceRecorder, TrackRepository, TrackSource
+from backend.tracks.contracts import TraceRecorder, TrackRepository
 from backend.tracks.model import MAX_NAME_LEN, RecordedTrace, Track, TrackError, slugify
 from backend.tracks.recorder import build_track
 
@@ -49,7 +49,6 @@ class AppDeps:
     timer: LapTimer
     gps: SampleFeed
     timing_sink: TimingSink
-    track_sources: Sequence[TrackSource] = ()          # the pendrive
     recorder: Optional[TraceRecorder] = None           # fed by the GPS feed; records only when started
     session_repo: Optional[SessionRepository] = None
     cars: Optional[CarDirectory] = None
@@ -92,15 +91,10 @@ class AppScreens:
 
     # ── tracks ───────────────────────────────────────────────────────────────
     def tracks(self) -> Screen:
-        d = self.d
-        return TrackListScreen(d.tracks, d.track_sources, self.track_record, self.track_import,
-                               self.track_detail)
+        return TrackListScreen(self.d.tracks, self.track_record, self.track_detail)
 
     def track_detail(self, track_id: str) -> Screen:
         return TrackDetailScreen(self.d.tracks, track_id, self.track_regate)
-
-    def track_import(self, source: TrackSource) -> Screen:
-        return TrackImportScreen(source, self.d.tracks)
 
     def track_record(self) -> Screen:
         return TrackRecordScreen(self.d.recorder, self.d.status, self.new_track_editor)

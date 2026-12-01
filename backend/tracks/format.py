@@ -1,18 +1,15 @@
 """
 Track files: the "electra-track" JSON format, version 1.
 
-One format for every way a track travels (a pendrive), and the same bytes are
-what the in-car repository stores,
-so there is exactly one (de)serialisation of a Track to get right
+The bytes the in-car repository stores for each track
 (docs/architecture.md, "Tracks").
 
-A file is foreign input: anything wrong with it becomes a TrackFormatError
-whose message the driver can read (Polish), never a crash. Other formats
-(GPX, GeoJSON…) would be further TrackFormat implementations next to this one.
+Anything wrong with a file becomes a TrackFormatError whose message the
+driver can read (Polish), never a crash.
 """
 import json
 import math
-from typing import Optional, Protocol, Sequence
+from typing import Optional, Sequence
 
 from backend.tracks.geo import LatLon, LocalProjection, polyline_length
 from backend.tracks.model import (MAX_SECTOR_GATES, MAX_SECTORS, SOURCES, Gate, Track, TrackError,
@@ -32,20 +29,6 @@ class TrackFormatError(TrackError):
     message is meant for the driver, in Polish."""
 
 
-class TrackFormat(Protocol):
-    name: str                          # e.g. "electra-track v1"
-    extensions: tuple[str, ...]        # lower case, with the dot: (".json",)
-
-    def can_decode(self, data: bytes) -> bool:
-        """Whether `data` claims to be this format (decode may still refuse
-        it, with the reason); never raises."""
-
-    def decode(self, data: bytes) -> Track:
-        """The track in `data`; TrackFormatError (Polish) when it can't be used."""
-
-    def encode(self, track: Track) -> bytes: ...
-
-
 def loop_length_m(centerline: Sequence[LatLon]) -> Optional[float]:
     """Length of a centre line as the closed loop it describes (the closing
     step back to the first point counts; it is ~0 when the line already ends
@@ -62,17 +45,8 @@ class ElectraTrackJson:
     there is one, so it can't disagree with it; unknown keys are ignored, so
     a newer writer can add optional fields without breaking this reader."""
 
-    name = f"{FORMAT_ID} v{FORMAT_VERSION}"
-    extensions = (".json",)
-
-    def can_decode(self, data: bytes) -> bool:
-        try:
-            doc = _load(data)
-        except TrackFormatError:
-            return False
-        return isinstance(doc, dict) and doc.get("format") == FORMAT_ID
-
     def decode(self, data: bytes) -> Track:
+        """The track in `data`; TrackFormatError (Polish) when it can't be used."""
         doc = _document(data)
         name = _name(doc)
         if doc.get("startFinish") is None:
@@ -153,12 +127,9 @@ class ElectraTrackJson:
         return text.encode("utf-8")
 
 
-FORMATS: tuple[TrackFormat, ...] = (ElectraTrackJson(),)
-
-
 def _source(doc: dict) -> str:
-    """Where the track came from, as this car names it: a file from another
-    system ("server", "pit wall"…) is simply an imported track."""
+    """Where the track came from, as this car names it: a value it does not
+    know (or none) reads as "imported"."""
     source = _text(doc, "source", DEFAULT_SOURCE)
     return source if source in SOURCES else DEFAULT_SOURCE
 

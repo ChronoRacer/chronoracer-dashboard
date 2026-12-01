@@ -1,11 +1,10 @@
 """
 Tory, end to end through the Navigator: record a lap, place the start/finish
 and sector gates with the arrows, name it, save; rename, place the lines
-again, delete; import from a source (name conflicts never overwrite).
+again, delete.
 Real SQLite repository and TrackRecorder; synthetic GPS.
 """
 import math
-from dataclasses import replace
 
 import pytest
 
@@ -13,7 +12,7 @@ from backend.menu.screens.factory import AppDeps, AppScreens
 from backend.menu.navigator import Navigator
 from backend.gps.sample import GpsSample
 from backend.tracks import geo
-from backend.tracks.model import Gate, Track, TrackError
+from backend.tracks.model import Gate, Track
 from backend.tracks.recorder import TrackRecorder
 from backend.tracks.repository import SqliteTrackRepository
 
@@ -45,48 +44,23 @@ class Status:
         return {"car": "Toyota", "gpsFix": True, "gpsSats": 12, "obd": True, "alarm": ""}
 
 
-class FakeSource:
-    label = "Pendrive"
-
-    def __init__(self, tracks=(), status=""):
-        self.tracks = {f"/media/x/tracks/{t.id}.json": t for t in tracks}
-        self._status = status
-        self.scans = 0
-
-    def available(self):
-        self.scans += 1
-        return [replace(t.info(), id=path) for path, t in self.tracks.items()]   # a file source: id = path
-
-    def load(self, track_id):
-        if track_id not in self.tracks:
-            raise TrackError("Pliku toru nie ma już na pendrivie")
-        return self.tracks[track_id]
-
-    def status(self):
-        return self._status
-
-    def describe(self):
-        return [("katalog", "tracks/"), ("pliki", "*.json (electra-track v1)")]
-
-
-def _track(name="Tor Poznań", tid="tor-poznan"):
+def _track(name="Tor Poznań", tid="tor-poznan", source="recorded"):
     a, b = geo.gate_across((0.0, 0.0), (1.0, 0.0), 30.0)
     return Track(tid, name, Gate(PROJ.to_latlon(a), PROJ.to_latlon(b)),
-                 centerline=tuple(oval(5.0)), length_m=977.0, source="imported")
+                 centerline=tuple(oval(5.0)), length_m=977.0, source=source)
 
 
 @pytest.fixture
 def app(tmp_path):
     repo = SqliteTrackRepository(str(tmp_path / "tracks.db"))
     recorder = TrackRecorder()
-    source = FakeSource()
     deps = AppDeps("corolla_hev", "Toyota", None, Status(), None, repo, None, None, None,
-                   track_sources=[source], recorder=recorder, gate_length_m=30.0,
+                   recorder=recorder, gate_length_m=30.0,
                    clock=lambda: 1791380700.0)
     screens = AppScreens(deps)
     nav = Navigator(screens.home())
     nav.push(screens.tracks())
-    return nav, repo, recorder, source
+    return nav, repo, recorder
 
 
 def _base(nav):
@@ -98,21 +72,21 @@ def _drive(recorder, points, t0=0.0):
         recorder.on_sample(GpsSample(t0 + i * 0.1, lat, lon, True, sats=12))
 
 
-def test_list_has_actions_then_tracks(app):
-    nav, repo, _, _ = app
+def test_list_has_the_record_action_then_tracks(app):
+    nav, repo, _ = app
     repo.save(_track())
     nav.top.refresh()
     rows = _base(nav)["rows"]
-    assert [r["cells"]["name"] for r in rows] == ["+ Nagraj nowy tor", "+ Wgraj (pendrive)", "Tor Poznań"]
-    assert [r["tag"] for r in rows] == ["action", "action", ""]
+    assert [r["cells"]["name"] for r in rows] == ["+ Nagraj nowy tor", "Tor Poznań"]
+    assert [r["tag"] for r in rows] == ["action", ""]
     nav.handle("Up")                                         # wraps to the track
     page = _base(nav)
     assert page["preview"]["gates"][0]["label"] == "S/M" and page["detail"]["title"] == "Tor Poznań"
-    assert page["rows"][2]["cells"]["source"] == "wgrany"
+    assert page["rows"][1]["cells"]["source"] == "nagrany"
 
 
 def test_record_place_gates_name_and_save(app):
-    nav, repo, recorder, _ = app
+    nav, repo, recorder = app
     nav.handle("OK")                                         # + Nagraj nowy tor
     rec = _base(nav)
     assert rec["kind"] == "track_record" and rec["state"] == "ready" and rec["hint"].startswith("OK start")
@@ -156,7 +130,7 @@ def test_record_place_gates_name_and_save(app):
 
 
 def test_too_short_recording(app):
-    nav, _, recorder, _ = app
+    nav, _, recorder = app
     nav.handle("OK")
     nav.handle("OK")
     _drive(recorder, oval()[:60])                            # ~120 m
@@ -169,7 +143,7 @@ def test_too_short_recording(app):
 
 
 def test_abandon_recording_asks_first(app):
-    nav, _, recorder, _ = app
+    nav, _, recorder = app
     nav.handle("OK")
     nav.handle("OK")
     nav.handle("Cancel")
@@ -180,7 +154,7 @@ def test_abandon_recording_asks_first(app):
 
 
 def test_editor_cancel_steps_back_then_asks(app):
-    nav, _, recorder, _ = app
+    nav, _, recorder = app
     nav.handle("OK")
     nav.handle("OK")
     _drive(recorder, oval())
@@ -199,7 +173,7 @@ def test_editor_cancel_steps_back_then_asks(app):
 
 
 def test_four_sector_gates_finish_by_themselves(app):
-    nav, repo, recorder, _ = app
+    nav, repo, recorder = app
     nav.handle("OK")
     nav.handle("OK")
     _drive(recorder, oval())
@@ -211,7 +185,7 @@ def test_four_sector_gates_finish_by_themselves(app):
 
 
 def test_rename_conflict_then_delete(app):
-    nav, repo, _, _ = app
+    nav, repo, _ = app
     repo.save(_track())
     repo.save(_track("Kartodrom", "kartodrom"))
     nav.top.refresh()
@@ -240,9 +214,9 @@ def test_rename_conflict_then_delete(app):
     assert nav.snapshot()["toast"]["text"] == "Usunięto tor: kartodrom 2"
 
 
-def test_place_lines_again_keeps_id_and_name(app):
-    nav, repo, _, _ = app
-    repo.save(_track())
+def test_place_lines_again_keeps_id_name_and_origin(app):
+    nav, repo, _ = app
+    repo.save(_track(source="migrated"))
     nav.top.refresh()
     nav.top.select_key("tor-poznan")
     nav.handle("OK")
@@ -254,57 +228,18 @@ def test_place_lines_again_keeps_id_and_name(app):
     nav.handle("OK")                                         # one sector gate
     nav.handle("Menu")
     track = repo.get("tor-poznan")
-    assert track.name == "Tor Poznań" and track.sector_count() == 2 and track.source == "imported"
+    assert track.name == "Tor Poznań" and track.sector_count() == 2 and track.source == "migrated"
     assert nav.snapshot()["toast"]["text"] == "Zapisano linie toru"
     assert _base(nav)["kind"] == "track_detail" and _base(nav)["info"][1]["value"] == "2"
 
 
-def test_import_never_overwrites(app):
-    nav, repo, _, source = app
-    repo.save(_track())
-    source.tracks = {"/media/x/tracks/poznan.json": _track()}
-    nav.top.refresh()
-    nav.handle("Down")
-    nav.handle("OK")                                         # + Wgraj (pendrive)
-    page = _base(nav)
-    assert page["title"] == "Wgraj tor: pendrive" and page["rows"][0]["cells"]["name"] == "Tor Poznań"
-    assert page["detail"]["lines"][0] == {"label": "plik", "value": "poznan.json"}
-    nav.handle("OK")
-    assert nav.snapshot()["toast"]["text"] == "Zaimportowano: Tor Poznań 2 (nazwa była zajęta)"
-    assert sorted(t.name for t in repo.list()) == ["Tor Poznań", "Tor Poznań 2"]
-    page = _base(nav)
-    assert page["title"] == "Tory" and page["rows"][page["index"]]["cells"]["name"] == "Tor Poznań 2"
-
-
-def test_import_empty_shows_the_source_status_and_rescans(app):
-    nav, _, _, source = app
-    source._status = "Brak pendrive’a"
-    nav.handle("Down")
-    nav.handle("OK")
-    assert _base(nav)["empty"] == "Brak pendrive’a"
-    scans = source.scans
-    source.tracks = {"/media/x/tracks/poznan.json": _track()}
-    source._status = ""
-    nav.tick(1e9)
-    assert source.scans == scans + 1 and _base(nav)["rows"][0]["cells"]["name"] == "Tor Poznań"
-
-
-def test_import_file_gone(app):
-    nav, _, _, source = app
-    source.tracks = {"/media/x/tracks/poznan.json": _track()}
-    nav.handle("Down")
-    nav.handle("OK")
-    source.tracks.clear()
-    nav.handle("OK")
-    assert nav.snapshot()["overlay"]["title"] == "Nie można wgrać toru"
-
-
 def test_a_very_dense_line_is_thinned_for_the_map_keeping_its_ends():
-    """A 20 000-point centre line (from another system's file) becomes a
-    drawing of at most MAX_POINTS points, first and last point kept."""
+    """A 20 000-point line becomes a drawing of at most MAX_POINTS points,
+    first and last point kept."""
     import math
     from backend.menu.screens import maps
     pts = [(600 * math.cos(2 * math.pi * i / 20000), 400 * math.sin(2 * math.pi * i / 20000)) for i in range(20001)]
     out = maps.thin(pts)
     assert 3 <= len(out) <= maps.MAX_POINTS and out[0] == pts[0] and out[-1] == pts[-1]
     assert max(math.hypot(x, y) for x, y in out) == pytest.approx(600.0, abs=1.0)
+

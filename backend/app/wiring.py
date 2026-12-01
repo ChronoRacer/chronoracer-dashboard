@@ -32,8 +32,6 @@ from backend.gps.feed import GpsFeed
 from backend.timing.gate_timer import GateLapTimer
 from backend.tracks.recorder import TrackRecorder
 from backend.tracks.repository import SqliteTrackRepository
-from backend.tracks.contracts import MediaMounts
-from backend.tracks.sources import RemovableMedia, UsbTrackSource
 
 def build_server_race(cfg, driver_manager) -> Optional[ServerRace]:
     """Ustawienia › Serwer wyścigu as config.py describes it (backend/relay);
@@ -63,8 +61,7 @@ def build_menu(*, bus, dash, alarms, driver_manager, registry, state_store,
                 car_id: str, car_name: str, channel_sources: Mapping[str, str], root: str, cfg: dict,
                 recorders: Sequence[SessionRecorder], catalog: CarDirectory,
                 selection: CarSelectionStore, restarter: AppRestarter,
-                media: Optional[MediaMounts] = None, car_pinned: bool = False,
-                operator_messages=None, server_race=None) -> Menu:
+                car_pinned: bool = False, operator_messages=None, server_race=None) -> Menu:
     gps = GpsFeed(bus)
     gps.start()
     timer = GateLapTimer(min_lap_s=float(cfg.get("GPS_MIN_LAP_TIME", 10.0)),
@@ -79,7 +76,7 @@ def build_menu(*, bus, dash, alarms, driver_manager, registry, state_store,
     deps = AppDeps(
         car_id=car_id, car_name=car_name, dash=DashboardDashPort(dash, alarms, operator_messages), status=status,
         sessions=sessions, tracks=tracks, timer=timer, gps=gps, timing_sink=BusTimingSink(bus),
-        track_sources=[UsbTrackSource(media or RemovableMedia())], recorder=recorder, session_repo=session_repo,
+        recorder=recorder, session_repo=session_repo,
         cars=catalog, car_selection=selection, restarter=restarter, car_pinned=car_pinned,
         profiles=DriverProfilesPort(dash, driver_manager),
         layouts=DriverLayoutsPort(dash, driver_manager),

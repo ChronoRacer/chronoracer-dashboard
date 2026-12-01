@@ -143,7 +143,7 @@ class SqliteTrackRepository:
         give it back: coordinates rounded, length taken from the centre line,
         a missing creation time set to now."""
         now = self._clock()
-        if len(track.centerline) > MAX_CENTERLINE_POINTS:   # e.g. an imported 20 000-point line
+        if len(track.centerline) > MAX_CENTERLINE_POINTS:   # the car never keeps a longer line
             track = replace(track, centerline=tuple(simplify_latlon(track.centerline, MAX_CENTERLINE_POINTS)))
         data = _FORMAT.encode(replace(track, created_at=track.created_at or now))
         stored = _FORMAT.decode(data)

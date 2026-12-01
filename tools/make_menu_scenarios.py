@@ -222,8 +222,7 @@ def scenarios() -> dict:
     nav.push(_Table("Tory",
                     [Column("name", "Nazwa", 0.46), Column("length", "Długość", 0.18, "right"),
                      Column("sectors", "Sektory", 0.14, "right"), Column("source", "Źródło", 0.22)],
-                    [Row({"name": "+ Nagraj nowy tor", "length": "", "sectors": "", "source": ""}, "rec", "action"),
-                     Row({"name": "+ Wgraj z pendrive’a", "length": "", "sectors": "", "source": ""}, "usb", "action")]
+                    [Row({"name": "+ Nagraj nowy tor", "length": "", "sectors": "", "source": ""}, "rec", "action")]
                     + [Row({"name": t.name, "length": maps_distance(t.length_m), "sectors": str(t.sector_count()),
                             "source": "nagrany"}, t.id) for t in TRACKS]
                     + [Row({"name": "Stary tor (bez linii)", "length": "—", "sectors": "3", "source": "ze starej wersji"},
@@ -232,14 +231,8 @@ def scenarios() -> dict:
                                                              {"label": "Sektory", "value": "3"},
                                                              {"label": "Utworzony", "value": "07.10 14:05"}]},
                     preview=maps.track_map(TRACKS[0])))
-    nav.top.index = 2
+    nav.top.index = 1
     out["track_list"] = snap(nav)
-
-    nav = Navigator(app.home())
-    nav.push(_Table("Wgraj z pendrive’a", [Column("name", "Tor", 0.6), Column("length", "Długość", 0.2, "right"),
-                                           Column("sectors", "Sektory", 0.2, "right")], [],
-                    empty="Na pendrivie nie ma katalogu tracks/"))
-    out["track_import_empty"] = snap(nav)
 
     t = TRACKS[0]
     out["track_detail"] = _page(nav, {

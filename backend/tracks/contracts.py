@@ -1,11 +1,9 @@
 """
 The tracks package's contracts — what the screens, the race mode and the
 lap timer depend on, kept apart from the implementations (SQLite, the
-pendrive's files, the GPS-fed recorder) so nothing above has to import them.
+GPS-fed recorder) so nothing above has to import them.
 
   TrackRepository  where the car keeps its tracks (SqliteTrackRepository)
-  TrackSource      where tracks to import come from (UsbTrackSource)
-  MediaMounts      which removable media are mounted (RemovableMedia)
   TraceRecorder    records the line a car drives (TrackRecorder)
 """
 from __future__ import annotations      # `list` is a method name below: annotations stay unevaluated
@@ -37,30 +35,6 @@ class TrackRepository(Protocol):
 
     def unique_id(self, base: str) -> str:
         """slugify(base), or "slug-2", "slug-3"… — the first id not in use."""
-
-
-class TrackSource(Protocol):
-    label: str                                     # what the menu calls it ("Pendrive")
-
-    def available(self) -> list[TrackInfo]:
-        """Tracks this source has now (id = the source's own reference to
-        one). Never raises: problems give [] and a status()."""
-
-    def load(self, track_id: str) -> Track:
-        """The whole track, source "imported"; TrackError (TrackFormatError
-        for a bad file) with the reason in Polish."""
-
-    def status(self) -> str:
-        """"" when the last available() went fine, else why (Polish)."""
-
-    def describe(self) -> list[tuple[str, str]]:
-        """Where its tracks come from, as (label, value) lines for the menu —
-        e.g. ("katalog", "tracks/"), ("pliki", "*.json (electra-track v1)")."""
-
-
-class MediaMounts(Protocol):
-    def roots(self) -> list[str]:
-        """Top directories of the removable media mounted now."""
 
 
 class TraceRecorder(Protocol):

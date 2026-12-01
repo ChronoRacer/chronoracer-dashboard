@@ -141,7 +141,7 @@ here. The tiles are numbered 1–6, but digits do not select tiles.
 |---|---|---|
 | Jazda | Zegary i mapa, zapis jazdy | gauges without lap timing |
 | Wyścig | Wybór toru, okrążenia i sektory | gauges with lap timing on the selected track |
-| Tory | Lista, nagrywanie, pendrive | tracks in the car |
+| Tory | Lista, nagrywanie | tracks in the car |
 | Samochód | name of the current car | choosing the car |
 | Sesje | Zapisane jazdy i wyścigi | list of sessions |
 | Ustawienia | Profil, układy zegarów, progi | driver profile, layouts, alarm thresholds, night mode, race server |
@@ -278,8 +278,9 @@ longer covers ends, without waiting for the channel's next reading.
 
 ## Tracks
 
-Tory › list: columns Nazwa, Długość, Sektory, Źródło ("nagrany", "wgrany" or "ze starej wersji"). The first rows are the
-actions "+ Nagraj nowy tor" (record a new track) and "+ Wgraj (pendrive)" (import from a USB stick). At the side the map and data of the selected track. OK on a track
+Tory › list: columns Nazwa, Długość, Sektory, Źródło ("nagrany", "ze starej wersji", or "wgrany" for a track
+copied in from a file by an earlier version of the app). The first row is the
+action "+ Nagraj nowy tor" (record a new track). At the side the map and data of the selected track. OK on a track
 opens its screen: map, length, sectors, source, creation date and three actions:
 
 - "Zmień nazwę": a text field, name of at most 40 characters;
@@ -304,18 +305,6 @@ opens its screen: map, length, sectors, source, creation date and three actions:
 6. The "Nazwa toru" field (default "Tor dd.mm", at most 40 characters). The name must be non-empty and
    must not repeat the name of another track. OK saves and returns to the track list with the message "Zapisano
    tor: <name>".
-
-### Importing from a USB stick
-
-"+ Wgraj (pendrive)" looks for `.json` files in the `tracks/` directory (case-insensitive) in the
-root directory of the USB stick, in the electra-track v1 format. The USB stick must be mounted in
-`/media/<user>` or `/run/media/<user>` (automounting of a Linux desktop). At most
-200 files are read, each up to 5 MB; hidden files and subdirectories are skipped. The list shows the name,
-length and sectors of the track, and the map at the side. OK copies the track to the car; a name already taken is changed by the screen to "name
-2", "name 3" (nothing is overwritten). When the list is empty, the screen rescans by itself every 2 s,
-so a USB stick inserted later appears without any action. An empty screen says what is wrong, e.g. "Brak
-pendrive’a", "Na pendrivie nie ma katalogu tracks/", "Pominięto N plików, których nie da się
-odczytać".
 
 ## Operator flags and messages
 
@@ -410,7 +399,7 @@ touch the device's files.
 ```
 
 Walks the real app through all screens, with real gauges, with simulated GPS
-laps, demo tracks, sessions and files from the USB stick. It writes to `OUT_DIR`
+laps, demo tracks and sessions. It writes to `OUT_DIR`
 `NN_name.png` from every step and `walk.json` (step, title, what was pressed).
 
 ```sh

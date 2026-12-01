@@ -33,11 +33,6 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 STRIP_HEIGHT = 44
 
 
-class NoMedia:
-    def roots(self):
-        return []
-
-
 class NoRestart:
     def restart(self):
         pass
@@ -64,7 +59,7 @@ def win(qapp, tmp_repo):
                       state_store=store, car_id="corolla_hev", car_name=car.name,
                       channel_sources={"rpm": "toyota_poll"}, root=str(tmp_repo), cfg=cfg, recorders=[],
                       catalog=CarCatalog(str(REPO)), selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),
-                      restarter=NoRestart(), media=NoMedia(), operator_messages=messages)
+                      restarter=NoRestart(), operator_messages=messages)
     menu_vm = MenuViewModel(menu.navigator)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(REPO / "frontend"))

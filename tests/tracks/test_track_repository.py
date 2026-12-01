@@ -333,7 +333,7 @@ def test_no_old_table_is_fine(db_path):
 # ── review 2026-10-07 ────────────────────────────────────────────────────────
 
 def test_stored_centre_line_is_capped_for_the_lap_timer(tmp_path):
-    """An imported file may carry 20 000 points; the car keeps at most
+    """Whatever line a track is saved with, the car keeps at most
     MAX_CENTERLINE_POINTS so the 25 Hz lap timer can search it."""
     import math
     from backend.tracks.geo import LocalProjection
@@ -344,7 +344,7 @@ def test_stored_centre_line_is_capped_for_the_lap_timer(tmp_path):
     a, b = proj.to_latlon((600.0, -15.0)), proj.to_latlon((600.0, 15.0))
     from backend.tracks.model import Gate, Track
     repo = SqliteTrackRepository(str(tmp_path / "t.db"))
-    stored = repo.save(Track("gesty", "Gęsty", Gate(a, b), centerline=line, source="imported"))
+    stored = repo.save(Track("gesty", "Gęsty", Gate(a, b), centerline=line))
     assert 3 <= len(stored.centerline) <= MAX_CENTERLINE_POINTS
     assert len(repo.get("gesty").centerline) == len(stored.centerline)
 

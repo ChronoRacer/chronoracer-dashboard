@@ -3,7 +3,7 @@
 The onboard app of the Chrono Racer team. It runs on a Raspberry Pi in the car, on a 1280×400 panel, and:
 
 - shows the driver gauges built from car data (OBD, RaceBox GPS, tire pressure) and sensor alarms,
-- measures laps and sectors from GPS on a track recorded with the car or imported from a USB stick,
+- measures laps and sectors from GPS on a track recorded with the car,
 - sends readings to Chronoracer through Kafka,
 - displays the flags and messages that the race operator sends to the driver,
 - lets the driver start a race on the server.

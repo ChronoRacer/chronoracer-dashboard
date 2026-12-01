@@ -156,7 +156,7 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 | `backend/relay` | starting the race on the server: Relay client, identifiers, `ServerRace` ([chronoracer.md](chronoracer.md)) |
 | `backend/sessions` | sessions: `SessionManager`, contracts, model, read-only repository |
 | `backend/timing` | lap timing from GPS: `GateLapTimer`, `LapProgress`, result sinks |
-| `backend/tracks` | tracks: model, file format, SQLite repository, sources (USB stick), recording, geometry |
+| `backend/tracks` | tracks: model, file format, SQLite repository, recording, geometry |
 | `frontend/` | QML. Modules with a `qmldir` file: `common` (the `Theme` singleton), `dash` (`DashView`, `GaugeSlot`, `OperatorStrip`), `menu` (`MenuView`). The `components/` directory (`RaceStrip`, `SplashScreen`) is imported by a relative path, without `qmldir` |
 | `tools/` | helper scripts run by hand (list in "Tests and tools") |
 | `tests/` | pytest tests, one directory per package |
@@ -182,7 +182,7 @@ Data source threads: `ToyotaPoll`, `RaceBoxService` (its own asyncio loop and `b
 
 ### Building the menu: `backend/app/wiring.py`
 
-`build_menu(...)` creates `GpsFeed` (and starts it), `GateLapTimer` (`GPS_MIN_LAP_TIME`, `GPS_CROSSING_COOLDOWN`), `SqliteTrackRepository` (`TRACK_PROFILES_DB`), `TrackRecorder` (attached as a `GpsFeed` listener, records only between `start()` and `stop()`), `SessionManager` with the recorders, `SqliteSessionRepository` (`DRIVE_DB_PATH`), `AppStatus`. It puts all of that into `AppDeps` (together with the port adapters, `BusTimingSink`, `UsbTrackSource(RemovableMedia())`, the car catalog, the car selection, the restarter), builds `AppScreens` and returns `Menu` (navigator, screens, GPS, timer, tracks, sessions, recorder) with a `stop()` method (closes the navigator, stops `GpsFeed`). Nothing here starts a mode or a session: the app starts on the main menu with the lap timer disarmed.
+`build_menu(...)` creates `GpsFeed` (and starts it), `GateLapTimer` (`GPS_MIN_LAP_TIME`, `GPS_CROSSING_COOLDOWN`), `SqliteTrackRepository` (`TRACK_PROFILES_DB`), `TrackRecorder` (attached as a `GpsFeed` listener, records only between `start()` and `stop()`), `SessionManager` with the recorders, `SqliteSessionRepository` (`DRIVE_DB_PATH`), `AppStatus`. It puts all of that into `AppDeps` (together with the port adapters, `BusTimingSink`, the car catalog, the car selection, the restarter), builds `AppScreens` and returns `Menu` (navigator, screens, GPS, timer, tracks, sessions, recorder) with a `stop()` method (closes the navigator, stops `GpsFeed`). Nothing here starts a mode or a session: the app starts on the main menu with the lap timer disarmed.
 
 `build_server_race(config, driver_manager)` returns `ServerRace` or `None` when the car has no way to log in to Relay.
 
@@ -350,9 +350,8 @@ The page gets the dictionary as `page` and decides nothing; every key goes to Py
 | `HomeScreen` (`home.py`) | the main menu, six tiles: Jazda (drive), Wyścig (race), Tory (tracks), Samochód (car), Sesje (sessions), Ustawienia (settings), plus car, GPS and OBD state |
 | `ModeScreen` (`modes.py`) | Jazda and Wyścig over the gauges; ending with a confirmation and a toast with a summary |
 | `RaceTrackPickScreen` (`modes.py`) | choosing a track before a race, with a map |
-| `TrackListScreen` (`tracks.py`) | the list of tracks, "nagraj nowy" (record new), "wgraj z pendrive’a" (import from a USB stick) |
+| `TrackListScreen` (`tracks.py`) | the list of tracks, "nagraj nowy" (record new) |
 | `TrackDetailScreen` (`tracks.py`) | one track: map, facts, rename, setting the lines again, delete |
-| `TrackImportScreen` (`tracks.py`) | tracks offered by a `TrackSource` |
 | `TrackRecordScreen` (`track_record.py`) | recording a track by driving it; the map grows live |
 | `GateEditorScreen` (`track_record.py`) | setting the start/finish and up to four sector gates with the arrows |
 | `CarListScreen` (`cars.py`) | choosing the car, saving and restarting the app; a side panel with the data source state |
@@ -363,7 +362,7 @@ The page gets the dictionary as `page` and decides nothing; every key goes to Py
 | `ChannelLimitsScreen` (`settings.py`) | the `warning` and `alarm` thresholds of channels (through `LimitsPort`) |
 | `ServerRaceScreen` (`server_race.py`) | starting the race on Chronoracer and the server state |
 
-`factory.py`: `AppDeps` is the dependency container (car, ports, repositories, timer, GPS, timing sink, track sources, recorder, session repository, car catalog, restarter, `gate_length_m` from `TRACK_GATE_LENGTH_M`, clock), `AppScreens` builds every screen with exactly what it needs: `home()`, `tile(id)` (tile → screen), `drive()`, `race_pick()`, `race(track)`, `tracks()`, `track_detail()`, `track_import()`, `track_record()`, `new_track_editor()`, `track_regate()`, `cars()`, `sessions()`, `settings()`. Screens ask the factory for the next screen and do not know the rest of the services. Saving a new track: the gate editor, `build_track`, the question about the name (`TextEntryScreen`), `TrackRepository.save`.
+`factory.py`: `AppDeps` is the dependency container (car, ports, repositories, timer, GPS, timing sink, recorder, session repository, car catalog, restarter, `gate_length_m` from `TRACK_GATE_LENGTH_M`, clock), `AppScreens` builds every screen with exactly what it needs: `home()`, `tile(id)` (tile → screen), `drive()`, `race_pick()`, `race(track)`, `tracks()`, `track_detail()`, `track_record()`, `new_track_editor()`, `track_regate()`, `cars()`, `sessions()`, `settings()`. Screens ask the factory for the next screen and do not know the rest of the services. Saving a new track: the gate editor, `build_track`, the question about the name (`TextEntryScreen`), `TrackRepository.save`.
 
 ## Driving modes
 
@@ -389,11 +388,11 @@ The page gets the dictionary as `page` and decides nothing; every key goes to Py
 | sectors | at most 5 (`MAX_SECTORS`), that is 4 sector gates plus the start/finish |
 | gate length | 3–200 m (`MIN_GATE_M`, `MAX_GATE_M`) |
 | name | non-empty, at most 40 characters |
-| `source` | `recorded`, `imported` or `migrated` |
+| `source` | `recorded`, `migrated`, or `imported` (a track copied in from a file by an earlier version of the app; nothing creates one now) |
 | coordinates | latitude −90…90, longitude −180…180 |
 | centre line points in the car | at most 1500 (`MAX_CENTERLINE_POINTS`) |
 
-Helpers: `slugify` (name → ASCII identifier), `name_sort_key` (Polish alphabetical order), `RecordedTrace` (points and times of a recording), `TrackError` (a message in Polish for the driver). Contracts (`contracts.py`): `TrackRepository`, `TrackSource`, `MediaMounts`, `TraceRecorder`.
+Helpers: `slugify` (name → ASCII identifier), `name_sort_key` (Polish alphabetical order), `RecordedTrace` (points and times of a recording), `TrackError` (a message in Polish for the driver). Contracts (`contracts.py`): `TrackRepository`, `TraceRecorder`.
 
 ### File format (`format.py`)
 
@@ -429,15 +428,11 @@ The test shows how the reader sees it: `source` = `imported` (the field is absen
 | `createdAt` | number ≥ 0 | no | creation time (epoch seconds), 0 by default |
 | `notes` | text | no | notes |
 
-Other rules: the file is at most 5 MB; numbers must be finite (true and false are not numbers); `null` in an optional field means absent; unknown keys are ignored; every error is a `TrackFormatError` with a message in Polish, never a crash. Writing (`encode`) rounds the coordinates to 7 places and validates the track first, so a written file can always be read. `decode_info` reads only the list row (without the line and gates). `FORMATS` contains the only format, `ElectraTrackJson`.
+Other rules: the file is at most 5 MB; numbers must be finite (true and false are not numbers); `null` in an optional field means absent; unknown keys are ignored; every error is a `TrackFormatError` with a message in Polish, never a crash. Writing (`encode`) rounds the coordinates to 7 places and validates the track first, so a written file can always be read. `decode_info` reads only the list row (without the line and gates).
 
 ### Repository (`repository.py`)
 
 `SqliteTrackRepository` keeps tracks in the SQLite file from `TRACK_PROFILES_DB` (by default `tracks/track_profiles.db`): the table `tracks` (`id`, `name`, `name_key` unique, `data` = an `electra-track` file, `created_at`, `updated_at`) and `meta`. Every call opens and closes its own connection. `save` validates, gives the name the next number (`Tor 2`, `Tor 3`…) when it is taken by another track, simplifies a centre line above 1500 points and returns the track as `get` will read it. `list` returns rows in Polish alphabetical order; an unreadable row is logged and skipped. The old table `track_profiles` (if the file has it) is migrated by the repository once, on first opening; such tracks have `source` `migrated` and may lack a centre line.
-
-### Sources (`sources.py`)
-
-`TrackSource` (`label`, `available()`, `load()`, `status()`, `describe()`) is the place from which the import screen takes tracks; a source only reads, the repository does the writing. `UsbTrackSource` looks for a `tracks/` directory (any letter case) in the root directory of every mounted USB stick: `*.json` files, without hidden files and subdirectories, at most 200 files, reading with a size limit. The track id from a source is the file path; a loaded track gets `source` `imported`. Problems (no medium, no directory, unreadable files) do not throw exceptions but give one sentence in `status()`. `RemovableMedia` treats as media the mount points directly under `/media/<user>` and `/run/media/<user>`.
 
 ### Recording, and building a track from a recording (`recorder.py`)
 

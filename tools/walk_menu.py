@@ -3,7 +3,7 @@
 walk_menu.py — drive the REAL app through every screen and save a screenshot
 of each step: the actual gauge dash (DashViewModel), the actual screens
 (backend/menu/screens), the actual lap timer fed with simulated GPS laps, demo
-tracks, sessions and pendrive files.
+tracks and sessions.
 
 Offscreen, in a throw-away directory: no hardware, no device file touched,
 backend/app/bootstrap.py is not run. For reviewing the main-menu work.
@@ -47,14 +47,6 @@ LAYOUTS = [
 ]
 
 
-class FakeMounts:
-    def __init__(self, roots):
-        self._roots = [str(r) for r in roots]
-
-    def roots(self):
-        return list(self._roots)
-
-
 class NoRestart:
     def restart(self):
         print("[walk] (restart requested — not done in the walk)")
@@ -88,7 +80,7 @@ def main(argv=None):
 
     work = Path(tempfile.mkdtemp(prefix="walk_menu_"))
     os.chdir(work)                                # every cwd-relative device file lands here
-    for d in ("obd_logs", "tracks", "usb/PENDRIVE/tracks"):
+    for d in ("obd_logs", "tracks"):
         (work / d).mkdir(parents=True)
 
     from backend.app.bootstrap import button_takers, context_properties
@@ -112,7 +104,6 @@ def main(argv=None):
     from backend.recording.drive_store import DriveStore
     from backend.sessions.model import SessionInfo
     from backend.menu.viewmodel import MenuViewModel
-    from backend.tracks.format import ElectraTrackJson
     from tools.make_menu_scenarios import TRACKS, demo_track
 
     # ── the car side, as main() builds it ────────────────────────────────────
@@ -136,7 +127,7 @@ def main(argv=None):
                          recall_alarms=alarms.recall)
     gps = GpsViewModel(bus)
 
-    # ── demo data: older sessions, the pendrive, tracks ──────────────────────
+    # ── demo data: older sessions, tracks ────────────────────────────────────
     db = work / "obd_logs" / "drives.db"
     now = time.time()
     t = [now - 2 * 86400]
@@ -158,12 +149,6 @@ def main(argv=None):
     time.sleep(0.2)
     seed.stop()
 
-    fmt = ElectraTrackJson()
-    usb = work / "usb" / "PENDRIVE" / "tracks"
-    (usb / "tor-poznan.json").write_bytes(fmt.encode(TRACKS[0]))
-    (usb / "slomczyn.json").write_bytes(fmt.encode(demo_track("Kartodrom Słomczyn", "slomczyn", 3)))
-    (usb / "zepsuty.json").write_text("{to nie jest tor", encoding="utf-8")
-
     drives = DriveStore(bus, str(db), car="corolla_hev", channels=registry.catalog(), trigger_topic=None,
                         flush_secs=0.05)
     drives.start()
@@ -173,7 +158,7 @@ def main(argv=None):
                                              "GPS_CROSSING_COOLDOWN": 15.0, "TRACK_GATE_LENGTH_M": 30.0},
                         recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(work / "car_selection.json")), restarter=NoRestart(),
-                        media=FakeMounts([work / "usb" / "PENDRIVE"]), operator_messages=operator_messages)
+                        operator_messages=operator_messages)
     for track in TRACKS:
         menu.tracks.save(track)
 
@@ -337,7 +322,7 @@ def main(argv=None):
 
     def tracks():
         home_tile(2)
-        shot("tory", "Tory: nagraj, wgraj z pendrive’a, lista z mapą")
+        shot("tory", "Tory: nagraj, lista z mapą")
         press("Up")                                  # the last row: Tor Poznań
         shot("tory_wybrany", "wybrany tor: mapa z bramkami S/M, 1, 2")
         press("OK")
@@ -373,15 +358,6 @@ def main(argv=None):
         type_over("Słomczyn")
         press("OK")
         shot("tory_po_zapisie", "zapisany tor na liście")
-        let_toast_go()
-
-    def pendrive():
-        select("Wgraj")                              # the cursor came back on the new track
-        shot("pendrive_wybor", "+ Wgraj (pendrive)")
-        press("OK")
-        shot("pendrive", "tory z katalogu tracks/ na pendrivie; zepsuty plik pominięty")
-        press("OK")
-        shot("po_imporcie", "import z pendrive’a: tor dopisany do listy")
         let_toast_go()
         press("Cancel")
 
@@ -435,7 +411,7 @@ def main(argv=None):
 
     publish_values()
     pump(300)
-    for fn in (home, drive, race, tracks, record, pendrive, car_screen, sessions, settings):
+    for fn in (home, drive, race, tracks, record, car_screen, sessions, settings):
         step(fn)
 
     menu.stop()

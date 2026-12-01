@@ -2,19 +2,16 @@
 Tory — the tracks kept in the car, configuration only (nothing here times a
 lap or records a session).
 
-  TrackListScreen    the list (+ record a new one, + import from a source)
+  TrackListScreen    the list (+ record a new one)
   TrackDetailScreen  one track: map, facts, rename / place the lines again / delete
-  TrackImportScreen  tracks offered by a TrackSource (the pendrive today)
 """
-import os
-from dataclasses import replace
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional
 
 from backend.menu.screens import maps
 from backend.menu import formatting
 from backend.menu.screen import Screen
-from backend.menu.widgets import Column, ConfirmDialog, InfoDialog, ListScreen, Row, TextEntryScreen, cycle
-from backend.tracks.contracts import TrackRepository, TrackSource
+from backend.menu.widgets import Column, ConfirmDialog, ListScreen, Row, TextEntryScreen, cycle
+from backend.tracks.contracts import TrackRepository
 from backend.tracks.model import MAX_NAME_LEN, Track, TrackError
 
 SOURCE_TEXT = {"recorded": "nagrany", "imported": "wgrany", "migrated": "ze starej wersji"}
@@ -31,14 +28,11 @@ def track_facts(track: Track) -> list[dict]:
 
 
 class TrackListScreen(ListScreen):
-    def __init__(self, repo: TrackRepository, sources: Sequence[TrackSource],
-                 make_record: Callable[[], Screen], make_import: Callable[[TrackSource], Screen],
+    def __init__(self, repo: TrackRepository, make_record: Callable[[], Screen],
                  make_detail: Callable[[str], Screen]):
         super().__init__("Tory")
         self._repo = repo
-        self._sources = list(sources)
         self._make_record = make_record
-        self._make_import = make_import
         self._make_detail = make_detail
         self._maps: dict[str, Optional[dict]] = {}
         self._details: dict[str, Optional[dict]] = {}
@@ -52,35 +46,29 @@ class TrackListScreen(ListScreen):
         self._details.clear()
         blank = {"length": "", "sectors": "", "source": ""}
         rows = [Row({"name": "+ Nagraj nowy tor", **blank}, RECORD, "action")]
-        rows += [Row({"name": f"+ Wgraj ({s.label.lower()})", **blank}, ("import", i), "action")
-                 for i, s in enumerate(self._sources)]
         rows += [Row({"name": t.name, "length": formatting.distance(t.length_m), "sectors": str(t.sector_count),
                       "source": SOURCE_TEXT.get(t.source, t.source)}, t.id) for t in self._repo.list()]
         return rows
 
     def on_resume(self) -> None:
-        """Back from recording or importing: the track that appeared meanwhile
-        gets the cursor."""
+        """Back from recording: the track that appeared meanwhile gets the
+        cursor."""
         before = {row.key for row in self.rows}
         self.refresh()
-        new = [row.key for row in self.rows if isinstance(row.key, str) and row.key not in before]
+        new = [row.key for row in self.rows if row.key not in before]
         if len(new) == 1:
             self.select_key(new[0])
 
     def detail(self, row: Row) -> Optional[dict]:
         if row.key == RECORD:
             return {"title": "Nagraj nowy tor", "lines": [{"label": step, "value": ""} for step in RECORD_STEPS]}
-        if isinstance(row.key, tuple):
-            source = self._sources[row.key[1]]
-            return {"title": f"Wgraj tor: {source.label.lower()}",
-                    "lines": [{"label": label, "value": value} for label, value in source.describe()]}
         if row.key not in self._details:                 # a full decode per render is too much
             track = self._repo.get(row.key)
             self._details[row.key] = {"title": track.name, "lines": track_facts(track)} if track else None
         return self._details[row.key]
 
     def preview(self, row: Row) -> Optional[dict]:
-        if not isinstance(row.key, str) or row.key == RECORD:
+        if row.key == RECORD:
             return None
         if row.key not in self._maps:
             track = self._repo.get(row.key)
@@ -90,8 +78,6 @@ class TrackListScreen(ListScreen):
     def on_ok(self, row: Row) -> None:
         if row.key == RECORD:
             self.nav.push(self._make_record())
-        elif isinstance(row.key, tuple):
-            self.nav.push(self._make_import(self._sources[row.key[1]]))
         else:
             self.nav.push(self._make_detail(row.key))
 
@@ -177,73 +163,3 @@ class TrackDetailScreen(Screen):
             nav.toast(f"Usunięto tor: {name}", "ok")
 
         self.nav.push(ConfirmDialog("Usunąć tor?", f"„{name}” zostanie usunięty z auta.", delete))
-
-
-class TrackImportScreen(ListScreen):
-    """Tracks a source offers; OK copies one into the car (a name already in
-    use gets " 2", " 3"… — nothing is overwritten). Rescans every 2 s while
-    the list is empty, so a pendrive plugged in later shows up by itself."""
-
-    RESCAN_S = 2.0
-    live = True                              # a pendrive plugged in later shows up by itself
-
-    def __init__(self, source: TrackSource, repo: TrackRepository):
-        super().__init__(f"Wgraj tor: {source.label.lower()}")
-        self._source = source
-        self._repo = repo
-        self._status = ""
-        self._last_scan = float("-inf")
-        self._maps: dict[str, Optional[dict]] = {}
-
-    def columns(self) -> list[Column]:
-        return [Column("name", "Tor", 0.6), Column("length", "Długość", 0.2, "right"),
-                Column("sectors", "Sektory", 0.2, "right")]
-
-    def load_rows(self) -> list[Row]:
-        infos = self._source.available()
-        self._status = self._source.status()
-        self._maps.clear()
-        return [Row({"name": t.name, "length": formatting.distance(t.length_m), "sectors": str(t.sector_count)},
-                    t.id) for t in infos]
-
-    def tick(self, now: float) -> None:
-        if not self.rows and now - self._last_scan >= self.RESCAN_S:
-            self._last_scan = now
-            self.refresh()
-
-    def empty_text(self) -> str:
-        return self._status or "Brak torów do wgrania"
-
-    def hint(self) -> str:
-        return "↑↓ wybierz · OK wgraj · ESC wróć"
-
-    def detail(self, row: Row) -> dict:
-        lines = [{"label": "plik", "value": os.path.basename(str(row.key))},
-                 {"label": "Długość", "value": row.cells["length"]},
-                 {"label": "Sektory", "value": row.cells["sectors"]}]
-        if self._status:
-            lines.append({"label": "uwaga", "value": self._status})
-        return {"title": row.cells["name"], "lines": lines}
-
-    def preview(self, row: Row) -> Optional[dict]:
-        if row.key not in self._maps:
-            try:
-                self._maps[row.key] = maps.track_map(self._source.load(row.key))
-            except TrackError:
-                self._maps[row.key] = None
-        return self._maps[row.key]
-
-    def on_ok(self, row: Row) -> None:
-        try:
-            track = self._source.load(row.key)
-        except TrackError as e:
-            self.nav.push(InfoDialog("Nie można wgrać toru", str(e), "error"))
-            self.refresh()
-            return
-        name = self._repo.unique_name(track.name)
-        stored = self._repo.save(replace(track, id=self._repo.unique_id(track.id), name=name,
-                                         source="imported"))
-        nav = self.nav
-        nav.pop()
-        renamed = " (nazwa była zajęta)" if stored.name != track.name else ""
-        nav.toast(f"Zaimportowano: {stored.name}{renamed}", "ok")

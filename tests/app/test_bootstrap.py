@@ -30,11 +30,6 @@ from backend.dash.viewmodels.gps import GpsViewModel
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
-class NoMedia:
-    def roots(self):
-        return []
-
-
 class NoRestart:
     def __init__(self):
         self.calls = 0
@@ -66,7 +61,7 @@ def _build(tmp_repo, **more):
                         channel_sources={"rpm": "toyota_poll", "gps_sats": "racebox"},
                         root=str(tmp_repo), cfg=cfg, recorders=[drives], catalog=CarCatalog(str(REPO)),
                         selection=JsonCarSelection(str(tmp_repo / "car_selection.json")),
-                        restarter=NoRestart(), media=NoMedia(), **more)
+                        restarter=NoRestart(), **more)
     return menu, drives, con, dash, alarms
 
 

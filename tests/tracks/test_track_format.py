@@ -8,8 +8,7 @@ import math
 
 import pytest
 
-from backend.tracks.format import (FORMATS, MAX_CENTERLINE_POINTS, MAX_FILE_BYTES,
-                                   ElectraTrackJson, TrackFormatError)
+from backend.tracks.format import MAX_CENTERLINE_POINTS, MAX_FILE_BYTES, ElectraTrackJson, TrackFormatError
 from backend.tracks.geo import LocalProjection, polyline_length
 from backend.tracks.model import Gate, Track, TrackError
 
@@ -210,8 +209,8 @@ def test_bad_files_raise_format_errors(data, words):
 
 
 def test_format_errors_are_track_errors():
-    # Callers (the pendrive source, the import screen) catch TrackError for
-    # everything a track can be refused for, file or model.
+    # Callers catch TrackError for everything a track can be refused for,
+    # file or model.
     with pytest.raises(TrackError):
         FMT.decode(_doc(name=_DROP))
 
@@ -254,27 +253,6 @@ def test_unreadable_bytes_raise_format_errors(data):
         FMT.decode(data)
 
 
-# ── sniffing ────────────────────────────────────────────────────────────────
-
-def test_can_decode_only_electra_track_files():
-    assert FMT.can_decode(CONCEPT_EXAMPLE)
-    assert FMT.can_decode(b"\xef\xbb\xbf" + CONCEPT_EXAMPLE)
-    assert FMT.can_decode(_doc(version=2))         # ours, even if decode will refuse it
-    assert not FMT.can_decode(_doc(format="geojson"))
-    assert not FMT.can_decode(b'{"type": "FeatureCollection", "features": []}')
-    assert not FMT.can_decode(b"not json")
-    assert not FMT.can_decode(b"\x00\xff\xfe")
-    assert not FMT.can_decode(b"[]")
-    assert not FMT.can_decode(CONCEPT_EXAMPLE.decode("utf-8").encode("utf-16"))
-
-
-def test_registered_formats():
-    assert any(isinstance(f, ElectraTrackJson) for f in FORMATS)
-    for f in FORMATS:
-        assert f.name and f.extensions and all(e.startswith(".") for e in f.extensions)
-    assert FMT.name == "electra-track v1" and FMT.extensions == (".json",)
-
-
 def test_list_row_without_reading_the_centre_line():
     data = FMT.encode(_full_track())
     assert FMT.decode_info(data) == FMT.decode(data).info()
@@ -285,8 +263,8 @@ def test_list_row_without_reading_the_centre_line():
 
 
 def test_a_source_this_car_does_not_know_reads_as_imported():
-    """A file exported by the server or the pit wall says where it came from
-    in its own words; here it is simply an imported track (review 2026-10-07)."""
+    """A file that says where it came from in words this car does not use
+    reads as an imported track (review 2026-10-07)."""
     import json
     from backend.tracks.format import ElectraTrackJson
     doc = {"format": "electra-track", "version": 1, "name": "Z serwera", "source": "server",
